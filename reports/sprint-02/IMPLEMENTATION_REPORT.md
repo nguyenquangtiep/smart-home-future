@@ -20,6 +20,8 @@ Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các �
 
 ## S2-01 — hợp đồng evidence/events đã có code
 
+Sau PR #5, hook `_invalidate` được hoàn thiện để capture mọi thiết bị bị thay đổi quality khi gateway epoch đổi, kể cả nhánh report trả sớm. Regression mới kiểm đủ tập device ID và quality untrusted trong payload bất biến. Đây là sửa tính đầy đủ của capture cho S2-01, chưa phải fan-out S2-02; kết quả ở QUALITY_REPORT.
+
 Baseline `83f1cc5c9995d6597d3e28297a369ed775225679`, nhánh `feat/s2-01-evidence-event-contracts`. Pending trước save trước đây có thể nhận nhầm report bên ngoài; adopt từ retained observation có thể dùng lại bằng chứng đã hỏng. Nay gate chưa mở cho đến boundary sau commit; predicate chung kiểm receipt/revision/deadline/epoch/generation/profile/quality/value/context, consume trước await. Simulator giữ source simulated, real report thiếu bằng chứng bị chặn.
 
 Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py, simulator.py; control/events.py và execution.py; realtime/contracts.py; persistence/base.py, memory.py, postgres.py. Không có migration hoặc dependency mới, REST/auth/RBAC/policy không đổi đường gọi. Preload query giới hạn theo home/status, overflow rõ ràng. Capture sao chép public allowlist, không giữ CommandRecord mutable.

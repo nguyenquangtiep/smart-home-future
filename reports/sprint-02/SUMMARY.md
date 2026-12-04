@@ -14,6 +14,10 @@ Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các �
 
 ## Kết quả S2-01 — 2026-12-04
 
+PR #5 đã merge tại d117137. Rà soát tiếp bổ sung hook capture cho mọi device chịu epoch invalidation; QA/implementation report ghi bằng chứng riêng, không suy diễn CI cũ bao phủ sửa mới.
+
+Bản hoàn thiện tại50c9606 đã có CI567 test PG, eval7/7, Mermaid61/61 và Docker đạt; [PR #6](https://github.com/nguyenquangtiep/smart-home-future/pull/6) ghi trạng thái tích hợp cuối. S2-01 đã hoàn thành nền, S2-02 là task tiếp theo; P0 vẫn7/18.
+
 S2-01 bổ sung nền evidence/events cho 2A. P0 giữ 7/18; 2A còn hub/auth/delivery, 2B–2D chưa triển khai. [Báo cáo thực thi](IMPLEMENTATION_REPORT.md) và [QA](QUALITY_REPORT.md) phân biệt kết quả code với đo đạc chưa làm. Không cần phê duyệt thường lệ mới; profile vật lý và runtime safety vẫn giữ.
 
 [PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5) ghi việc tích hợp. CI tại002491b đã đạt566 test PG, eval7/7, Mermaid61/61 và Docker; phải kiểm lại đúng HEAD chốt trước merge. S2-02 nhận hợp đồng theo [bàn giao](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md).

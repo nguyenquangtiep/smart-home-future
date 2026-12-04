@@ -113,4 +113,6 @@ Test unit ở [test_s2_contracts_evidence.py](../../tests/unit/test_s2_contracts
 
 ## 8. Bàn giao S2-02
 
+Regression bổ sung sau PR #5: `test_gateway_epoch_invalidation_captures_every_affected_device` kiểm epoch mới capture view của mọi thiết bị cùng gateway ngay trong `_invalidate`. Nhánh trả sớm do quality/timestamp không hợp lệ cũng đi qua hook này. Projection không được chỉ cập nhật thiết bị phát report trong khi các thiết bị khác đã mất trust.
+
 Backend/Architecture bàn giao frozen DTO, synchronous capture, null sink và preload có phát hiện overflow. S2-02 cần bounded queue theo count/bytes, per-home registry/cursor, atomic projection/attach, stale timer, alert lifecycle và reset stream khi lỗi capture; không await hoặc tạo task mỗi event. QA cần thêm race giữa snapshot/attach và sự kiện; Security kiểm tra projection theo home. S2-03 chịu auth và S2-04 chịu endpoint; chưa thể tuyên bố realtime ≤500 ms. M-07-1/M-08/M-09 và thử HA B/C vẫn pending.

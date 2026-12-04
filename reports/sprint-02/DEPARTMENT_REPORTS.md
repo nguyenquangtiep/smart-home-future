@@ -38,6 +38,8 @@ Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các �
 
 ## Báo cáo bộ phận — S2-01
 
+Backend/Architecture bổ sung capture tại `_invalidate` cho toàn bộ thiết bị cùng gateway; QA thêm regression tập view đầy đủ (234 ca liên quan đạt). PM theo dõi bản bổ sung sau PR #5; Security giữ nguyên scope/read allowlist. Không thay đổi quyết định kiến trúc hoặc mở rộng scope sang S2-02.
+
 | Bộ phận / vai trò | Đã làm và bằng chứng | Rủi ro / chưa làm / đề xuất / bước kế |
 |---|---|---|
 | PM / Technical Lead | Giữ scope S2-01, liên kết plan/AC/report; không cộng P0 | 2A mới xong nền; bàn giao S2-02 sau CI |

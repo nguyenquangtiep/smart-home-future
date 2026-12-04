@@ -2,6 +2,12 @@
 
 ## Kết quả S2-01 — 2026-12-04
 
+**Rà soát sau PR #5:** bổ sung capture mọi view chịu ảnh hưởng của epoch/quality invalidation trong `_invalidate`; regression mới `test_gateway_epoch_invalidation_captures_every_affected_device`. Bộ evidence/execution/hardening/docs đạt **234 passed** (34 ca S2-01,41 regression điều khiển,159 tài liệu); Ruff đạt. Full PostgreSQL/CI của bản bổ sung phải kiểm riêng trước tích hợp; collection tăng566→567 do một regression, không đổi61 sơ đồ.
+
+**Bằng chứng chốt bản sửa:** tại `50c9606c7160c1cf47bfd916c72ac108dcafdbdf`, [CI47361336836](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47361336836) đạt **567 passed** trong69,96 s với PostgreSQL bắt buộc, eval **7/7**, Mermaid **61/61**, Ruff và Docker smoke/cleanup. Baseline530→567 do34 unit mới,1 integration preload và2 ca tài liệu. [PR #6](https://github.com/nguyenquangtiep/smart-home-future/pull/6) là nguồn kiểm HEAD cuối; commit báo cáo không thay production behavior.
+
+Lần local bổ sung đã bắt đầu trước khi PostgreSQL55432 sẵn sàng, phát sinh lỗi fixture môi trường ở nhóm Argon2; lần gọi nhóm riêng thiếu env cũng có5 skip và không được tính đạt. Đã khởi động đúng PostgreSQL loopback/cổng riêng và gọi lại nhóm với `SMARTHOME_REQUIRE_POSTGRES=1`; full CI567 không skip là bằng chứng hồi quy bắt buộc cho bản sửa. Không che lỗi môi trường bằng bỏ test hoặc thay assertion.
+
 Baseline main `83f1cc5c9995d6597d3e28297a369ed775225679`; nhánh `feat/s2-01-evidence-event-contracts`. Kiểm cục bộ bằng Python 3.12.6, PostgreSQL 18.3 loopback 55432 riêng, `SMARTHOME_REQUIRE_POSTGRES=1`:
 
 | Quality gate | Kết quả thực tế |
