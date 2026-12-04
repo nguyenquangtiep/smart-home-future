@@ -1,5 +1,7 @@
 # Sprint 2 — Tiêu chí nghiệm thu và truy vết
 
+> **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
 > **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
@@ -106,3 +108,26 @@ Các hàng ban đầu là trạng thái tại lúc thiết kế, không đại d
 | M-07-1/M-08/M-09 | Không có phép đo mới | Máy đích, realtime LAN, thiết bị vật lý | PENDING VERIFICATION / PENDING HARDWARE |
 
 Các test điều khiển/RBAC/policy/idempotency/persistence cũ vẫn bắt buộc. Fixture timeout được cấu hình dispatch 0,1 giây để ngân sách tuyệt đối dispatch+verify nằm trong thời gian chờ test cũ; giữ toàn bộ assertion, không nới kỳ vọng an toàn.
+
+## Bằng chứng thành phần S2-02
+
+Tên test và giải thích ở [hồ sơ S2-02](../05_backend/S2-02_REALTIME_EVENT_HUB.md); số chạy thật ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md).
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-08-2 | Snapshot đúng nhà, đủ thiết bị/lệnh active/cảnh báo tại một cursor; device/command nhà khác bị từ chối; preload overflow fail-closed | Integration qua WebSocket thật | PARTIAL |
+| AC-08-3 | Trước/sau attach, event trong lúc gửi snapshot vào queue, payload bytes bất biến | Gửi snapshot qua socket thật đang có event | PARTIAL |
+| AC-08-4 | Vòng đời lệnh tới subscriber theo seq, stale timer, expiry qua ControlService, lưu best effort lỗi | Transport | PARTIAL |
+| AC-08-6 | Count/byte/in-flight overflow, subscriber khỏe không bị ảnh hưởng, quota 64/32/4, snapshot >1 MiB | Send timeout 2 s, load harness thật | PARTIAL |
+| AC-08-9 | Payload cảnh báo allowlist, không actor/idempotency trong frame | Redaction qua transport/log WebSocket | PARTIAL |
+| AC-08-10 | Release idempotent, shutdown đóng subscriber, scheduler cancel/join | Uvicorn loopback, peer chết, 10 chu kỳ connect | PARTIAL |
+| M-08-1/2/3 | Không có phép đo mới | LAN, event loop, RSS | PENDING VERIFICATION |
+
+## Theo dõi finding F2/F3 cho S2-07/S2-09
+
+Hai finding từ review S2-01 **chưa được đóng**; S2-02 không cần sửa chúng để projection đúng. Mỗi dòng là regression bắt buộc khi task tương ứng thay đổi mã liên quan.
+
+| Finding | Hành vi phải chứng minh | Task | Trạng thái |
+|---|---|---|---|
+| F2 | Khi adapter cung cấp `connectivity_at` độc lập, một report giá trị có `observed_at` mới hơn nhưng không mang connectivity không được tự đặt `online` đè lên trạng thái offline/unknown mới hơn theo mốc connectivity; ngược lại connectivity mới không làm mới giá trị capability | S2-07 (mapping), S2-09 (reconnect) | OPEN — chưa có adapter cung cấp mốc độc lập |
+| F3 | Thu hồi profile hoặc đổi revision trong registry phải chặn xác minh (đã có ở predicate S2-01) **và** phát `device.view` mới với nhãn tin cậy đã hạ qua `_invalidate`, không để view cũ hiển thị confirmed | S2-07 (profile), S2-09 | OPEN — chưa có loader/thu hồi profile |

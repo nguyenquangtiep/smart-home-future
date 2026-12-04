@@ -23,3 +23,15 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S201-T4 | Architecture | Frozen DTO và synchronous sink, preload limit+1 | Chưa fan-out/resync; S2-02 sở hữu consistency và giới hạn bytes |
 
 Đây là quyết định kỹ thuật thực thi trong scope D1–D7, không phải phê duyệt con người mới hoặc thay ADR. [Hồ sơ triển khai](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) giải thích nguồn và giới hạn.
+
+## Quyết định thực thi S2-02 — 2026-12-04
+
+| ID | Vai trò chịu trách nhiệm | Lựa chọn và lý do | Đánh đổi / bằng chứng / xem lại |
+|---|---|---|---|
+| S202-T1 | Architecture/Backend | Sau hydrate, runtime ControlService là nguồn chuẩn; rebuild không đọc DB | Loại race async/sync và bản ghi DB cũ; qua restart thì DB là nguồn duy nhất. Test F1 trong hồ sơ |
+| S202-T2 | Backend/Security | Quota giữ đến `release()` kể cả sau overflow; queue bị xóa ngay | Client không mở socket mới khi socket cũ chưa đóng; transport phải luôn `release()` trong `finally` |
+| S202-T3 | Architecture/QA | Mất capture → vô hiệu hóa cả nhà, rebuild gộp qua một `call_soon`, không task mỗi event | Mọi subscriber nhà đó phải resnapshot; đổi lại không bao giờ giao chuỗi thiếu |
+| S202-T4 | Backend | Lệnh chờ xác nhận sau restart được `adopt_awaiting` vào runtime; ghi nhớ có trần 1024 lệnh lưu thất bại | Vượt trần → `DURABLE_STATE_UNCERTAIN` fail-closed thay vì tin DB |
+| S202-T5 | Product/Security | `ALERT_LIMIT` không tự hết; `STORAGE_DEGRADED` mức critical, dẫn xuất lại từ runtime | Tránh tuyên bố sai "không bỏ sót"; xem lại khi có metric/alert vận hành |
+
+Đây là quyết định kỹ thuật trong scope D1–D7 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md).

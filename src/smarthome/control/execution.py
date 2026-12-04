@@ -77,7 +77,13 @@ from smarthome.gateway.base import DeviceGateway, GatewayError, StateReport
 from smarthome.gateway.dispatch import dispatch_boundary
 from smarthome.persistence.base import CommandStore, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
-from smarthome.realtime.contracts import CommandData, CommandSummary, DeviceData
+from smarthome.realtime.contracts import (
+    AlertData,
+    AlertSummary,
+    CommandData,
+    CommandSummary,
+    DeviceData,
+)
 from smarthome.realtime.contracts import DeviceView as PublicDeviceView
 
 __all__ = [
@@ -93,6 +99,10 @@ __all__ = [
 ]
 
 logger = get_logger("control.execution")
+
+# Commands whose newest runtime state could not be persisted are remembered (bounded) so a
+# durable read taken later can never revive their older stored status.
+UNSAVED_LIMIT = 1024
 
 
 class NotFoundError(Exception):
@@ -169,6 +179,10 @@ class ControlService:
         self._mono = monotonic
         self.events = event_sink or NullEventSink()
         self.event_capture_generation: dict[str, int] = {}
+        self._command_revisions: dict[str, int] = {}
+        self._unsaved: dict[str, str] = {}  # command id -> home id
+        self._unsaved_overflow: set[str] = set()
+        self._storage_degraded: dict[str, datetime] = {}  # home id -> degraded since
         self.reliability_profiles = dict(reliability_profiles or {})
         self._revision = 0
         self._epochs: dict[str, int] = {}
@@ -216,6 +230,76 @@ class ControlService:
     def view(self, device: Device) -> DeviceView:
         pending = {kind: p for (dev_id, kind), p in self._pending.items() if dev_id == device.id}
         return self.state.view(device, self._clock(), pending)
+
+    def now(self) -> datetime:
+        """The clock StateStore freshness is computed with."""
+        return self._clock()
+
+    def public_device_view(self, device: Device) -> PublicDeviceView:
+        """Immutable public view; raises ValueError/TypeError if it cannot be represented."""
+        return PublicDeviceView.model_validate_json(_public_json(self.view(device).model_dump()))
+
+    def public_command(self, record: CommandRecord) -> CommandSummary:
+        fields = set(CommandSummary.model_fields)
+        data = record.model_dump(include=fields)
+        data["reasons"] = [r.code for r in record.reasons]
+        return CommandSummary.model_validate_json(_public_json(data))
+
+    def active_command_summaries(self, home_id: str) -> list[CommandSummary]:
+        """Runtime-owned non-terminal commands of one home, oldest first."""
+        records = [
+            r for r in self._active.values() if r.home_id == home_id and r.status not in TERMINAL
+        ]
+        records.sort(key=lambda r: (r.created_at, r.id))
+        return [self.public_command(r) for r in records]
+
+    def command_revision(self, home_id: str) -> int:
+        """Increases on every command mutation of the home (captured or not)."""
+        return self._command_revisions.get(home_id, 0)
+
+    def durable_state_uncertain(self, home_id: str) -> bool:
+        """True when too many unsaved outcomes were seen to trust a durable read."""
+        return home_id in self._unsaved_overflow
+
+    def adopt_awaiting(self, home_id: str, records: Iterable[CommandRecord]) -> int:
+        """Take runtime ownership of preloaded commands awaiting confirmation.
+
+        Synchronous. Only AWAITING_CONFIRMATION rows of this home's devices are adopted; a row
+        the runtime already holds or whose newer runtime state failed to persist is skipped, so
+        a stale durable record never overwrites a runtime outcome.
+        """
+        adopted = 0
+        for record in records:
+            device = self.devices.get(record.device_id)
+            if (
+                record.home_id != home_id
+                or record.status is not CommandStatus.AWAITING_CONFIRMATION
+                or device is None
+                or device.home_id != home_id
+                or record.id in self._active
+                or record.id in self._unsaved
+            ):
+                continue
+            self._active[record.id] = record
+            adopted += 1
+        return adopted
+
+    async def expire_due_confirmations(self, limit: int = 64) -> int:
+        """Expire due approvals through the normal transition (scheduler entry point)."""
+        now = self._clock()
+        due = sorted(
+            (
+                r
+                for r in self._active.values()
+                if r.status is CommandStatus.AWAITING_CONFIRMATION
+                and r.confirmation_expires_at is not None
+                and now >= r.confirmation_expires_at
+            ),
+            key=lambda r: (r.confirmation_expires_at, r.id),
+        )[:limit]
+        for record in due:
+            await self._expire_if_due(record)
+        return len(due)
 
     async def get_command(self, home_id: str, command_id: str) -> CommandRecord:
         record = self._active.get(command_id) or await self.store.get(command_id)
@@ -405,9 +489,7 @@ class ControlService:
 
     def _capture_device(self, device: Device) -> None:
         try:
-            view = PublicDeviceView.model_validate_json(
-                _public_json(self.view(device).model_dump())
-            )
+            view = self.public_device_view(device)
         except (ValueError, TypeError):
             self._capture_failed(device.home_id)
             return
@@ -421,11 +503,9 @@ class ControlService:
         )
 
     def _capture_command(self, record: CommandRecord) -> None:
-        fields = set(CommandSummary.model_fields)
-        data = record.model_dump(include=fields)
-        data["reasons"] = [r.code for r in record.reasons]
+        self._command_revisions[record.home_id] = self._command_revisions.get(record.home_id, 0) + 1
         try:
-            summary = CommandSummary.model_validate_json(_public_json(data))
+            summary = self.public_command(record)
         except (ValueError, TypeError):
             self._capture_failed(record.home_id)
             return
@@ -437,6 +517,32 @@ class ControlService:
                 data=CommandData(command=summary),
             )
         )
+
+    def _capture_storage(self, home_id: str, degraded: bool) -> None:
+        """STORAGE_DEGRADED while best-effort outcome writes fail; resolved by the next success.
+        A failed capture never produces another alert (no recursion)."""
+        if degraded == (home_id in self._storage_degraded):
+            return
+        now = self._clock()
+        if degraded:
+            self._storage_degraded[home_id] = now
+        else:
+            del self._storage_degraded[home_id]
+        try:
+            alert = _storage_alert(now, active=degraded)
+        except (ValueError, TypeError):
+            self._capture_failed(home_id)  # never raise from the best-effort save path
+            return
+        self._capture(
+            CapturedEvent(
+                home_id=home_id, type="safety.alert", emitted_at=now, data=AlertData(alert=alert)
+            )
+        )
+
+    def storage_alert(self, home_id: str) -> AlertSummary | None:
+        """The active STORAGE_DEGRADED alert of the home, if any (runtime state)."""
+        since = self._storage_degraded.get(home_id)
+        return _storage_alert(since, active=True) if since is not None else None
 
     def _capture(self, event: CapturedEvent) -> None:
         try:
@@ -905,6 +1011,18 @@ class ControlService:
                 record.id,
                 record.status.value,
             )
+            self._remember_unsaved(record)
+            self._capture_storage(record.home_id, True)
+            return
+        self._unsaved.pop(record.id, None)
+        self._capture_storage(record.home_id, False)
+
+    def _remember_unsaved(self, record: CommandRecord) -> None:
+        if record.id not in self._unsaved and len(self._unsaved) >= UNSAVED_LIMIT:
+            # Cannot remember more: a later durable read for this home is no longer safe.
+            self._unsaved_overflow.add(record.home_id)
+            return
+        self._unsaved[record.id] = record.home_id
 
     async def _audit(self, record: CommandRecord, action: str, **detail: object) -> None:
         actor_id = detail.pop("actor_id", record.actor_id)
@@ -950,6 +1068,16 @@ class ControlService:
                 detail=detail,
             )
         )
+
+
+def _storage_alert(at: datetime, *, active: bool) -> AlertSummary:
+    return AlertSummary(
+        id="storage-degraded",
+        code="STORAGE_DEGRADED",
+        severity="critical",
+        state="active" if active else "resolved",
+        occurred_at=at.astimezone(UTC),
+    )
 
 
 def _busy(device: Device) -> Reason:

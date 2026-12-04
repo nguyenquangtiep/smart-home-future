@@ -1,5 +1,7 @@
 # P0-08 — Thiết kế chi tiết WebSocket Realtime
 
+> **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
 > **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
@@ -221,3 +223,18 @@ Hook event phải phản ánh gate/candidate/deadline theo LLD09 §10; pending �
 ## Nền hợp đồng đã triển khai ở S2-01
 
 Bốn DTO strict/frozen, UTC, finite numeric, sequence an toàn và tuple bất biến nằm trong `realtime/contracts.py`; sink đồng bộ và allowlist capture ở `control/events.py`, `ControlService`. [Hồ sơ code và giới hạn](../../05_backend/S2-01_EVIDENCE_EVENTS.md) là nguồn giải thích thực thi. `preload_active` phát lỗi overflow thay vì cắt ngầm. Chưa có stream_id/seq allocator, fan-out, attach, auth hay endpoint; trần byte và hiệu năng phải kiểm ở S2-02/04/11. ADR 0007 hiện Accepted; các từ Proposed trong phần thiết kế ban đầu là lịch sử trước duyệt.
+
+## Hiện thực S2-02 của mục 3 và 6
+
+[Hồ sơ thực thi](../../05_backend/S2-02_REALTIME_EVENT_HUB.md) là nguồn giải thích code; mục này chỉ ghi các lựa chọn cụ thể hóa thiết kế:
+
+| Thiết kế LLD | Hiện thực | Ghi chú |
+|---|---|---|
+| Attach nguyên tử, refresh stale trước snapshot | `EventHub.attach` gồm quota → generation → refresh → snapshot → đăng ký trong một lời gọi đồng bộ | Gọi lồng vào hub bị từ chối (`_enter`) |
+| Queue 128 event và 256 KiB, tính cả frame đang gửi | `Subscription.begin_delivery/complete_delivery` | Tràn → `RESYNC_REQUIRED` (1013), bỏ khỏi routing, quota giữ đến `release()` |
+| Mất capture → invalidate, rebuild, `stream_id` mới | `_ready` so `event_capture_generation`; rebuild chỉ đọc runtime sau hydrate | Reset → `STREAM_RESET` (1012); rebuild gộp qua một `call_soon` |
+| Preload rồi hook mọi mutation | `RealtimeService.hydrate`: revision lệnh trước/sau preload, `adopt_awaiting` + `rebuild` cùng bước | Overflow/lỗi → `UNAVAILABLE`, REST vẫn chạy, thử lại có back-off |
+| Stale timer 250 ms, expiry qua ControlService | `RealtimeService.tick`, `ControlService.expire_due_confirmations` | Không tạo StateReport giả, không sửa `observed_at` |
+| 127 cảnh báo + `ALERT_LIMIT` | `AlertBook` | `ALERT_LIMIT` chỉ hết khi projection dựng lại |
+
+Chưa có route, auth, send timeout, ping/pong hay biến môi trường `SMARTHOME_REALTIME_*`; S2-03/S2-04 đảm nhận. Trần hàng đợi đã có test xác định; M-08-1/2/3 vẫn chưa đo.

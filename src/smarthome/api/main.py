@@ -16,10 +16,12 @@ from smarthome.api.security import authenticate_request
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
-from smarthome.bootstrap import build_control, load_configs, open_config_store
+from smarthome.bootstrap import build_control, build_realtime, load_configs, open_config_store
 from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
 from smarthome.persistence.base import CommandStore
+from smarthome.realtime.hub import EventHub
+from smarthome.realtime.service import RealtimeService
 
 logger = get_logger("api")
 
@@ -55,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store = await open_store(settings)
         config_store = await open_config_store(settings)
         auth_store: PostgresAuthStore | None = None
+        realtime: RealtimeService | None = None
         try:
             membership = None
             if settings.database_url is not None:
@@ -65,12 +68,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # instance is running against the same database.
             await store.acquire_instance_lock()
             configs = await load_configs(config_store)
-            app.state.control = await build_control(settings, store, configs, membership)
+            # The hub exists before ControlService so every capture has a sink (S2-02).
+            hub = EventHub()
+            app.state.control = await build_control(settings, store, configs, membership, hub)
+            realtime = await build_realtime(hub, app.state.control, store, configs)
+            realtime.start()
+            app.state.realtime = realtime
             logger.info(
                 "startup complete gateway=%s durable=%s", settings.device_gateway, store.durable
             )
             yield
         finally:
+            # Stop the scheduler before the stores it may use are closed.
+            if realtime is not None:
+                await realtime.stop()
             if auth_store is not None:
                 await auth_store.close()
             await config_store.close()

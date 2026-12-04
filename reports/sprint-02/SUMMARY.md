@@ -1,6 +1,8 @@
 # Tóm tắt — Thiết kế và tổ chức tài liệu
 
-> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+> **Hiện hành S2-02 — 2026-12-04:** Projection và Event Hub có giới hạn đã có code và kiểm thử trên nhánh `feat/s2-02-realtime-event-hub`; xem phần S2-02 phía dưới. P0 vẫn 7/18.
+
+> **Trước đó, S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
 
 ## Hồ sơ lịch sử trước S2-01
 
@@ -21,3 +23,7 @@ Bản hoàn thiện tại50c9606 đã có CI567 test PG, eval7/7, Mermaid61/61 v
 S2-01 bổ sung nền evidence/events cho 2A. P0 giữ 7/18; 2A còn hub/auth/delivery, 2B–2D chưa triển khai. [Báo cáo thực thi](IMPLEMENTATION_REPORT.md) và [QA](QUALITY_REPORT.md) phân biệt kết quả code với đo đạc chưa làm. Không cần phê duyệt thường lệ mới; profile vật lý và runtime safety vẫn giữ.
 
 [PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5) ghi việc tích hợp. CI tại002491b đã đạt566 test PG, eval7/7, Mermaid61/61 và Docker; phải kiểm lại đúng HEAD chốt trước merge. S2-02 nhận hợp đồng theo [bàn giao](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md).
+
+## Kết quả S2-02 — 2026-12-04
+
+S2-02 giải quyết việc phát trạng thái theo nhà mà không chặn điều khiển và không mất đồng bộ âm thầm. Đã có projection, Event Hub, attach nguyên tử, queue có trần, quota, reset stream khi mất capture, hydrate an toàn với dữ liệu bền cũ, stale timer, hết hạn xác nhận và cảnh báo. Commit code `6ecfd24` đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194) với 618 test PostgreSQL, eval 7/7, Mermaid 61/61 và Docker. F1 đã xử lý; F2/F3 mở cho S2-07/09. Mốc 2A còn S2-03/S2-04; P0 vẫn 7/18. [Hồ sơ](../../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), [thực thi](IMPLEMENTATION_REPORT.md), [QA](QUALITY_REPORT.md).

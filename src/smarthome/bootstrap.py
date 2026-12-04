@@ -6,6 +6,7 @@ home. Without a database (local/test only, enforced by ``Settings``) the demo ho
 memory.
 """
 
+from smarthome.control.events import EventSink
 from smarthome.control.execution import ControlService
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
 from smarthome.core.config import Settings
@@ -21,6 +22,8 @@ from smarthome.persistence.config_store import (
     MemoryHomeConfigStore,
     PostgresHomeConfigStore,
 )
+from smarthome.realtime.hub import EventHub
+from smarthome.realtime.service import RealtimeService
 
 logger = get_logger("bootstrap")
 
@@ -55,6 +58,7 @@ async def build_control(
     store: CommandStore,
     configs: list[HomeConfig],
     membership: MembershipSource | None = None,
+    event_sink: EventSink | None = None,
 ) -> ControlService:
     gateways: dict[str, DeviceGateway] = {}
     simulators: dict[str, SimulatorGateway] = {}
@@ -81,6 +85,7 @@ async def build_control(
         confirmation_ttl_s=settings.confirmation_ttl_s,
         idempotency_ttl_s=settings.idempotency_ttl_s,
         clock_skew_s=settings.verification_clock_skew_s,
+        event_sink=event_sink,
     )
     # 1) Close out commands a previous process left unfinished (never resent).
     recovered = await control.recover()
@@ -95,3 +100,21 @@ async def build_control(
     if recovered:
         logger.warning("recovered %d interrupted command(s)", len(recovered))
     return control
+
+
+async def build_realtime(
+    hub: EventHub, control: ControlService, store: CommandStore, configs: list[HomeConfig]
+) -> RealtimeService:
+    """Hydrate every home's projection after recovery and the simulator resync (S2-02).
+
+    The hub already received ControlService captures during startup; a home that is not yet
+    hydrated drops them on purpose, because hydration reads the runtime state that contains
+    them. A home whose preload overflows or fails stays unavailable for realtime (REST keeps
+    working) and is retried by the scheduler; nothing is truncated.
+    """
+    realtime = RealtimeService(hub, control, store, {c.home.id: c.version for c in configs})
+    results = await realtime.hydrate_all()
+    unavailable = sorted(home_id for home_id, ok in results.items() if not ok)
+    if unavailable:
+        logger.warning("realtime projection unavailable for %d home(s)", len(unavailable))
+    return realtime
