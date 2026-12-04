@@ -9,9 +9,11 @@ from collections.abc import Mapping
 from enum import StrEnum
 
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
+from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device
 from smarthome.domain.state import Clock, Connectivity, Source, utc_now
 from smarthome.gateway.base import GatewayError, ReportListener, StateReport
+from smarthome.gateway.dispatch import mark_dispatched
 
 
 class SimBehavior(StrEnum):
@@ -69,6 +71,7 @@ class SimulatorGateway:
             raise GatewayError("thiết bị mô phỏng đang offline")
         if behavior is SimBehavior.ERROR:
             raise GatewayError("gateway mô phỏng từ chối lệnh")
+        mark_dispatched()
         self.sent.append((device.id, kind, value))
         corr = correlation_id if self.correlate else None
         if behavior is not SimBehavior.SILENT:
@@ -84,7 +87,12 @@ class SimulatorGateway:
         await self.report(device_id, {kind: value}, correlation_id=corr)
 
     def _base(self, device_id: str) -> dict[str, object]:
-        return {"device_id": device_id, "source": Source.SIMULATED, "observed_at": self._clock()}
+        return {
+            "device_id": device_id,
+            "source": Source.SIMULATED,
+            "evidence": EvidenceQuality.SIMULATED,
+            "observed_at": self._clock(),
+        }
 
     async def _emit(self, report: StateReport) -> None:
         for listener in self._listeners:

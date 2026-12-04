@@ -93,3 +93,9 @@ R3 → FR-01/02/09 → ordering/freshness riêng → S2-07/10 → AC-09-3/4/5/12
 R4 → FR-09/NFR-03 → profile từng capability có owner approval → AC-09-10/12 và M-09.
 R5 → toàn scope P0-08/09 → kế hoạch §4, mốc2A…2D → toàn AC giữ nguyên, không giảm scope hoặc tăng P0 khỏi7/18.
 Tất cả là hiệu chỉnh thiết kế, chưa được review độc lập/triển khai/kiểm chứng HA hoặc vật lý.
+
+## S2-01 — cập nhật thực thi
+
+**Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
+
+[Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-01_EVIDENCE_EVENTS.md). FR-02/03/08 và NFR-03/04/07 có bằng chứng thành phần qua AC-08-1/2/3/4/9 và AC-09-1/4/5/6/8; chưa đóng toàn bộ yêu cầu. Query PG không đổi schema; không có migration, auth hay endpoint mới.

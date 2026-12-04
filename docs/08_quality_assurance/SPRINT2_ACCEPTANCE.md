@@ -1,6 +1,8 @@
 # Sprint 2 — Tiêu chí nghiệm thu và truy vết
 
-> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+> **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
+
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
 
 > **Tóm tắt.** Đây là kế hoạch kiểm chứng, không phải báo cáo tính năng đã đạt. Mọi AC được thiết kế nhưng chưa triển khai; hiệu năng và phần cứng chưa đo. A kiểm logic giao thức, B kiểm HA thật trong lab, C kiểm thiết bị vật lý; ba mức không thay thế nhau. P0-08/P0-09 chưa được nghiệm thu, tiến độ vẫn 7/18.
 
@@ -90,3 +92,17 @@ Không thêm ID trùng; đây là mở rộng các AC hiện có, chưa là bằ
 | AC-09-4/12 | Đủ tám domain qua mốc B/C, climate thiếu on_off không bị UI/AI tự suy ra thao tác; mỗi cấp compatibility ghi riêng | Checklist scope và contract tương lai; DESIGNED |
 
 Các M-08/M-09 chưa chạy và M-07-1 vẫn pending máy đích. Milestone không là bằng chứng tương thích hay nghiệm thu P0.
+
+## Bằng chứng thành phần S2-01
+
+Các hàng ban đầu là trạng thái tại lúc thiết kế, không đại diện hoàn tất runtime toàn AC. Bộ test và cách tái lập ở [hồ sơ S2-01](../05_backend/S2-01_EVIDENCE_EVENTS.md), kết quả chạy ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md).
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-08-1/3/4/9 | DTO, finite/UTC/seq, frozen capture, reasons allowlist, lifecycle capture | WS/subprotocol, atomic attach, stale timer, redaction qua transport | PARTIAL |
+| AC-08-2 | Preload memory/PG đúng home, limit+1 phát hiện overflow | Projection snapshot/attach cursor | PARTIAL |
+| AC-09-1/4/5 | Scope gateway/device/home/capability/value, quality mặc định fail-closed | HA mappings, lab, fingerprint/profile qualification | PARTIAL |
+| AC-09-6/8 | Durable gate, trước ACK, invalidation, epoch, deadline kể cả timer trễ, foreign correlation | HA thật, reconnect protocol và vật lý | PARTIAL |
+| M-07-1/M-08/M-09 | Không có phép đo mới | Máy đích, realtime LAN, thiết bị vật lý | PENDING VERIFICATION / PENDING HARDWARE |
+
+Các test điều khiển/RBAC/policy/idempotency/persistence cũ vẫn bắt buộc. Fixture timeout được cấu hình dispatch 0,1 giây để ngân sách tuyệt đối dispatch+verify nằm trong thời gian chờ test cũ; giữ toàn bộ assertion, không nới kỳ vọng an toàn.

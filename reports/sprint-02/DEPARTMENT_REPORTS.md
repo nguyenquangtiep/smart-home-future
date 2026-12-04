@@ -1,5 +1,9 @@
 # Báo cáo bộ phận — Thiết kế và tổ chức tài liệu
 
+> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+
+## Hồ sơ lịch sử trước S2-01
+
 ## Quản lý dự án — Project Manager
 
 Mục tiêu: chuyển từ nhiều gate thủ công sang tự chủ có bằng chứng trong phạm vi được giao. Đã lập manifest51 records,49 moves và điểm đọc điều hành; không tăng P0 khỏi7/18. Đầu vào là chỉ đạo Giám đốc, PR3 và lịch sử repository; đầu ra giao các bộ phận theo README và handoff trong AGENTS. Rủi ro: báo cáo thủ công bị hiểu là dữ liệu trực tiếp; giải pháp là ghi ngày/baseline và liên kết evidence. Tiếp theo Sprint2A sau tích hợp; không cần routine approval mới.
@@ -31,3 +35,17 @@ Nguồn: [nhật ký](../../docs/01_project_management/IMPLEMENTATION_LOG.md), [
 PM điều phối scope; Architecture sở hữu contract; Backend thực hiện nền; QA kiểm test; Security review quyền/evidence; DevOps kiểm CI/Docker; IoT thiết kế HA nhưng chưa physical validation. Frontend/AI nâng cao OUT OF SCOPE ở lượt tổ chức, không tạo báo cáo triển khai giả. Đầu ra là tài liệu và evidence liên kết; dữ liệu đi theo REST→control→gateway, còn lượt migration chỉ thay đường dẫn tài liệu. Lỗi link do relocation được sửa tương đối và kiểm toàn cây; không đổi production để vượt test.
 
 Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các đề xuất của AI không phải human approval. Bước tiếp theo theo [status](../PROJECT_STATUS.md). Báo cáo cuối migration/test/CI được bổ sung khi có kết quả thực, không lấy số baseline làm kết quả mới.
+
+## Báo cáo bộ phận — S2-01
+
+| Bộ phận / vai trò | Đã làm và bằng chứng | Rủi ro / chưa làm / đề xuất / bước kế |
+|---|---|---|
+| PM / Technical Lead | Giữ scope S2-01, liên kết plan/AC/report; không cộng P0 | 2A mới xong nền; bàn giao S2-02 sau CI |
+| Architecture / Backend | Strict immutable DTO, synchronous capture, boundary và predicate chung, preload memory/PG | Không có hub; S2-02 phải resync khi capture lỗi, xem hồ sơ thực thi |
+| IoT | Quality, capability freshness, epoch, profile registry fail-closed; simulator tương thích | Chưa loader/fingerprint HA/qualification vật lý; B/C pending; không duyệt profile thay chủ dự án |
+| Security | Allowlist public, reasons code-only, scope gateway/home/device trước mutation, foreign correlation reject | Registry chỉ được nạp từ nguồn tin cậy; WS auth thuộc S2-03 |
+| QA | Deterministic clock/barrier, regression PG và kiểm cũ; kết quả tại QUALITY_REPORT | Không dùng unit test để nhận vật lý hoặc benchmark |
+| DevOps | Giữ workflow/Docker/dependency/schema; kiểm required CI đúng SHA | Docker local phụ thuộc daemon; CI smoke là bằng chứng riêng |
+| Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng nghiên cứu giả |
+
+Đề nghị kỹ thuật của AI là tiếp tục S2-02 khi kiểm đạt, không phải chữ ký phê duyệt con người. Chi tiết việc gì/vì sao/luồng/source/lỗi/test/giới hạn tại [hồ sơ S2-01](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md); số chạy thật tại [QA](QUALITY_REPORT.md).

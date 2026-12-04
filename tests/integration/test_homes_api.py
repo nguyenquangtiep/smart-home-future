@@ -22,6 +22,7 @@ def _settings(**overrides: object) -> Settings:
         "dev_identity_enabled": True,
         "sim_latency_s": 0.02,
         "verify_timeout_s": 0.3,
+        "dispatch_timeout_s": 0.1,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

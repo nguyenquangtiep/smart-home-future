@@ -1,8 +1,10 @@
 # Sprint 2 — Kế hoạch triển khai sau phê duyệt
 
-> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+> **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
-> **Tóm tắt.** Mười hai task nhỏ nối hai nhánh realtime và HA, hội tụ ở kiểm thử liên tầng. Hiện tất cả là **NOT IMPLEMENTED**; PR này chỉ tạo thiết kế. Chỉ bắt đầu code sau khi chủ dự án duyệt [review](../03_architecture/SPRINT2_DESIGN_REVIEW.md), ADR 0007 và các điều khoản ADR 0009. P0 vẫn 7/18.
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
+
+> **Tóm tắt.** Mười hai task nhỏ nối hai nhánh realtime và HA, hội tụ ở kiểm thử liên tầng. Phần mô tả ban đầu dưới đây là kế hoạch; S2-01 đã có code theo cập nhật hiện hành. Hồ sơ lịch sử thiết kế: [review](../03_architecture/SPRINT2_DESIGN_REVIEW.md), ADR 0007 và các điều khoản ADR 0009. P0 vẫn 7/18.
 
 Ngày 2026-12-04. Nguồn chuẩn: [LLD P0-08](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md), [LLD P0-09](../03_architecture/lld/P0-09_HOME_ASSISTANT.md). AC là tiêu chí nghiệm thu; DoD — Definition of Done — là điều kiện hoàn tất task. Mã và bằng chứng chính xác của AC tại [ma trận nghiệm thu](../08_quality_assurance/SPRINT2_ACCEPTANCE.md). Mọi đường dẫn file **mới** dưới đây chỉ là vị trí dự kiến, chưa tồn tại.
 
@@ -10,7 +12,7 @@ Ngày 2026-12-04. Nguồn chuẩn: [LLD P0-08](../03_architecture/lld/P0-08_REAL
 
 ```mermaid
 flowchart LR
-    G["Thiết kế D1–D7 đã duyệt<br/>Readiness chờ PR quản trị"] --> T1["S2-01 Contract"]
+    G["Thiết kế D1–D7 đã duyệt<br/>Triển khai tự chủ theo AGENTS"] --> T1["S2-01 Contract"]
     T1 --> T2["S2-02 Hub"]
     T1 --> T3["S2-03 WS auth"]
     T2 --> T4["S2-04 Delivery"]
@@ -236,3 +238,7 @@ Climate không có on_off: UI tương lai không hiện nút bật/tắt chung v
 ## 5. Hướng tổ chức repository đã thống nhất cho PR sau
 
 Sau PR #3 được chủ dự án duyệt và merge, một PR riêng tổ chức tài liệu kỹ thuật theo bộ phận và reports/ tập trung: báo cáo điều hành, báo cáo bộ phận, decision register, review findings và approval records. Phải có phê duyệt của người trước triển khai và nghiệm thu. Giữ nguyên cấu trúc source kỹ thuật. Hướng tổ chức này đã được chủ dự án đồng ý; kế hoạch di chuyển cụ thể chưa thực hiện ở PR này, không di chuyển file hiện hữu.
+
+## Bàn giao thực thi S2-01
+
+S2-01 đã có code và bộ regression riêng, xem [hồ sơ thực thi](../05_backend/S2-01_EVIDENCE_EVENTS.md). S2-08 tiếp tục HA dispatch/mapping/correlation thực; không làm lại predicate chung. S2-02 nhận immutable capture và preload, chịu projection/stream consistency, bytes/count và resync khi capture lỗi. Mốc 2A mới hoàn tất phần nền S2-01; S2-02/03/04 chưa triển khai. 2B–2D giữ nguyên scope đã thiết kế. Không coi hoàn tất task nền là nghiệm thu P0-08/09.

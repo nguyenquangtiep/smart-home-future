@@ -203,6 +203,21 @@ class PostgresCommandStore:
 
         return await self._run(tx)
 
+    async def preload_active(self, home_id: str, limit: int = 500) -> list[CommandRecord]:
+        from smarthome.persistence.base import check_preload
+
+        check_preload([], limit)
+
+        def tx(conn):
+            rows = conn.execute(
+                f"SELECT {_COLUMNS} FROM commands WHERE home_id = %s AND status = ANY(%s)"
+                " ORDER BY created_at, id LIMIT %s",
+                (home_id, [*_UNFINISHED, CommandStatus.AWAITING_CONFIRMATION.value], limit + 1),
+            ).fetchall()
+            return check_preload([_record(row) for row in rows], limit)
+
+        return await self._run(tx)
+
     # ---- audit ---------------------------------------------------------------------------
 
     async def append_audit(self, event: AuditEventIn) -> AuditEvent:

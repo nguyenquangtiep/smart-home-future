@@ -2,7 +2,7 @@
 
 ## Bắt đầu tại đây
 
-Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo bằng chứng và tài nguyên học kỹ thuật lâu dài. **P0:7/18**; Sprint2 đã duyệt thiết kế, chưa triển khai tính năng production. Quy trình mới tự chủ trong phạm vi được giao; không cần ký lại cổng duyệt thường lệ. Xác nhận an toàn runtime và thao tác phần cứng nguy hiểm vẫn được kiểm soát.
+Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo bằng chứng và tài nguyên học kỹ thuật lâu dài. **P0:7/18**; Sprint 2A đã có nền S2-01 về hợp đồng sự kiện và chất lượng bằng chứng. Chưa có Event Hub, endpoint WebSocket hoặc kết nối HA thật. Quy trình tự chủ trong phạm vi được giao; không cần ký lại cổng duyệt thường lệ. Xác nhận an toàn runtime và thao tác phần cứng nguy hiểm vẫn được kiểm soát.
 
 - Giám đốc: [trạng thái và bước tiếp](reports/PROJECT_STATUS.md), [tổng quan](reports/PROJECT_SUMMARY.md), [Sprint2](reports/sprint-02/SUMMARY.md), [quyết định/escalation](reports/DECISION_REGISTER.md).
 - Học hệ thống: [walkthrough](reports/SYSTEM_WALKTHROUGH.md), [curriculum](reports/LEARNING_GUIDE.md).
@@ -10,7 +10,7 @@ Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo b
 
 Các đoạn phê duyệt trong hồ sơ lịch sử dưới đây giữ bằng chứng tại thời điểm đó; quy trình hiện hành ở AGENTS.md có hiệu lực ưu tiên. Cài đặt, phát triển và hợp đồng runtime bên dưới được bảo toàn.
 
-> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; công việc hiện hành tuân theo AGENTS.md, không thêm gate duyệt thường lệ.
 
 > **[Tổng quan sản phẩm](docs/02_product_and_ba/project-overview.md)**: vấn đề, người dùng đầu tiên, bốn wireframe web và phạm vi theo mốc.
 
@@ -19,7 +19,7 @@ Các đoạn phê duyệt trong hồ sơ lịch sử dưới đây giữ bằng 
 | ✅ Đã có | Đường điều khiển thiết bị: policy fail-closed, xác minh theo bằng chứng, idempotency, lưu bền Postgres, REST API |
 | 🧪 Giả lập | Mọi thiết bị hiện là **simulator**; chưa điều khiển thiết bị thật |
 | ✅ Sprint 1 | Đăng nhập thật, phiên cookie, CSRF và RBAC theo nhà; PR #2 đã merge |
-| 📐 Sprint 2 | WebSocket và Home Assistant đã có thiết kế chờ duyệt, **chưa triển khai**; [review thiết kế](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md) |
+| 📐 Sprint 2 | Thiết kế đã duyệt; đã triển khai nền [S2-01](docs/05_backend/S2-01_EVIDENCE_EVENTS.md), chưa hoàn tất P0-08/09 |
 | ⏳ Chưa có | WebSocket, Home Assistant, web UI, Digital Twin 3D, AI Agent thật; M-07-1 còn chờ máy đích |
 | 📊 Tiến độ P0 | **7/18 task đạt** (Sprint 1 xong) · [Báo cáo tiến độ](docs/01_project_management/PROGRESS.md) |
 

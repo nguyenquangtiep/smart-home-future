@@ -12,12 +12,17 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
+from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device
 from smarthome.domain.state import Connectivity, Source
 
 
 class GatewayError(Exception):
     """The gateway refused or could not deliver the command."""
+
+
+class GatewayOutcomeUnknown(TimeoutError):
+    """Delivery may have occurred; await evidence, never automatically resend."""
 
 
 class StateReport(BaseModel):
@@ -29,6 +34,11 @@ class StateReport(BaseModel):
     # Set when the protocol can tie this report to the command that caused it (e.g. the
     # Home Assistant context id, or the command id echoed by the device).
     correlation_id: str | None = None
+    evidence: EvidenceQuality | None = None
+    connectivity_at: datetime | None = None
+    epoch: int = 0
+    profile_revision: str | None = None
+    fresh: bool | None = None
 
 
 ReportListener = Callable[[StateReport], Awaitable[None]]

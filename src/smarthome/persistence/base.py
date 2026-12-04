@@ -13,6 +13,18 @@ class StoreConflictError(Exception):
     """A uniqueness rule was violated, e.g. a second in-flight command for one capability."""
 
 
+class PreloadOverflowError(Exception):
+    """The complete active snapshot exceeds its configured bound; nothing is truncated."""
+
+
+def check_preload(rows: list[CommandRecord], limit: int) -> list[CommandRecord]:
+    if type(limit) is not int or not 1 <= limit <= 500:
+        raise ValueError("limit must be between 1 and 500")
+    if len(rows) > limit:
+        raise PreloadOverflowError("active command snapshot exceeds limit")
+    return rows
+
+
 class InstanceLockError(RuntimeError):
     """Another backend instance is already running against this database."""
 
@@ -59,6 +71,8 @@ class CommandStore(Protocol):
     async def get(self, command_id: str) -> CommandRecord | None: ...
 
     async def list_unfinished(self) -> list[CommandRecord]: ...
+
+    async def preload_active(self, home_id: str, limit: int = 500) -> list[CommandRecord]: ...
 
     async def append_audit(self, event: AuditEventIn) -> AuditEvent: ...
 

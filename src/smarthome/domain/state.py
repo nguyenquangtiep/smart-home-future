@@ -12,6 +12,7 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
+from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, Placement
 
 Clock = Callable[[], datetime]
@@ -56,6 +57,8 @@ class CapabilityView(BaseModel):
     observed_at: datetime | None
     pending_value: CommandValue | None = None
     pending_command_id: str | None = None
+    evidence: EvidenceQuality | None = None
+    quality_reason: str | None = None
 
 
 class DeviceView(BaseModel):
@@ -82,6 +85,13 @@ class PendingCommand(BaseModel):
     dispatched_at: datetime | None = None  # server time just before the gateway call
     # IDs a report may carry to prove it was caused by this command.
     correlation_ids: frozenset[str] = frozenset()
+    started_mono: float | None = None
+    deadline: float | None = None
+    baseline: int = 0
+    epoch: int = 0
+    generation: int = 0
+    explicit_boundary: bool = False
+    profile_revision: str | None = None
 
 
 class StateStore:
@@ -92,6 +102,7 @@ class StateStore:
         self._observations: dict[str, dict[CapabilityKind, Observation]] = {}
         self._connectivity: dict[str, tuple[Connectivity, datetime]] = {}
         self._last_seen: dict[str, datetime] = {}
+        self.quality: dict[tuple[str, CapabilityKind], EvidenceQuality] = {}
 
     def apply(
         self,
@@ -135,6 +146,10 @@ class StateStore:
         entry = self._connectivity.get(device_id)
         return entry[0] if entry else Connectivity.UNKNOWN
 
+    def connectivity_at(self, device_id: str) -> datetime | None:
+        entry = self._connectivity.get(device_id)
+        return entry[1] if entry else None
+
     def view(
         self,
         device: Device,
@@ -151,7 +166,10 @@ class StateStore:
                 status = DisplayStatus.OFFLINE
             elif in_flight is not None:
                 status = DisplayStatus.PENDING
-            elif obs is None:
+            elif obs is None or self.quality.get((device.id, cap.kind)) in {
+                EvidenceQuality.UNTRUSTED,
+                EvidenceQuality.ASSUMED,
+            }:
                 status = DisplayStatus.UNKNOWN
             elif (
                 cap.max_age_s is not None
@@ -171,6 +189,11 @@ class StateStore:
                     observed_at=obs.observed_at if obs else None,
                     pending_value=in_flight.value if in_flight else None,
                     pending_command_id=in_flight.command_id if in_flight else None,
+                    evidence=self.quality.get((device.id, cap.kind)),
+                    quality_reason="UNTRUSTED_REPORT"
+                    if self.quality.get((device.id, cap.kind))
+                    in {EvidenceQuality.UNTRUSTED, EvidenceQuality.ASSUMED}
+                    else None,
                 )
             )
         return DeviceView(

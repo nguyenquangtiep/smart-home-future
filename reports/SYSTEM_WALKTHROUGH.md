@@ -40,3 +40,9 @@ Các file code trên nằm dưới src/smarthome/, test dưới tests/unit hoặ
 ## Luồng tương lai — PLANNED
 
 Realtime WS, HA discovery/report/reconnect, UI và Digital Twin, AI structured planning/plan execution, automation/conflict detection, memory/personalization đều chưa triển khai. Luồng dự kiến UI→REST→policy/control→DeviceGateway→evidence→WS→view không cho UI/AI gọi gateway. Xem [LLD](../docs/03_architecture/README.md), [AI](../docs/06_ai_engineering/README.md), [IoT](../docs/07_iot_engineering/README.md). Khi code xuất hiện phải bổ sung input/output, DB, lớp/hàm, business rule, security, lỗi, test và limitations cho từng luồng; không dựng walkthrough runtime giả.
+
+## Luồng evidence và event đã triển khai — S2-01
+
+Phần gate R1–R3 trước đây ghi planned nay đã có ở `ControlService._send_at_boundary/_verification/_adopt_gateway_correlation/_succeed`; các mô tả planned ở bảng nền phía trên chỉ là lịch sử trước S2-01. Đọc [hồ sơ thực thi](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) theo ba sequence diagram: durable commit → boundary → report; report trước ACK; quality/connectivity làm mất hiệu lực candidate. Tài liệu đó ghi input/output, lớp/hàm, DB, concurrency, lỗi và test cụ thể.
+
+Ví dụ bật đèn: REST giữ nguyên Actor/CommandRequest → policy → create/save DISPATCHING → gate mở ở mark_dispatched → báo cáo simulated hợp lệ → consume candidate và succeeded → lưu kết quả/audit. External report trong lúc save chỉ đổi view, không xác minh. Nếu ACK trả context muộn, adopt phải đọc candidate hiện hành, không dùng giá trị giữ để hiển thị. Offline sau succeeded chỉ đổi trạng thái hiện tại, không sửa lịch sử. Public frozen payload được capture đồng bộ tại mutation; không gửi ra socket. Bước kế là S2-02, chưa có realtime frontend/HA thật.

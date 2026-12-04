@@ -1,6 +1,8 @@
 # P0-08 — Thiết kế chi tiết WebSocket Realtime
 
-> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+> **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
+
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
 
 > **Tóm tắt.** WebSocket là kết nối hai chiều cho phép cập nhật dữ liệu theo thời gian thực; Sprint 2 chỉ dùng chiều server → client. Dashboard và Digital Twin nhận ảnh chụp ban đầu rồi các thay đổi theo nhà; lệnh vẫn qua REST. Thiết kế dùng Event Hub trong cùng tiến trình, hàng đợi có trần, kiểm quyền suốt kết nối. Trạng thái: **DESIGNED**, chưa triển khai, chưa đo hiệu năng; [ADR 0007](../adr/0007-realtime-websocket-per-home.md) vẫn **Proposed**.
 
@@ -215,3 +217,7 @@ Unit: schema/bytes, seq, attach race, duplicate, gap, immutable DTO, overflow v�
 ## 8. Đồng bộ review R1–R2 và mốc 2A
 
 Hook event phải phản ánh gate/candidate/deadline theo LLD09 §10; pending để giữ chỗ trước durable commit không phải bằng chứng đã gửi thiết bị. Snapshot/view giữ last-known value cùng latest quality/connectivity; command.updated thể hiện outcome lịch sử, không đổi succeeded cũ thành lỗi khi thiết bị offline sau đó. Realtime 2A dùng simulator qua cùng gate, test report trong send và timeout task bị trì hoãn. Không mở thêm command path hoặc thay auth/queue/transport đã đề xuất.
+
+## Nền hợp đồng đã triển khai ở S2-01
+
+Bốn DTO strict/frozen, UTC, finite numeric, sequence an toàn và tuple bất biến nằm trong `realtime/contracts.py`; sink đồng bộ và allowlist capture ở `control/events.py`, `ControlService`. [Hồ sơ code và giới hạn](../../05_backend/S2-01_EVIDENCE_EVENTS.md) là nguồn giải thích thực thi. `preload_active` phát lỗi overflow thay vì cắt ngầm. Chưa có stream_id/seq allocator, fan-out, attach, auth hay endpoint; trần byte và hiệu năng phải kiểm ở S2-02/04/11. ADR 0007 hiện Accepted; các từ Proposed trong phần thiết kế ban đầu là lịch sử trước duyệt.

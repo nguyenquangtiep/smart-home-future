@@ -6,6 +6,7 @@ rules the policy engine needs: value constraints, minimum role and safety class.
 """
 
 from enum import StrEnum
+from math import isfinite
 
 from pydantic import BaseModel, ConfigDict
 
@@ -83,6 +84,8 @@ class Capability(BaseModel):
         # NUMBER: bool is a subclass of int in Python, reject it explicitly.
         if isinstance(value, bool) or not isinstance(value, int | float):
             return "giá trị phải là số"
+        if not isfinite(value):
+            return "giá trị phải là số hữu hạn"
         if self.minimum is not None and value < self.minimum:
             return f"giá trị nhỏ hơn mức tối thiểu {self.minimum:g}"
         if self.maximum is not None and value > self.maximum:
