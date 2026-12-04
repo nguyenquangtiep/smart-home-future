@@ -2,6 +2,8 @@
 
 ## Kết quả migration thực tế — 2026-12-04
 
+CI migration tại commit2a4398c đã **SUCCESS**: [push](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47341917910) và [PR4](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47342099551), cả checks và docker. Các lần cập nhật báo cáo sau đó được kiểm tại HEAD của [PR4](https://github.com/nguyenquangtiep/smart-home-future/pull/4); không dùng CI commit cũ thay cho required checks mới. Không dùng quyền admin để bỏ bảo vệ nhánh.
+
 Baseline main31f23cb (PR3 đã merge, CI main47339416574 success). Python3.12.6, PostgreSQL18.3 thử nghiệm riêng tại loopback55432, SMARTHOME_REQUIRE_POSTGRES=1: **530 passed,0 failed,0 skipped**,264,21 s. Ruff check/format đạt (160 file), eval **7/7**, test tài liệu **157/157**, Mermaid CLI11.17.1/Chromium render thật **58/58**, diff check đạt.
 
 Baseline468→530: thêm30 Markdown vào discovery tạo60 ca link/Mermaid; thêm2 regression manifest/discovery. Mermaid56→58 do walkthrough và learning guide. Coverage giữ mọi tài liệu cũ, mở rộng AGENTS và reports, SVG tìm đệ quy; không loại tài liệu lỗi để đạt test. Manifest51 records gồm45 Markdown gốc và6 SVG;49 lượt di chuyển,2 file root giữ vị trí. Không có source production, dependency, SQL migration, Docker/config runtime hoặc CI workflow thay đổi; chỉ script renderer và test tài liệu mở rộng discovery.
