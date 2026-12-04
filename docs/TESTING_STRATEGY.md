@@ -5,7 +5,8 @@
 > sơ đồ Mermaid được render bằng renderer thật trong CI. Chỉ dùng simulator, không thử trên
 > thiết bị thật.
 
-Cập nhật 2026-11-24 (sau Sprint 1).
+Cập nhật nền 2026-11-24 (sau Sprint 1); bổ sung thiết kế kiểm thử Sprint 2 ngày 2026-12-04.
+Số456 ở trên là baseline trước thêm tài liệu, không là kết quả tính năng Sprint 2.
 
 ## 1. Hiện có
 
@@ -97,6 +98,20 @@ rõ (LAN, HA cục bộ, giao thức). Thêm phép đo "lệnh trực tiếp tro
 
 - Không chạy test tự động trên thiết bị thật có rủi ro (khóa, bình nóng lạnh).
 - Không mock để test "đạt" một chức năng chưa có.
+
+### Kiểm thử Sprint 2 sau phê duyệt thiết kế
+
+[LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md) và [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md) quy định contract/race/auth/load.
+[Ma trận AC](SPRINT2_ACCEPTANCE.md) là nguồn chuẩn cho từng ca dương/âm/biên và evidence:
+
+| Mức | Chứng minh | Không thay thế được |
+|---|---|---|
+| A | Mock protocol, fixture deterministic, simulator/PG regression, quality/correlation/queue tests | HA thật và trạng thái vật lý |
+| B | HA WebSocket thật trong lab opt-in, non-admin, TLS, pinned stable patch/digest, demo entities và fault injection | Thiết bị vật lý, mạng nhà và cloud dependence từng model |
+| C | Thiết bị thật an toàn, người quan sát, model/firmware/integration và phép đo vật lý riêng | Không suy rộng mọi thiết bị cùng loại; hazardous cần quy trình duyệt |
+
+M-08 đo backend-receipt→client-parse, workload/clock error/percentiles/loss/loop/RSS rõ ở LLD08; M-09 ghi hardware pending.
+Chưa code A/B/C, không PASS từ regression baseline. Kết quả quality gates **PR thiết kế** đặt tại [review](SPRINT2_DESIGN_REVIEW.md).
 
 ## 6. Acceptance pilot (P0-18)
 

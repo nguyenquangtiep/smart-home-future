@@ -1,5 +1,7 @@
 # IoT Integration
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** Mọi thiết bị đi qua một hợp đồng gateway chung; chỉ báo cáo của thiết bị mới là bằng chứng. Hiện có simulator; Home
 > Assistant là adapter thật tiếp theo (P0-09).
 
@@ -22,7 +24,7 @@ Matter, Zigbee (qua ZHA hoặc Zigbee2MQTT) và thiết bị LAN đều đi vào
 ## 2. Device Abstraction (Đã có)
 
 ```
-Device ── capabilities: tuple[Capability] ── gateway: "simulator" | "home_assistant" ── external_ref
+Device ── capabilities: tuple[Capability] ── gateway: GatewayConnection.id ── external_ref
 ```
 
 - `Device.id` là ID ổn định của hệ thống; `external_ref` là ID trong gateway (ví dụ `light.phong_khach`). Đổi entity HA
@@ -72,28 +74,32 @@ không kết thúc lệnh; nếu tới hết thời gian chờ vẫn không kh�
 ## 5. Simulator (Đã có)
 
 `SimulatorGateway`: độ trễ cấu hình được, bốn hành vi `normal`, `silent`, `error`, `offline`. Mọi báo cáo mang
-`source=simulated`, nên UI luôn hiện "Giả lập". Chỉ chạy khi `SMARTHOME_DEVICE_GATEWAY=simulator` (hiện là giá trị duy nhất).
+`source=simulated`, nên UI luôn hiện "Giả lập". Bootstrap hiện chỉ dựng simulator từ cấu hình DB hoặc demo;
+`SMARTHOME_DEVICE_GATEWAY` là cấu hình legacy, không phải ID instance.
 
-## 6. Adapter Home Assistant (Kế hoạch P0-09)
+## 6. Adapter Home Assistant (đã thiết kế, chưa triển khai P0-09)
 
 | Việc | Thiết kế |
 |---|---|
-| Kết nối | `ws://<ha>:8123/api/websocket`, xác thực bằng long-lived access token đọc từ `SMARTHOME_HA_TOKEN` (secret, không lưu DB, không log; chốt ở [ADR 0004](adr/0004-home-assistant-integration-layer.md)) |
-| Nhận trạng thái | `subscribe_events` với `state_changed` (hoặc `subscribe_entities`), lọc theo entity đã ánh xạ |
-| Snapshot khi kết nối | `get_states` → `StateReport` cho mọi entity đã ánh xạ |
+| Kết nối | Đề xuất WSS kiểm certificate/hostname, token env `SMARTHOME_HA_TOKEN`, `secret_ref` chỉ là tên; [ADR 0009](adr/0009-ha-transport-evidence-boundary.md) Proposed thay riêng transport `ws://` của ADR 0004 khi được duyệt. WS chỉ local/test loopback có cờ; token plaintext không được coi an toàn trong LAN |
+| Nhận trạng thái | Chọn `subscribe_events` riêng `state_changed`, lọc mapping đúng gateway/nhà; không dùng `subscribe_entities` trong Sprint 2 để giữ parser đơn giản |
+| Snapshot khi kết nối | Subscribe trước `get_states`, buffer có trần, merge theo watermark/epoch trước READY; xem LLD để không mất khoảng cập nhật |
 | Gửi lệnh | `call_service`, ví dụ `light.turn_on {brightness_pct}`, `cover.set_cover_position`, `climate.set_temperature`, `climate.set_hvac_mode`, `lock.lock`/`lock.unlock`, `switch.turn_on` |
 | Offline | State `unavailable` → `Connectivity.OFFLINE`; `unknown` → không có giá trị |
-| Trạng thái lạc quan | Entity có thuộc tính `assumed_state: true` không được tính là xác minh: báo cáo cần được đánh dấu riêng để `SUCCEEDED` không dựa trên nó |
+| Trạng thái lạc quan | `assumed_state: true` luôn chặn; false/vắng vẫn cần profile nguồn đã kiểm. Đề xuất EvidenceQuality tổng quát, cùng predicate verify/adopt; không overwrite confirmed bằng desired hoặc state suy đoán |
 | Mất kết nối HA | Mọi thiết bị của adapter → offline; tự kết nối lại với backoff có giới hạn; lệnh đang chờ → `TIMED_OUT` |
-| Ánh xạ capability | Bảng theo domain HA + `supported_features` + thuộc tính (`min_temp`, `max_temp`, `hvac_modes`) để sinh capability thật của từng entity |
+| Ánh xạ capability | Giao của capability DB, feature/attribute HA và mapper hỗ trợ; không tự ghi cấu hình khi startup. Tám loại có bảng mapping/units/unsupported/fixture riêng ở LLD |
 
-**Câu hỏi mở cho pilot:** HA đã cài chưa, phiên bản, danh sách entity của 8–12 thiết bị dự kiến. Cần trước khi làm P0-09.
+Nguồn chuẩn: [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md), [review](SPRINT2_DESIGN_REVIEW.md),
+[AC và kiểm A/B/C](SPRINT2_ACCEPTANCE.md). Service success chỉ là xử lý yêu cầu, không physical confirmation.
+**Câu hỏi mở cho pilot:** HA đã cài chưa/phiên bản, topology/CA, model/firmware và entity đã khử bí mật.
+Cần HA lab trước kiểm B, phần cứng trước C; không chặn thiết kế/A và không yêu cầu token qua chat/GitHub.
 
 ## 7. Local-first
 
-- Backend và HA cùng LAN; đường điều khiển không đi qua Internet.
-- LLM là thành phần duy nhất có thể cần Internet; nó không nằm trên đường điều khiển trực tiếp.
-- Automation (P1) chạy trong backend hoặc giao lại cho HA với những rule an toàn quan trọng, để vẫn chạy khi backend dừng.
+- Backend và HA dự kiến cùng LAN; đoạn backend↔HA có thể chạy không cần Internet.
+- Integration của thiết bị có thể dùng cloud hãng; cache/state HA không bảo đảm thiết bị còn hoạt động khi Internet mất. LLM bên ngoài là dependency riêng và không nằm trên đường REST điều khiển.
+- Automation backend là P1, chưa có; rule/điều khiển riêng ở HA nằm ngoài policy dự án và phải được chủ nhà quản lý rõ.
 
 ## 8. Compatibility Matrix (bắt đầu từ pilot)
 
@@ -101,9 +107,12 @@ không kết thúc lệnh; nếu tới hết thời gian chờ vẫn không kh�
 |---|---|---|---|
 | Đèn | `light` | on_off, brightness | Chưa |
 | Rèm | `cover` | position | Chưa |
-| Điều hòa | `climate` | on_off, target_temperature, hvac_mode | Chưa |
+| Điều hòa | `climate` | target_temperature, hvac_mode, temperature; chưa cung cấp on_off khi không có mapping bật an toàn | Chưa |
 | TV | `media_player` | on_off | Chưa |
 | Ổ cắm | `switch` + `sensor` (power) | on_off, power | Chưa |
 | Cảm biến nhiệt ẩm | `sensor` | temperature, humidity | Chưa |
 | Hiện diện | `binary_sensor` | occupancy | Chưa |
 | Khóa | `lock` | lock | Chưa |
+
+Bảng trên chỉ là **designed compatibility**. Hiện mock-tested: NOT IMPLEMENTED; HA integration-tested: PENDING VERIFICATION;
+physical: PENDING HARDWARE. Mỗi model/firmware cần evidence riêng, không tuyên bố tương thích mọi thiết bị cùng loại.

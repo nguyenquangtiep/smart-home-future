@@ -18,6 +18,10 @@ flowchart LR
 
 ## 1. Quy ước
 
+Sprint 2 chỉ có [thiết kế](SPRINT2_DESIGN_REVIEW.md), chưa migration/code mới. `gateway_connections.secret_ref` chỉ chứa tên
+secret env, không raw HA token; không thêm token vào JSON/cột khác. Event Hub/StateStore/quality runtime không lưu bền;
+snapshot preload cần truy vấn active/awaiting theo nhà có giới hạn, không thêm event log/replay vào DB trong Sprint 2.
+
 - Mọi ID là `text`. Người dùng và thiết bị thật dùng ID tự sinh; ID cố định (`dev-living-light`, `user-owner`) chỉ có ở seed demo.
   `audit_events.seq` và `auth_events.seq` là `bigserial`.
 - **Mọi bảng thuộc về một nhà có `home_id`**; mọi truy vấn của API lọc theo `home_id` của danh tính.
