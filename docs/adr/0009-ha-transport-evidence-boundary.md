@@ -1,9 +1,11 @@
 # ADR 0009: Bảo vệ đường truyền HA và ranh giới bằng chứng
 
-> **Tóm tắt.** Giữ HA là adapter có thể thay thế của ADR 0004. Đề xuất WSS có kiểm certificate làm mặc định, và chất lượng bằng chứng tổng quát để state suy đoán không xác minh lệnh. ADR này mới là Proposed; phần Accepted của ADR 0004 vẫn có hiệu lực tới khi chủ dự án quyết định.
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
 
-- **Trạng thái:** 📝 **Proposed** (2026-12-04).
-- **Quan hệ:** nếu được duyệt, **thay thế riêng điều khoản `ws://` trong LAN của ADR 0004** bằng chính sách transport dưới đây; không thay quyết định dùng HA adapter hay lưu secret ngoài DB. Làm rõ và siết ràng buộc bằng chứng ADR 0003, không thay nguyên tắc đó.
+> **Tóm tắt.** Giữ HA là adapter có thể thay thế của ADR 0004. WSS có kiểm certificate và chất lượng bằng chứng tổng quát đã được Giám đốc duyệt ngày 2026-12-04. ADR này Accepted, thay riêng plaintext transport của ADR0004; không phải nghiệm thu runtime hoặc phần cứng.
+
+- **Trạng thái:** 📝 **Accepted** (2026-12-04).
+- **Quan hệ hiện hành:** **thay thế riêng điều khoản `ws://` trong LAN của ADR 0004** bằng chính sách transport dưới đây từ 2026-12-04; giữ quyết định dùng HA adapter và secret ngoài DB. Làm rõ ràng buộc bằng chứng ADR 0003, không thay nguyên tắc đó.
 - **Chặn triển khai:** S2-05…09 cần quyết định D3/D4 của [Sprint 2 review](../SPRINT2_DESIGN_REVIEW.md).
 - **LLD:** [P0-09](../lld/P0-09_HOME_ASSISTANT.md).
 

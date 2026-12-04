@@ -1,5 +1,7 @@
 # Sprint 2 — Tiêu chí nghiệm thu và truy vết
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** Đây là kế hoạch kiểm chứng, không phải báo cáo tính năng đã đạt. Mọi AC được thiết kế nhưng chưa triển khai; hiệu năng và phần cứng chưa đo. A kiểm logic giao thức, B kiểm HA thật trong lab, C kiểm thiết bị vật lý; ba mức không thay thế nhau. P0-08/P0-09 chưa được nghiệm thu, tiến độ vẫn 7/18.
 
 Ngày 2026-12-04. Tham chiếu: [LLD realtime](lld/P0-08_REALTIME_WEBSOCKET.md), [LLD HA](lld/P0-09_HOME_ASSISTANT.md), [kế hoạch S2](SPRINT2_IMPLEMENTATION_PLAN.md), [review](SPRINT2_DESIGN_REVIEW.md). FR/NFR dùng ID hiện có ở [TRACEABILITY](TRACEABILITY.md). AC là tiêu chí hành vi; M là phép đo cần lưu môi trường và số liệu thô đã khử bí mật.

@@ -1,5 +1,7 @@
 # P0-08 — Thiết kế chi tiết WebSocket Realtime
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** WebSocket là kết nối hai chiều cho phép cập nhật dữ liệu theo thời gian thực; Sprint 2 chỉ dùng chiều server → client. Dashboard và Digital Twin nhận ảnh chụp ban đầu rồi các thay đổi theo nhà; lệnh vẫn qua REST. Thiết kế dùng Event Hub trong cùng tiến trình, hàng đợi có trần, kiểm quyền suốt kết nối. Trạng thái: **DESIGNED**, chưa triển khai, chưa đo hiệu năng; [ADR 0007](../adr/0007-realtime-websocket-per-home.md) vẫn **Proposed**.
 
 Ngày: 2026-12-04. Baseline: `5cdb65af61f30a02c4a8866e6973bb06a8fa55d8`. Yêu cầu: FR-08, NFR-03/04/07, ROADMAP P0-08; ràng buộc ADR 0001/0003/0005/0006. [Kế hoạch](../SPRINT2_IMPLEMENTATION_PLAN.md), [tiêu chí và truy vết](../SPRINT2_ACCEPTANCE.md), [review](../SPRINT2_DESIGN_REVIEW.md) là tài liệu đồng hành.

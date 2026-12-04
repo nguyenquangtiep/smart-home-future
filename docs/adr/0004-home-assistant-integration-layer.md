@@ -1,5 +1,7 @@
 # ADR 0004: Home Assistant WebSocket là lớp tích hợp IoT
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 - **Trạng thái:** 📐 Accepted (thiết kế, **chưa có code**) · **Ngày:** 2026-11-23 · **Chặn:** P0-09
 
 ## Bối cảnh
@@ -21,6 +23,8 @@ có bảng `gateway_connections.secret_ref`.
 | D. Cloud API từng hãng | — | Ngược local-first |
 
 ## Quyết định
+
+**Partial supersession, 2026-12-04:** ADR 0009 đã Accepted theo D4 của Giám đốc, thay riêng điều khoản plaintext `ws://` trong LAN bên dưới bằng WSS/TLS có kiểm certificate/hostname (ngoại lệ local/test loopback theo ADR0009). Phần dùng HA như adapter có thể thay thế và secret ngoài DB không bị thay thế. Đoạn quyết định gốc giữ nguyên để bảo toàn lịch sử.
 
 **A.** Kết nối LAN `ws://<ha>:8123/api/websocket`. Correlation = `context.id` trả về từ `call_service`. `unavailable` →
 offline; `assumed_state: true` không được tính là xác minh.

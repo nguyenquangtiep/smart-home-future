@@ -1,8 +1,10 @@
 # ADR 0007: Realtime bằng WebSocket theo nhà (snapshot + sự kiện)
 
-> **Tóm tắt.** Đề xuất WebSocket chỉ để nhận dữ liệu, Event Hub trong cùng tiến trình, snapshot nhất quán và queue có trần. Phiên cookie và quyền nhà được kiểm suốt kết nối. Lệnh vẫn đi REST. Chưa triển khai và chưa có phê duyệt của chủ dự án.
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
 
-- **Trạng thái:** 📝 **Proposed**, không đổi thành Accepted trong PR thiết kế.
+> **Tóm tắt.** Thiết kế WebSocket chỉ nhận dữ liệu, Event Hub trong tiến trình, snapshot nhất quán và queue có trần đã được Giám đốc duyệt ngày 2026-12-04. Phiên và quyền nhà được kiểm suốt kết nối; lệnh vẫn qua REST. Accepted ở mức thiết kế, chưa triển khai.
+
+- **Trạng thái:** **Accepted** ngày 2026-12-04 theo phê duyệt D1/D2/D5 của Giám đốc; thiết kế chưa triển khai.
 - **Ngày:** 2026-11-23; làm rõ 2026-12-04.
 - **Chặn:** P0-08, P0-11, P0-12.
 - **LLD chuẩn:** [P0-08](../lld/P0-08_REALTIME_WEBSOCKET.md); [review và quyết định D1/D2/D5](../SPRINT2_DESIGN_REVIEW.md).

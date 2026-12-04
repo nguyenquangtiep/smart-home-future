@@ -1,9 +1,11 @@
 # Roadmap
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** P0: **7/18 task đạt** (39 %), 11 chưa làm. **Sprint 1 (P0-06b, P0-07) đã có code và test** trên PostgreSQL thật
 > ([kết quả nghiệm thu](SPRINT1_ACCEPTANCE.md)). Còn mở: đo Argon2id trên máy đích (trước triển khai). Việc tiếp theo: Sprint 2 (P0-08, P0-09).
 
-Cập nhật 2026-12-04: Sprint 2 **đã thiết kế, chờ duyệt**, chưa triển khai; [review](SPRINT2_DESIGN_REVIEW.md),
+Cập nhật 2026-12-04: Sprint 2 **đã phê duyệt thiết kế D1–D7**, chưa triển khai; [review và hồ sơ duyệt](SPRINT2_DESIGN_REVIEW.md),
 [kế hoạch 12 task](SPRINT2_IMPLEMENTATION_PLAN.md), [AC và phép đo](SPRINT2_ACCEPTANCE.md). P0 vẫn **7/18**, M-07-1 còn mở.
 Task xếp theo dependency: không làm frontend trước khi có API, không làm tool AI trước khi có hợp đồng
 điều khiển ổn định.
@@ -51,8 +53,8 @@ P0-17 cần 07 và 16. ✅ đạt · 📐 có LLD.*
 | P0-05 | Control API v1 (REST, dev identity) | `api/routes/homes.py` | 03 | Cao | S | **Đạt** |
 | P0-06 | Lưu bền. **06a**: lệnh, idempotency, audit. **06b**: cấu hình nhà ([LLD v2](lld/P0-06_PERSISTENCE.md)) | `persistence`, `domain` | 05; 06b: ADR 0006 | Cao nhất | L | **Đạt** (06a, 06b; AC-06-1…13 có test, [bằng chứng](SPRINT1_ACCEPTANCE.md#ac-06-persistence)) |
 | P0-07 | Auth thật và RBAC theo nhà ([LLD v2](lld/P0-07_AUTH_RBAC.md)) | `api/identity`, `persistence`, `auth`, `control` (MembershipSource) | 06b; ADR 0005 | Cao nhất | L | **Đạt** (AC-07-1…20 có test, [bằng chứng](SPRINT1_ACCEPTANCE.md#ac-07-authentication-and-rbac)); còn mở: M-07-1 trên máy đích |
-| P0-08 | WebSocket realtime theo nhà ([LLD](lld/P0-08_REALTIME_WEBSOCKET.md)) | `api`, `realtime` (dự kiến) | 07; ADR 0007 Proposed, chờ duyệt | Cao | M | **Đã thiết kế, chưa triển khai** |
-| P0-09 | Home Assistant gateway adapter ([LLD](lld/P0-09_HOME_ASSISTANT.md)) | `gateway/home_assistant.py` (dự kiến) | 01, 03, 06b, 07; ADR 0009 Proposed | Cao nhất | L | **Đã thiết kế, chưa triển khai** |
+| P0-08 | WebSocket realtime theo nhà ([LLD](lld/P0-08_REALTIME_WEBSOCKET.md)) | `api`, `realtime` (dự kiến) | 07; ADR 0007 Accepted | Cao | M | **Thiết kế đã duyệt, chưa triển khai** |
+| P0-09 | Home Assistant gateway adapter ([LLD](lld/P0-09_HOME_ASSISTANT.md)) | `gateway/home_assistant.py` (dự kiến) | 01, 03, 06b, 07; ADR 0009 Accepted | Cao nhất | L | **Thiết kế đã duyệt, chưa triển khai** |
 | P0-10 | Nhập/xuất cấu hình YAML + ánh xạ entity HA | `domain`, `persistence` | 06b, 09 | Cao | M | Chưa làm |
 | P0-11 | Web app: đăng nhập, dashboard, điều khiển, xác nhận | `web/` (mới) | 07, 08 | Cao | L | Chưa làm |
 | P0-12 | Digital Twin 3D cơ bản (VIEW) | `web/twin` | 11 | Cao | L | Chưa làm |

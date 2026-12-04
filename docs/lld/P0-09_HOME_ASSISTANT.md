@@ -1,5 +1,7 @@
 # P0-09 — Thiết kế chi tiết Home Assistant Adapter
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** Home Assistant (HA) là cầu nối giao thức thiết bị, được thay thế qua `DeviceGateway`; hệ thống vẫn sở hữu danh tính, cấu hình, phân quyền, policy và AI. Adapter đổi lệnh nội bộ thành service call và đổi báo cáo HA thành StateReport; phản hồi dịch vụ thành công không đủ để kết luận thiết bị đã đổi. Trạng thái: **DESIGNED**, chưa có adapter, chưa chạy HA thật, chưa xác minh phần cứng. [ADR 0004](../adr/0004-home-assistant-integration-layer.md) giữ quyết định dùng adapter; [ADR 0009](../adr/0009-ha-transport-evidence-boundary.md) đề xuất siết truyền bí mật và bằng chứng, chưa Accepted.
 
 Ngày nghiên cứu: 2026-12-04. Baseline `5cdb65af61f30a02c4a8866e6973bb06a8fa55d8`. Liên quan FR-01/02/03/09, NFR-03/04/05/07, ROADMAP P0-09. [Review](../SPRINT2_DESIGN_REVIEW.md), [kế hoạch](../SPRINT2_IMPLEMENTATION_PLAN.md), [nghiệm thu](../SPRINT2_ACCEPTANCE.md).

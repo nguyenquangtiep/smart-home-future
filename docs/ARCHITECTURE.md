@@ -1,5 +1,7 @@
 # Kiến trúc tổng thể
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** Một backend Python chạy trong mạng nhà. Mọi nguồn lệnh (nút, 3D, AI, automation) đi qua cùng `ControlService` →
 > Policy → Gateway, và chỉ thành công khi thiết bị báo lại. **Đã có:** domain, policy, execution, simulator, Postgres
 > store, REST API, đăng nhập thật và RBAC. **Đã thiết kế, chưa triển khai:** WebSocket và Home Assistant (Sprint 2).

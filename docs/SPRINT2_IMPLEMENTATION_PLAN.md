@@ -1,5 +1,7 @@
 # Sprint 2 — Kế hoạch triển khai sau phê duyệt
 
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
 > **Tóm tắt.** Mười hai task nhỏ nối hai nhánh realtime và HA, hội tụ ở kiểm thử liên tầng. Hiện tất cả là **NOT IMPLEMENTED**; PR này chỉ tạo thiết kế. Chỉ bắt đầu code sau khi chủ dự án duyệt [review](SPRINT2_DESIGN_REVIEW.md), ADR 0007 và các điều khoản ADR 0009. P0 vẫn 7/18.
 
 Ngày 2026-12-04. Nguồn chuẩn: [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md), [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md). AC là tiêu chí nghiệm thu; DoD — Definition of Done — là điều kiện hoàn tất task. Mã và bằng chứng chính xác của AC tại [ma trận nghiệm thu](SPRINT2_ACCEPTANCE.md). Mọi đường dẫn file **mới** dưới đây chỉ là vị trí dự kiến, chưa tồn tại.
@@ -8,7 +10,7 @@ Ngày 2026-12-04. Nguồn chuẩn: [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md),
 
 ```mermaid
 flowchart LR
-    G["Chủ dự án duyệt thiết kế<br/>chưa duyệt"] --> T1["S2-01 Contract"]
+    G["Thiết kế D1–D7 đã duyệt<br/>Readiness chờ PR quản trị"] --> T1["S2-01 Contract"]
     T1 --> T2["S2-02 Hub"]
     T1 --> T3["S2-03 WS auth"]
     T2 --> T4["S2-04 Delivery"]

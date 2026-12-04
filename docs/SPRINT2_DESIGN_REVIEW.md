@@ -1,5 +1,28 @@
 # Sprint 2 — Rà soát thiết kế Realtime và tích hợp IoT
 
+## Hồ sơ phê duyệt chính thức ngày 2026-12-04
+
+Kiểm tra bản ghi phê duyệt: PostgreSQL regression bắt buộc **468 passed, 0 failed, 0 skipped** (275,59 s); Ruff lint/format đạt; eval **7/7**; tài liệu/link/anchor **95/95**; Mermaid render thật **56/56**, gồm render lại sơ đồ kế hoạch sau cập nhật trạng thái. Diff chỉ gồm tài liệu, không source/tests/scripts/CI/dependency/runtime config. Đây là kiểm tra bản ghi và regression, không phải nghiệm thu tính năng Sprint2. CI của commit cuối được ghi ở PR #3.
+
+**Người quyết định:** Chủ dự án, trong vai trò Giám đốc/Product Owner và thẩm quyền phê duyệt cuối cùng.
+**Artifact đã duyệt:** PR #3, nhánh `design/sprint2-realtime-iot`, commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`.
+**Nguồn ủy quyền:** chỉ đạo “OFFICIAL DIRECTOR AUTHORIZATION” do chủ dự án cung cấp trực tiếp trong hội thoại ChatGPT của dự án ngày 2026-12-04. Đây là ghi nhận ủy quyền con người qua hội thoại, không phải GitHub human-review event. Baseline remote được đối chiếu và không thay đổi so commit đã duyệt.
+**Điều kiện bổ sung:** Không có. Phạm vi: phê duyệt thiết kế, không phê duyệt implementation hoặc nghiệm thu cuối Sprint. R1–R5 hiện có trạng thái **RESOLVED AT DESIGN LEVEL** theo kết luận tái review được Giám đốc truyền đạt; không phải runtime-verified. Ma trận PENDING RE-REVIEW bên dưới giữ lịch sử trước quyết định này.
+
+| Quyết định | Nội dung được phê duyệt | Trạng thái |
+|---|---|---|
+| D1 | Event Hub WebSocket trong tiến trình và snapshot | APPROVED |
+| D2 | Auth/quyền đọc hiện hành, revalidation15 s, authorization lease30 s | APPROVED |
+| D3 | Xác minh theo bằng chứng, gồm hợp đồng R1–R3 đã sửa | APPROVED |
+| D4 | WSS/TLS và bảo vệ credential HA | APPROVED |
+| D5 | Giới hạn tài nguyên ban đầu và workload benchmark | APPROVED |
+| D6 | Triển khai tăng dần theo Sprint2A–2D | APPROVED |
+| D7 | Profile reliability theo capability, chỉ chủ dự án phê duyệt | APPROVED |
+
+Theo ủy quyền, reviewer đã tái review commit trên và kết luận READY FOR OWNER APPROVAL; R1–R5 được giải quyết **ở mức thiết kế**. Không có bằng chứng runtime Sprint2 được suy ra từ quyết định này. ADR0007/0009 chuyển Accepted; ADR0008 giữ Proposed. ADR0009 thay riêng quyết định plaintext WS trong LAN của ADR0004; kiến trúc HA adapter và secret ngoài DB của ADR0004 giữ nguyên.
+
+Các mục chờ duyệt trong nhật ký/ma trận lịch sử phía dưới phản ánh thời điểm trước hồ sơ này, không còn là trạng thái hiện hành. Trạng thái hiện hành: DESIGN APPROVED; chờ quality gates của commit ghi nhận để READY TO MERGE. Không tự merge PR3. Implementation readiness tiếp tục chờ PR quản trị repository riêng được phê duyệt; chưa tạo nhánh quản trị hoặc code Sprint2. P0 vẫn7/18; M-07-1/M-08/M-09 vẫn pending, final acceptance chưa được duyệt.
+
 > **Tóm tắt.** Thiết kế đề xuất giữ backend một tiến trình trong LAN, Home Assistant là adapter có thể thay thế, REST là đường gửi lệnh duy nhất. WebSocket chỉ phân phối trạng thái theo nhà; báo cáo HA phải vượt qua kiểm tra chất lượng, thời gian và correlation mới có thể xác minh lệnh. Hai LLD, kế hoạch 12 task và ma trận AC đã được lập; **chưa triển khai P0-08/P0-09, chưa kiểm HA hay thiết bị thật**. Kết luận thiết kế: **DESIGN READY FOR REVIEW**, chờ chủ dự án quyết định D1…D5, không phải phê duyệt triển khai hay nghiệm thu tính năng.
 
 Ngày review: 2026-12-04. Nguồn chuẩn chi tiết: [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md), [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md), [kế hoạch](SPRINT2_IMPLEMENTATION_PLAN.md), [AC và truy vết](SPRINT2_ACCEPTANCE.md). Thuật ngữ và giải thích đầy đủ đặt tại LLD để tránh nhân bản hợp đồng ở nhiều tài liệu.
