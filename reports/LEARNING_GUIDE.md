@@ -1,0 +1,242 @@
+# Hướng dẫn học từ repository
+
+> **Tóm tắt.** Học theo code đã có, rồi so sánh với thiết kế chưa triển khai. Bài tập mặc định chỉ dùng simulator/lab cô lập; không thao tác thiết bị nguy hiểm hoặc cần chi phí. [Walkthrough](SYSTEM_WALKTHROUGH.md) là bản đồ xử lý chung, [mục lục](../docs/README.md) dẫn tài liệu theo bộ phận.
+
+```mermaid
+flowchart LR
+    R["Yêu cầu"] --> D["Thiết kế và trade-off"] --> C["Code hiện có"] --> T["Test và evidence"] --> L["Giới hạn và bài tập"]
+```
+
+## 1. Product và BA
+
+Nguồn chuyên biệt: PRODUCT_VISION/PRD/TRACEABILITY trong docs/02_product_and_ba. Phân biệt pain point giả định với phỏng vấn đã xác minh; bài tập viết một giả thuyết có điều kiện bác bỏ, không dựng số liệu thị trường.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Product và BA, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 2. Requirements engineering
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Requirements engineering, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 3. Kiến trúc phần mềm
+
+Nguồn chuyên biệt: docs/03_architecture/ARCHITECTURE.md và ADR0001/0003/0006. Vẽ phụ thuộc domain→gateway/control/persistence theo import thật; hỏi vì sao một instance lock cần trước recovery; thử khởi động instance thứ hai chỉ trên DB lab.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Kiến trúc phần mềm, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 4. Backend
+
+Đọc src/smarthome/control/execution.py submit_command, _dispatch, on_report; đối chiếu api/routes/homes.py. Bài tập trace một Idempotency-Key, ca reuse khác payload và DB lỗi trước side effect, giữ nguyên source production.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Backend, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 5. Database
+
+Đọc persistence/migrations/0001…0003 và config_store.py. Thử FK chéo nhà/version conflict trên DB throwaway bằng test_config_store; giải thích transaction trước tác động khác best-effort sau tác động.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Database, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 6. Authentication/RBAC
+
+Đọc auth/service.py, passwords.py, api/security.py; chạy test_auth_api và test_hasher_cancellation. Giải thích cookie HttpOnly/Secure/Strict, Origin+CSRF và vì sao hủy coroutine không dừng worker băm.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Authentication/RBAC, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 7. IoT và Home Assistant
+
+Đọc gateway/base.py/simulator.py và LLD P0-09 trong docs/03_architecture/lld. Bài tập so entity last_updated với freshness từng capability, report→unavailable→ACK; không dùng service success làm quan sát vật lý.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của IoT và Home Assistant, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 8. WebSocket/realtime
+
+Đọc LLD P0-08, ADR0007 và AC-08; chưa có source realtime. Bài tập lập timeline snapshot/attach/seq gap và queue overflow; giải thích vì sao client chậm không được chặn control.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của WebSocket/realtime, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 9. Frontend
+
+Nguồn: docs/04_ui_ux_and_frontend/product/ui-desktop.md và VISUAL_DESIGN_STANDARD. Chưa có React source. Bài tập thiết kế trạng thái pending/offline/unknown có nhãn chữ, không hiển thị desired như confirmed.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Frontend, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 10. Digital Twin3D
+
+Đọc DIGITAL_TWIN_3D và domain/models.py Placement/Room. Bài tập vẽ biến đổi tọa độ và phân biệt placement trình bày với device control; không coi mockup SVG là giao diện đã chạy.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Digital Twin3D, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 11. AI Agent
+
+Đọc agent/graph.py/nodes.py/tools.py và docs/06_ai_engineering/AI_AGENT_DESIGN.md. Chạy eval hiện có, phân biệt phân loại lời chào theo luật với structured planner; đề xuất plan không đồng nghĩa có tool thực thi.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của AI Agent, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 12. Automation
+
+Đọc AUTOMATION_ENGINE và policy.py Origin.AUTOMATION. Automation/conflict chưa code. Bài tập thiết kế scene dừng khi chưa xác minh và xung đột rule, không tự động hóa unlock hoặc tải nguy hiểm.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Automation, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 13. Data Governance
+
+Đọc SECURITY_AND_SAFETY và DATABASE_DESIGN: retention commands/audit, token hash và secret_ref. Lập sơ đồ dữ liệu cá nhân đi qua login/audit, đề xuất tối thiểu hóa dữ liệu mà không tự xóa evidence.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Data Governance, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 14. AI Governance
+
+Đọc AI_AGENT_DESIGN và policy thuần: prompt injection không tạo quyền mới, chỉ gửi ngữ cảnh tối thiểu cho LLM khi có implementation. Bài tập viết ca tên thiết bị chứa chỉ dẫn độc, đánh dấu cơ chế còn planned.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của AI Governance, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 15. Security
+
+Đọc docs/09_security_and_governance và ADR0005/0009. Bài tập threat model browser/backend/HA/cloud, token plaintext và SSRF; phân biệt security recommendation với human risk acceptance và runtime confirmation.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Security, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 16. Testing
+
+Đọc tests/conftest.py, test_docs.py và TESTING_STRATEGY; chạy mandatory PostgreSQL, không cho skipped tests giả PASS. Bài tập tách fixture A, HA lab B và physical C, xác định điều gì mỗi tầng không chứng minh.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Testing, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 17. DevOps
+
+Đọc Dockerfile/docker-compose.yml/.github/workflows/ci.yml và docs/10_devops/DEPLOYMENT.md. Bài tập phân biệt Compose dev với topology production ADR0008 còn Proposed; chỉ thực hành backup/restore trên DB throwaway.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của DevOps, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+## 18. Tích hợp hệ thống
+
+Đọc bootstrap.py/api/main.py lifespan và test_startup. Vẽ startup→instance lock→recover→snapshot→reconcile, rồi lỗi DB/HA ở từng đoạn; source chỉ simulator, managed HA lifecycle vẫn planned.
+
+- Mục tiêu: giải thích được trách nhiệm, đầu vào/đầu ra và giới hạn của Tích hợp hệ thống, phân biệt implemented với planned.
+- Khái niệm: contract là giao kèo dữ liệu; invariant là điều kiện luôn phải đúng; evidence là bằng chứng có thể chạy lại, không phải nhận định của AI.
+- Ví dụ: theo lệnh bật đèn trong walkthrough; xác định bước nào thuộc chuyên môn này, bước nào giao cho bộ phận khác. Với phần chưa có (frontend/3D/HA/AI thật/automation/memory), đọc thiết kế thay vì giả lập kết quả production.
+- Nguồn: [tài liệu bộ phận](../docs/README.md), src/smarthome/domain, control, auth, persistence, gateway, api và agent; tests/unit, tests/integration, eval/datasets. Tìm hàm tương ứng theo bảng walkthrough trước khi đọc sâu.
+- Quyết định: modular monolith giảm hạ tầng; source state có thể không chứng minh vật lý; local-first vẫn có cloud dependence. Đọc [ADR index](../docs/03_architecture/adr/README.md) và liên kết contract cần cho chương.
+- Sơ đồ xử lý: dùng luồng yêu cầu→thiết kế→code→test ở trên, đánh dấu những mũi tên đã có bằng chứng và những mũi tên chỉ là kế hoạch.
+- Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
+- Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
+
+

@@ -1,4 +1,4 @@
-"""Render every Mermaid block in README.md and docs/ with the real Mermaid renderer.
+"""Render Mermaid in README.md, AGENTS.md, docs/ and reports/ with the real renderer.
 
 Unlike the regex checks in tests/unit/test_docs.py, this runs mermaid-cli (headless Chromium)
 on each block, so any syntax GitHub would fail to render fails here too.
@@ -25,7 +25,12 @@ _MERMAID = re.compile(r"^```mermaid\n(.*?)^```", re.S | re.M)
 
 
 def collect() -> list[tuple[str, int, str]]:
-    docs = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    docs = [
+        ROOT / "README.md",
+        ROOT / "AGENTS.md",
+        *sorted((ROOT / "docs").rglob("*.md")),
+        *sorted((ROOT / "reports").rglob("*.md")),
+    ]
     blocks = []
     for doc in docs:
         for index, code in enumerate(_MERMAID.findall(doc.read_text(encoding="utf-8")), 1):

@@ -1,0 +1,785 @@
+{
+  "baseline": "31f23cb774cf626441d31af472b87854608a6793",
+  "records": [
+    {
+      "old_path": "AGENTS.md",
+      "new_path": "AGENTS.md",
+      "department": "project_management",
+      "purpose": "AGENTS",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/SPRINT2_DESIGN_REVIEW.md",
+        "docs/product/repo-migration.md"
+      ],
+      "status": "RETAINED"
+    },
+    {
+      "old_path": "README.md",
+      "new_path": "README.md",
+      "department": "project_management",
+      "purpose": "README",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/product/repo-migration.md"
+      ],
+      "status": "RETAINED"
+    },
+    {
+      "old_path": "docs/AI_AGENT_DESIGN.md",
+      "new_path": "docs/06_ai_engineering/AI_AGENT_DESIGN.md",
+      "department": "06_ai_engineering",
+      "purpose": "AI_AGENT_DESIGN",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/SECURITY_AND_SAFETY.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/ARCHITECTURE.md",
+      "new_path": "docs/03_architecture/ARCHITECTURE.md",
+      "department": "03_architecture",
+      "purpose": "ARCHITECTURE",
+      "classification": "authoritative",
+      "dependent_references": [
+        "AGENTS.md",
+        "README.md",
+        "docs/AUDIT_REPORT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/AUDIT_REPORT.md",
+      "new_path": "docs/09_security_and_governance/AUDIT_REPORT.md",
+      "department": "09_security_and_governance",
+      "purpose": "AUDIT_REPORT",
+      "classification": "historical",
+      "dependent_references": [
+        "README.md",
+        "docs/IMPLEMENTATION_LOG.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/AUTOMATION_ENGINE.md",
+      "new_path": "docs/06_ai_engineering/AUTOMATION_ENGINE.md",
+      "department": "06_ai_engineering",
+      "purpose": "AUTOMATION_ENGINE",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/DATABASE_DESIGN.md",
+      "new_path": "docs/05_backend/DATABASE_DESIGN.md",
+      "department": "05_backend",
+      "purpose": "DATABASE_DESIGN",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/DESIGN_REVIEW_2026-11.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/DEPLOYMENT.md",
+      "new_path": "docs/10_devops/DEPLOYMENT.md",
+      "department": "10_devops",
+      "purpose": "DEPLOYMENT",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/ROADMAP.md",
+        "docs/SPRINT1_ACCEPTANCE.md",
+        "docs/adr/0008-local-deployment-topology.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/DESIGN_REVIEW_2026-11.md",
+      "new_path": "docs/03_architecture/DESIGN_REVIEW_2026-11.md",
+      "department": "03_architecture",
+      "purpose": "DESIGN_REVIEW_2026-11",
+      "classification": "historical",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/ROADMAP.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/adr/README.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/DIGITAL_TWIN_3D.md",
+      "new_path": "docs/04_ui_ux_and_frontend/DIGITAL_TWIN_3D.md",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "DIGITAL_TWIN_3D",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/HARDENING_2026-11.md",
+      "new_path": "docs/09_security_and_governance/HARDENING_2026-11.md",
+      "department": "09_security_and_governance",
+      "purpose": "HARDENING_2026-11",
+      "classification": "historical",
+      "dependent_references": [
+        "README.md",
+        "docs/DATABASE_DESIGN.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/PROGRESS.md",
+        "docs/adr/0001-modular-monolith-single-instance.md",
+        "docs/adr/0003-evidence-based-command-verification.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/IMPLEMENTATION_LOG.md",
+      "new_path": "docs/01_project_management/IMPLEMENTATION_LOG.md",
+      "department": "01_project_management",
+      "purpose": "IMPLEMENTATION_LOG",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/HARDENING_2026-11.md",
+        "docs/PROGRESS.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/IOT_INTEGRATION.md",
+      "new_path": "docs/07_iot_engineering/IOT_INTEGRATION.md",
+      "department": "07_iot_engineering",
+      "purpose": "IOT_INTEGRATION",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/PRD.md",
+      "new_path": "docs/02_product_and_ba/PRD.md",
+      "department": "02_product_and_ba",
+      "purpose": "PRD",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/product/scope.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/PRODUCT_VISION.md",
+      "new_path": "docs/02_product_and_ba/PRODUCT_VISION.md",
+      "department": "02_product_and_ba",
+      "purpose": "PRODUCT_VISION",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/product/scope.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/PROGRESS.md",
+      "new_path": "docs/01_project_management/PROGRESS.md",
+      "department": "01_project_management",
+      "purpose": "PROGRESS",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/VISUAL_DESIGN_STANDARD.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/ROADMAP.md",
+      "new_path": "docs/01_project_management/ROADMAP.md",
+      "department": "01_project_management",
+      "purpose": "ROADMAP",
+      "classification": "authoritative",
+      "dependent_references": [
+        "AGENTS.md",
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/PRD.md",
+        "docs/PROGRESS.md",
+        "docs/TRACEABILITY.md",
+        "docs/VISUAL_DESIGN_STANDARD.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/SECURITY_AND_SAFETY.md",
+      "new_path": "docs/09_security_and_governance/SECURITY_AND_SAFETY.md",
+      "department": "09_security_and_governance",
+      "purpose": "SECURITY_AND_SAFETY",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/PROGRESS.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/SPRINT1_ACCEPTANCE.md",
+      "new_path": "docs/08_quality_assurance/SPRINT1_ACCEPTANCE.md",
+      "department": "08_quality_assurance",
+      "purpose": "SPRINT1_ACCEPTANCE",
+      "classification": "historical",
+      "dependent_references": [
+        "docs/DATABASE_DESIGN.md",
+        "docs/DEPLOYMENT.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/PROGRESS.md",
+        "docs/ROADMAP.md",
+        "docs/SPRINT2_ACCEPTANCE.md",
+        "docs/TRACEABILITY.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/lld/P0-06_PERSISTENCE.md",
+        "docs/lld/P0-07_AUTH_RBAC.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/SPRINT2_ACCEPTANCE.md",
+      "new_path": "docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md",
+      "department": "08_quality_assurance",
+      "purpose": "SPRINT2_ACCEPTANCE",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/IOT_INTEGRATION.md",
+        "docs/PROGRESS.md",
+        "docs/ROADMAP.md",
+        "docs/SPRINT2_DESIGN_REVIEW.md",
+        "docs/SPRINT2_IMPLEMENTATION_PLAN.md",
+        "docs/TESTING_STRATEGY.md",
+        "docs/TRACEABILITY.md",
+        "docs/adr/0007-realtime-websocket-per-home.md",
+        "docs/lld/P0-08_REALTIME_WEBSOCKET.md",
+        "docs/lld/P0-09_HOME_ASSISTANT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/SPRINT2_DESIGN_REVIEW.md",
+      "new_path": "docs/03_architecture/SPRINT2_DESIGN_REVIEW.md",
+      "department": "03_architecture",
+      "purpose": "SPRINT2_DESIGN_REVIEW",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DATABASE_DESIGN.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/IOT_INTEGRATION.md",
+        "docs/PROGRESS.md",
+        "docs/ROADMAP.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/SPRINT2_ACCEPTANCE.md",
+        "docs/SPRINT2_IMPLEMENTATION_PLAN.md",
+        "docs/TESTING_STRATEGY.md",
+        "docs/TRACEABILITY.md",
+        "docs/adr/0004-home-assistant-integration-layer.md",
+        "docs/adr/0007-realtime-websocket-per-home.md",
+        "docs/adr/0009-ha-transport-evidence-boundary.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-08_REALTIME_WEBSOCKET.md",
+        "docs/lld/P0-09_HOME_ASSISTANT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/SPRINT2_IMPLEMENTATION_PLAN.md",
+      "new_path": "docs/01_project_management/SPRINT2_IMPLEMENTATION_PLAN.md",
+      "department": "01_project_management",
+      "purpose": "SPRINT2_IMPLEMENTATION_PLAN",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/ROADMAP.md",
+        "docs/SPRINT2_ACCEPTANCE.md",
+        "docs/SPRINT2_DESIGN_REVIEW.md",
+        "docs/TRACEABILITY.md",
+        "docs/lld/P0-08_REALTIME_WEBSOCKET.md",
+        "docs/lld/P0-09_HOME_ASSISTANT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/TESTING_STRATEGY.md",
+      "new_path": "docs/08_quality_assurance/TESTING_STRATEGY.md",
+      "department": "08_quality_assurance",
+      "purpose": "TESTING_STRATEGY",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/PROGRESS.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/TRACEABILITY.md",
+      "new_path": "docs/02_product_and_ba/TRACEABILITY.md",
+      "department": "02_product_and_ba",
+      "purpose": "TRACEABILITY",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/SPRINT2_ACCEPTANCE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/VISUAL_DESIGN_STANDARD.md",
+      "new_path": "docs/04_ui_ux_and_frontend/VISUAL_DESIGN_STANDARD.md",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "VISUAL_DESIGN_STANDARD",
+      "classification": "authoritative",
+      "dependent_references": [
+        "AGENTS.md",
+        "README.md",
+        "docs/DIGITAL_TWIN_3D.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/PROGRESS.md",
+        "docs/ROADMAP.md",
+        "docs/product/ui-desktop.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0001-modular-monolith-single-instance.md",
+      "new_path": "docs/03_architecture/adr/0001-modular-monolith-single-instance.md",
+      "department": "03_architecture",
+      "purpose": "0001-modular-monolith-single-instance",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/adr/README.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0002-postgresql-versioned-sql-migrations.md",
+      "new_path": "docs/03_architecture/adr/0002-postgresql-versioned-sql-migrations.md",
+      "department": "03_architecture",
+      "purpose": "0002-postgresql-versioned-sql-migrations",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DATABASE_DESIGN.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/adr/README.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0003-evidence-based-command-verification.md",
+      "new_path": "docs/03_architecture/adr/0003-evidence-based-command-verification.md",
+      "department": "03_architecture",
+      "purpose": "0003-evidence-based-command-verification",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/adr/README.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0004-home-assistant-integration-layer.md",
+      "new_path": "docs/03_architecture/adr/0004-home-assistant-integration-layer.md",
+      "department": "03_architecture",
+      "purpose": "0004-home-assistant-integration-layer",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-06_PERSISTENCE.md",
+        "docs/lld/P0-09_HOME_ASSISTANT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0005-session-auth-csrf.md",
+      "new_path": "docs/03_architecture/adr/0005-session-auth-csrf.md",
+      "department": "03_architecture",
+      "purpose": "0005-session-auth-csrf",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DATABASE_DESIGN.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/ROADMAP.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-07_AUTH_RBAC.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0006-home-configuration-source-of-truth.md",
+      "new_path": "docs/03_architecture/adr/0006-home-configuration-source-of-truth.md",
+      "department": "03_architecture",
+      "purpose": "0006-home-configuration-source-of-truth",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DATABASE_DESIGN.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/ROADMAP.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-06_PERSISTENCE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0007-realtime-websocket-per-home.md",
+      "new_path": "docs/03_architecture/adr/0007-realtime-websocket-per-home.md",
+      "department": "03_architecture",
+      "purpose": "0007-realtime-websocket-per-home",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/ARCHITECTURE.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-07_AUTH_RBAC.md",
+        "docs/lld/P0-08_REALTIME_WEBSOCKET.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0008-local-deployment-topology.md",
+      "new_path": "docs/03_architecture/adr/0008-local-deployment-topology.md",
+      "department": "03_architecture",
+      "purpose": "0008-local-deployment-topology",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/ARCHITECTURE.md",
+        "docs/DEPLOYMENT.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/README.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/0009-ha-transport-evidence-boundary.md",
+      "new_path": "docs/03_architecture/adr/0009-ha-transport-evidence-boundary.md",
+      "department": "03_architecture",
+      "purpose": "0009-ha-transport-evidence-boundary",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/ARCHITECTURE.md",
+        "docs/IOT_INTEGRATION.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/adr/0004-home-assistant-integration-layer.md",
+        "docs/adr/README.md",
+        "docs/lld/P0-09_HOME_ASSISTANT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/adr/README.md",
+      "new_path": "docs/03_architecture/adr/README.md",
+      "department": "03_architecture",
+      "purpose": "README",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/product/repo-migration.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/api/agent-api.md",
+      "new_path": "docs/06_ai_engineering/api/agent-api.md",
+      "department": "06_ai_engineering",
+      "purpose": "agent-api",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/api/control-api.md",
+      "new_path": "docs/05_backend/api/control-api.md",
+      "department": "05_backend",
+      "purpose": "control-api",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/api/agent-api.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/01-ca-nha.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/01-ca-nha.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "01-ca-nha",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/product/repo-migration.md",
+        "docs/product/ui-desktop.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/02-phong-khach.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/02-phong-khach.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "02-phong-khach",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/product/repo-migration.md",
+        "docs/product/ui-desktop.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/03-tro-ly-theo-phong.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/03-tro-ly-theo-phong.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "03-tro-ly-theo-phong",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/product/repo-migration.md",
+        "docs/product/ui-desktop.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/04-so-thich.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/04-so-thich.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "04-so-thich",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/product/repo-migration.md",
+        "docs/product/ui-desktop.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/v2/home-3d-desktop.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/v2/home-3d-desktop.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "home-3d-desktop",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DIGITAL_TWIN_3D.md",
+        "docs/VISUAL_DESIGN_STANDARD.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/assets/ui/v2/home-3d-mobile.svg",
+      "new_path": "docs/04_ui_ux_and_frontend/assets/ui/v2/home-3d-mobile.svg",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "home-3d-mobile",
+      "classification": "authoritative",
+      "dependent_references": [
+        "docs/DIGITAL_TWIN_3D.md",
+        "docs/VISUAL_DESIGN_STANDARD.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/lld/P0-06_PERSISTENCE.md",
+      "new_path": "docs/03_architecture/lld/P0-06_PERSISTENCE.md",
+      "department": "03_architecture",
+      "purpose": "P0-06_PERSISTENCE",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DATABASE_DESIGN.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/ROADMAP.md",
+        "docs/SPRINT1_ACCEPTANCE.md",
+        "docs/adr/0006-home-configuration-source-of-truth.md",
+        "docs/lld/P0-07_AUTH_RBAC.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/lld/P0-07_AUTH_RBAC.md",
+      "new_path": "docs/03_architecture/lld/P0-07_AUTH_RBAC.md",
+      "department": "03_architecture",
+      "purpose": "P0-07_AUTH_RBAC",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DATABASE_DESIGN.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/ROADMAP.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/SPRINT1_ACCEPTANCE.md",
+        "docs/adr/0005-session-auth-csrf.md",
+        "docs/lld/P0-06_PERSISTENCE.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/lld/P0-08_REALTIME_WEBSOCKET.md",
+      "new_path": "docs/03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md",
+      "department": "03_architecture",
+      "purpose": "P0-08_REALTIME_WEBSOCKET",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/ROADMAP.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/SPRINT2_ACCEPTANCE.md",
+        "docs/SPRINT2_DESIGN_REVIEW.md",
+        "docs/SPRINT2_IMPLEMENTATION_PLAN.md",
+        "docs/TESTING_STRATEGY.md",
+        "docs/TRACEABILITY.md",
+        "docs/adr/0007-realtime-websocket-per-home.md",
+        "docs/api/control-api.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/lld/P0-09_HOME_ASSISTANT.md",
+      "new_path": "docs/03_architecture/lld/P0-09_HOME_ASSISTANT.md",
+      "department": "03_architecture",
+      "purpose": "P0-09_HOME_ASSISTANT",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/IOT_INTEGRATION.md",
+        "docs/ROADMAP.md",
+        "docs/SECURITY_AND_SAFETY.md",
+        "docs/SPRINT2_ACCEPTANCE.md",
+        "docs/SPRINT2_DESIGN_REVIEW.md",
+        "docs/SPRINT2_IMPLEMENTATION_PLAN.md",
+        "docs/TESTING_STRATEGY.md",
+        "docs/TRACEABILITY.md",
+        "docs/adr/0004-home-assistant-integration-layer.md",
+        "docs/adr/0009-ha-transport-evidence-boundary.md",
+        "docs/lld/P0-08_REALTIME_WEBSOCKET.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/product/repo-migration.md",
+      "new_path": "docs/02_product_and_ba/product/repo-migration.md",
+      "department": "02_product_and_ba",
+      "purpose": "repo-migration",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/DESIGN_REVIEW_2026-11.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/product/scope.md",
+      "new_path": "docs/02_product_and_ba/product/scope.md",
+      "department": "02_product_and_ba",
+      "purpose": "scope",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/PRODUCT_VISION.md",
+        "docs/product/ui-desktop.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/product/ui-desktop.md",
+      "new_path": "docs/04_ui_ux_and_frontend/product/ui-desktop.md",
+      "department": "04_ui_ux_and_frontend",
+      "purpose": "ui-desktop",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/product/scope.md",
+        "docs/project-overview.md"
+      ],
+      "status": "MOVED"
+    },
+    {
+      "old_path": "docs/project-overview.md",
+      "new_path": "docs/02_product_and_ba/project-overview.md",
+      "department": "02_product_and_ba",
+      "purpose": "project-overview",
+      "classification": "authoritative",
+      "dependent_references": [
+        "README.md",
+        "docs/AUDIT_REPORT.md",
+        "docs/IMPLEMENTATION_LOG.md",
+        "docs/PRODUCT_VISION.md",
+        "docs/product/repo-migration.md",
+        "docs/product/scope.md"
+      ],
+      "status": "MOVED"
+    }
+  ]
+}

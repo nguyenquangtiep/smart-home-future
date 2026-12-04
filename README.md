@@ -1,17 +1,27 @@
 # Smart Home Future
 
-> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](docs/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+## Bắt đầu tại đây
 
-> **[Tổng quan sản phẩm](docs/project-overview.md)**: vấn đề, người dùng đầu tiên, bốn wireframe web và phạm vi theo mốc.
+Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo bằng chứng và tài nguyên học kỹ thuật lâu dài. **P0:7/18**; Sprint2 đã duyệt thiết kế, chưa triển khai tính năng production. Quy trình mới tự chủ trong phạm vi được giao; không cần ký lại cổng duyệt thường lệ. Xác nhận an toàn runtime và thao tác phần cứng nguy hiểm vẫn được kiểm soát.
+
+- Giám đốc: [trạng thái và bước tiếp](reports/PROJECT_STATUS.md), [tổng quan](reports/PROJECT_SUMMARY.md), [Sprint2](reports/sprint-02/SUMMARY.md), [quyết định/escalation](reports/DECISION_REGISTER.md).
+- Học hệ thống: [walkthrough](reports/SYSTEM_WALKTHROUGH.md), [curriculum](reports/LEARNING_GUIDE.md).
+- Tài liệu: [mục lục mười bộ phận](docs/README.md), [báo cáo](reports/README.md), [manifest đường dẫn](docs/01_project_management/MIGRATION_MANIFEST.json).
+
+Các đoạn phê duyệt trong hồ sơ lịch sử dưới đây giữ bằng chứng tại thời điểm đó; quy trình hiện hành ở AGENTS.md có hiệu lực ưu tiên. Cài đặt, phát triển và hợp đồng runtime bên dưới được bảo toàn.
+
+> **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Chỉ phê duyệt thiết kế, chưa triển khai hoặc nghiệm thu Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. Implementation readiness chờ phê duyệt PR quản trị repository sau PR #3; không tự merge hoặc bắt đầu code.
+
+> **[Tổng quan sản phẩm](docs/02_product_and_ba/project-overview.md)**: vấn đề, người dùng đầu tiên, bốn wireframe web và phạm vi theo mốc.
 
 | Trạng thái 2026-12-04 | |
 |---|---|
 | ✅ Đã có | Đường điều khiển thiết bị: policy fail-closed, xác minh theo bằng chứng, idempotency, lưu bền Postgres, REST API |
 | 🧪 Giả lập | Mọi thiết bị hiện là **simulator**; chưa điều khiển thiết bị thật |
 | ✅ Sprint 1 | Đăng nhập thật, phiên cookie, CSRF và RBAC theo nhà; PR #2 đã merge |
-| 📐 Sprint 2 | WebSocket và Home Assistant đã có thiết kế chờ duyệt, **chưa triển khai**; [review thiết kế](docs/SPRINT2_DESIGN_REVIEW.md) |
+| 📐 Sprint 2 | WebSocket và Home Assistant đã có thiết kế chờ duyệt, **chưa triển khai**; [review thiết kế](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md) |
 | ⏳ Chưa có | WebSocket, Home Assistant, web UI, Digital Twin 3D, AI Agent thật; M-07-1 còn chờ máy đích |
-| 📊 Tiến độ P0 | **7/18 task đạt** (Sprint 1 xong) · [Báo cáo tiến độ](docs/PROGRESS.md) |
+| 📊 Tiến độ P0 | **7/18 task đạt** (Sprint 1 xong) · [Báo cáo tiến độ](docs/01_project_management/PROGRESS.md) |
 
 ```mermaid
 flowchart LR
@@ -21,13 +31,13 @@ flowchart LR
     be --> db[("Postgres<br/>· Đã có")]
     be -.->|tùy chọn| llm["LLM<br/>· Kế hoạch P0-15"]
 ```
-*Hình 1. Tổng quan. Chi tiết: [Kiến trúc](docs/ARCHITECTURE.md).*
+*Hình 1. Tổng quan. Chi tiết: [Kiến trúc](docs/03_architecture/ARCHITECTURE.md).*
 
 **Smart Home Future** là quản gia số cho ngôi nhà: nói hoặc gõ yêu cầu, xem Trợ lý định làm gì với từng thiết bị, lưu sở
 thích cho những sinh hoạt lặp lại.
 
 **Repo:** `smart-home-future` (public), tách từ repo gốc với baseline sạch, không mang lịch sử cũ; xem
-[Repo và nguồn gốc nội dung](docs/product/repo-migration.md).
+[Repo và nguồn gốc nội dung](docs/02_product_and_ba/product/repo-migration.md).
 
 **Scaffold kỹ thuật:** **FastAPI** làm HTTP API, **LangGraph** điều phối agent. Tên package `smarthome`, tiền tố `SMARTHOME_` và các
 lệnh bên dưới giữ nguyên tới lượt triển khai. Luồng mẫu chạy hoàn toàn bằng dữ liệu cục bộ nên **không cần API key**.
@@ -127,7 +137,7 @@ Chuỗi rỗng hoặc chỉ có khoảng trắng bị từ chối với mã `422
   `user-member`, `user-guest`). Bị từ chối khi khởi động ở `staging`/`production`.
 
 `202` chỉ nghĩa là đã nhận lệnh; đợi `status` thành `succeeded` (đã xác minh), hoặc `timed_out`/`interrupted` (chưa xác
-minh). Chi tiết: [Control API](docs/api/control-api.md).
+minh). Chi tiết: [Control API](docs/05_backend/api/control-api.md).
 
 ### Lưu bền (PostgreSQL)
 
@@ -196,29 +206,29 @@ Image chạy bằng user `app` (không phải root) và có `HEALTHCHECK` gọi 
 
 ## Tài liệu
 
-Sprint 2 (thiết kế 2026-12-04, chưa triển khai): [Review](docs/SPRINT2_DESIGN_REVIEW.md) ·
-[LLD WebSocket](docs/lld/P0-08_REALTIME_WEBSOCKET.md) · [LLD Home Assistant](docs/lld/P0-09_HOME_ASSISTANT.md) ·
-[Kế hoạch triển khai](docs/SPRINT2_IMPLEMENTATION_PLAN.md) · [Tiêu chí nghiệm thu](docs/SPRINT2_ACCEPTANCE.md).
+Sprint 2 (thiết kế 2026-12-04, chưa triển khai): [Review](docs/03_architecture/SPRINT2_DESIGN_REVIEW.md) ·
+[LLD WebSocket](docs/03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md) · [LLD Home Assistant](docs/03_architecture/lld/P0-09_HOME_ASSISTANT.md) ·
+[Kế hoạch triển khai](docs/01_project_management/SPRINT2_IMPLEMENTATION_PLAN.md) · [Tiêu chí nghiệm thu](docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md).
 Quy chuẩn lâu dài: [AGENTS.md](AGENTS.md) — kỹ thuật/code dùng tiếng Anh; tài liệu cho người đọc dùng tiếng Việt có dấu.
 
 Sản phẩm:
 
-- [Tổng quan sản phẩm](docs/project-overview.md)
-- [Phạm vi và hành vi](docs/product/scope.md)
-- [Giao diện web desktop](docs/product/ui-desktop.md)
-- [Repo và nguồn gốc nội dung](docs/product/repo-migration.md)
+- [Tổng quan sản phẩm](docs/02_product_and_ba/project-overview.md)
+- [Phạm vi và hành vi](docs/02_product_and_ba/product/scope.md)
+- [Giao diện web desktop](docs/04_ui_ux_and_frontend/product/ui-desktop.md)
+- [Repo và nguồn gốc nội dung](docs/02_product_and_ba/product/repo-migration.md)
 
 Nền tảng (định hướng AI Smart Home Digital Twin, cập nhật 2026-11-23):
 
-- [Audit hiện trạng](docs/AUDIT_REPORT.md) · [Roadmap](docs/ROADMAP.md) · [Nhật ký triển khai](docs/IMPLEMENTATION_LOG.md)
-- [Tầm nhìn](docs/PRODUCT_VISION.md) · [PRD](docs/PRD.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Control API](docs/api/control-api.md)
-- [Báo cáo tiến độ](docs/PROGRESS.md) · [Design Review 2026-11](docs/DESIGN_REVIEW_2026-11.md) · [ADR](docs/adr/README.md) ·
-  [Traceability](docs/TRACEABILITY.md) · [LLD P0-06](docs/lld/P0-06_PERSISTENCE.md) · [LLD P0-07](docs/lld/P0-07_AUTH_RBAC.md) ·
-  [Deployment](docs/DEPLOYMENT.md) · [Tiêu chuẩn Visual-first](docs/VISUAL_DESIGN_STANDARD.md) ·
-  [Hardening 2026-11](docs/HARDENING_2026-11.md) · [Digital Twin 3D](docs/DIGITAL_TWIN_3D.md) · [IoT](docs/IOT_INTEGRATION.md) · [AI Agent](docs/AI_AGENT_DESIGN.md) ·
-  [Automation](docs/AUTOMATION_ENGINE.md) · [An toàn](docs/SECURITY_AND_SAFETY.md) · [Database](docs/DATABASE_DESIGN.md) ·
-  [Kiểm thử](docs/TESTING_STRATEGY.md)
+- [Audit hiện trạng](docs/09_security_and_governance/AUDIT_REPORT.md) · [Roadmap](docs/01_project_management/ROADMAP.md) · [Nhật ký triển khai](docs/01_project_management/IMPLEMENTATION_LOG.md)
+- [Tầm nhìn](docs/02_product_and_ba/PRODUCT_VISION.md) · [PRD](docs/02_product_and_ba/PRD.md) · [Kiến trúc](docs/03_architecture/ARCHITECTURE.md) · [Control API](docs/05_backend/api/control-api.md)
+- [Báo cáo tiến độ](docs/01_project_management/PROGRESS.md) · [Design Review 2026-11](docs/03_architecture/DESIGN_REVIEW_2026-11.md) · [ADR](docs/03_architecture/adr/README.md) ·
+  [Traceability](docs/02_product_and_ba/TRACEABILITY.md) · [LLD P0-06](docs/03_architecture/lld/P0-06_PERSISTENCE.md) · [LLD P0-07](docs/03_architecture/lld/P0-07_AUTH_RBAC.md) ·
+  [Deployment](docs/10_devops/DEPLOYMENT.md) · [Tiêu chuẩn Visual-first](docs/04_ui_ux_and_frontend/VISUAL_DESIGN_STANDARD.md) ·
+  [Hardening 2026-11](docs/09_security_and_governance/HARDENING_2026-11.md) · [Digital Twin 3D](docs/04_ui_ux_and_frontend/DIGITAL_TWIN_3D.md) · [IoT](docs/07_iot_engineering/IOT_INTEGRATION.md) · [AI Agent](docs/06_ai_engineering/AI_AGENT_DESIGN.md) ·
+  [Automation](docs/06_ai_engineering/AUTOMATION_ENGINE.md) · [An toàn](docs/09_security_and_governance/SECURITY_AND_SAFETY.md) · [Database](docs/05_backend/DATABASE_DESIGN.md) ·
+  [Kiểm thử](docs/08_quality_assurance/TESTING_STRATEGY.md)
 
 Kỹ thuật của scaffold:
 
-- [Hợp đồng API agent mẫu](docs/api/agent-api.md)
+- [Hợp đồng API agent mẫu](docs/06_ai_engineering/api/agent-api.md)
