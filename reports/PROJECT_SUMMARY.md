@@ -13,3 +13,7 @@ Backlog BA: MARKET_RESEARCH.md, PROBLEM_VALIDATION.md, PRODUCT_POSITIONING.md ch
 ## Kết quả mới S2-01
 
 Nền Sprint 2A đã có hợp đồng sự kiện bất biến và xác minh chống report sớm/cũ/mất hiệu lực; hệ thống vẫn modular monolith, REST là đường điều khiển duy nhất. [Giải thích code](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md), [kết quả QA](sprint-02/QUALITY_REPORT.md). Đây là tiến độ thành phần, P0 vẫn 7/18; realtime transport, HA và xác minh vật lý chưa hoàn tất. Không phát sinh bằng chứng khách hàng/thị trường mới.
+
+## Kết quả mới S2-02
+
+Backend đã có lớp phân phối realtime trong tiến trình: mỗi nhà có một projection nhất quán, snapshot và đăng ký nhận sự kiện xảy ra cùng một bước nên không mất thay đổi, client chậm bị tách riêng và mọi mất mát đều buộc lấy snapshot mới. Đây vẫn là modular monolith; không thêm broker, microservice hay lưu trữ mới. Người dùng chưa thấy realtime vì WebSocket route và xác thực thuộc S2-03/S2-04. [Giải thích code](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), [kết quả QA](sprint-02/QUALITY_REPORT.md). P0 vẫn 7/18; không có bằng chứng khách hàng, hiệu năng LAN hay phần cứng mới.

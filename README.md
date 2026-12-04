@@ -2,7 +2,7 @@
 
 ## Bắt đầu tại đây
 
-Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo bằng chứng và tài nguyên học kỹ thuật lâu dài. **P0:7/18**; Sprint 2A đã có nền S2-01 về hợp đồng sự kiện và chất lượng bằng chứng. Chưa có Event Hub, endpoint WebSocket hoặc kết nối HA thật. Quy trình tự chủ trong phạm vi được giao; không cần ký lại cổng duyệt thường lệ. Xác nhận an toàn runtime và thao tác phần cứng nguy hiểm vẫn được kiểm soát.
+Smart Home Future là dự án cá nhân điều khiển nhà thông minh theo bằng chứng và tài nguyên học kỹ thuật lâu dài. **P0:7/18**; Sprint 2A đã có nền S2-01 về hợp đồng sự kiện và chất lượng bằng chứng, cùng S2-02 về projection theo nhà và Event Hub có giới hạn (trong tiến trình). Chưa có endpoint WebSocket, xác thực WebSocket hoặc kết nối HA thật. Quy trình tự chủ trong phạm vi được giao; không cần ký lại cổng duyệt thường lệ. Xác nhận an toàn runtime và thao tác phần cứng nguy hiểm vẫn được kiểm soát.
 
 - Giám đốc: [trạng thái và bước tiếp](reports/PROJECT_STATUS.md), [tổng quan](reports/PROJECT_SUMMARY.md), [Sprint2](reports/sprint-02/SUMMARY.md), [quyết định/escalation](reports/DECISION_REGISTER.md).
 - Học hệ thống: [walkthrough](reports/SYSTEM_WALKTHROUGH.md), [curriculum](reports/LEARNING_GUIDE.md).
@@ -19,7 +19,7 @@ Các đoạn phê duyệt trong hồ sơ lịch sử dưới đây giữ bằng 
 | ✅ Đã có | Đường điều khiển thiết bị: policy fail-closed, xác minh theo bằng chứng, idempotency, lưu bền Postgres, REST API |
 | 🧪 Giả lập | Mọi thiết bị hiện là **simulator**; chưa điều khiển thiết bị thật |
 | ✅ Sprint 1 | Đăng nhập thật, phiên cookie, CSRF và RBAC theo nhà; PR #2 đã merge |
-| 📐 Sprint 2 | Thiết kế đã duyệt; đã triển khai nền [S2-01](docs/05_backend/S2-01_EVIDENCE_EVENTS.md), chưa hoàn tất P0-08/09 |
+| 📐 Sprint 2 | Thiết kế đã duyệt; đã triển khai nền [S2-01](docs/05_backend/S2-01_EVIDENCE_EVENTS.md) và [S2-02](docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), chưa hoàn tất P0-08/09 |
 | ⏳ Chưa có | WebSocket, Home Assistant, web UI, Digital Twin 3D, AI Agent thật; M-07-1 còn chờ máy đích |
 | 📊 Tiến độ P0 | **7/18 task đạt** (Sprint 1 xong) · [Báo cáo tiến độ](docs/01_project_management/PROGRESS.md) |
 

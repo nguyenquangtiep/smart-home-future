@@ -252,3 +252,19 @@ Nguồn: docs/04_ui_ux_and_frontend/product/ui-desktop.md và VISUAL_DESIGN_STAN
 | QA / Security | Race deterministic và deadline độc lập scheduler | Test `test_report_before_ack_uses_current_candidate_and_absolute_deadline` | Advance fake clock qua deadline trước khi timer chạy, kết quả phải thế nào? Không tăng sleep để chữa race |
 
 Trade-off cần nhớ: `state_match` yếu hơn correlation; profile revision là cấu hình tin cậy chứ không tự xác minh vật lý. Level A không thay B/C. S2-02 là bài tiếp theo về queue/attach/resync, chưa được mô tả như code hiện có.
+
+## Thực hành chuyên sâu S2-02
+
+Đọc [hồ sơ S2-02 và bốn sơ đồ](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md) trước, rồi mở đúng lớp/test. Chỉ dùng simulator; mọi race điều khiển bằng `asyncio.Event` và đồng hồ giả.
+
+| Chương liên quan | Mục tiêu và khái niệm | Source / đánh đổi | Câu hỏi và bài tập |
+|---|---|---|---|
+| Realtime / Architecture | Snapshot nguyên tử, cursor `seq`, `stream_id` | `EventHub.attach`, `HomeProjection.snapshot_data`; attach đồng bộ nên không có khe, nhưng tốn CPU trên loop | Nếu chèn `await asyncio.sleep(0)` giữa refresh và đăng ký, sự kiện nào có thể mất? Viết test chứng minh rồi gỡ thay đổi |
+| Backend | Ngân sách count + byte + in-flight | `Subscription.offer/begin_delivery/complete_delivery` | Với `queue_bytes` nhỏ, tràn byte xảy ra trước tràn count khi nào? Tính kích thước frame bằng `frame_size` trong test và kiểm dự đoán |
+| QA | Cô lập subscriber chậm, quota idempotent | `test_count_overflow_closes_only_the_slow_subscriber` | Vì sao quota không trả ngay khi overflow? Viết ca hai lần `release()` sau `close(SHUTDOWN)` |
+| Backend / Database | Runtime chuẩn sau hydrate, revision lệnh, ghi nhớ lưu thất bại | `RealtimeService.hydrate`, `ControlService.adopt_awaiting/_remember_unsaved` | Vẽ timeline cho `test_mutation_during_preload_forces_a_fresh_read`; điều gì xảy ra nếu bỏ so revision? |
+| Security | Ownership trước publish, payload allowlist, không cảnh báo đệ quy | `HomeProjection._owned_device`, `_check_command_home`, `AlertBook` | Thử capture thiết bị nhà B vào nhà A: nhà nào bị reset, vì sao nhà B không bị ảnh hưởng? |
+| IoT | Stale do thời gian, không giả report | `RealtimeService.tick`, `StateStore.view` | Vì sao không tạo `StateReport` mới để làm mới nhãn? Advance đồng hồ 601 s cho cảm biến hiện diện và kiểm `observed_at` |
+| DevOps / Integration | Thứ tự khởi động và dừng | `api/main.py` lifespan, `bootstrap.build_realtime` | Nếu dừng store trước scheduler thì tick đang chạy gặp lỗi gì? Đọc `RealtimeService.stop` |
+
+Trade-off cần nhớ: reset cả nhà khi mất một capture là bảo thủ nhưng không bao giờ giao chuỗi thiếu; refresh mọi thiết bị mỗi 250 ms đơn giản nhưng phải đo ở M-08-2. Test queue không phải benchmark LAN hay RAM. Bài tiếp theo là S2-03 (xác thực suốt kết nối), chưa có code.

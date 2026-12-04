@@ -344,3 +344,7 @@ Người review so bằng chứng và limitations; chỉ chủ dự án duyệt 
 ## Hiện thực nền S2-01 của mục 10
 
 Chi tiết code, dữ liệu và ba sequence diagram ở [hợp đồng thực thi](../../05_backend/S2-01_EVIDENCE_EVENTS.md). `mark_dispatched()` phải đặt sau await chuẩn bị trước truyền; real report không dùng entry provisional của simulator. `fresh=True` chỉ cho capability được report; adapter tách report khi thời điểm khác nhau. Registry profile mặc định rỗng, chỉ revision cấu hình khớp mới được tin; chưa có profile vật lý hay loader HA. Invalidation hiện theo toàn thiết bị, bảo thủ hơn từng capability. Deadline 3+5 giây tính từ boundary, predicate/adopt/terminal kiểm lại monotonic. Chưa xác minh `last_reported` hoặc ngoại lệ integration HA ở Level B/C.
+
+## Ghi chú S2-02 cho các task HA
+
+Projection S2-02 đọc `DeviceView` qua `ControlService.public_device_view`; mọi thay đổi trust/connectivity phải đi qua `_invalidate` hoặc capture để stream không lệch. `GATEWAY_OFFLINE` có điểm vào `EventHub.publish_alert` nhưng chờ vòng đời gateway S2-05/S2-09. Hai finding F2 (connectivity suy ra từ giá trị) và F3 (thu hồi profile phải hạ trust đang hiển thị) được theo dõi tại [ma trận nghiệm thu](../../08_quality_assurance/SPRINT2_ACCEPTANCE.md#theo-dõi-finding-f2f3-cho-s2-07s2-09).

@@ -1,5 +1,7 @@
 # Sprint 2 — Kế hoạch triển khai sau phê duyệt
 
+> **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
 > **Trạng thái hiện hành — 2026-12-04:** Giám đốc đã phê duyệt D1–D7 tại commit `763aa55833f79cfda580f7fd05e3a640a9b81d80`; xem [hồ sơ phê duyệt chính thức](../03_architecture/SPRINT2_DESIGN_REVIEW.md). ADR 0007/0009 **Accepted**, ADR 0008 **Proposed**. Các mô tả đề xuất/chờ duyệt phía dưới được giữ như lịch sử trước phê duyệt; hồ sơ chính thức có hiệu lực ưu tiên về trạng thái. Phê duyệt thiết kế không thay cho nghiệm thu triển khai Sprint 2; P0 giữ **7/18**, M-07-1/M-08/M-09 vẫn pending. PR #4 đã tích hợp; triển khai trong phạm vi được giao theo AGENTS.md, không thêm gate duyệt thường lệ.
@@ -242,3 +244,7 @@ Sau PR #3 được chủ dự án duyệt và merge, một PR riêng tổ chức
 ## Bàn giao thực thi S2-01
 
 S2-01 đã có code và bộ regression riêng, xem [hồ sơ thực thi](../05_backend/S2-01_EVIDENCE_EVENTS.md). S2-08 tiếp tục HA dispatch/mapping/correlation thực; không làm lại predicate chung. S2-02 nhận immutable capture và preload, chịu projection/stream consistency, bytes/count và resync khi capture lỗi. Mốc 2A mới hoàn tất phần nền S2-01; S2-02/03/04 chưa triển khai. 2B–2D giữ nguyên scope đã thiết kế. Không coi hoàn tất task nền là nghiệm thu P0-08/09.
+
+## Bàn giao thực thi S2-02
+
+S2-02 đã có code và regression riêng, xem [hồ sơ thực thi](../05_backend/S2-02_REALTIME_EVENT_HUB.md). DoD kỹ thuật: không đường enqueue chặn, trần chứng minh bằng test, seq không gap trong stream khỏe, task cleanup bounded. S2-03 nhận `session_key` mờ và quota trong `attach`; S2-04 nhận `Attachment`, vòng gửi `wait/begin_delivery/complete_delivery`, `CLOSE_CODES` và `release()` trong `finally`. S2-07/S2-09 nhận yêu cầu regression F2/F3 tại [ma trận nghiệm thu](../08_quality_assurance/SPRINT2_ACCEPTANCE.md#theo-dõi-finding-f2f3-cho-s2-07s2-09). Mốc 2A còn S2-03/S2-04; không coi S2-02 là nghiệm thu P0-08.

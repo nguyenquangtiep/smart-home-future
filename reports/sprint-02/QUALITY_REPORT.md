@@ -1,5 +1,7 @@
 # Báo cáo chất lượng — Thiết kế và tổ chức tài liệu
 
+> **Hiện hành S2-02 — 2026-12-04:** Projection và Event Hub có giới hạn đã có code và kiểm thử trên nhánh `feat/s2-02-realtime-event-hub`; xem phần S2-02 phía dưới. P0 vẫn 7/18.
+
 ## Kết quả S2-01 — 2026-12-04
 
 **Rà soát sau PR #5:** bổ sung capture mọi view chịu ảnh hưởng của epoch/quality invalidation trong `_invalidate`; regression mới `test_gateway_epoch_invalidation_captures_every_affected_device`. Bộ evidence/execution/hardening/docs đạt **234 passed** (34 ca S2-01,41 regression điều khiển,159 tài liệu); Ruff đạt. Full PostgreSQL/CI của bản bổ sung phải kiểm riêng trước tích hợp; collection tăng566→567 do một regression, không đổi61 sơ đồ.
@@ -49,3 +51,20 @@ Nguồn: [nhật ký](../../docs/01_project_management/IMPLEMENTATION_LOG.md), [
 PM điều phối scope; Architecture sở hữu contract; Backend thực hiện nền; QA kiểm test; Security review quyền/evidence; DevOps kiểm CI/Docker; IoT thiết kế HA nhưng chưa physical validation. Frontend/AI nâng cao OUT OF SCOPE ở lượt tổ chức, không tạo báo cáo triển khai giả. Đầu ra là tài liệu và evidence liên kết; dữ liệu đi theo REST→control→gateway, còn lượt migration chỉ thay đường dẫn tài liệu. Lỗi link do relocation được sửa tương đối và kiểm toàn cây; không đổi production để vượt test.
 
 Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các đề xuất của AI không phải human approval. Bước tiếp theo theo [status](../PROJECT_STATUS.md). Báo cáo cuối migration/test/CI được bổ sung khi có kết quả thực, không lấy số baseline làm kết quả mới.
+
+## Kết quả kiểm thử S2-02 — 2026-12-04
+
+| Kiểm tra | Môi trường | Kết quả thật |
+|---|---|---|
+| Full pytest, PostgreSQL bắt buộc | CI ubuntu, PostgreSQL 16, `SMARTHOME_REQUIRE_POSTGRES=1`, commit `6ecfd24` | **618 passed** trong 93,72 s ([run 47375112194](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194)) |
+| Pytest cục bộ | Windows, Python 3.12.6, không có thông tin đăng nhập PostgreSQL cục bộ | 481 passed, 137 skipped (chỉ ca PostgreSQL); không coi là thay CI |
+| Ruff check / format | Cục bộ và CI | Đạt |
+| Eval | CI | 7/7 |
+| Mermaid render thật | CI, mermaid-cli 11.17.1 | 61/61 trên commit code; commit tài liệu thêm 4 sơ đồ, kiểm tại PR |
+| Docker build/smoke | CI job `docker` | Đạt |
+
+Baseline 567 → 618: thêm 51 ca S2-02 (33 unit hub với nguồn runtime giả, 15 unit với ControlService thật và simulator, 3 integration startup trong đó 2 cần PostgreSQL). Commit tài liệu thêm một file Markdown nên dự kiến thêm 2 ca kiểm tài liệu; số thật được ghi ở PR. Không xóa, không nới assertion của test cũ.
+
+Lỗi gặp trong quá trình: 3 ca service ban đầu thất bại do fixture (đồng hồ UTC cố định, kỳ vọng TTL sai, `submit` hợp lệ ném `StoreUnavailableError` khi lưu trước tác động lỗi) — sửa test theo đúng hợp đồng S2-01, không đổi production. Một lỗi production thật được phát hiện qua rà soát: nhà `REBUILD_FAILED` không được scheduler thử lại; đã sửa và có assertion hồi quy trong `test_rebuild_failure_fails_closed_until_runtime_can_be_read`.
+
+Trần hàng đợi và quota được chứng minh bằng test xác định; điều này **không** chứng minh độ trễ LAN ≤ 500 ms, độ trễ event loop hay mức RAM. M-08-1/2/3, M-07-1 và M-09 vẫn pending. Các AC-08 liên quan vẫn PARTIAL.

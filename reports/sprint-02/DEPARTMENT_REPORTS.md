@@ -1,6 +1,8 @@
 # Báo cáo bộ phận — Thiết kế và tổ chức tài liệu
 
-> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+> **Hiện hành S2-02 — 2026-12-04:** Projection và Event Hub có giới hạn đã có code và kiểm thử trên nhánh `feat/s2-02-realtime-event-hub`; xem phần S2-02 phía dưới. P0 vẫn 7/18.
+
+> **Trước đó, S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
 
 ## Hồ sơ lịch sử trước S2-01
 
@@ -51,3 +53,18 @@ Backend/Architecture bổ sung capture tại `_invalidate` cho toàn bộ thiế
 | Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng nghiên cứu giả |
 
 Đề nghị kỹ thuật của AI là tiếp tục S2-02 khi kiểm đạt, không phải chữ ký phê duyệt con người. Chi tiết việc gì/vì sao/luồng/source/lỗi/test/giới hạn tại [hồ sơ S2-01](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md); số chạy thật tại [QA](QUALITY_REPORT.md).
+
+## Báo cáo bộ phận — S2-02
+
+| Bộ phận / vai trò | Đã làm và bằng chứng | Rủi ro / chưa làm / bước kế |
+|---|---|---|
+| PM / Technical Lead | Giữ scope S2-02, cập nhật plan/roadmap/progress/traceability/acceptance, không cộng P0 | 2A còn S2-03/04; theo dõi F2/F3 |
+| Architecture | Runtime chuẩn sau hydrate, attach nguyên tử, rebuild gộp, không vòng import | Reset cả nhà là bảo thủ; xem lại nếu đo thấy chi phí resnapshot cao |
+| Backend | Sáu module `realtime/`, điểm đọc đồng bộ và expiry trong ControlService, wiring lifespan | Chưa biến môi trường realtime; S2-04 nối cấu hình |
+| IoT | Stale theo cùng đồng hồ StateStore, không report giả; ghi F2/F3 thành regression S2-07/09 | `GATEWAY_OFFLINE` chờ vòng đời gateway |
+| Security | Ownership trước publish, allowlist cảnh báo, không đệ quy cảnh báo, quota giữ đến release, log mã cố định | Xác thực/Origin/membership suốt kết nối thuộc S2-03 |
+| QA | 51 ca xác định, CI 618 PostgreSQL, eval, Mermaid, Docker | Không dùng test queue làm benchmark M-08 |
+| DevOps | Không đổi workflow/Docker/schema; scheduler dừng trước đóng store | Grace 5 s đã có ở scheduler; transport thuộc S2-04 |
+| Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng giả |
+
+Chi tiết ở [hồ sơ S2-02](../../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md); số chạy thật ở [QA](QUALITY_REPORT.md). Đề nghị tiếp tục S2-03 là đề xuất kỹ thuật, không phải chữ ký phê duyệt con người.

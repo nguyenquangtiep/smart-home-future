@@ -22,3 +22,9 @@ Nguồn trạng thái duy nhất: [báo cáo dự án](../../reports/PROJECT_STA
 **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
 [Hồ sơ source, luồng dữ liệu, test và bàn giao](S2-01_EVIDENCE_EVENTS.md). FR-02/03/08 và NFR-03/04/07 có bằng chứng thành phần qua AC-08-1/2/3/4/9 và AC-09-1/4/5/6/8; chưa đóng toàn bộ yêu cầu. Query PG không đổi schema; không có migration, auth hay endpoint mới.
+
+## S2-02 — cập nhật thực thi
+
+**Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
+[Hồ sơ Event Hub và projection](S2-02_REALTIME_EVENT_HUB.md) giải thích snapshot nguyên tử, sequence, ngân sách hàng đợi, xử lý mất capture, đối chiếu runtime/DB, stale timer và cảnh báo, kèm tên lớp/hàm/test. API REST và schema DB không đổi; `ControlService` có thêm điểm đọc đồng bộ cho projection và `expire_due_confirmations`.

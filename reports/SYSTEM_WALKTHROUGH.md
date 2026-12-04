@@ -46,3 +46,16 @@ Realtime WS, HA discovery/report/reconnect, UI và Digital Twin, AI structured p
 Phần gate R1–R3 trước đây ghi planned nay đã có ở `ControlService._send_at_boundary/_verification/_adopt_gateway_correlation/_succeed`; các mô tả planned ở bảng nền phía trên chỉ là lịch sử trước S2-01. Đọc [hồ sơ thực thi](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) theo ba sequence diagram: durable commit → boundary → report; report trước ACK; quality/connectivity làm mất hiệu lực candidate. Tài liệu đó ghi input/output, lớp/hàm, DB, concurrency, lỗi và test cụ thể.
 
 Ví dụ bật đèn: REST giữ nguyên Actor/CommandRequest → policy → create/save DISPATCHING → gate mở ở mark_dispatched → báo cáo simulated hợp lệ → consume candidate và succeeded → lưu kết quả/audit. External report trong lúc save chỉ đổi view, không xác minh. Nếu ACK trả context muộn, adopt phải đọc candidate hiện hành, không dùng giá trị giữ để hiển thị. Offline sau succeeded chỉ đổi trạng thái hiện tại, không sửa lịch sử. Public frozen payload được capture đồng bộ tại mutation; không gửi ra socket. Bước kế là S2-02, chưa có realtime frontend/HA thật.
+
+## Luồng projection và Event Hub đã triển khai — S2-02
+
+Ví dụ bật đèn, nối tiếp luồng S2-01: `ControlService._capture_command` tạo `CapturedEvent` → `EventHub.capture` so `event_capture_generation`, kiểm đèn thuộc nhà, cập nhật `HomeProjection`, cấp `seq`, tuần tự hóa một lần → cùng `bytes` vào `Subscription` của mọi kết nối nhà đó. Sự kiện `requested`, `dispatching`, `dispatched`, `succeeded` có `seq` liên tiếp; khi `succeeded`, lệnh rời `active_commands` nhưng sự kiện cuối vẫn được giao.
+
+| Bước | File và hàm | Dữ liệu / lỗi | Test |
+|---|---|---|---|
+| Khởi động | `api/main.py` lifespan, `bootstrap.build_control(event_sink)`, `build_realtime` | Hub trước ControlService; recover → resync → reconcile → hydrate; preload overflow → realtime UNAVAILABLE, REST vẫn chạy | `test_memory_startup_hydrates_projection_and_shutdown_stops_scheduler`, `test_postgres_startup_adopts_awaiting_and_never_revives_unfinished` |
+| Kết nối (S2-04 tương lai) | `EventHub.attach` | Quota, refresh stale, snapshot ≤ 1 MiB, đăng ký trong một bước | `test_attach_is_atomic_events_before_in_snapshot_after_in_queue` |
+| Giao frame | `Subscription.begin_delivery/complete_delivery` | Tràn → `RESYNC_REQUIRED`; generation đổi → `STREAM_RESET` | `test_count_overflow_closes_only_the_slow_subscriber`, `test_capture_generation_change_resets_stream_and_requires_fresh_snapshot` |
+| Bộ lập lịch | `RealtimeService.tick` | Rebuild khi cần, refresh stale, `expire_due_confirmations` | `test_stale_timer_publishes_once_without_synthetic_reports`, `test_confirmation_expiry_goes_through_control_service` |
+
+Chưa có socket: luồng dừng ở hàng đợi trong bộ nhớ. Chi tiết bốn sơ đồ, đối chiếu runtime/DB và giới hạn ở [hồ sơ S2-02](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md).

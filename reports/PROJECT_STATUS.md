@@ -1,20 +1,24 @@
 # Trạng thái dự án
 
-> **2026-12-04 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `83f1cc5c9995d6597d3e28297a369ed775225679`, PR #3/#4 đã merge; [CI main thành công](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47345908613).
+> **2026-12-04 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `2e7da04d14b1560f3691706b351b9705772a86ba` (PR #5, #6 đã merge; S2-01 hoàn tất). Task hiện hành: S2-02 trên nhánh `feat/s2-02-realtime-event-hub`.
 
 | Mục | Hiện trạng |
 |---|---|
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
-| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-01; thiết kế Sprint 2 đã duyệt |
-| Hoàn tất trong code nhánh | Event contracts, quality/candidate, durable dispatch gate, absolute deadline, immutable capture, bounded preload |
-| Đang làm | Kiểm thử, review, tài liệu và tích hợp nhánh `feat/s2-01-evidence-event-contracts` |
+| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-02; S2-01 đã tích hợp |
+| Hoàn tất trong code nhánh | Projection theo nhà, Event Hub, attach nguyên tử, queue count/byte/in-flight, quota 64/32/4, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận qua ControlService, vòng đời cảnh báo |
+| Đang làm | Review, tài liệu và tích hợp PR S2-02 |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
-| Tiếp theo | S2-02 Event Hub và projection; S2-03/04 còn trong 2A |
-| Chưa làm | HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
-| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending |
-| Giới hạn | Profile registry chưa loader vận hành; invalidation bảo thủ theo thiết bị; chưa Event Hub/WS |
+| Tiếp theo | S2-03 xác thực WebSocket, rồi S2-04 endpoint; cả hai còn trong 2A |
+| Chưa làm | WebSocket route/auth, HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
+| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending; F2/F3 mở cho S2-07/09 |
+| Giới hạn | Chưa có biến môi trường realtime; `GATEWAY_OFFLINE` chưa có nguồn phát; `ALERT_LIMIT` chỉ hết khi dựng lại projection |
 | Quyết định | Không có gate duyệt thường lệ mới; safety/profile vật lý giữ quyền chủ dự án |
-| Bằng chứng | [QA S2-01](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md) |
+| Bằng chứng | [Hồ sơ S2-02](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md) |
+
+Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): **618 test với PostgreSQL bắt buộc**, eval 7/7, Mermaid 61/61, Docker. Commit tài liệu tiếp theo được kiểm lại tại PR; trạng thái tích hợp cuối ghi ở PR, không dùng kết quả SHA cũ thay check mới.
+
+## Lịch sử S2-01
 
 Commit đã được CI kiểm chứng: `002491b0ae3c41f41052a9649fc36bbe151dbbf4`; [CI thành công](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47357996362) với 566 test PostgreSQL, eval7/7, Mermaid61/61 và Docker. [PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5) là hồ sơ review/checks và trạng thái tích hợp đúng HEAD cuối. Báo cáo này chốt trước tích hợp; task tiếp theo sau khi checks cuối đạt là S2-02, không cần phê duyệt thường lệ mới.
 

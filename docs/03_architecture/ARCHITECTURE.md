@@ -280,3 +280,9 @@ runtime tổng quát, gateway lifecycle do bootstrap sở hữu. Compatibility m
 **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
 
 [Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-01_EVIDENCE_EVENTS.md). FR-02/03/08 và NFR-03/04/07 có bằng chứng thành phần qua AC-08-1/2/3/4/9 và AC-09-1/4/5/6/8; chưa đóng toàn bộ yêu cầu. Query PG không đổi schema; không có migration, auth hay endpoint mới.
+
+## S2-02 — cập nhật thực thi
+
+**Cập nhật S2-02 — 2026-12-04:** Package `realtime/` có projection theo nhà, Event Hub đồng bộ trên một event loop, hàng đợi có trần theo count/byte, quota kết nối, reset stream khi mất capture và bộ lập lịch stale/expiry. `control/` không phụ thuộc hub; hub nhận capture qua `EventSink` và đọc runtime qua `ProjectionSource`. Không thêm broker hay lưu trữ; P0 vẫn **7/18**.
+
+[Hồ sơ source, luồng dữ liệu, bốn sơ đồ và test](../05_backend/S2-02_REALTIME_EVENT_HUB.md). Ranh giới không đổi: chỉ ControlService thay đổi thiết bị; realtime chỉ đọc và phân phối. Transport và xác thực thuộc S2-03/S2-04.
