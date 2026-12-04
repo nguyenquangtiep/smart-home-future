@@ -1,0 +1,14 @@
+# Sổ chỉ mục quyết định
+
+> **Tóm tắt.** ADR vẫn là nguồn chuẩn kiến trúc. Bảng này chỉ dẫn đến quyết định, không sao chép một ADR thứ hai hoặc giả phê duyệt.
+
+| ID | Chủ thể / phạm vi | Người quyết định, ngày, trạng thái | Nguồn và khi xem lại |
+|---|---|---|---|
+| D1–D7 | WS/hub, quyền15/30s, evidenceR1–R3, WSS/secrets, limits/workload, mốc2A–2D, profile theo capability | Giám đốc,2026-12-04, APPROVED thiết kế tại763aa558; không nghiệm thu implementation | [Hồ sơ chính thức](../docs/03_architecture/SPRINT2_DESIGN_REVIEW.md); đổi scope/trust/kiến trúc lớn phải xem lại |
+| ADR0007 | Realtime trong tiến trình, snapshot thay replay bền | Accepted theo D1/D2/D5 | [ADR0007](../docs/03_architecture/adr/0007-realtime-websocket-per-home.md); xem lại khi multi-instance hoặc durable event cần thiết |
+| ADR0009 | WSS và chất lượng bằng chứng | Accepted; thay riêng plaintext transport của0004 | [ADR0009](../docs/03_architecture/adr/0009-ha-transport-evidence-boundary.md); giữ HA adapter, xem lại khi nguồn bằng chứng đổi |
+| ADR0008 | Deployment topology | Proposed, chưa tự duyệt | [ADR0008](../docs/03_architecture/adr/0008-local-deployment-topology.md) |
+| GOV-01 | Tài liệu theo bộ phận, reports tập trung, giữ source | Giám đốc giao phạm vi qua hội thoại hiện tại; migration phải qua quality gates | Manifest và PR migration; không dựng form phê duyệt lịch sử |
+| GOV-02 | Tự chủ trong work package, ghi rationale/evidence, escalation có lý do | Giám đốc thay quy trình qua chỉ đạo mới,2026-12-04 | AGENTS là chính sách hiện hành; không xóa runtime safety confirmation hoặc quyền duyệt profile vật lý |
+
+Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý do, trade-off, test và trạng thái. Thiếu form không phải blocker kỹ thuật. Mọi phê duyệt con người trong lịch sử chỉ được dẫn đúng nguồn; CI không là chữ ký của Giám đốc.

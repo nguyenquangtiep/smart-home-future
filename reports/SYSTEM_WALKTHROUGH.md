@@ -1,0 +1,42 @@
+# Đi theo một yêu cầu xuyên hệ thống
+
+> **Tóm tắt.** Hướng dẫn này mô tả code hiện có, tách rõ tương lai. Không có web UI thật; người dùng hiện gọi REST hoặc CLI. Dữ liệu simulator không phải physical evidence.
+
+```mermaid
+sequenceDiagram
+    actor U as Người dùng REST
+    participant A as API và session
+    participant C as ControlService
+    participant P as PostgreSQL
+    participant G as Simulator
+    U->>A: cookie + POST command + Origin/CSRF
+    A->>C: Actor đúng nhà, CommandRequest
+    C->>C: policy, approval nếu nhạy cảm
+    C->>P: giữ idempotency và DISPATCHING trước tác động
+    C->>G: send capability/value
+    G-->>C: StateReport simulated
+    C->>C: state.apply và verification
+    C->>P: status/audit, best effort sau tác động
+    A-->>U: REST record, poll kết quả
+```
+
+## Luồng đã triển khai
+
+| Mục tiêu / hành động / entry | File và hàm chính | Dữ liệu, DB, rule và lỗi | Kiểm thử / giới hạn |
+|---|---|---|---|
+| Cấp tài khoản: operator tạo owner qua CLI | auth/__main__.py, auth/store.py; create-owner, create_session | users/memberships, mật khẩu qua stdin/getpass, không đăng ký công khai; thiếu nhà/credential lỗi rõ | test_auth_service/test_auth_api; không UI đăng ký |
+| Login: POST auth/login | api/routes/auth.py, api/security.py authenticate_request; AuthService.login/authenticate | email/password→cookie HttpOnly Secure Strict+CSRF; hash token trong sessions; throttle và Argon2 worker có trần; 401/429/503 | test_auth_api, test_login_rate_limit_concurrency, test_login_cancellation |
+| Nạp cấu hình: startup/CLI | bootstrap.py load_configs/build_control, persistence/config_store.py load_all/replace_home | homes/floors/rooms/gateway/devices/placement, FK/version; DB là chuẩn, app dừng khi CLI ghi; invalid/empty từ chối | test_config_store/test_startup; discovery/import HA chưa có |
+| Điều khiển: POST homes/{id}/commands | api/identity.py current_actor, control/policy.py evaluate, execution.py submit_command/_dispatch | Actor/CommandRequest/CommandRecord; membership đúng nhà, capability/min_role/online, idempotency fingerprint; 403/404/409/422/503 | test_homes_api/test_policy/test_execution |
+| Xác nhận an toàn: owner POST confirmation | ControlService.confirm, policy.may_confirm, store.claim | claim một lần/có hạn, recheck requester+approver; approval không nâng quyền; nguy hiểm không tự chạy | test_hardening và test_auth_api; giữ runtime confirmation dù quy trình phát triển tự chủ |
+| Lưu và dispatch | persistence/postgres.py create/save; ControlService._dispatch; SimulatorGateway.send | durable write trước tác động, gateway ack không success; source simulated; DB lỗi trước gửi không tác động | test_persistence/test_hardening_round2; gate R1 mới chỉ thiết kế, không mô tả là code hiện hành |
+| Xác minh và hiển thị | on_report/_verification/_adopt_gateway_correlation; domain/state.py StateStore.apply/view | report accepted, giá trị/correlation/timestamp, pending không thay confirmed; timeout chưa xác minh; out-of-order bị lọc | test_hardening/test_issue_repro; quality/epoch/deadline R1–R3 là thiết kế Sprint2 chưa triển khai |
+| Audit và khôi phục | control/audit.py, postgres.append_audit; recover/reconcile_interrupted | append-only audit, retention, lỗi sau tác động best effort; restart in-flight interrupted không resend | test_persistence/test_startup; không hứa audit không mất khi DB lỗi |
+| Startup/shutdown | api/main.py lifespan, bootstrap.py build_control | mở stores, instance lock, recover, simulator seed/reconcile, đóng stores; config invalid fail-closed | test_startup; managed HA lifecycle/cleanup mở rộng chưa có |
+| Agent mẫu | api/routes/agent.py, agent/graph.py/nodes.py/tools.py | câu hỏi→intent theo luật→reply, không gateway/tool execution/LLM thật | tests/eval, test_graph/test_tools; 7 ca eval không là AI planning benchmark |
+
+Các file code trên nằm dưới src/smarthome/, test dưới tests/unit hoặc tests/integration. API input/output đầy đủ ở [Control API](../docs/05_backend/api/control-api.md), domain/DB ở [Database](../docs/05_backend/DATABASE_DESIGN.md). Mỗi lỗi phải đối chiếu code/status thực, không dùng luồng mục tiêu để khẳng định tính năng đã chạy.
+
+## Luồng tương lai — PLANNED
+
+Realtime WS, HA discovery/report/reconnect, UI và Digital Twin, AI structured planning/plan execution, automation/conflict detection, memory/personalization đều chưa triển khai. Luồng dự kiến UI→REST→policy/control→DeviceGateway→evidence→WS→view không cho UI/AI gọi gateway. Xem [LLD](../docs/03_architecture/README.md), [AI](../docs/06_ai_engineering/README.md), [IoT](../docs/07_iot_engineering/README.md). Khi code xuất hiện phải bổ sung input/output, DB, lớp/hàm, business rule, security, lỗi, test và limitations cho từng luồng; không dựng walkthrough runtime giả.

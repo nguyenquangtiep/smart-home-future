@@ -4,6 +4,7 @@ Fast static checks run here. Real Mermaid rendering is done in CI by
 ``scripts/render_mermaid.py`` (mermaid-cli), because it needs Node and a headless browser.
 """
 
+import json
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -13,8 +14,34 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
-SVGS = sorted((ROOT / "docs" / "assets").rglob("*.svg"))
+
+
+def test_migration_manifest_preserves_all_baseline_documents_and_assets() -> None:
+    manifest = ROOT / "docs/01_project_management/MIGRATION_MANIFEST.json"
+    rows = json.loads(manifest.read_text(encoding="utf-8"))["records"]
+    assert len(rows) == 51
+    assert len({r["old_path"] for r in rows}) == len(rows)
+    assert len({r["new_path"] for r in rows}) == len(rows)
+    for row in rows:
+        assert (ROOT / row["new_path"]).is_file(), row
+        assert row["classification"] in {"authoritative", "historical"}
+        assert row["status"] in {"MOVED", "RETAINED"}
+
+
+def test_documentation_discovery_covers_reports_and_relocated_assets() -> None:
+    assert set((ROOT / "reports").rglob("*.md")) <= set(DOCS)
+    assert set((ROOT / "docs").rglob("*.md")) <= set(DOCS)
+    assert ROOT / "AGENTS.md" in DOCS
+    assert len(SVGS) == 6
+
+
+DOCS = [
+    ROOT / "README.md",
+    ROOT / "AGENTS.md",
+    *sorted((ROOT / "docs").rglob("*.md")),
+    *sorted((ROOT / "reports").rglob("*.md")),
+]
+SVGS = sorted((ROOT / "docs").rglob("*.svg"))
 
 _FENCE = re.compile(r"^```.*?^```", re.S | re.M)
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
