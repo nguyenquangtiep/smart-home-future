@@ -453,3 +453,17 @@ def test_invalid_capability_numeric_report_is_not_stored():
         assert c.state.quality[(LIGHT, K.BRIGHTNESS)] is Q.UNTRUSTED
 
     asyncio.run(body())
+
+
+def test_gateway_epoch_invalidation_captures_every_affected_device():
+    async def body():
+        c, g, clock, sink = await setup()
+        sink.events.clear()
+        clock.advance()
+        await c.on_report(report(clock, values={}, epoch=1))
+        views = {e.data.device.id: e.data.device for e in sink.events if e.type == "device.view"}
+        assert set(views) == set(c.devices)
+        for view in views.values():
+            assert all(cap.evidence is Q.UNTRUSTED for cap in view.capabilities)
+
+    asyncio.run(body())

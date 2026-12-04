@@ -458,6 +458,7 @@ class ControlService:
         for key in list(self._candidates):
             if key[0] == device.id:
                 del self._candidates[key]
+        self._capture_device(device)
 
     async def on_report(self, report: StateReport, *, gateway_id: str | None = None) -> None:
         receipt = self._mono()  # ingress, before any await or state mutation

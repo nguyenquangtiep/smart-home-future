@@ -2,6 +2,8 @@
 
 ## Kết quả S2-01 — 2026-12-04
 
+**Rà soát sau PR #5:** bổ sung capture mọi view chịu ảnh hưởng của epoch/quality invalidation trong `_invalidate`; regression mới `test_gateway_epoch_invalidation_captures_every_affected_device`. Bộ evidence/execution/hardening/docs đạt **234 passed** (34 ca S2-01,41 regression điều khiển,159 tài liệu); Ruff đạt. Full PostgreSQL/CI của bản bổ sung phải kiểm riêng trước tích hợp; collection tăng566→567 do một regression, không đổi61 sơ đồ.
+
 Baseline main `83f1cc5c9995d6597d3e28297a369ed775225679`; nhánh `feat/s2-01-evidence-event-contracts`. Kiểm cục bộ bằng Python 3.12.6, PostgreSQL 18.3 loopback 55432 riêng, `SMARTHOME_REQUIRE_POSTGRES=1`:
 
 | Quality gate | Kết quả thực tế |
