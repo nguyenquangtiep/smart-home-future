@@ -1,5 +1,9 @@
 # Báo cáo thực hiện — Thiết kế và tổ chức tài liệu
 
+> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+
+## Hồ sơ lịch sử trước S2-01
+
 ## Lượt tái tổ chức repository
 
 Trước: tài liệu nằm phẳng trong docs/, ADR/LLD/API/assets chia theo loại, báo cáo chưa tập trung. Sau: mười thư mục bộ phận với README, docs/README và reports gồm tổng quan/status/walkthrough/decision register/learning guide cùng bốn báo cáo mỗi sprint. Manifest lưu owner/classification/dependencies cho từng file gốc; git mv giữ lịch sử. Relocator resolve link theo thư mục cũ, ánh xạ destination rồi tính relative path từ vị trí mới; URL commit-specific không đổi.

@@ -1,5 +1,9 @@
 # Tóm tắt — Thiết kế và tổ chức tài liệu
 
+> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+
+## Hồ sơ lịch sử trước S2-01
+
 > **Tóm tắt.** R1–R5 resolved ở thiết kế; D1–D7 approved; production chưa bắt đầu. 2A/2B/2C/2D đều NOT IMPLEMENTED. Baseline tham chiếu: `763aa558,085cdd5,31f23cb`. Đây là tổng hợp từ bằng chứng repository, không dựng hồ sơ phê duyệt còn thiếu.
 
 Nguồn: [nhật ký](../../docs/01_project_management/IMPLEMENTATION_LOG.md), [nghiệm thu Sprint1](../../docs/08_quality_assurance/SPRINT1_ACCEPTANCE.md), [review Sprint2](../../docs/03_architecture/SPRINT2_DESIGN_REVIEW.md), [kế hoạch](../../docs/01_project_management/SPRINT2_IMPLEMENTATION_PLAN.md). Hồ sơ riêng từng task không có trong nguồn được coi là chưa có thông tin, không suy diễn hoàn tất.
@@ -11,3 +15,5 @@ Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các �
 ## Kết quả S2-01 — 2026-12-04
 
 S2-01 bổ sung nền evidence/events cho 2A. P0 giữ 7/18; 2A còn hub/auth/delivery, 2B–2D chưa triển khai. [Báo cáo thực thi](IMPLEMENTATION_REPORT.md) và [QA](QUALITY_REPORT.md) phân biệt kết quả code với đo đạc chưa làm. Không cần phê duyệt thường lệ mới; profile vật lý và runtime safety vẫn giữ.
+
+[PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5) ghi việc tích hợp. CI tại002491b đã đạt566 test PG, eval7/7, Mermaid61/61 và Docker; phải kiểm lại đúng HEAD chốt trước merge. S2-02 nhận hợp đồng theo [bàn giao](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md).

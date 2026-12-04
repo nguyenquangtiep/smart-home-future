@@ -785,11 +785,12 @@ class ControlService:
             if pending is None or pending.command_id != record.id or pending.explicit_boundary:
                 return
             # Explicit adapter boundary supersedes provisional simulator entry. No await.
+            started = self._mono()
             self._pending[key] = pending.model_copy(
                 update={
                     "dispatched_at": self._clock(),
-                    "started_mono": self._mono(),
-                    "deadline": self._mono() + self.dispatch_timeout_s + self.verify_timeout_s,
+                    "started_mono": started,
+                    "deadline": started + self.dispatch_timeout_s + self.verify_timeout_s,
                     "baseline": self._revision,
                     "epoch": self._epochs.get(device.gateway, 0),
                     "generation": self._generations.get(device.id, 0),

@@ -1,5 +1,9 @@
 # Báo cáo bộ phận — Thiết kế và tổ chức tài liệu
 
+> **Hiện hành S2-01 — 2026-12-04:** Nền evidence/events đã có code và kiểm thử; P0 vẫn 7/18. Xem phần S2-01 phía dưới và [QUALITY_REPORT](QUALITY_REPORT.md). Các đoạn thiết kế/migration cũ được giữ như lịch sử, không phải trạng thái hiện tại.
+
+## Hồ sơ lịch sử trước S2-01
+
 ## Quản lý dự án — Project Manager
 
 Mục tiêu: chuyển từ nhiều gate thủ công sang tự chủ có bằng chứng trong phạm vi được giao. Đã lập manifest51 records,49 moves và điểm đọc điều hành; không tăng P0 khỏi7/18. Đầu vào là chỉ đạo Giám đốc, PR3 và lịch sử repository; đầu ra giao các bộ phận theo README và handoff trong AGENTS. Rủi ro: báo cáo thủ công bị hiểu là dữ liệu trực tiếp; giải pháp là ghi ngày/baseline và liên kết evidence. Tiếp theo Sprint2A sau tích hợp; không cần routine approval mới.

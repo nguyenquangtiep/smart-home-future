@@ -7,7 +7,7 @@ Baseline main `83f1cc5c9995d6597d3e28297a369ed775225679`; nhánh `feat/s2-01-evi
 | Quality gate | Kết quả thực tế |
 |---|---|
 | Full pytest, PostgreSQL bắt buộc | **564 passed**, không failed/skip, 293,51 s ở lần chạy sau sửa lỗi UTC và fixture deadline |
-| Review lại capture trước await | **72 passed** nhóm S2-01/execution/hardening; đang chạy lại full trên diff cuối trước commit |
+| Review lại capture trước await và equal-time | **74 passed** nhóm S2-01/execution/hardening; 33 ca S2-01 đạt sau rà soát boundary |
 | Biên equal-time invalidation | **33 passed** bộ S2-01 sau bổ sung offline/freshness cùng timestamp; full trước đó có 31 ca S2-01 |
 | Strict/evidence + documentation | **190 passed**: 31 ca S2-01 và 159 ca tài liệu |
 | Ruff lint / format | Đạt, 168 file được kiểm formatter |
@@ -15,12 +15,12 @@ Baseline main `83f1cc5c9995d6597d3e28297a369ed775225679`; nhánh `feat/s2-01-evi
 | Mermaid render thật | **61/61** qua Mermaid CLI/Chromium, bao gồm docs và reports |
 | Links/anchors/SVG/manifest | 159 ca tài liệu đạt; giữ 6 SVG và 51 bản ghi migration |
 | Git diff check | Đạt; không thêm SQL migration, dependency hoặc thay Docker/CI |
-| Docker / required CI nhánh | Chờ CI đúng commit sau push; không dùng CI baseline thay kết quả nhánh |
+| CI PostgreSQL 16 / Docker | **566 passed**, eval **7/7**, Mermaid **61/61**, lint/format và Docker smoke/cleanup đạt tại `002491b0ae3c41f41052a9649fc36bbe151dbbf4`: [CI thành công](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47357996362) |
 | M-07-1/M-08/M-09, HA B/C | PENDING VERIFICATION / PENDING HARDWARE; không có thử vật lý hoặc benchmark mới |
 
 530→564: thêm 31 ca parametrized unit evidence/event, 1 integration preload memory/PG và 2 ca discovery cho tài liệu mới. 58→61 Mermaid do ba sequence diagram S2-01. Không giảm coverage hoặc loại bỏ test. Fixture dispatch timeout được đặt 0,1 s để vẫn kiểm timeout tuyệt đối trong ngân sách chờ cũ; không đổi assertion.
 
-Sau lượt full này bổ sung 2 ca equal-time, dự kiến tổng collection 566; chỉ coi số đó đạt khi full/CI đúng phiên bản chạy xong. `event_capture_generation` là contract báo mất tính nhất quán cho S2-02, chưa phải cơ chế tự phục hồi stream đã triển khai.
+Sau lượt full cục bộ bổ sung 2 ca equal-time, CI đã chạy **566 passed** trong 86,53 s. Tổng tăng 36 ca so baseline 530. `event_capture_generation` là contract báo mất tính nhất quán cho S2-02, chưa phải cơ chế tự phục hồi stream đã triển khai. Commit chốt tiếp theo chỉ chuẩn hóa lấy một mẫu monotonic cho start/deadline và cập nhật tài liệu; required CI đúng HEAD cuối được kiểm tại [PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5), không dùng kết quả SHA cũ thay check mới.
 
 Lần full đầu có 4 lỗi (timezone PG và ngân sách fixture), đã sửa và chạy lại đạt. Rà soát tiếp chuyển capture về sát mutation trước await, thêm generation để S2-02 nhận biết capture thất bại. Test dùng fake clock/Event, không tăng sleep để né race. [Hồ sơ thực thi](../../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) dẫn tên test, nguồn dữ liệu và giới hạn từng AC. Các AC tổng hợp vẫn PARTIAL, không nhận toàn P0-08/09.
 
