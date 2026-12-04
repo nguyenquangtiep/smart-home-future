@@ -4,6 +4,13 @@
 `tests/integration/test_homes_api.py` và `test_auth_api.py`. Schema đầy đủ ở `/docs` khi chạy server ở `local`/`test` (tắt ở
 `staging`/`production`).
 
+## Realtime Sprint 2 (chỉ thiết kế, chưa có endpoint chạy)
+
+Đề xuất `GET /api/v1/homes/{home_id}/stream` qua WebSocket nhận snapshot và event, không gửi lệnh.
+[LLD P0-08](../lld/P0-08_REALTIME_WEBSOCKET.md) là hợp đồng chuẩn cho schema/seq/Origin/phiên/quyền và resync.
+Các POST điều khiển/xác nhận dưới đây giữ REST, CSRF, Idempotency-Key và mã lỗi hiện có; `202` không phải xác minh thành công.
+Stream không thay lịch sử bền: client reconnect hỏi REST cho command ID đã bỏ lỡ. Chưa triển khai HA hoặc WebSocket trong PR thiết kế.
+
 ## Danh tính
 
 **Mọi route cần đăng nhập**, trừ `GET /health`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout` (default-deny). Có hai nguồn

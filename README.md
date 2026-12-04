@@ -2,11 +2,13 @@
 
 > **[Tổng quan sản phẩm](docs/project-overview.md)**: vấn đề, người dùng đầu tiên, bốn wireframe web và phạm vi theo mốc.
 
-| Trạng thái 2026-11-23 | |
+| Trạng thái 2026-12-04 | |
 |---|---|
 | ✅ Đã có | Đường điều khiển thiết bị: policy fail-closed, xác minh theo bằng chứng, idempotency, lưu bền Postgres, REST API |
 | 🧪 Giả lập | Mọi thiết bị hiện là **simulator**; chưa điều khiển thiết bị thật |
-| ⏳ Chưa có | Đăng nhập thật, WebSocket, Home Assistant, web UI, Digital Twin 3D, AI Agent thật |
+| ✅ Sprint 1 | Đăng nhập thật, phiên cookie, CSRF và RBAC theo nhà; PR #2 đã merge |
+| 📐 Sprint 2 | WebSocket và Home Assistant đã có thiết kế chờ duyệt, **chưa triển khai**; [review thiết kế](docs/SPRINT2_DESIGN_REVIEW.md) |
+| ⏳ Chưa có | WebSocket, Home Assistant, web UI, Digital Twin 3D, AI Agent thật; M-07-1 còn chờ máy đích |
 | 📊 Tiến độ P0 | **7/18 task đạt** (Sprint 1 xong) · [Báo cáo tiến độ](docs/PROGRESS.md) |
 
 ```mermaid
@@ -191,6 +193,11 @@ Image chạy bằng user `app` (không phải root) và có `HEALTHCHECK` gọi 
 | `make down` | `docker compose down` |
 
 ## Tài liệu
+
+Sprint 2 (thiết kế 2026-12-04, chưa triển khai): [Review](docs/SPRINT2_DESIGN_REVIEW.md) ·
+[LLD WebSocket](docs/lld/P0-08_REALTIME_WEBSOCKET.md) · [LLD Home Assistant](docs/lld/P0-09_HOME_ASSISTANT.md) ·
+[Kế hoạch triển khai](docs/SPRINT2_IMPLEMENTATION_PLAN.md) · [Tiêu chí nghiệm thu](docs/SPRINT2_ACCEPTANCE.md).
+Quy chuẩn lâu dài: [AGENTS.md](AGENTS.md) — kỹ thuật/code dùng tiếng Anh; tài liệu cho người đọc dùng tiếng Việt có dấu.
 
 Sản phẩm:
 

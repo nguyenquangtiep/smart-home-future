@@ -26,12 +26,12 @@ flowchart LR
 | FR-01 | Capability theo thiết bị, validate giá trị | ARCH §3, IOT §2 | `domain/capabilities.py`, `domain/models.py` | `test_validate_value`, `test_same_type_devices_may_differ_in_capabilities` | ✅ |
 | FR-02 | Trạng thái theo bằng chứng (6 nhãn) | ARCH §4, ADR 0003 | `domain/state.py` | `test_view_*`, `test_pending_keeps_last_confirmed_value`, `test_offline_overrides_everything`, `test_sensor_report_goes_stale` | ✅ |
 | FR-03 | Vòng đời lệnh: xác minh, timeout, idempotency | ARCH Hình 4, ADR 0003, HARDENING §2 | `control/execution.py`, `control/commands.py` | `test_success_only_after_matching_report`, `test_report_with_foreign_correlation_does_not_verify`, `test_gap_a_*`, `test_same_key_*`, `test_concurrent_requests_with_same_key_create_one_command` | ✅ |
-| FR-04 | Xác nhận phía server, chỉ owner, có hạn, một lần | SECURITY §3 | `control/policy.py`, `ControlService.confirm`, `store.claim` | `test_unlock_waits_for_owner_confirmation`, `test_confirmation_expires`, `test_approval_cannot_be_replayed`, `test_two_processes_confirming_same_command_dispatch_once` | ✅ (giới hạn: kiểm tra lại người yêu cầu dùng thành viên **tĩnh**, phải đổi khi có P0-07, DR-H08) |
+| FR-04 | Xác nhận phía server, chỉ owner, có hạn, một lần | SECURITY §3 | `control/policy.py`, `ControlService.confirm`, `store.claim` | `test_unlock_waits_for_owner_confirmation`, `test_confirmation_expires`, `test_approval_cannot_be_replayed`, `test_two_processes_confirming_same_command_dispatch_once`, `test_demoted_owner_cannot_approve_a_pending_command` | ✅ MembershipSource động đã có từ Sprint 1; giữ hồi quy Sprint 2 |
 | FR-05 | Audit mọi lệnh, chỉ ghi thêm | SECURITY §5, ADR 0002 | `persistence/*`, migration `0001` | `test_audit_records_full_lifecycle`, `test_audit_is_append_only_except_explicit_purge` | ✅ |
 | FR-06 | Lưu bền dữ liệu | ADR 0002, ADR 0006 | `persistence/*`, `domain/config.py` | 06a: `test_restart_keeps_history_interrupts_in_flight_and_never_resends`, `test_command_history_survives_app_restart`. 06b: `test_config_store.py`, `test_startup.py`, `test_home_config_validation.py` ([AC-06-1…13](SPRINT1_ACCEPTANCE.md#ac-06-persistence)) | ✅ |
 | FR-07 | Đăng nhập, RBAC theo nhà | ADR 0005 | `auth/*`, `api/security.py`, `api/routes/auth.py`, `api/routes/members.py` | `test_auth_service.py`, `test_auth_api.py`, `test_membership_source.py` ([AC-07-1…20](SPRINT1_ACCEPTANCE.md#ac-07-authentication-and-rbac)) | ✅ (giới hạn: M-07-1 chưa đo trên máy đích; WebSocket thuộc P0-08) |
-| FR-08 | Realtime | ADR 0007 | — | ROADMAP P0-08 (AC mức task) | 📐 |
-| FR-09 | Home Assistant adapter | ADR 0004, IOT §6 | hợp đồng `gateway/base.py` | ROADMAP P0-09 | 📐 |
+| FR-08 | Realtime | ADR 0007 Proposed, [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md) | `realtime`, WS API dự kiến, chưa có code | [AC-08-1…11, M-08-1…3](SPRINT2_ACCEPTANCE.md) | 📐 DESIGNED, chưa triển khai/kiểm thử |
+| FR-09 | Home Assistant adapter | ADR 0004 Accepted thiết kế, ADR 0009 Proposed, [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md) | hợp đồng `gateway/base.py` đã có; HA adapter chưa có | [AC-09-1…12, M-09-1…4](SPRINT2_ACCEPTANCE.md) | 📐 DESIGNED; B chưa kiểm, C PENDING HARDWARE |
 | FR-10 | Web dashboard | VISUAL_DESIGN_STANDARD §3 | — | ROADMAP P0-11 | 📐 |
 | FR-11 | 3D view + liên kết thiết bị | DIGITAL_TWIN_3D, VISUAL §4 | dữ liệu: `Placement`, `Room.footprint` | ROADMAP P0-12, P0-13 | 📐 |
 | FR-12 | Scene | AUTOMATION_ENGINE §1 | — | ROADMAP P0-14; **chưa có** API `plans/scenes`, bảng `scenes` | ❌ |
@@ -47,7 +47,7 @@ flowchart LR
 | NFR-01 | p95 bấm → xác nhận < 2 s (LAN) | ADR 0001 | timestamp trên `CommandRecord` | ROADMAP P0-16; **chưa có** phép đo | 📐 |
 | NFR-02 | LLM không chặn điều khiển | ADR 0001, AI_AGENT §8 | — | Chưa có test tải | 📐 |
 | NFR-03 | Không báo thành công khi chưa có bằng chứng | ADR 0003 | `control/execution.py` | `test_issue01_*`, `test_gap_a_*`, `test_non_matching_report_keeps_waiting_then_times_out` | ✅ (simulator; **chưa** với thiết bị thật) |
-| NFR-04 | Tách dữ liệu giữa các nhà | SECURITY §1 | `api/identity.py`, `device_in_home`, `get_command` | `test_non_member_and_unknown_home_get_404`, `test_unknown_device_is_404`, `test_owner_of_other_home_cannot_confirm`. Test HTTP chỉ phủ `/devices`; endpoint khác dùng chung dependency | ✅ (AC-07-10 tham số hóa trên mọi route theo nhà; AC-06-3 khóa ngoại theo nhà) |
+| NFR-04 | Tách dữ liệu giữa các nhà | SECURITY §1 | `api/identity.py`, `device_in_home`, `get_command` | AC-07-10 tham số hóa mọi route HTTP theo nhà, AC-06-3 khóa ngoại; WS tương lai AC-08-2/7/8 | ✅ trong phạm vi Sprint 1; WS chưa triển khai |
 | NFR-05 | Mất Internet vẫn điều khiển LAN | ADR 0008 | — | ROADMAP P0-18 | 📐 |
 | NFR-06 | 3D ≥ 50 fps | DIGITAL_TWIN §7 | — | ROADMAP P0-12 | 📐 |
 | NFR-07 | Không log nội dung tin nhắn, token, mật khẩu | SECURITY §5, LLD P0-07 §8 | `core/logging.py`, access log chỉ path | `test_invoke_does_not_log_message`; mật khẩu/token: LLD AC-07-2 | ✅ |
@@ -74,4 +74,11 @@ pie showData title 23 yêu cầu theo trạng thái
 | FR-04 (hồi quy) | S1-05, S1-08 | AC-07-11, AC-07-20 | ADR 0005 ✅ Accepted, đã triển khai |
 
 Dependency và tiêu chí thoát: [ROADMAP, Sprint 1](ROADMAP.md#sprint-1-p0-06b-và-p0-07-chốt-thiết-kế-2026-11-23).
+
+## 5. Sprint 2 (thiết kế 2026-12-04)
+
+[SPRINT2_ACCEPTANCE.md](SPRINT2_ACCEPTANCE.md) là ma trận chi tiết: từng AC/M có yêu cầu nguồn, task, dương/âm/biên,
+phương pháp và evidence cần thu. [Review](SPRINT2_DESIGN_REVIEW.md) có compatibility/risk; [kế hoạch](SPRINT2_IMPLEMENTATION_PLAN.md)
+có phụ thuộc và DoD. FR-08/09 vẫn DESIGNED, không thay số yêu cầu IMPLEMENTED hoặc P0 **7/18**. NFR-03 đã chứng minh với
+simulator chưa đồng nghĩa kiểm thiết bị thật; NFR-05 local-first cần phân loại integration local/cloud từng model.
 

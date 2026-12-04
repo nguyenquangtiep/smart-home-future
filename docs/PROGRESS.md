@@ -2,17 +2,18 @@
 
 > **Tóm tắt (2026-11-24).** Sprint 1 xong: cấu hình nhà lưu trong PostgreSQL, đăng nhập thật (phiên, CSRF, Argon2id), RBAC động
 > theo nhà, 456 test đạt với Postgres bắt buộc. **Chưa** có web UI, 3D, Home Assistant, thiết bị thật; Argon2id chưa đo trên
-> máy đích. Docker build và runtime đã kiểm trong CI và trên máy dev. Việc tiếp theo: **Sprint 2 (P0-08 WebSocket, P0-09 Home Assistant)**.
+> máy đích. Docker build và runtime đã kiểm trong CI và trên máy dev. **Cập nhật 2026-12-04:** Sprint 2 (P0-08/P0-09) đã có
+> [bộ thiết kế chờ duyệt](SPRINT2_DESIGN_REVIEW.md), chưa triển khai/kiểm thử/nghiệm thu tính năng; P0 giữ **7/18**.
 
-## 1. Executive Summary
+## 1. Tóm tắt điều hành
 
 | Câu hỏi | Trả lời |
 |---|---|
 | ✅ **Đã xong** | P0-01 … P0-07 (mô hình thiết bị, policy, execution, simulator, REST API, lưu bền gồm cấu hình nhà, đăng nhập và RBAC); 2 vòng hardening; tiêu chuẩn Visual-first; Sprint 1 ([nghiệm thu](SPRINT1_ACCEPTANCE.md)) |
-| 🔧 **Đang làm** | Không có task P0 nào đang mở |
+| 🔧 **Đang làm** | Review thiết kế Sprint 2; [hai LLD, kế hoạch và AC](SPRINT2_DESIGN_REVIEW.md) đã lập, chờ chủ dự án duyệt |
 | 📋 **Còn lại** | 11 task P0 chưa làm (P0-08 … P0-18) |
 | ⚠️ **Blocker / rủi ro** | Không còn Critical. High: Argon2id chưa đo trên máy đích (PENDING TARGET HARDWARE); chưa có TLS và topology production (P0-17). Cần thông tin Home Assistant và thiết bị pilot cho P0-09 |
-| ➡️ **Tiếp theo** | LLD P0-08 rồi Sprint 2: P0-08 WebSocket, P0-09 Home Assistant |
+| ➡️ **Tiếp theo** | Quyết định D1…D5 và ADR 0007/0009, sau đó triển khai S2-01…12; chưa bắt đầu production code |
 
 ### Tiến độ P0
 
@@ -70,7 +71,7 @@ trên máy và log của `gh run view`. Số test hiện tại (456, gồm 83 te
 
 *Hình 5. Ma trận đầy đủ theo khu vực: [SECURITY_AND_SAFETY.md §7](SECURITY_AND_SAFETY.md#7-rủi-ro-còn-mở).*
 
-## 2. Technical Details
+## 2. Chi tiết kỹ thuật
 
 | Cần tra | Ở đâu |
 |---|---|
@@ -79,6 +80,8 @@ trên máy và log của `gh run view`. Số test hiện tại (456, gồm 83 te
 | Tiêu chí nghiệm thu từng task | [ROADMAP.md](ROADMAP.md) |
 | Phân bố test, cách chạy test Postgres | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) |
 | Tiêu chuẩn tài liệu và giao diện | [VISUAL_DESIGN_STANDARD.md](VISUAL_DESIGN_STANDARD.md) |
+| Thiết kế Sprint 2 và quality gates thực tế | [SPRINT2_DESIGN_REVIEW.md](SPRINT2_DESIGN_REVIEW.md) |
+| Tiêu chí Sprint 2 chưa triển khai và hardware pending | [SPRINT2_ACCEPTANCE.md](SPRINT2_ACCEPTANCE.md) |
 
 Lệnh tái tạo số liệu:
 

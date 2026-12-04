@@ -26,3 +26,15 @@ pytest, files `tests/**/test_*.py`; async code is tested with `asyncio.run` (no 
 ## Commits and Pull Requests
 
 Use a short, imperative commit subject that describes the change. In pull requests, summarize what changed and why, list the checks you ran, and link related issues when available. Include screenshots for visible UI changes and mention any setup steps reviewers need.
+
+## Permanent Project Language and Documentation Policy
+
+This is the authoritative language policy for the entire project and all future sprints. Preserve the other repository instructions. Any future `CLAUDE.md` or other AI instruction file must reference this section instead of maintaining a separate language policy.
+
+- Use English for AI development prompts and technical instructions, source code, identifiers, API paths and schema fields, configuration keys and environment variables, comments and docstrings, test names, branch names, commit messages, machine-readable statuses and error codes.
+- Write all new or updated human-facing project documentation in natural Vietnamese with proper diacritics. This includes README, requirements and business rules, architecture, HLD/LLD, ADRs, reviews, security/risk and Data/AI Governance documents, roadmaps, progress and implementation logs, acceptance and testing explanations, installation/deployment/user guides, PR titles and descriptions, and final human-facing reports.
+- Preserve established English technical terms when necessary and explain them in Vietnamese at first use. Never translate code identifiers, API paths, protocol fields, filenames or machine-readable values.
+- Begin substantial documents with an executive summary. For each major technical topic explain what it is, why it is needed, how it works, its place in the system, the problem it solves, remaining risks/limits, testing, and the next action. Use practical smart-home examples, comparison tables and Mermaid diagrams for architecture, workflows, sequences, dependencies and state machines. Explain abbreviations and keep terminology consistent. Follow `docs/VISUAL_DESIGN_STANDARD.md` as well.
+- Avoid unexplained abbreviations, unnecessary English prose, unnatural literal translations, academic padding, unsupported claims and duplicated sources of truth. Never claim implementation, verification or acceptance without actual evidence. Distinguish designed, implemented, tested, accepted and unverified work.
+- Preserve historical records. Do not rewrite unrelated historical documentation solely to change its language. New and changed human-facing passages must follow this policy; unchanged historical passages may remain.
+- Automated tests use simulators or isolated protocol/development fixtures, never hazardous physical devices. Explicit physical validation is a separate, supervised activity with an approved safety procedure where required.

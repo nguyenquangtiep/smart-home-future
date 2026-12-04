@@ -2,7 +2,8 @@
 
 > **Tóm tắt.** Một backend Python chạy trong mạng nhà. Mọi nguồn lệnh (nút, 3D, AI, automation) đi qua cùng `ControlService` →
 > Policy → Gateway, và chỉ thành công khi thiết bị báo lại. **Đã có:** domain, policy, execution, simulator, Postgres
-> store, REST API. **Kế hoạch:** đăng nhập, WebSocket, Home Assistant, web, 3D, agent.
+> store, REST API, đăng nhập thật và RBAC. **Đã thiết kế, chưa triển khai:** WebSocket và Home Assistant (Sprint 2).
+> **Kế hoạch tiếp theo:** web, 3D, agent thật. [Review Sprint 2](SPRINT2_DESIGN_REVIEW.md) ghi các quyết định chờ duyệt.
 
 **Trạng thái:** kiến trúc mục tiêu. Mỗi thành phần ghi rõ **Đã có** (có code và test) hoặc **Kế hoạch** (mã task trong
 [ROADMAP.md](ROADMAP.md)). Cập nhật 2026-11-23.
@@ -15,7 +16,8 @@
    giá trị khớp lệnh. Hết thời gian chờ là `TIMED_OUT` (chưa xác minh), không phải thành công.
 3. **AI đề xuất, policy quyết định.** LLM không bao giờ gọi gateway. Policy là hàm thuần, xác định, có test.
 4. **Local-first.** Backend chạy trong mạng nhà, nói chuyện trực tiếp với Home Assistant trong LAN. LLM cloud là tùy chọn;
-   mất Internet thì điều khiển trực tiếp và automation vẫn chạy.
+   mất Internet thì đường backend/HA trong LAN còn có thể hoạt động, nhưng thiết bị dùng cloud hãng vẫn có thể mất dịch vụ.
+   Automation backend chưa triển khai (P1); không tuyên bố mọi thiết bị chạy được khi mất Internet.
 5. **3D là một view.** Digital Twin đọc trạng thái và gửi lệnh qua API như mọi client khác. Nó không biết gateway là gì.
 6. **Monolith có module rõ ràng.** Một tiến trình Python (API và agent chung tiến trình), tách module theo trách nhiệm. Chỉ tách service khi có
    số đo cho thấy cần.
@@ -43,7 +45,7 @@ flowchart LR
     end
     subgraph backend["Backend Python · một tiến trình, chạy trong mạng nhà"]
         api["HTTP API · Đã có<br/>WebSocket · Kế hoạch P0-08"]
-        identity["Danh tính và RBAC theo nhà<br/>dev identity · Đã có / auth thật · P0-07"]
+        identity["Danh tính và RBAC theo nhà<br/>auth thật · Đã có Sprint 1"]
         agent["AI Agent LangGraph<br/>mẫu · Đã có / planner · P0-15"]
         scenes["Scene · P0-14<br/>Automation · P1"]
         control["ControlService · Đã có"]
@@ -57,7 +59,7 @@ flowchart LR
         sim["Simulator · Đã có"]
         ha["Home Assistant WebSocket · P0-09"]
     end
-    db[("Postgres · lệnh, idempotency, audit: Đã có<br/>cấu hình nhà: P0-10")]
+    db[("Postgres · lệnh, audit,<br/>cấu hình nhà và auth · Đã có")]
     llm["LLM cloud hoặc local · tùy chọn"]
     hass["Home Assistant trong LAN"]
     devices["Thiết bị thật<br/>Zigbee · Matter · Wi-Fi"]
@@ -259,7 +261,10 @@ Chi tiết, sơ đồ và hiện trạng đã kiểm: [DEPLOYMENT.md](DEPLOYMENT
 ## 9. API contracts
 
 Hợp đồng HTTP hiện có: [api/control-api.md](api/control-api.md). Thiết kế API đăng nhập: [LLD P0-07](lld/P0-07_AUTH_RBAC.md#6-api).
-Realtime: [ADR 0007](adr/0007-realtime-websocket-per-home.md) (Proposed). Schema dữ liệu: [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
+Realtime: [ADR 0007](adr/0007-realtime-websocket-per-home.md) (Proposed), [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md).
+Adapter HA: [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md), [ADR 0009](adr/0009-ha-transport-evidence-boundary.md) (Proposed).
+Schema dữ liệu: [DATABASE_DESIGN.md](DATABASE_DESIGN.md). Sprint 2 không thêm migration dự kiến; quality/timestamps là mở rộng
+runtime tổng quát, gateway lifecycle do bootstrap sở hữu. Compatibility matrix đầy đủ ở [review](SPRINT2_DESIGN_REVIEW.md).
 
 ## 10. Tài liệu liên quan
 

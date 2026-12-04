@@ -38,3 +38,11 @@ secret store (P2).
 ## Khi nào xem lại
 
 Chủ nhà không dùng HA, hoặc cần thiết bị HA không hỗ trợ.
+
+## Ghi chú rà soát 2026-12-04 (không đổi quyết định Accepted)
+
+[LLD P0-09](../lld/P0-09_HOME_ASSISTANT.md) làm rõ HA là DeviceGateway adapter có thể thay thế, `Device.gateway` hiện đã là ID
+instance trong DB (Sprint 1), không phải tên adapter; context propagation phải kiểm theo integration, không chứng nhận vật lý.
+[ADR 0009](0009-ha-transport-evidence-boundary.md) **Proposed** đề xuất thay riêng điều khoản WS trong LAN bằng WSS mặc định,
+WS chỉ local/test loopback, và quality tổng quát fail-closed. Chưa có supersession được duyệt; giữ nguyên nội dung lịch sử phía trên.
+HA adapter **chưa triển khai**; không Accepted ADR mới thay chủ dự án.

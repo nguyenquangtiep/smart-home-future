@@ -2,6 +2,19 @@
 
 Mỗi đợt ghi: thay đổi, lý do, kiểm chứng, phần chưa xong. Mới nhất ở trên.
 
+## 2026-12-04 · Đợt 12: thiết kế Sprint 2, không triển khai tính năng
+
+| Mục | Nội dung / bằng chứng |
+|---|---|
+| Baseline | Working tree sạch, main/origin/main `5cdb65a`, PR #2 merge, [main CI thành công](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47286865025) |
+| Tài liệu mới | LLD P0-08/P0-09, [review](SPRINT2_DESIGN_REVIEW.md), [12 task](SPRINT2_IMPLEMENTATION_PLAN.md), [AC/M và truy vết](SPRINT2_ACCEPTANCE.md), ADR 0009 Proposed |
+| Quyết định | Giữ HA adapter thay thế được, REST điều khiển, state evidence fail-closed; ADR 0007 vẫn Proposed, ADR 0009 chưa supersede transport 0004 cho tới khi owner duyệt |
+| Đồng bộ | README, architecture/IoT/security/testing/database/roadmap/progress/traceability/API/ADR index cập nhật đúng phần liên quan, giữ lịch sử Sprint 1 |
+| Quy chuẩn lâu dài | Root AGENTS.md là nguồn chuẩn engineering tiếng Anh, tài liệu cho người đọc tiếng Việt có dấu; CLAUDE nếu có sau này tham chiếu policy này |
+| Kiểm chứng thực tế | Bảng quality gates cuối ở [review §12](SPRINT2_DESIGN_REVIEW.md#12-chiến-lược-kiểm-thử); không dùng regression để tuyên bố tính năng Sprint 2 đạt |
+| Chưa làm | Không production/test/dependency/migration changes; HA A/B/C chưa kiểm, M-08/M-09 chưa đo; M-07-1 chờ máy đích; P0 vẫn7/18 |
+| Bước tiếp | Chủ dự án review D1…D5 trước code; chuẩn bị HA lab trước B, phần cứng an toàn trước C, không gửi token qua chat/PR |
+
 ## 2026-11-24 · Đợt 11: R4, an toàn khi hủy task (Argon2id và đăng nhập)
 
 | Mục | Kết quả |

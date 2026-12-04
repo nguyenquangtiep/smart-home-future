@@ -3,7 +3,9 @@
 > **Tóm tắt.** P0: **7/18 task đạt** (39 %), 11 chưa làm. **Sprint 1 (P0-06b, P0-07) đã có code và test** trên PostgreSQL thật
 > ([kết quả nghiệm thu](SPRINT1_ACCEPTANCE.md)). Còn mở: đo Argon2id trên máy đích (trước triển khai). Việc tiếp theo: Sprint 2 (P0-08, P0-09).
 
-Cập nhật 2026-11-24. Task xếp theo dependency: không làm frontend trước khi có API, không làm tool AI trước khi có hợp đồng
+Cập nhật 2026-12-04: Sprint 2 **đã thiết kế, chờ duyệt**, chưa triển khai; [review](SPRINT2_DESIGN_REVIEW.md),
+[kế hoạch 12 task](SPRINT2_IMPLEMENTATION_PLAN.md), [AC và phép đo](SPRINT2_ACCEPTANCE.md). P0 vẫn **7/18**, M-07-1 còn mở.
+Task xếp theo dependency: không làm frontend trước khi có API, không làm tool AI trước khi có hợp đồng
 điều khiển ổn định.
 
 **Cách đo tiến độ:** đếm task có **mọi** tiêu chí nghiệm thu đạt và có test/bằng chứng. Không dùng phần trăm ước lượng.
@@ -49,8 +51,8 @@ P0-17 cần 07 và 16. ✅ đạt · 📐 có LLD.*
 | P0-05 | Control API v1 (REST, dev identity) | `api/routes/homes.py` | 03 | Cao | S | **Đạt** |
 | P0-06 | Lưu bền. **06a**: lệnh, idempotency, audit. **06b**: cấu hình nhà ([LLD v2](lld/P0-06_PERSISTENCE.md)) | `persistence`, `domain` | 05; 06b: ADR 0006 | Cao nhất | L | **Đạt** (06a, 06b; AC-06-1…13 có test, [bằng chứng](SPRINT1_ACCEPTANCE.md#ac-06-persistence)) |
 | P0-07 | Auth thật và RBAC theo nhà ([LLD v2](lld/P0-07_AUTH_RBAC.md)) | `api/identity`, `persistence`, `auth`, `control` (MembershipSource) | 06b; ADR 0005 | Cao nhất | L | **Đạt** (AC-07-1…20 có test, [bằng chứng](SPRINT1_ACCEPTANCE.md#ac-07-authentication-and-rbac)); còn mở: M-07-1 trên máy đích |
-| P0-08 | WebSocket realtime theo nhà | `api` | 07; ADR 0007; **cần LLD** | Cao | M | Chưa làm |
-| P0-09 | Home Assistant gateway adapter | `gateway/home_assistant.py` | 01, 03 | Cao nhất | L | Chưa làm |
+| P0-08 | WebSocket realtime theo nhà ([LLD](lld/P0-08_REALTIME_WEBSOCKET.md)) | `api`, `realtime` (dự kiến) | 07; ADR 0007 Proposed, chờ duyệt | Cao | M | **Đã thiết kế, chưa triển khai** |
+| P0-09 | Home Assistant gateway adapter ([LLD](lld/P0-09_HOME_ASSISTANT.md)) | `gateway/home_assistant.py` (dự kiến) | 01, 03, 06b, 07; ADR 0009 Proposed | Cao nhất | L | **Đã thiết kế, chưa triển khai** |
 | P0-10 | Nhập/xuất cấu hình YAML + ánh xạ entity HA | `domain`, `persistence` | 06b, 09 | Cao | M | Chưa làm |
 | P0-11 | Web app: đăng nhập, dashboard, điều khiển, xác nhận | `web/` (mới) | 07, 08 | Cao | L | Chưa làm |
 | P0-12 | Digital Twin 3D cơ bản (VIEW) | `web/twin` | 11 | Cao | L | Chưa làm |
@@ -201,7 +203,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     G0["Cổng: ADR 0005, 0006<br/>✅ đã duyệt"] --> S1["Sprint 1<br/>P0-06b, P0-07<br/>✅ đã triển khai"]
-    S1 --> D2["Cổng: LLD P0-08,<br/>HA của chủ nhà"] --> S2["Sprint 2<br/>P0-08, P0-09"]
+    S1 --> D2["Cổng: duyệt LLD/ADR Sprint 2<br/>Lab HA trước kiểm B"] --> S2["Sprint 2<br/>P0-08, P0-09 · chưa triển khai"]
     S2 --> S3["Sprint 3<br/>P0-10, P0-16, P0-17"]
     S3 --> D4["Cổng: LLD P0-14, P0-15"] --> S4["Sprint 4<br/>P0-11 … P0-15"]
     S4 --> P["P0-18 Pilot"]
@@ -215,5 +217,5 @@ có lịch thật.*
    [ADR 0006](adr/0006-home-configuration-source-of-truth.md#5-quyết-định-cần-chủ-dự-án) theo khuyến nghị (2026-11-23).
 2. ✅ Sprint 1 đã triển khai ([nghiệm thu](SPRINT1_ACCEPTANCE.md)).
 3. Còn mở từ Sprint 1: đo Argon2id trên máy đích (M-07-1, trước P0-17). Docker đã kiểm trong CI và trên máy dev.
-4. Trước Sprint 2: viết LLD P0-08 (WebSocket) và có quyền truy cập Home Assistant của nhà pilot (P0-09, [ADR 0004](adr/0004-home-assistant-integration-layer.md)).
-5. Chủ dự án cần cung cấp: danh sách thiết bị pilot, HA đã cài chưa, máy chạy backend trong nhà.
+4. Chủ dự án review [thiết kế Sprint 2](SPRINT2_DESIGN_REVIEW.md), quyết định D1…D5, ADR 0007 và ADR 0009 trước code. Hai LLD đã có; chưa có tính năng Sprint 2 chạy thật.
+5. Cung cấp thông tin không bí mật: HA đã cài chưa/phiên bản, topology/CA, máy đích và model/firmware thiết bị pilot. HA lab cần trước Level B; phần cứng trước Level C, không chặn thiết kế hay unit tests. Không gửi token qua chat/GitHub.

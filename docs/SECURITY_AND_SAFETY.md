@@ -14,7 +14,7 @@ Cập nhật 2026-11-23. Mỗi mục ghi **Đã có** (có test) hoặc mã task
 | Đăng nhập thật | Mật khẩu Argon2id (trong thread pool), cookie phiên `HttpOnly; Secure; SameSite=Strict`, CSRF token + `Origin` cho request ghi, giới hạn thử sai 5/email và 30/IP trong 15 phút, hết hạn nhàn rỗi 7 / tuyệt đối 30 ngày. Mô hình mối đe dọa: [ADR 0005 §4](adr/0005-session-auth-csrf.md#4-mô-hình-mối-đe-dọa) | ✅ `auth/`, `api/security.py`, `test_auth_service.py`, `test_auth_api.py`, `test_login_rate_limit_concurrency.py` (giới hạn đúng khi 20–40 request đồng thời trên nhiều kết nối). Giới hạn: M-07-1 chờ máy đích |
 | RBAC theo nhà | Membership `(user, home, role)`; vai trò owner/member/guest; `min_role` theo capability. Membership tra DB mỗi request và mỗi lần duyệt lệnh (`MembershipSource`); owner cuối không bị gỡ/hạ | ✅ `test_role_matrix_and_isolation_for_every_home_route`, `test_demoted_owner_cannot_approve_a_pending_command`, `test_two_owners_demoting_each_other_at_once_leave_one_owner` |
 | Tách dữ liệu giữa nhà | Mọi truy vấn lọc theo `home_id` của danh tính; người ngoài nhận 404 cho cả nhà và thiết bị; khóa ngoại tổng hợp theo `home_id` ở DB | ✅ test tham số hóa trên **mọi** route theo nhà (AC-07-10) và `test_composite_foreign_keys_block_cross_home_rows` |
-| WebSocket | Cùng cookie phiên khi bắt tay (không token trong URL), kiểm `Origin`, kiểm membership, một chiều server → client, đóng kết nối ≤ 60 giây sau khi phiên/membership bị thu hồi ([ADR 0005 §5](adr/0005-session-auth-csrf.md#5-websocket-ràng-buộc-cho-adr-0007)) | 📐 DESIGNED (P0-08, chưa có LLD) |
+| WebSocket | Cookie + Origin + membership lúc handshake và revalidation suốt kết nối; đề xuất chu kỳ15 s/lease 30 s, không touch idle bởi heartbeat; đóng khi mất quyền, vẫn giữ trần60 s của ADR 0005 | 📐 DESIGNED, chưa triển khai: [LLD P0-08](lld/P0-08_REALTIME_WEBSOCKET.md), [ADR 0007](adr/0007-realtime-websocket-per-home.md) Proposed |
 
 ## 2. Ma trận hành động (nhà mẫu)
 
@@ -85,8 +85,8 @@ sequenceDiagram
 |---|---|
 | Secrets | Chỉ qua biến môi trường hoặc secret store (`SMARTHOME_LLM_API_KEY`, `SMARTHOME_HA_TOKEN`); `SecretStr`; không commit `.env` (đã có trong `.gitignore`) |
 | Log | Chỉ metadata; không ghi nội dung tin nhắn, token, mật khẩu (**Đã có**, `test_invoke_does_not_log_message`) |
-| Truyền | HTTPS/WSS khi ra ngoài LAN; trong LAN khuyến nghị TLS qua reverse proxy |
-| Lưu | Mật khẩu băm Argon2id; memory cá nhân và token HA mã hóa khi lưu nếu phải lưu (P0-06/P1-04) |
+| Truyền | Browser dùng HTTPS/WSS theo auth/deployment; đề xuất HA dùng WSS có kiểm certificate cả LAN, WS chỉ local/test loopback có cờ. WS truyền token plaintext có thể bị nghe lén. Thay transport accepted ADR 0004 cần duyệt [ADR 0009](adr/0009-ha-transport-evidence-boundary.md), không tự coi đã duyệt |
+| Lưu | Mật khẩu băm Argon2id; **không raw token HA trong PostgreSQL**, chỉ `gateway_connections.secret_ref` trỏ env SecretStr. AI Memory cá nhân là P1-04, chưa triển khai |
 | Audit | Chỉ ghi thêm: trigger Postgres từ chối UPDATE và DELETE, trừ lệnh `purge` (đặt `smarthome.allow_audit_purge` trong transaction). Chưa tách role DB riêng |
 | Gửi LLM | Chỉ ngữ cảnh tối thiểu của nhà đang hỏi; không gửi audit, memory của người khác, secrets |
 
@@ -114,4 +114,11 @@ mọi kế hoạch qua validate + policy, nên văn bản bị chèn không tạ
 | Xác minh `state_match` (không correlation) dựa vào đồng hồ gateway trong ngưỡng 1 s | Trung bình | Ưu tiên correlation (HA `context.id`) ở P0-09 |
 | Rate limit chỉ cho đăng nhập (5/email, 30/IP, nguyên tử dưới tải đồng thời: F2) | Trung bình | API khác: P0-16 |
 | Nhiều đăng nhập khác email/IP cùng lúc làm cạn RAM/CPU (Argon2id ~64 MiB mỗi phép) | Trung bình → Thấp | **Đã giới hạn** (R3): tối đa 2 phép cùng lúc, hàng đợi 16, chờ 5 s, vượt thì `503 AUTH_BUSY`; cấu hình qua `SMARTHOME_ARGON2_*`. Dưới tấn công cực lớn người dùng thật có thể phải thử lại. Capacity theo worker thread nên hủy request không nhả chỗ sớm (R4); request đăng nhập bị hủy vẫn tính là một lần sai và được ghi `login_cancelled` |
-| HA `assumed_state` có thể làm xác minh sai | Trung bình | Thiết kế ở IOT_INTEGRATION §6, kiểm ở P0-09 |
+| HA optimistic/assumed hoặc nguồn chưa kiểm có thể làm xác minh sai khi triển khai adapter | Cao | Đề xuất quality fail-closed và cùng predicate verify/adopt ở [LLD P0-09](lld/P0-09_HOME_ASSISTANT.md), AC-09-5/6; chưa triển khai, chưa nối thiết bị thật |
+
+## 8. Rà soát Sprint 2 (thiết kế 2026-12-04)
+
+[Review Sprint 2](SPRINT2_DESIGN_REVIEW.md) có threat boundary, mức Critical/High/Medium/Low, nguyên nhân/ảnh hưởng/biện pháp/giai đoạn/cách kiểm.
+Không dùng HTTP dependency để mặc định bảo vệ WS; không dùng service success làm physical success; không tự resend outcome unknown.
+HA account non-admin vẫn có thể có quyền entity rộng, nên token không được trao cho frontend/AI. URL/DNS allowlist và TLS cần test riêng.
+Phần này là thiết kế, không chứng nhận đã harden hoặc đã kiểm phần cứng; M-07-1 và topology production P0-17 còn mở.
