@@ -82,3 +82,12 @@ phương pháp và evidence cần thu. [Review](SPRINT2_DESIGN_REVIEW.md) có co
 có phụ thuộc và DoD. FR-08/09 vẫn DESIGNED, không thay số yêu cầu IMPLEMENTED hoặc P0 **7/18**. NFR-03 đã chứng minh với
 simulator chưa đồng nghĩa kiểm thiết bị thật; NFR-05 local-first cần phân loại integration local/cloud từng model.
 
+
+## 6. Truy vết hiệu chỉnh R1–R5
+
+R1 → FR-03/NFR-03 → LLD09 §10 → S2-01/08 → AC-09-6/8.
+R2 → FR-02/03/NFR-03 → cùng predicate report/adopt, epoch/generation → AC-09-5/6/8, AC-08-4.
+R3 → FR-01/02/09 → ordering/freshness riêng → S2-07/10 → AC-09-3/4/5/12.
+R4 → FR-09/NFR-03 → profile từng capability có owner approval → AC-09-10/12 và M-09.
+R5 → toàn scope P0-08/09 → kế hoạch §4, mốc2A…2D → toàn AC giữ nguyên, không giảm scope hoặc tăng P0 khỏi7/18.
+Tất cả là hiệu chỉnh thiết kế, chưa được review độc lập/triển khai/kiểm chứng HA hoặc vật lý.

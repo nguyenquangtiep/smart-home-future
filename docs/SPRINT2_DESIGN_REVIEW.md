@@ -228,3 +228,19 @@ Thông tin còn thiếu: HA đã cài chưa/phiên bản, topology LAN/DNS/CA, m
 - [ ] Tính năng được triển khai/kiểm thử/nghiệm thu: **ngoài giai đoạn thiết kế, chưa làm**.
 
 Quality gate cuối và thông tin PR nằm ở §12 và PR; kết luận **DESIGN READY FOR REVIEW** chỉ nói tài liệu sẵn sàng cho chủ dự án xem xét. Bước tiếp: đọc tóm tắt và §15, chọn/đổi từng D, ghi quyết định vào PR; sau approval mới lên nhánh implementation task đầu, không merge tự động.
+
+## 18. Ma trận xử lý review R1–R5
+
+Kiểm tra bản hiệu chỉnh: pytest với PostgreSQL bắt buộc đạt **468/468**, không skip (259,05 s); Ruff lint/format đạt; eval **7/7**; test tài liệu **95/95**; Mermaid CLI render thật **56/56**; git diff --check đạt. Chỉ 7 tài liệu hiện hữu thay đổi, không source/migration hoặc di chuyển file. Kết quả này kiểm regression và tài liệu, không kiểm chứng độc lập logic Sprint 2 chưa triển khai. M-07-1/M-08/M-09 vẫn pending theo môi trường tương ứng.
+
+Baseline tái kiểm: remote branch/HEAD vẫn511f607, PR3 OPEN, CI cũ thành công, working tree sạch; không có thay đổi người dùng cần giữ riêng. Source execution hiện mở pending trước save và thời hạn chờ được task quản lý; PR này chỉ sửa hợp đồng thiết kế, không sửa hành vi code đó.
+
+| Mã finding | Mức độ | Vấn đề | Phương án xử lý | Tài liệu ảnh hưởng | Tiêu chí nghiệm thu | Giới hạn còn lại | Trạng thái |
+|---|---|---|---|---|---|---|---|
+| R1 | High | Report có thể verify trước gửi hoặc quá hạn | Gate sau durable tại send entry, receipt/baseline monotonic và deadline tuyệt đối kiểm mỗi đường | LLD09 §10, kế hoạch, AC | AC-09-6/8 | Chưa code/kiểm độc lập | DESIGN REVISED — PENDING RE-REVIEW |
+| R2 | High | Retained observation vẫn được adopt sau invalidation | Candidate tách display, predicate chung quality/connectivity/epoch/generation/profile, không sửa terminal lịch sử | LLD08/09, ADR0009, AC | AC-09-5/6/8 | Chưa regression hành vi mới | DESIGN REVISED — PENDING RE-REVIEW |
+| R3 | High | Entity timestamp bị hiểu thành freshness mọi capability | Ordering watermark riêng, freshness bảo thủ; same-value/external WS cần B theo version | LLD09 §10, AC, traceability | AC-09-3/4/5/12 | HA pilot/version và external behavior chưa kiểm | DESIGN REVISED — PENDING RE-REVIEW |
+| R4 | Medium | Profile thiếu lifecycle và qualification bị vòng lặp trust | Qualification untrusted qua REST/policy; quan sát vật lý riêng; owner duyệt capability/fingerprint | LLD09 §10, ADR0009, kế hoạch | AC-09-10/12, M-09 | Hardware/profile approval còn thiếu | DESIGN REVISED — PENDING RE-REVIEW |
+| R5 | Medium | 12 task khó giao tăng dần | Mốc2A…2D giữ nguyên task/scope, climate không tự có on_off, compatibility từng tầng | Kế hoạch §4/5, AC, traceability | AC-09-4/12 và toàn AC gốc | Chưa triển khai mốc nào | DESIGN REVISED — PENDING RE-REVIEW |
+
+Chủ dự án đã đồng ý hướng tổ chức tài liệu theo bộ phận và reports/ cho PR riêng sau PR3 được duyệt/merge; không tái cấu trúc hoặc chuyển file ở đây. ADR0007/0009 vẫn Proposed, P0 vẫn7/18. Verdict của hiệu chỉnh: DESIGN READY FOR RE-REVIEW, không có nghĩa các finding đã được kiểm chứng độc lập.

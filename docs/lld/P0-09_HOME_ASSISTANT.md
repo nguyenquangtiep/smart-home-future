@@ -296,3 +296,43 @@ Local-first nghĩa là ưu tiên vận hành trong mạng nhà; không đồng n
 Không chạy test tự động mặc định vào mạng nhà hay thiết bị thật. B cần opt-in cấu hình lab, test A/CI mặc định không đòi token HA. Không commit HA `/config`, backup hoặc trace raw. Fixture recording chỉ có allowlist trường protocol đã nêu; raw recording không lưu vào repo. C khóa/cửa cuốn/điều hòa tải lớn chờ quy trình an toàn được duyệt, không thử hazardous chỉ vì mapping đã có. Kế hoạch C bắt đầu với đèn/ổ không tải và cảm biến; có người ngắt nguồn, không bỏ thiết bị chạy không giám sát.
 
 Thiếu phần cứng không chặn thiết kế hay A/B. Hiện **A chưa triển khai, B chưa chạy, C PENDING HARDWARE**. Bước tiếp: chủ dự án duyệt D3/D4, cung cấp phiên bản HA, mô hình mạng/CA và danh sách model/entity đã khử bí mật; sau đó S2-05…09, S2-10…12, đo M-09 khi có lab và phần cứng.
+
+## 10. Hiệu chỉnh R1–R4: hợp đồng bằng chứng có hiệu lực ưu tiên
+
+Phần này thay các diễn giải chưa đủ chặt ở §3–6 khi có khác biệt; chưa có code triển khai.
+
+### R1 — Cổng dispatch và thời hạn tuyệt đối
+
+Tách năm mốc: request_created (UTC để audit); durable_committed (ghi DISPATCHING thành công); dispatch_started (monotonic backend); gateway_ack_received; verification_deadline. Pending trước DB chỉ giữ chỗ chống lệnh đồng thời, với eligible=false, dispatch_started=null. Báo cáo bên ngoài trong lúc await persistence vẫn cập nhật view nhưng không tạo candidate xác minh. DB lỗi: nhả chỗ, không gọi gateway, không mở gate.
+
+Sau commit, coroutine thực sự chạy gateway.send mở gate và chụp dispatch_started ngay tại entry được kiểm soát, trước await/I/O đầu tiên; không mở gate chỉ vì đã tạo task wait_for mà task chưa chạy. Lưu baseline receipt revision từng capability, epoch và invalidation generation tại đây. Simulator dùng cùng entry gate, không cần I/O thật; report ngay trong send vẫn hợp lệ.
+
+Backend gắn receipt_mono và revision ở ingress trước queue/await; không dùng lúc worker xử lý làm thời điểm nhận. Candidate phải có receipt revision sau baseline và dispatch_started <= receipt_mono < verification_deadline. Observation time là UTC riêng, không so trực tiếp với monotonic; kiểm độ mới capability, clock skew và causation độc lập. Không correlation không được bỏ kiểm freshness.
+
+Đề xuất deadline cố định tại dispatch_started + dispatch_timeout_s + verify_timeout_s (mặc định 8 s), ACK timeout tại dispatch_started + dispatch_timeout_s. ACK sớm không rút ngắn và ACK muộn không gia hạn deadline. Timer chỉ đánh thức cleanup: report handler, adopt và terminal transition đều kiểm monotonic hiện tại < deadline, kể cả timer chưa được chạy. Candidate tới trước deadline nhưng ACK chỉ được xử lý sau deadline không được adopt thành success. Báo cáo đúng hạn nhưng xử lý quá hạn cũng không verify (bảo thủ); ghi lý do trễ xử lý. ACK/report sau hạn chỉ cập nhật thông tin/state thích hợp, không hồi sinh terminal. Legitimate success trước hạn không bị ACK trễ hạ trạng thái. Khi DB chậm trước dispatch, thời gian đó không tiêu ngân sách xác minh và cũng không đủ điều kiện verify.
+
+### R2 — Giá trị giữ để hiển thị khác candidate đang hợp lệ
+
+Mỗi capability giữ last_trusted_observation cho hiển thị; latest_quality và quality_revision; current_connectivity; gateway_epoch; invalidation_generation; candidate receipt/time/context/profile_revision. Unavailable, assumed, untrusted, malformed ảnh hưởng capability hoặc disconnect tăng generation và xóa candidate tương ứng, kể cả không có values; disconnect vô hiệu toàn gateway. Reconnect sinh epoch mới, không mang candidate/pending eligibility qua epoch; lệnh đang chờ kết thúc chưa xác minh, không resend. Observation tin cậy cũ vẫn có thể hiện dưới nhãn offline/stale/unknown.
+
+Predicate duy nhất dùng ở on_report và adopt yêu cầu: gate mở sau durable commit; command còn in-flight; chưa quá deadline tại receipt và lúc xét; đúng device/capability/scope; candidate mới sau baseline; latest quality reported (hoặc simulated đúng nguồn), capability freshness có căn cứ; connectivity online; candidate epoch bằng epoch dispatch và epoch hiện tại; generation/profile revision chưa đổi; giá trị accepted khớp; context thuộc lệnh nếu có, foreign context luôn reject, không xóa context để fallback. Adopt phải đọc candidate hiện hành, không chỉ observation retained. Khi thành công, consume candidate/terminal transition nguyên tử trước await.
+
+Report → unavailable → ACK, report → untrusted → ACK, report → disconnect/reconnect → ACK đều không verify. Duplicate không tái mở candidate hoặc tăng freshness; out-of-order không hồi phục invalidation. Chỉ event mới có ordering hợp lệ và bằng chứng mới mới clear quality; equal-time conflict phải invalidate/resync. Một command đã succeeded hợp lệ là kết quả lịch sử: device offline sau đó chỉ đổi current view, không sửa terminal lịch sử.
+
+### R3 — Ordering entity không phải freshness capability
+
+Nguồn chính thức: [State object](https://contributors.home-assistant.io/core/internals/states/), [last_reported từ 2024](https://developers.home-assistant.io/blog/2024/03/20/state_reported_timestamp/), [WebSocket API](https://developers.home-assistant.io/docs/api/websocket/), truy cập 2026-12-04. last_changed là lúc state string đổi; last_updated là lúc state hoặc attributes đổi; last_reported là lần integration ghi entity state kể cả cùng giá trị. Không mốc nào tự chứng minh đo vật lý. Receipt backend chỉ chứng minh backend nhận dữ liệu.
+
+Dùng last_updated làm ordering watermark entity khi merge, không gán nó làm observed_at mới cho mọi capability. Theo dõi capability-specific observation time riêng: chỉ cập nhật khi profile xác nhận field/sự kiện tương ứng là báo cáo mới của capability đó. Không đủ căn cứ: freshness unknown, giữ thời gian/giá trị tin cậy cũ để hiển thị stale/unknown, không eligible verify. State_changed chỉ chứa những thay đổi được phát; không bảo đảm mọi phép đo vật lý hoặc mọi lần lặp cùng giá trị ra external WS. last_reported có trên State nội bộ không chứng minh external payload/version đã cung cấp nó. Không tự subscribe state_reported bằng API external nếu chưa kiểm hỗ trợ/quyền/filter.
+
+Ví dụ: cảm biến 24 °C lặp 24 °C có thể không sinh state_changed, nên không tự gia hạn max_age. Attribute battery đổi không làm nhiệt độ tươi. Brightness đổi 30→50 % không làm on_off=true thành một quan sát vật lý mới nếu profile không chứng minh cả hai field được đọc lại. Snapshot sau reconnect chỉ khôi phục cache, không biến thời điểm nhận thành thời điểm đo và không xác minh lệnh epoch trước.
+
+Level B bắt buộc pin stable patch/digest thực chọn, ghi ha_version và field thực có; thử same-value sensor, attribute-only update, brightness-only, force_update nếu hỗ trợ, reconnect snapshot và quyền external state_reported. Ghi riêng không hỗ trợ/không quan sát được; không gọi mock là kết quả B. Phiên bản pilot vẫn chưa biết; không tuyên bố hành vi external đã kiểm.
+
+### R4 — Hồ sơ tin cậy nhẹ, quyền duyệt của chủ dự án
+
+Vòng đời: UNTRUSTED → CONTROLLED_VALIDATION → EVIDENCE_REVIEW → APPROVED → RUNTIME_USE → REVALIDATION hoặc INVALIDATED. Mỗi hồ sơ Markdown/config adapter hiện có ghi profile ID/revision, device ID/model/manufacturer/hardware revision, firmware, integration/version, HA patch/digest, đường local/cloud, từng capability và nguồn/độ mới/context/giới hạn của nó. Không blanket approval cả device vì một capability đạt.
+
+Qualification không cần hệ thống báo succeeded: chủ dự án cho phép thử có giám sát qua REST/policy/owner confirmation hiện tại với profile vẫn untrusted; command có thể timed_out, người quan sát ghi riêng đèn thật bật/tắt và số đo độc lập. Không sửa quality để làm test đạt, không bypass policy. Đèn/ổ không tải/sensor không quan trọng trước; hazardous phải có quy trình duyệt riêng. Thu ít nhất evidence M-09 tương ứng, raw protocol đã lọc secret, quan sát vật lý độc lập với state HA, cả trường hợp mất mạng/assumed/same-value. Mock/demo chỉ tạo hồ sơ thử nghiệm lab, không cấp quyền tin cậy thiết bị nhà thật.
+
+Người review so bằng chứng và limitations; chỉ chủ dự án duyệt capability/profile revision, ngày và phạm vi. Runtime fail-closed nếu fingerprint không khớp, profile thiếu/invalidated; không tự nâng trust theo số lần service success. Firmware/integration/HA/profile/mapping đổi, observed optimism, clock/freshness không còn chứng minh, false success hoặc mất tính toàn vẹn evidence → invalidate và kiểm lại capability ảnh hưởng; disconnect ít nhất invalidate candidates/epoch, profile chỉ giữ nếu identity và điều kiện sau sync còn khớp. Không migration, platform chứng nhận hoặc UI quản trị mới.

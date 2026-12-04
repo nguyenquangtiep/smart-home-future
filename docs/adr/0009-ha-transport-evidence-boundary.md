@@ -41,3 +41,7 @@ AC-09-1…12 kiểm A/B; M-09 kiểm vật lý riêng. So sánh regression sourc
 | Người quyết định | D3 chất lượng bằng chứng | D4 transport/secret | Ngày |
 |---|---|---|---|
 | Chủ dự án | Chưa quyết định | Chưa quyết định | — |
+
+## 6. Làm rõ sau review R1–R4 — vẫn Proposed
+
+LLD09 §10 là đặc tả chi tiết bổ sung: eligibility chỉ mở tại send entry sau durable commit; deadline monotonic tuyệt đối; một predicate cho report/adopt xét current quality, connectivity, capability freshness, epoch, generation và profile revision. Giá trị tin cậy giữ để hiển thị không tự là candidate xác minh. Ordering entity không chứng minh freshness mọi capability. Profile qualification có quan sát vật lý độc lập, chủ dự án duyệt từng phạm vi và version; không schema/management UI mới. Không thay yêu cầu WSS/TLS và không tự Accepted ADR.

@@ -209,3 +209,7 @@ Yêu cầu ROADMAP giữ nguyên: client LAN nhận cập nhật trong **≤ 500
 Unit: schema/bytes, seq, attach race, duplicate, gap, immutable DTO, overflow và cleanup. Integration: cookie Secure trên HTTPS, Origin, hai nhà có external_ref giống nhau, idle/absolute expiry, logout, revoke qua CLI, role change, DB lỗi, shutdown và REST idempotency không đổi. Uvicorn thật xác nhận subprotocol, close code, ping/pong và proxy. Mỗi AC có ca dương/âm ở [ma trận nghiệm thu](../SPRINT2_ACCEPTANCE.md).
 
 **Chưa đo M-08-1…3.** Test hiện tại chỉ chứng minh Sprint 1; CI/máy dev không thay benchmark máy đích. Bước tiếp: chủ dự án duyệt ADR 0007 và D1/D2/D5 ở review; sau đó thực hiện S2-01…04, S2-10…12.
+
+## 8. Đồng bộ review R1–R2 và mốc 2A
+
+Hook event phải phản ánh gate/candidate/deadline theo LLD09 §10; pending để giữ chỗ trước durable commit không phải bằng chứng đã gửi thiết bị. Snapshot/view giữ last-known value cùng latest quality/connectivity; command.updated thể hiện outcome lịch sử, không đổi succeeded cũ thành lỗi khi thiết bị offline sau đó. Realtime 2A dùng simulator qua cùng gate, test report trong send và timeout task bị trì hoãn. Không mở thêm command path hoặc thay auth/queue/transport đã đề xuất.

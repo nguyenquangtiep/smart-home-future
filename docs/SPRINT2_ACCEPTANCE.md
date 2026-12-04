@@ -73,3 +73,18 @@ M-08 phải đo lại trên máy đích; A/CI có thể chứng minh logic và h
 | NFR-02 responsiveness | LLD08 §6/7, LLD09 §3.1 | AC-08-6/10, AC-09-11, M-08-2/3 | S2-02/06/11; LLM thật chưa có, không claim đo LLM |
 
 Nghiệm thu thiết kế cần tài liệu, traceability, quality gates thực và PR review; không cần giả định hardware sẵn. Nghiệm thu tính năng cần code + test tương ứng. Chỉ ghi P0-08/P0-09 đạt khi các AC và gate thực tế liên quan có bằng chứng, physical compatibility được ghi đúng phạm vi thiết bị. Chủ dự án phê duyệt quyết định và residual risk, không công cụ tự chuyển Proposed sang Accepted.
+
+## 6. Bổ sung bắt buộc cho tái review R1–R5
+
+Không thêm ID trùng; đây là mở rộng các AC hiện có, chưa là bằng chứng triển khai.
+
+| AC | Ca bắt buộc bổ sung | Bằng chứng tương lai / trạng thái |
+|---|---|---|
+| AC-09-6 | External change khi persistence pending không verify; report ngay trong send entry có thể verify; adopt dùng cùng predicate, retained report sau unavailable/untrusted/disconnect không verify; foreign context reject | A clock/barrier fake và B protocol trace; DESIGNED / NOT IMPLEMENTED |
+| AC-09-8 | ACK trễ không gia hạn deadline; report/ACK sau deadline bị reject dù timeout task chưa chạy; receipt đúng hạn nhưng xử lý quá hạn cũng reject; DB failure trước send không tác động; terminal success hợp lệ không đổi khi offline sau đó | Monotonic timeline, sent count, status/audit; DESIGNED / NOT IMPLEMENTED |
+| AC-09-3/4/5 | Attribute battery đổi không refresh temperature; same-value temperature không tự refresh; brightness-only không refresh on_off; reconnect snapshot không refresh mọi capability; duplicate/out-of-order không hồi phục candidate invalidated | A fixture và B pinned HA patch/digest, fields/quyền external WS thực có; PENDING VERIFICATION cho B |
+| AC-09-10/12, M-09-1…4 | Profile approval theo capability/model/firmware/integration/version; qualification vẫn untrusted, physical observations độc lập command status; chủ dự án duyệt, thay fingerprint invalidate | Profile revision và evidence/approval record; PENDING HARDWARE cho C |
+| AC-08-4/11 | WS giữ current state tách outcome lịch sử; simulator qua gate mới không bỏ report tới sớm; REST vẫn đường lệnh duy nhất | Regression A/PG và stream; NOT IMPLEMENTED |
+| AC-09-4/12 | Đủ tám domain qua mốc B/C, climate thiếu on_off không bị UI/AI tự suy ra thao tác; mỗi cấp compatibility ghi riêng | Checklist scope và contract tương lai; DESIGNED |
+
+Các M-08/M-09 chưa chạy và M-07-1 vẫn pending máy đích. Milestone không là bằng chứng tương thích hay nghiệm thu P0.

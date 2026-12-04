@@ -215,3 +215,22 @@ Có thể làm độc lập sau S2-01: S2-02, S2-03, S2-05, S2-07 (phải chia r
 ## 3. Cổng nghiệm thu và công việc của chủ dự án
 
 Trước code: duyệt D1…D5 hoặc yêu cầu sửa thiết kế. Trước B: có HA lab/version/certificate và tài khoản cấu hình tại máy, không gửi token qua PR/chat. Trước C: danh sách model/firmware và thiết bị an toàn, máy đích; với thiết bị nguy hiểm phải có quy trình được duyệt riêng. Trước P0-17/18: đo M-07-1 còn mở từ Sprint 1, hoàn thiện deployment/TLS và các gate liên quan; Sprint 2 không âm thầm nhận toàn bộ P0-17.
+
+## 4. Hiệu chỉnh review R1–R5 và chia mốc giao hàng
+
+Các bổ sung này ràng buộc S2-01/S2-08: triển khai gate durable→send-entry, receipt monotonic/baseline revision, deadline tuyệt đối và candidate invalidation/predicate chung theo LLD09 §10. DoD phải có regression DB đang pending, report trong send, trước ACK, sau deadline dù timer chưa chạy, retained report bị unavailable/untrusted/epoch mới; simulator vẫn chạy. S2-07 phải tách ordering entity/freshness capability và hồ sơ tin cậy từng capability. S2-10 phải kiểm Level B same-value/external fields trên HA pinned version; S2-12 không thay physical observation bằng command success.
+
+| Mốc | Phần việc từ 12 task hiện hữu | Điều kiện thoát / phụ thuộc |
+|---|---|---|
+| Sprint 2A | S2-01 đầy đủ evidence contracts, simulator; S2-02/03/04 realtime | Contract và gate regression đạt, WS simulator/auth/isolation đạt; chưa cần HA thật |
+| Sprint 2B | S2-05/06; phần light/switch/sensor của S2-07/08/09 | Phụ thuộc 2A contract, HA client và unknown-outcome/reconnect hoạt động cho tập đầu; qualification profile vẫn fail-closed |
+| Sprint 2C | Phần còn lại S2-07/08/09: cover/climate/media_player/binary_sensor/lock; phần lab S2-10 | Phụ thuộc HA lifecycle B; fixture và lab theo domain, thiết bị nguy hiểm chưa được phép thử chỉ vì mapper có code |
+| Sprint 2D | Hoàn tất S2-10, S2-11/12 và mọi regression liên mốc | Security/performance/integration, acceptance có evidence theo tầng; M pending không bị ghi PASS |
+
+Không tạo task ID trùng hoặc đóng toàn S2-07/08/09 ở B khi phần C chưa xong; từng sub-scope review độc lập, task chỉ đóng khi đủ phạm vi gốc. Không giảm tám domain/P0 scope, không cộng tiến độ chỉ vì đạt mốc trung gian. Designed, mock-tested, laboratory-tested, physically verified có cột riêng cho từng capability/model.
+
+Climate không có on_off: UI tương lai không hiện nút bật/tắt chung và AI không tạo on_off/tự chọn mode bật. Nếu hvac_mode hỗ trợ off thì có thao tác tắt rõ ràng; bật cần người chọn mode được hỗ trợ, hoặc hỏi làm rõ. Có thể đặt target_temperature nếu capability cho phép nhưng không hứa việc đó bật máy hay phòng đã đạt nhiệt độ. Đây là ràng buộc P0-11/P0-15 tương lai, không code UI/AI trong Sprint 2.
+
+## 5. Hướng tổ chức repository đã thống nhất cho PR sau
+
+Sau PR #3 được chủ dự án duyệt và merge, một PR riêng tổ chức tài liệu kỹ thuật theo bộ phận và reports/ tập trung: báo cáo điều hành, báo cáo bộ phận, decision register, review findings và approval records. Phải có phê duyệt của người trước triển khai và nghiệm thu. Giữ nguyên cấu trúc source kỹ thuật. Hướng tổ chức này đã được chủ dự án đồng ý; kế hoạch di chuyển cụ thể chưa thực hiện ở PR này, không di chuyển file hiện hữu.
