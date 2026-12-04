@@ -74,6 +74,20 @@ class MemoryCommandStore:
     async def list_unfinished(self) -> list[CommandRecord]:
         return [c.model_copy(deep=True) for c in self._commands.values() if c.status in UNFINISHED]
 
+    async def preload_active(self, home_id: str, limit: int = 500) -> list[CommandRecord]:
+        from smarthome.persistence.base import check_preload
+
+        check_preload([], limit)
+        rows = []
+        for record in self._commands.values():
+            if record.home_id == home_id and record.status in UNFINISHED | {
+                CommandStatus.AWAITING_CONFIRMATION
+            }:
+                rows.append(record.model_copy(deep=True))
+                if len(rows) > limit:
+                    break
+        return check_preload(rows, limit)
+
     async def append_audit(self, event: AuditEventIn) -> AuditEvent:
         stored = AuditEvent(seq=next(self._seq), **event.model_dump())
         self._audit.append(stored)

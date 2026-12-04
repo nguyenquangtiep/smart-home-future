@@ -37,9 +37,13 @@ or later commands. A row left at DISPATCHING becomes INTERRUPTED at the next sta
 """
 
 import asyncio
+import json
+import math
+import time
 import uuid
-from collections.abc import Iterable, Mapping
-from datetime import timedelta
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
 
@@ -53,22 +57,28 @@ from smarthome.control.commands import (
     Verification,
     request_fingerprint,
 )
+from smarthome.control.events import CapturedEvent, EventSink, NullEventSink
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
 from smarthome.control.policy import Actor, CommandRequest, Outcome, Reason
 from smarthome.core.logging import get_logger
 from smarthome.domain.capabilities import Capability, CapabilityKind, CommandValue
+from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, Home, Member
 from smarthome.domain.state import (
     Clock,
     Connectivity,
     DeviceView,
     PendingCommand,
+    Source,
     StateStore,
     utc_now,
 )
 from smarthome.gateway.base import DeviceGateway, GatewayError, StateReport
+from smarthome.gateway.dispatch import dispatch_boundary
 from smarthome.persistence.base import CommandStore, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
+from smarthome.realtime.contracts import CommandData, CommandSummary, DeviceData
+from smarthome.realtime.contracts import DeviceView as PublicDeviceView
 
 __all__ = [
     "TERMINAL",
@@ -112,6 +122,15 @@ class SubmitResult(BaseModel):
     replayed: bool = False  # True when an earlier command was returned for the same key
 
 
+@dataclass(frozen=True)
+class Candidate:
+    report: StateReport
+    receipt: float
+    revision: int
+    epoch: int
+    generation: int
+
+
 class ControlService:
     """Owns command lifecycle, pending state and verification for one or more homes."""
 
@@ -130,6 +149,9 @@ class ControlService:
         clock_skew_s: float = 1.0,
         clock: Clock = utc_now,
         membership: MembershipSource | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
+        event_sink: EventSink | None = None,
+        reliability_profiles: Mapping[tuple[str, CapabilityKind], str] | None = None,
     ) -> None:
         self.homes = {h.id: h for h in homes}
         # ``members`` seeds the static source; pass ``membership`` to use a live one instead.
@@ -144,6 +166,17 @@ class ControlService:
         self.idempotency_ttl = timedelta(seconds=idempotency_ttl_s)
         self.clock_skew = timedelta(seconds=clock_skew_s)
         self._clock = clock
+        self._mono = monotonic
+        self.events = event_sink or NullEventSink()
+        self.event_capture_generation: dict[str, int] = {}
+        self.reliability_profiles = dict(reliability_profiles or {})
+        self._revision = 0
+        self._epochs: dict[str, int] = {}
+        self._generations: dict[str, int] = {}
+        self._candidates: dict[tuple[str, CapabilityKind], Candidate] = {}
+        self._watermarks: dict[tuple[str, CapabilityKind], datetime] = {}
+        self._invalidated_at: dict[str, datetime] = {}
+        self._profiles: dict[tuple[str, CapabilityKind], str | None] = {}
         # Records being worked on in this process. Same objects the caller got back.
         self._active: dict[str, CommandRecord] = {}
         self._pending: dict[tuple[str, CapabilityKind], PendingCommand] = {}
@@ -151,8 +184,12 @@ class ControlService:
         self._tasks: set[asyncio.Task[None]] = set()
         self._submit_lock = asyncio.Lock()
         self._interrupted: list[CommandRecord] = []
-        for gw in self.gateways.values():
-            gw.subscribe(self.on_report)
+        for gateway_id, gw in self.gateways.items():
+
+            async def listener(report: StateReport, scope: str = gateway_id) -> None:
+                await self.on_report(report, gateway_id=scope)
+
+            gw.subscribe(listener)
 
     # ---- queries -------------------------------------------------------------------------
 
@@ -237,6 +274,7 @@ class ControlService:
                 await self._expire_if_due(existing)
                 return SubmitResult(record=existing, replayed=True)
             self._active[record.id] = record
+            self._capture_command(record)
 
         await self._audit(record, "command.requested", value=request.value)
         decision = policy.evaluate(actor, device, request, self.view(device))
@@ -247,6 +285,7 @@ class ControlService:
             record.reasons = decision.reasons
             record.confirmation_expires_at = now + self.confirmation_ttl
             record.updated_at = now
+            self._capture_command(record)
             await self.store.save(record)
             await self._audit(record, "command.awaiting_confirmation")
         else:
@@ -279,6 +318,7 @@ class ControlService:
         record.confirmed_by = approver.user_id
         record.updated_at = now
         self._active[record.id] = record
+        self._capture_command(record)
 
         if not approve:
             await self._finish(
@@ -356,51 +396,247 @@ class ControlService:
                 code, msg = "STATE_DIFFERS_AFTER_RESTART", "Thiết bị hiện khác giá trị của lệnh."
             record.reasons = [*record.reasons, Reason(code=code, message=msg)]
             record.updated_at = self._clock()
+            self._capture_command(record)
             await self.store.save(record)
             await self._audit(record, "command.reconciled", state=code)
         self._interrupted.clear()
 
     # ---- gateway side --------------------------------------------------------------------
 
-    async def on_report(self, report: StateReport) -> None:
-        accepted = self.state.apply(
-            report.device_id,
-            report.values,
-            report.source,
-            report.observed_at,
-            report.connectivity,
-            report.correlation_id,
-        )
-        device = self.devices.get(report.device_id)
-        if device is None:
+    def _capture_device(self, device: Device) -> None:
+        try:
+            view = PublicDeviceView.model_validate_json(
+                _public_json(self.view(device).model_dump())
+            )
+        except (ValueError, TypeError):
+            self._capture_failed(device.home_id)
             return
-        for kind in accepted:
-            value = report.values[kind]
-            pending = self._pending.get((device.id, kind))
+        self._capture(
+            CapturedEvent(
+                home_id=device.home_id,
+                type="device.view",
+                emitted_at=self._clock(),
+                data=DeviceData(device=view),
+            )
+        )
+
+    def _capture_command(self, record: CommandRecord) -> None:
+        fields = set(CommandSummary.model_fields)
+        data = record.model_dump(include=fields)
+        data["reasons"] = [r.code for r in record.reasons]
+        try:
+            summary = CommandSummary.model_validate_json(_public_json(data))
+        except (ValueError, TypeError):
+            self._capture_failed(record.home_id)
+            return
+        self._capture(
+            CapturedEvent(
+                home_id=record.home_id,
+                type="command.updated",
+                emitted_at=self._clock(),
+                data=CommandData(command=summary),
+            )
+        )
+
+    def _capture(self, event: CapturedEvent) -> None:
+        try:
+            self.events.capture(event)
+        except Exception:
+            # Do not log arbitrary sink exceptions or let delivery break device control.
+            self._capture_failed(event.home_id)
+
+    def _capture_failed(self, home_id: str) -> None:
+        # Future projection must compare this generation before attach/delivery.
+        self.event_capture_generation[home_id] = self.event_capture_generation.get(home_id, 0) + 1
+        logger.error("EVENT_CAPTURE_FAILED")
+
+    def _invalidate(self, device: Device, at) -> None:
+        for cap in device.capabilities:
+            self.state.quality[(device.id, cap.kind)] = EvidenceQuality.UNTRUSTED
+        self._generations[device.id] = self._generations.get(device.id, 0) + 1
+        self._invalidated_at[device.id] = max(at, self._invalidated_at.get(device.id, at))
+        for key in list(self._candidates):
+            if key[0] == device.id:
+                del self._candidates[key]
+
+    async def on_report(self, report: StateReport, *, gateway_id: str | None = None) -> None:
+        receipt = self._mono()  # ingress, before any await or state mutation
+        device = self.devices.get(report.device_id)
+        if device is None or (gateway_id is not None and device.gateway != gateway_id):
+            return
+        if device.gateway not in self.gateways or device.home_id not in self.homes:
+            return
+        if report.observed_at.tzinfo is None or (
+            report.connectivity_at is not None and report.connectivity_at.tzinfo is None
+        ):
+            return
+        if report.epoch < 0 or (
+            report.connectivity_at is not None
+            and report.connectivity_at > self._clock() + self.clock_skew
+        ):
+            return
+        if report.observed_at > self._clock() + self.clock_skew:
+            self._invalidate(device, self._clock())
+            return
+        current_epoch = self._epochs.get(device.gateway, 0)
+        if report.epoch < current_epoch:
+            return
+        if report.epoch > current_epoch:
+            self._epochs[device.gateway] = report.epoch
+            for other in self.devices.values():
+                if other.gateway == device.gateway:
+                    self._invalidate(other, report.connectivity_at or report.observed_at)
+        for kind, value in report.values.items():
             cap = device.capability(kind)
-            if pending is None or cap is None:
+            if (
+                cap is None
+                or cap.validate_value(value)
+                or (isinstance(value, float) and not math.isfinite(value))
+            ):
+                self._invalidate(device, report.observed_at)
+                return
+        self._revision += 1
+        fresh = report.fresh is True or (
+            report.fresh is None and report.source.value == "simulated"
+        )
+        quality = report.evidence or (
+            EvidenceQuality.SIMULATED
+            if report.source.value == "simulated"
+            else EvidenceQuality.UNTRUSTED
+        )
+        trusted = (report.source.value == "simulated" and quality is EvidenceQuality.SIMULATED) or (
+            report.source.value == "reported"
+            and quality is EvidenceQuality.REPORTED
+            and report.profile_revision is not None
+            and all(
+                self.reliability_profiles.get((device.id, kind)) == report.profile_revision
+                for kind in report.values
+            )
+        )
+        conn_at = report.connectivity_at or report.observed_at
+        current_conn = self.state.connectivity_at(device.id)
+        if report.connectivity is not None and (current_conn is None or conn_at >= current_conn):
+            self.state.apply(device.id, {}, report.source, conn_at, report.connectivity)
+            if report.connectivity is not Connectivity.ONLINE:
+                self._invalidate(device, conn_at)
+        accepted = set()
+        for kind, value in report.values.items():
+            key = (device.id, kind)
+            previous = self._watermarks.get(key)
+            if previous is not None and report.observed_at <= previous:
+                if report.observed_at == previous:
+                    obs = self.state.observation(device.id, kind)
+                    if (
+                        not trusted
+                        or not fresh
+                        or obs is None
+                        or obs.value != value
+                        or obs.correlation_id != report.correlation_id
+                    ):
+                        self._invalidate(device, report.observed_at)
                 continue
-            method = self._verification(pending, cap, report, value)
-            if method is None:
+            self._watermarks[key] = report.observed_at
+            if not trusted or not fresh:
+                self._invalidate(device, report.observed_at)
+                self.state.quality[key] = (
+                    quality if quality is EvidenceQuality.ASSUMED else EvidenceQuality.UNTRUSTED
+                )
                 continue
-            record = self._active.get(pending.command_id)
-            if record is None or record.status not in IN_FLIGHT:
+            if report.observed_at <= self._invalidated_at.get(
+                device.id, report.observed_at - timedelta(microseconds=1)
+            ):
                 continue
-            await self._succeed(record, value, method)
+            applied = self.state.apply(
+                device.id,
+                {kind: value},
+                report.source,
+                report.observed_at,
+                None,
+                report.correlation_id,
+            )
+            if kind not in applied:
+                continue
+            self.state.quality[key] = quality
+            accepted.update(applied)
+            self._profiles[key] = report.profile_revision
+            self._candidates[key] = Candidate(
+                report.model_copy(deep=True),
+                receipt,
+                self._revision,
+                report.epoch,
+                self._generations.get(device.id, 0),
+            )
+        self._capture_device(device)
+        for kind in accepted:
+            key = (device.id, kind)
+            pending = self._pending.get(key)
+            cap = device.capability(kind)
+            if pending is not None and cap is not None:
+                method = self._verification(pending, cap, report, report.values[kind])
+                record = self._active.get(pending.command_id)
+                if method is not None and record is not None:
+                    await self._succeed(record, report.values[kind], method)
 
     def _verification(
         self, pending: PendingCommand, cap: Capability, report: StateReport, value: CommandValue
     ) -> Verification | None:
+        record = self._active.get(pending.command_id)
+        if record is None or record.status not in IN_FLIGHT:
+            return None
+        device = self.devices[record.device_id]
+        candidate = self._candidates.get((device.id, cap.kind))
+        if candidate is None or pending.started_mono is None or pending.deadline is None:
+            return None
+        if candidate.report != report or self.state.quality.get((device.id, cap.kind)) not in {
+            EvidenceQuality.REPORTED,
+            EvidenceQuality.SIMULATED,
+        }:
+            return None
+        if not (
+            pending.started_mono <= candidate.receipt < pending.deadline
+            and self._mono() < pending.deadline
+        ):
+            return None
+        if (
+            candidate.revision <= pending.baseline
+            or candidate.epoch != pending.epoch
+            or candidate.epoch != self._epochs.get(device.gateway, 0)
+        ):
+            return None
+        if (
+            candidate.generation != pending.generation
+            or candidate.generation != self._generations.get(device.id, 0)
+        ):
+            return None
+        if report.profile_revision != pending.profile_revision:
+            return None
+        if (
+            report.source is Source.REPORTED
+            and self.reliability_profiles.get((device.id, cap.kind)) != report.profile_revision
+        ):
+            return None
+        if report.source.value == "reported" and not pending.explicit_boundary:
+            return None
+        if self.state.connectivity(device.id) is not Connectivity.ONLINE:
+            return None
+        if (
+            pending.dispatched_at is None
+            or report.observed_at < pending.dispatched_at - self.clock_skew
+        ):
+            return None
+        if (
+            cap.max_age_s is not None
+            and (self._clock() - report.observed_at).total_seconds() > cap.max_age_s
+        ):
+            return None
         if not cap.matches(pending.value, value):
             return None
         if report.correlation_id is not None:
-            if report.correlation_id in pending.correlation_ids:
-                return Verification.CORRELATED
-            return None  # caused by something else (another command, another client)
-        if pending.dispatched_at is None:
-            return None
-        if report.observed_at < pending.dispatched_at - self.clock_skew:
-            return None  # describes the device before this command was sent
+            return (
+                Verification.CORRELATED
+                if report.correlation_id in pending.correlation_ids
+                else None
+            )
         return Verification.STATE_MATCH
 
     async def wait_until_terminal(self, command_id: str, timeout_s: float) -> CommandRecord:
@@ -441,10 +677,12 @@ class ControlService:
         self._pending[key] = PendingCommand(
             command_id=record.id,
             value=record.value,
-            dispatched_at=now,
+            dispatched_at=None,
             correlation_ids=frozenset({record.id}),
         )
         self._verified[record.id] = asyncio.Event()
+        self._capture_command(record)
+        self._capture_device(device)
         try:
             # Persist "in flight" BEFORE the side effect: a crash after this point leaves a
             # DISPATCHING row that recovery turns into INTERRUPTED, so it is never resent.
@@ -470,7 +708,7 @@ class ControlService:
         gateway_corr: str | None = None
         try:
             gateway_corr = await asyncio.wait_for(
-                gateway.send(device, record.capability, record.value, record.id),
+                self._send_at_boundary(gateway, device, record),
                 self.dispatch_timeout_s,
             )
         except GatewayError as exc:
@@ -502,6 +740,9 @@ class ControlService:
             return
         record.status = CommandStatus.DISPATCHED
         record.dispatched_at = record.updated_at = self._clock()
+        self._capture_command(record)
+        if record.device_id in self.devices:
+            self._capture_device(self.devices[record.device_id])
         await self._save_after_side_effect(record)
         await self._audit(
             record,
@@ -524,21 +765,58 @@ class ControlService:
             self._pending[key] = pending.model_copy(
                 update={"correlation_ids": pending.correlation_ids | {gateway_corr}}
             )
-        # The correlated report may have arrived before send() returned the gateway's id.
-        obs = self.state.observation(device.id, record.capability)
+        candidate = self._candidates.get(key)
+        pending = self._pending.get(key)
         cap = device.capability(record.capability)
-        if (
-            obs is not None
-            and cap is not None
-            and obs.correlation_id == gateway_corr
-            and cap.matches(record.value, obs.value)
-            and record.status in IN_FLIGHT
-        ):
-            await self._succeed(record, obs.value, Verification.CORRELATED)
+        if candidate is not None and pending is not None and cap is not None:
+            report = candidate.report
+            value = report.values[record.capability]
+            method = self._verification(pending, cap, report, value)
+            if method is not None:
+                await self._succeed(record, value, method)
+
+    async def _send_at_boundary(
+        self, gateway: DeviceGateway, device: Device, record: CommandRecord
+    ):
+        key = (device.id, record.capability)
+
+        def start(explicit=False):
+            pending = self._pending.get(key)
+            if pending is None or pending.command_id != record.id or pending.explicit_boundary:
+                return
+            # Explicit adapter boundary supersedes provisional simulator entry. No await.
+            self._pending[key] = pending.model_copy(
+                update={
+                    "dispatched_at": self._clock(),
+                    "started_mono": self._mono(),
+                    "deadline": self._mono() + self.dispatch_timeout_s + self.verify_timeout_s,
+                    "baseline": self._revision,
+                    "epoch": self._epochs.get(device.gateway, 0),
+                    "generation": self._generations.get(device.id, 0),
+                    "profile_revision": self._profiles.get(key),
+                    "explicit_boundary": explicit,
+                }
+            )
+
+        start()
+        token = dispatch_boundary.set(lambda: start(True))
+        try:
+            return await gateway.send(device, record.capability, record.value, record.id)
+        finally:
+            dispatch_boundary.reset(token)
 
     async def _succeed(
         self, record: CommandRecord, value: CommandValue, method: Verification
     ) -> None:
+        pending = self._pending.get((record.device_id, record.capability))
+        if (
+            record.status not in IN_FLIGHT
+            or pending is None
+            or pending.deadline is None
+            or self._mono() >= pending.deadline
+        ):
+            return
+        self._candidates.pop((record.device_id, record.capability), None)
         record.verified_value = value
         record.verification = method
         self._release(record)
@@ -552,7 +830,14 @@ class ControlService:
         if event is None:
             return
         try:
-            await asyncio.wait_for(event.wait(), self.verify_timeout_s)
+            await asyncio.wait_for(
+                event.wait(),
+                max(
+                    0,
+                    (self._pending[(record.device_id, record.capability)].deadline or self._mono())
+                    - self._mono(),
+                ),
+            )
         except TimeoutError:
             self._verified.pop(record.id, None)
             if record.status is CommandStatus.DISPATCHED:
@@ -597,6 +882,9 @@ class ControlService:
             record.reasons = reasons
         record.updated_at = record.completed_at = now
         self._active.pop(record.id, None)
+        self._capture_command(record)
+        if record.device_id in self.devices:
+            self._capture_device(self.devices[record.device_id])
         await self._save_after_side_effect(record)
         await self._audit(
             record,
@@ -664,3 +952,12 @@ class ControlService:
 
 def _busy(device: Device) -> Reason:
     return Reason(code="DEVICE_BUSY", message=f"{device.name} đang chờ xác nhận một lệnh khác.")
+
+
+def _public_json(data: dict) -> str:
+    def encode(value):
+        if isinstance(value, datetime) and value.tzinfo is not None:
+            return value.astimezone(UTC).isoformat()
+        raise TypeError("unsupported public value")
+
+    return json.dumps(data, default=encode)

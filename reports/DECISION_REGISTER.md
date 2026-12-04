@@ -12,3 +12,14 @@
 | GOV-02 | Tự chủ trong work package, ghi rationale/evidence, escalation có lý do | Giám đốc thay quy trình qua chỉ đạo mới,2026-12-04 | AGENTS là chính sách hiện hành; không xóa runtime safety confirmation hoặc quyền duyệt profile vật lý |
 
 Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý do, trade-off, test và trạng thái. Thiếu form không phải blocker kỹ thuật. Mọi phê duyệt con người trong lịch sử chỉ được dẫn đúng nguồn; CI không là chữ ký của Giám đốc.
+
+## Quyết định thực thi S2-01 — 2026-12-04
+
+| ID | Vai trò chịu trách nhiệm | Lựa chọn và lý do | Đánh đổi / bằng chứng / xem lại |
+|---|---|---|---|
+| S201-T1 | Architecture/Backend | ContextVar callback tại send boundary; simulator có entry tương thích | Không coi pre-send await là gửi thật; test real adapter barrier. Xem lại khi adapter lifecycle xuất hiện |
+| S201-T2 | IoT/Security | Registry profile theo device/capability, mặc định rỗng | Fail-closed; chưa loader vận hành và qualification. Chủ dự án vẫn duyệt profile vật lý |
+| S201-T3 | Backend/QA | Invalidation theo thiết bị, deadline tuyệt đối 3+5 s, predicate chung | Bảo thủ có thể không xác minh dù thiết bị đã đổi; không tự resend; test clock/barrier |
+| S201-T4 | Architecture | Frozen DTO và synchronous sink, preload limit+1 | Chưa fan-out/resync; S2-02 sở hữu consistency và giới hạn bytes |
+
+Đây là quyết định kỹ thuật thực thi trong scope D1–D7, không phải phê duyệt con người mới hoặc thay ADR. [Hồ sơ triển khai](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) giải thích nguồn và giới hạn.

@@ -7,3 +7,7 @@ Nguồn: [nhật ký](../../docs/01_project_management/IMPLEMENTATION_LOG.md), [
 PM điều phối scope; Architecture sở hữu contract; Backend thực hiện nền; QA kiểm test; Security review quyền/evidence; DevOps kiểm CI/Docker; IoT thiết kế HA nhưng chưa physical validation. Frontend/AI nâng cao OUT OF SCOPE ở lượt tổ chức, không tạo báo cáo triển khai giả. Đầu ra là tài liệu và evidence liên kết; dữ liệu đi theo REST→control→gateway, còn lượt migration chỉ thay đường dẫn tài liệu. Lỗi link do relocation được sửa tương đối và kiểm toàn cây; không đổi production để vượt test.
 
 Giới hạn: chưa đo máy đích, chưa kiểm HA/thiết bị thật; các đề xuất của AI không phải human approval. Bước tiếp theo theo [status](../PROJECT_STATUS.md). Báo cáo cuối migration/test/CI được bổ sung khi có kết quả thực, không lấy số baseline làm kết quả mới.
+
+## Kết quả S2-01 — 2026-12-04
+
+S2-01 bổ sung nền evidence/events cho 2A. P0 giữ 7/18; 2A còn hub/auth/delivery, 2B–2D chưa triển khai. [Báo cáo thực thi](IMPLEMENTATION_REPORT.md) và [QA](QUALITY_REPORT.md) phân biệt kết quả code với đo đạc chưa làm. Không cần phê duyệt thường lệ mới; profile vật lý và runtime safety vẫn giữ.

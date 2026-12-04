@@ -251,3 +251,9 @@ Chưa chạy: build Docker, CI trên GitHub (chưa push), đo độ trễ thực
 - Chưa có realtime; client phải poll `GET /commands/{id}` (P0-08).
 - Chưa có adapter Home Assistant; chưa thiết bị thật nào được điều khiển (P0-09).
 - Agent vẫn là mẫu, chưa nối với `ControlService` (P0-15).
+
+## S2-01 — cập nhật thực thi
+
+**Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
+
+[Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-01_EVIDENCE_EVENTS.md). FR-02/03/08 và NFR-03/04/07 có bằng chứng thành phần qua AC-08-1/2/3/4/9 và AC-09-1/4/5/6/8; chưa đóng toàn bộ yêu cầu. Query PG không đổi schema; không có migration, auth hay endpoint mới.

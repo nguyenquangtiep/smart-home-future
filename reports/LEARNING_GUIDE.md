@@ -239,4 +239,16 @@ Nguồn: docs/04_ui_ux_and_frontend/product/ui-desktop.md và VISUAL_DESIGN_STAN
 - Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
 - Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
 
+## Thực hành chuyên sâu S2-01
 
+Đọc [hồ sơ thực thi và ba sơ đồ](../docs/05_backend/S2-01_EVIDENCE_EVENTS.md) trước, sau đó mở đúng hàm/test được dẫn. Chỉ dùng simulator và PostgreSQL thử nghiệm.
+
+| Chương liên quan | Mục tiêu và khái niệm | Ví dụ source / đánh đổi | Câu hỏi và bài tập |
+|---|---|---|---|
+| Architecture / Backend | Tách reservation, commit, boundary, ACK, deadline | `execution.py:_dispatch/_send_at_boundary`; durable trước tác động, đồng hồ monotonic khác UTC | Vì sao task được tạo chưa có nghĩa đã gửi? Dùng Event chặn store.save và chứng minh không có send |
+| IoT | Capability freshness khác entity ordering, trust khác giá trị hiển thị | `EvidenceQuality`, `StateStore.quality`, `Candidate`; invalidation bảo thủ theo thiết bị | Battery đổi có làm nhiệt độ mới không? Thử assumed sau report rồi ACK và giải thích candidate bị xóa |
+| Realtime | Capture bất biến khác delivery | `contracts.py`, `events.py`; tuples/frozen và allowlist; chưa socket | Thay record sau capture có đổi JSON không? Thêm test code lý do không chứa raw exception |
+| Database / Integration | Home-scoped preload và overflow | `preload_active` memory/PG; limit+1 chống snapshot thiếu | Vì sao không LIMIT đúng 500 rồi bỏ phần thừa? Tạo hai nhà và kiểm isolation ở PostgreSQL |
+| QA / Security | Race deterministic và deadline độc lập scheduler | Test `test_report_before_ack_uses_current_candidate_and_absolute_deadline` | Advance fake clock qua deadline trước khi timer chạy, kết quả phải thế nào? Không tăng sleep để chữa race |
+
+Trade-off cần nhớ: `state_match` yếu hơn correlation; profile revision là cấu hình tin cậy chứ không tự xác minh vật lý. Level A không thay B/C. S2-02 là bài tiếp theo về queue/attach/resync, chưa được mô tả như code hiện có.

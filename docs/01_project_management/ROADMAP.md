@@ -221,3 +221,9 @@ có lịch thật.*
 3. Còn mở từ Sprint 1: đo Argon2id trên máy đích (M-07-1, trước P0-17). Docker đã kiểm trong CI và trên máy dev.
 4. Chủ dự án review [thiết kế Sprint 2](../03_architecture/SPRINT2_DESIGN_REVIEW.md), quyết định D1…D5, ADR 0007 và ADR 0009 trước code. Hai LLD đã có; chưa có tính năng Sprint 2 chạy thật.
 5. Cung cấp thông tin không bí mật: HA đã cài chưa/phiên bản, topology/CA, máy đích và model/firmware thiết bị pilot. HA lab cần trước Level B; phần cứng trước Level C, không chặn thiết kế hay unit tests. Không gửi token qua chat/GitHub.
+
+## S2-01 — cập nhật thực thi
+
+**Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
+
+[Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-01_EVIDENCE_EVENTS.md). FR-02/03/08 và NFR-03/04/07 có bằng chứng thành phần qua AC-08-1/2/3/4/9 và AC-09-1/4/5/6/8; chưa đóng toàn bộ yêu cầu. Query PG không đổi schema; không có migration, auth hay endpoint mới.

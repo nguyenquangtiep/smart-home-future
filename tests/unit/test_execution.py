@@ -36,7 +36,13 @@ async def _setup(clock=None) -> tuple[ControlService, SimulatorGateway]:
     sim = SimulatorGateway(latency_s=0.02, **kwargs)
     home, members, devices = build_demo_home()
     control = ControlService(
-        [home], members, devices, {"simulator": sim}, verify_timeout_s=0.2, **kwargs
+        [home],
+        members,
+        devices,
+        {"simulator": sim},
+        verify_timeout_s=0.2,
+        dispatch_timeout_s=0.1,
+        **kwargs,
     )
     for device_id, values in INITIAL_STATE.items():
         await sim.report(device_id, values)
