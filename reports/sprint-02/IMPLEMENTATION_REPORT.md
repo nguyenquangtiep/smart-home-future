@@ -61,3 +61,5 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **File:** `src/smarthome/api/routes/stream.py`, `api/server.py`, `api/ws_security.py`, `api/main.py`, `core/config.py`, `realtime/queue.py`, `realtime/client.py`, `control/execution.py`, `Dockerfile`, `.env.example`, `scripts/stream_client.py`, `scripts/measure_stream_latency.py`.
 
 **Test:** 6 ca F11 và 22 ca F8–F10 (cộng 2 ca contract F11 memory + PostgreSQL), 73 ca S2-04. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa đo M-08; proxy WSS chưa kiểm; frame đã gửi không thu hồi được. **Bước tiếp:** S2-05. [Hồ sơ](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
+
+**Sau tích hợp:** [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) đã merge (main `e907343`). Bản bổ sung chỉ thêm test (không đổi mã sản phẩm) để đóng khoảng trống bằng chứng của AC-08-1 (`safety.alert` qua socket thật) và AC-08-10 (chu kỳ kết nối, thời gian tắt máy).

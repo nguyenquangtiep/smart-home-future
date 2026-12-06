@@ -279,7 +279,7 @@ F7 được đóng dựa trên test transport ở §6. F2/F3 vẫn mở cho S2-0
 | File | Loại | Nội dung |
 |---|---|---|
 | `tests/unit/test_s2_stream_connection.py` (17 ca) | Socket giả + hub/ControlService thật | Snapshot trước, FIFO, sự kiện trong lúc gửi snapshot, tràn khi đang gửi snapshot, generation đổi, F7, timeout gửi, lease/idle không có sự kiện, frame cấm, reset, tắt máy, drain, quota phiên, mất quyền sau accept |
-| `tests/integration/test_s2_stream_uvicorn.py` (23 ca) | **Uvicorn thật** với `server_config` + client `websockets` | Cấu hình, subprotocol, không nén, owner/member/guest cùng DTO, từ chối trước accept (Origin thiếu/lạ/null/trùng, khác nhà, nhà lạ, query), 1008/1009/4401/1011/1012/1013, reconnect, REST đối soát, giới hạn IP, ping/pong, tắt máy |
+| `tests/integration/test_s2_stream_uvicorn.py` (25 ca) | **Uvicorn thật** với `server_config` + client `websockets` | Cấu hình, subprotocol, không nén, owner/member/guest cùng DTO, từ chối trước accept (Origin thiếu/lạ/null/trùng, khác nhà, nhà lạ, query), 1008/1009/4401/1011/1012/1013, reconnect, REST đối soát, giới hạn IP, ping/pong, tắt máy < 5 s, `safety.alert` `STORAGE_DEGRADED` đúng schema, 10 chu kỳ connect/disconnect không rò task |
 | `tests/integration/test_s2_stream_pg.py` (6 ca) | Phiên thật PostgreSQL qua TestClient | Vai trò, khác nhà/Origin, đổi vai trò/xóa qua REST, CLI disable, DB lỗi, lệnh REST + CSRF trong lúc stream |
 | `tests/unit/test_s2_stream_support.py` (27 ca) | Thuần | Cấu hình và từ chối giá trị sai, giới hạn IP có trần, harness, reconnect |
 | `tests/unit/test_s2_foundation_f8_f10.py`, `test_s2_foundation_f11.py` | Clock giả, cổng điều khiển | F8–F11 |
@@ -312,3 +312,5 @@ Kết quả chạy thật được ghi ở [báo cáo QA Sprint 2](../../reports
 ## 15. Bước tiếp theo
 
 Sprint 2B: S2-05 vòng đời gateway (Backend/IoT), rồi S2-07/S2-09 với F2/F3. S2-11 đo M-08-1/2/3 bằng harness này trên máy đích và LAN. Liên kết: [LLD P0-08](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md), [ADR 0007](../03_architecture/adr/0007-realtime-websocket-per-home.md), [hồ sơ S2-03](S2-03_WEBSOCKET_SECURITY.md), [nghiệm thu Sprint 2](../08_quality_assurance/SPRINT2_ACCEPTANCE.md).
+
+**Cập nhật sau tích hợp — 2026-12-06.** [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) đã merge thành main `e907343`; [CI main 47625211403](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47625211403) thành công với 817 test PostgreSQL, eval 7/7, Mermaid 75/75, Docker. Bản bổ sung thêm ba bằng chứng uvicorn thật: `test_storage_alert_reaches_the_client_as_a_valid_safety_alert` (AC-08-1), `test_ten_connect_disconnect_cycles_return_to_the_baseline_task_count` và thời gian tắt máy < 5 s trong `test_graceful_shutdown_closes_streams_and_cleans_up` (AC-08-10).

@@ -158,7 +158,7 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 
 | Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
 |---|---|---|---|
-| AC-08-1 | Route sản xuất, subprotocol, snapshot/`device.view`/`command.updated` qua uvicorn thật đúng schema; text frame; không field secret | `safety.alert` qua socket thật chưa có ca riêng (đã có ở hub S2-02) | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-1 | Route sản xuất, subprotocol, snapshot/`device.view`/`command.updated` qua uvicorn thật đúng schema; text frame; không field secret | — (`safety.alert` `STORAGE_DEGRADED` qua socket thật đã có ở bản bổ sung sau PR #9) | IMPLEMENTED — VERIFIED LOCALLY |
 | AC-08-2 | Snapshot đúng nhà qua route thật (uvicorn, PostgreSQL); cùng DTO cho owner/member/guest | — | IMPLEMENTED — VERIFIED LOCALLY |
 | AC-08-3 | Sự kiện trong lúc gửi snapshot theo sau không khoảng hở; tràn khi snapshot đang gửi → 1013, không gửi dở | Ca đồng thời trên socket thật dùng bằng chứng socket giả | IMPLEMENTED — VERIFIED LOCALLY |
 | AC-08-4 | Vòng đời requested → dispatching → dispatched → succeeded tới client qua uvicorn và PostgreSQL | — | IMPLEMENTED — VERIFIED LOCALLY |
@@ -167,7 +167,7 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | AC-08-7 | Cookie + Origin + membership qua route stream thật; từ chối trước accept (403/400) | — | IMPLEMENTED — VERIFIED LOCALLY |
 | AC-08-8 | Thu hồi qua REST (4401), CLI disable, DB lỗi (1011), lease/idle không có sự kiện, F8/F10 | Mốc đóng ≤ 30 s dưới tải (S2-11) | PARTIAL |
 | AC-08-9 | Snapshot không chứa session/CSRF/password/actor/idempotency; lý do đóng là mã cố định | Quét log transport dưới tải và HA | IMPLEMENTED — VERIFIED LOCALLY |
-| AC-08-10 | Ngắt sạch, tắt máy (uvicorn 1012 rồi drain), ping không pong → 1011, drain hủy kết nối treo; registry/quota/authorization về 0 | 10 chu kỳ connect/disconnect đo task count; mã 1001 của ứng dụng chỉ có bằng chứng socket giả | PARTIAL |
+| AC-08-10 | Ngắt sạch, tắt máy trong < 5 s (uvicorn 1012 rồi drain), ping không pong → 1011, drain hủy kết nối treo kể cả khi snapshot đang gửi, 10 chu kỳ connect/disconnect quay lại số task ban đầu; registry/quota/authorization về 0 | Mã 1001 của ứng dụng chỉ có bằng chứng socket giả (uvicorn đóng 1012 trước); RSS dưới tải thuộc M-08-3 | IMPLEMENTED — VERIFIED LOCALLY |
 | AC-08-11 | Frame text/binary → 1008, > 4096 byte → 1009 trên socket thật; REST + CSRF vẫn là đường lệnh duy nhất; regression REST toàn bộ | — | IMPLEMENTED — VERIFIED LOCALLY |
 | M-08-1/2/3 | `scripts/measure_stream_latency.py` (thăm dò cục bộ) | Workload chuẩn, LAN, máy đích | PENDING VERIFICATION |
 | M-07-1, M-09 | Không đổi | Máy đích, thiết bị vật lý | PENDING VERIFICATION / PENDING HARDWARE |
@@ -181,4 +181,4 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | F11 | Người duyệt mất quyền owner trong lúc claim → `REJECTED/APPROVER_NOT_AUTHORIZED`, không gửi lệnh; lỗi tra cứu và hủy fail-closed | `test_f11_*`, `test_f11_approver_demoted_while_the_durable_claim_is_pending` (memory + PostgreSQL) | FIXED |
 | F2, F3 | Không đổi | — | OPEN — S2-07/S2-09 |
 
-**Mốc Sprint 2A (S2-01…S2-04).** Mã đã đủ bốn task và các AC-08 chức năng đã có bằng chứng cục bộ. Mốc **chưa** được coi là nghiệm thu đầy đủ vì AC-08-6/8/10 còn phụ thuộc đo dưới tải (S2-11) và M-08 chưa đo. P0-08 và P0-09 chưa hoàn tất.
+**Mốc Sprint 2A (S2-01…S2-04).** Mã đã đủ bốn task và các AC-08 chức năng đã có bằng chứng cục bộ. Mốc **chưa** được coi là nghiệm thu đầy đủ vì AC-08-6/8 còn phụ thuộc đo dưới tải (S2-11) và M-08 chưa đo. PR #9 đã merge thành main `e907343` ([CI main 47625211403](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47625211403), 817 test PostgreSQL). P0-08 và P0-09 chưa hoàn tất.
