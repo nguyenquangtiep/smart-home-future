@@ -222,3 +222,26 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | F15 | `build()` lỗi dọn gateway đã dựng; `start()` quá ngân sách hoặc bị hủy được supervisor giữ và join khi dừng; factory HA chỉ dựng object `INACTIVE`; dừng ở mọi giai đoạn không còn task/socket; không kết nối lại sau `stop()` | `test_s2_ha_findings.py::test_f15_*`, `test_stop_during_each_phase_cleans_up_everything` | RESOLVED — Level A; thread `getaddrinfo` không dừng được bằng hủy coroutine (kết quả bị bỏ) |
 | F16 | Trạng thái `FAILED` vào được lúc khởi động và lúc chạy; `AUTH_FAILED` cho token/quyền subscribe; lỗi nghiêm trọng không thử lại, dừng startup; lúc chạy chỉ cô lập gateway đó | `test_s2_ha_findings.py::test_f16_*`, `test_dns_is_checked_again_on_reconnect_and_rebinding_is_fatal_at_runtime`, `test_home_assistant_auth_invalid_at_startup_refuses_startup` | RESOLVED — Level A |
 | F2, F3 | Không đổi | — | OPEN — S2-07/S2-09 |
+
+## Bằng chứng thành phần S2-07, F17–F20 và một phần F2/F3
+
+**Cập nhật S2-07 — 2026-12-06.** Tên test ở [hồ sơ S2-07](../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md#17-file-lớp-và-test); số chạy thật ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md). Mọi bằng chứng là **Level A**: fixture entity tổng hợp theo mô hình attribute đã công bố của HA, server HA giả trên loopback, hồ sơ tin cậy phạm vi `test`. Không có HA thật (Level B) hay thiết bị (Level C). `commands_enabled` vẫn `False`, nên các tiêu chí cần lệnh thật (AC-09-6/8) chưa thể đạt.
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-09-1 (phần mapping) | `(gateway_id, external_ref) → device_id` một-một; entity lạ chỉ được đếm, không tạo device; device của gateway hoặc nhà khác không bao giờ được địa chỉ hóa; mapper không ghi cấu hình; schema HA chỉ nằm trong `gateway/ha/` | Đổi ref có kiểm qua cấu hình (P0-10); HA thật (Level B) | PARTIAL — A |
+| AC-09-4 | 8 domain, mỗi domain có ca hỗ trợ, thiếu feature, thiếu attribute, sai dạng, unknown/unavailable, biên đổi đơn vị, lệch capability cấu hình; °F/°C (đơn vị từ `get_config`), W/kW, kWh bị từ chối, range-only, standby, binary door, PIN, NaN/Inf, bool khác số; descriptor dịch vụ chỉ trong `ALLOWED_SERVICES` | Ma trận theo model thật và service target thật (Level B); gửi lệnh (S2-08) | PARTIAL — A |
+| AC-09-5 | `unknown` không thành false/0; `unavailable`/gỡ/thiếu → offline chỉ entity đó; assumed/untrusted không ghi đè confirmed và hiện `quality_reason`; `assumed_state=false` hay vắng mặt mà không có hồ sơ vẫn untrusted; snapshot không tạo quan sát; pin/độ sáng không làm mới capability khác; giá trị lặp không làm tươi | Trạng thái của integration thật (Level B) | PARTIAL — A |
+| AC-09-6 (phần tiền đề) | Báo cáo tin cậy mang `observed_at` = revision HA, `correlation_id` = context HA, `profile_revision`; hồ sơ đổi/gỡ làm mất quyền xác minh (generation, candidate) | Xác minh lệnh thật, ACK so với report (S2-08) | PARTIAL — A |
+| AC-09-3 | Như S2-06, thêm: watermark xóa đơn điệu, tombstone cũ bị bỏ, tombstone/xung đột có trần và vượt trần kết thúc epoch (F17); receipt snapshot đứng trước sự kiện nhận sau nó (F19) | Thứ tự của HA thật (Level B) | PARTIAL — A |
+| AC-08-6/8 | Không đổi | Đo dưới tải (S2-11) | PARTIAL |
+| M-07-1, M-08-1/2/3, M-09, HA Level B/C | Không đổi | Máy đích, LAN, HA lab, phần cứng | PENDING |
+
+| Finding | Hành vi đã chứng minh | Test | Trạng thái |
+|---|---|---|---|
+| F17 | Tombstone cũ không hạ watermark; state không mới hơn watermark không hồi sinh; entity, tombstone, xung đột có trần; vượt trần → `BUFFER_OVERFLOW`, không xóa watermark | `test_s2_ha_ledger_findings.py::test_f17_*`, `test_s2_ha_sink.py::test_conflict_tombstone_and_old_epoch_through_the_sink` | RESOLVED — Level A |
+| F18 | Một deadline monotonic cho gửi + chờ + đồng bộ; gửi chậm ăn vào ngân sách chờ; hết hạn không gửi; hủy dọn Future, không gửi lại | `test_s2_ha_ledger_findings.py::test_f18_*` | RESOLVED — Level A |
+| F19 | `Receipt(seq, at, mono)` đóng ngay sau `recv()`, giữ qua result, snapshot và sự kiện, dù xử lý bị trễ | `test_s2_ha_ledger_findings.py::test_f19_*`, `test_s2_ha_mapping_e2e.py::test_snapshot_receipt_orders_before_events_received_after_it` | RESOLVED — Level A |
+| F20 | `new_state: null` là tombstone; thiếu/sai dạng → `INVALID_EVENT`; `NaN`, `±Infinity`, `1e999` → `MALFORMED_JSON`; mapper kiểm số hữu hạn | `test_s2_ha_ledger_findings.py::test_f20_*`, `test_s2_ha_mapping.py::test_sensor_rejects_unsupported_units_and_non_numbers` | RESOLVED — Level A |
+| F2 | Báo cáo có `connectivity_at` riêng không suy ra online (`infer_connectivity=False`); giá trị cũ không ghi đè offline mới hơn; entity offline không ảnh hưởng entity khác; snapshot kết nối lại khôi phục kết nối, giữ `observed_at` cũ | `test_s2_ha_sink.py::test_f2_*` | PARTIAL — phần mapping xong; kết nối lại đầu-cuối với HA thật thuộc S2-09 |
+| F3 | Registry có phiên bản, mặc định không tin, phạm vi test/lab/pilot cô lập; `set_reliability_profiles` vô hiệu hóa thiết bị có hồ sơ đổi/gỡ và phát `device.view` đã hạ tin cậy; báo cáo mang revision cũ không còn được tin | `test_s2_ha_sink.py::test_f3_*`, `test_profile_scopes_do_not_leak_between_environments`, `test_invalid_profiles_file_refuses_startup` | PARTIAL — phần hồ sơ xong; thay hồ sơ khi đang chạy và vòng đời qua kết nối lại thuộc S2-09 |

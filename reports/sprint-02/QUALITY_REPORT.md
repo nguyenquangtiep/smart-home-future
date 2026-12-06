@@ -158,3 +158,27 @@ Lỗi gặp trong quá trình: (1) `GatewayConnection.kind` là Literal nên gat
 | Mermaid render thật | Cục bộ, mermaid-cli | 89/89 (81 cũ + 6 sơ đồ hồ sơ S2-06 + 1 ARCHITECTURE + 1 SYSTEM_WALKTHROUGH) |
 
 Lỗi gặp và sửa trong lúc làm: test ứng dụng đặt `dispatch_timeout_s` thấp làm ràng buộc service ≤ dispatch từ chối mặc định 2,5 s → chỉ từ chối khi đặt rõ, mặc định lấy min (S206-T8). Bằng chứng là **Level A** (server giả loopback, chứng chỉ tổng hợp); không có Level B/C. Kết quả CI của PR và main sau merge ghi ở PR.
+
+## Kết quả kiểm thử F17–F20 và S2-07 — 2026-12-06
+
+| Kiểm tra | Môi trường | Kết quả |
+|---|---|---|
+| Full pytest không PostgreSQL | Windows, Python 3.12.6, websockets 17.4, code S2-07 | **970 passed, 173 skipped** (các ca bỏ qua đều cần PostgreSQL) |
+| Full pytest, PostgreSQL bắt buộc | [CI nhánh 47667115424](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47667115424) trên commit `ff11fb5`, Ubuntu, PostgreSQL CI | **1141 passed** (1006 baseline + 135 test mới) |
+| Full pytest PostgreSQL cục bộ | — | **Không chạy**: theo yêu cầu tránh khởi động PostgreSQL tạm trên máy đã từng thiếu bộ nhớ; dựa vào CI bắt buộc |
+| Nhóm S2-06 + S2-07 lặp 6 lần | `test_s2_ha_mapping.py`, `test_s2_ha_sink.py`, `test_s2_ha_ledger_findings.py`, `test_s2_ha_mapping_e2e.py`, `test_s2_ha_client.py` | 168/168 mỗi lần (sau khi sửa test chập chờn) |
+| Nhóm S2-07 | mapping 87, sink/ControlService 26, socket loopback 5, F17–F20 17 | Đạt |
+| Ruff check / format | Cục bộ và CI | Đạt |
+| Eval | Cục bộ và CI | 7/7 |
+| Kiểm tài liệu (`test_docs.py`) | Cục bộ | 173/173 |
+| Mermaid render thật | Cục bộ, mermaid-cli | 95/95 (89 cũ + 5 sơ đồ hồ sơ S2-07 + 1 ARCHITECTURE) |
+| `git diff --check` | Cục bộ | Sạch (sau khi xóa dòng trống thừa cuối 6 file tài liệu) |
+| Docker | CI | Đạt |
+
+Lỗi gặp và sửa trong lúc làm:
+
+1. **Test chập chờn** `test_live_change_reaches_control_service_as_a_trusted_observation` (lỗi 2/3 lần chạy lặp cục bộ): `last_updated` của sự kiện có thể trùng thời điểm nhận snapshot do đồng hồ Windows phân giải khoảng 15 ms, và `ControlService` cố ý bỏ giá trị không mới hơn mốc vô hiệu hóa epoch. Sửa test để sự kiện mới hơn rõ ràng (commit `bf6b09d`); quy tắc sản phẩm giữ nguyên.
+2. **CI nhánh đầu tiên lỗi** ([run 47666817089](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47666817089), 1 failed / 1140 passed): `test_startup.py::test_valid_home_assistant_gateway_synchronizes_but_refuses_commands` kỳ vọng gateway HA `ready`, nhưng thiết bị demo trỏ entity `sim.*` mà server giả không có, nên theo S2-07 gateway đúng ra là `degraded`. Kỳ vọng `ready` đã lỗi thời; sửa thành `degraded` và kiểm thêm thiết bị thiếu entity là offline (commit `ff11fb5`). Ca này cần PostgreSQL nên máy local không chạy được.
+3. Bốn kỳ vọng cũ về chuỗi frame và cách đọc `Reply` ở `test_s2_ha_client.py`/`test_s2_ha_protocol.py` được cập nhật vì có thêm request `get_config` (commit `c9310c4`).
+
+Bằng chứng là **Level A** (fixture tổng hợp, server giả loopback, hồ sơ phạm vi test); không có Level B/C. Kết quả CI của PR và main sau merge ghi ở PR.

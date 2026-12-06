@@ -116,3 +116,15 @@ sequenceDiagram
 ```
 
 [Hồ sơ S2-06 và năm sơ đồ](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## Luồng ánh xạ trạng thái Home Assistant — S2-07
+
+1. `HaSession` nhận frame, đóng `Receipt(seq, at, mono)` ngay sau `recv()` (F19), parse chặt: `new_state: null` là tombstone, thiếu `new_state` là lỗi giao thức, `NaN`/`Infinity` bị từ chối (F20).
+2. Khi đồng bộ: subscribe, `get_states`, `get_config` (đơn vị nhiệt độ) chung một deadline tuyệt đối (F18); sự kiện đến trong lúc đó được giữ trong buffer.
+3. `HaMappingSink.apply_snapshot` reset sổ ghi của epoch mới, merge buffer theo `last_updated`, rồi báo **trạng thái** cho mỗi device đã cấu hình: online, offline (`unavailable`, gỡ, thiếu) hoặc unknown. Không có giá trị. Có entity thiếu → gateway `DEGRADED`.
+4. Mỗi `state_changed` qua `HaStateLedger._apply` (F17): cũ hơn, trùng, xung đột, tombstone hay áp dụng. Sink gọi `map_entity` (thuần) và `ProfileRegistry.resolve`.
+5. Sink phát báo cáo trạng thái, rồi báo cáo giá trị cho từng capability **đã đổi**: có hồ sơ → `evidence=reported`, `observed_at=last_updated`, `correlation_id=context.id`, `profile_revision`; không hồ sơ hoặc `assumed_state` → `unverified` với `UNTRUSTED_REPORT`/`ASSUMED_REPORT`.
+6. `HomeAssistantGateway._emit` đưa báo cáo tới listener có phạm vi; `ControlService.on_report` hạ chất lượng từng capability (`_apply_unverified`), nhận giá trị tin cậy bằng `StateStore.apply(..., infer_connectivity=False)` (F2) và phát `device.view` qua `EventHub`.
+7. Người vận hành đổi hồ sơ → `set_reliability_profiles` vô hiệu hóa thiết bị liên quan (F3): view mới hiện `unknown`, quyền xác minh lệnh mất.
+
+[Hồ sơ S2-07, ma trận 8 domain và năm sơ đồ](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).

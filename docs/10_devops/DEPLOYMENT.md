@@ -151,3 +151,15 @@ Tắt máy: ngoài 5 s của transport trình duyệt (§7), dọn tài nguyên 
 | `SMARTHOME_HA_RECONNECT_MAX_DELAY_S` | 60 | Trần backoff |
 
 Vận hành: mạng phải cho backend tới đúng `host:port` trong `SMARTHOME_HA_ALLOWED_HOSTS`, không qua proxy (client bỏ qua biến proxy). Nếu HA đứng sau reverse proxy, proxy không được redirect và idle timeout phải > 30 s (ping 20 s). Trạng thái `auth_failed` hoặc `failed` cần người vận hành sửa token/chứng chỉ/endpoint rồi khởi động lại; hệ thống không tự thử lại. Kế hoạch lab: [Level B](../08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md).
+
+## 10. Hồ sơ tin cậy Home Assistant (S2-07)
+
+**Cập nhật S2-07 — 2026-12-06.** Biến mới: `SMARTHOME_HA_PROFILES_FILE` (đường dẫn file JSON `{"profiles": [...]}`, tối đa 1 MiB và 1000 hồ sơ). Không đặt biến này nghĩa là **không có hồ sơ**: mọi giá trị HA hiển thị `unknown` với `quality_reason=UNTRUSTED_REPORT`, gateway vẫn kết nối bình thường.
+
+| Môi trường | Phạm vi hồ sơ được nạp |
+|---|---|
+| `test` | test, lab, pilot |
+| `local`, `staging` | lab, pilot |
+| `production` | chỉ pilot |
+
+File sai dạng, hồ sơ trùng, hồ sơ `approved` thiếu người/ngày duyệt, hồ sơ `pilot` thiếu `qualification_ref`, hoặc phạm vi không được phép đều làm ứng dụng **từ chối khởi động**. Đổi file cần khởi động lại có kiểm soát. File này không chứa bí mật nhưng là dữ liệu kiểm soát an toàn: chỉ người vận hành được sửa, và mỗi thay đổi phải tăng `revision`. Không có migration database mới.
