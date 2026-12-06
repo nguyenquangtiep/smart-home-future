@@ -13,8 +13,10 @@ every gateway instance built from the validated database configuration:
 * turns fatal problems (invalid configuration, missing secret, confirmed authentication failure,
   an adapter that does not exist yet) into ``GatewayFatalError`` so startup fails closed, while an
   ordinary network timeout leaves the gateway not ready (degraded operation, no fallback);
-* answers ``available(gateway_id)``: only READY or DEGRADED gateways accept commands, and none
-  after shutdown begins;
+* answers ``available(gateway_id)``: only READY or DEGRADED gateways whose ``commands_enabled``
+  is true accept commands, and none after shutdown begins;
+* fatal failures (AUTH_FAILED, FAILED) can be entered during startup or at runtime and are never
+  retried automatically (F16); start() calls that outlive the startup budget stay owned (F15).
 * stops every instance exactly once, joining their tasks within a bounded time.
 
 States are only entered through ``GatewayLifecycle.transition``, which refuses moves the state
@@ -52,7 +54,8 @@ class GatewayState(StrEnum):
     READY = "ready"
     DEGRADED = "degraded"  # alive, some entities unavailable; good entities stay usable
     BACKOFF = "backoff"  # offline, waiting to reconnect
-    AUTH_FAILED = "auth_failed"  # credentials refused: no automatic retry
+    AUTH_FAILED = "auth_failed"  # credentials or subscription refused: no automatic retry
+    FAILED = "failed"  # fatal endpoint/certificate/protocol problem: no automatic retry (F16)
     STOPPING = "stopping"
     STOPPED = "stopped"
 
@@ -67,7 +70,18 @@ class GatewayFailure(StrEnum):
     TLS_CONFIG_INVALID = "TLS_CONFIG_INVALID"
     ADAPTER_NOT_IMPLEMENTED = "ADAPTER_NOT_IMPLEMENTED"
     AUTH_INVALID = "AUTH_INVALID"
+    SUBSCRIPTION_UNAUTHORIZED = "SUBSCRIPTION_UNAUTHORIZED"
+    ENDPOINT_REJECTED = "ENDPOINT_REJECTED"  # resolved address/redirect outside the policy
+    TLS_CERT_INVALID = "TLS_CERT_INVALID"  # certificate untrusted or hostname mismatch
+    PROTOCOL_INCOMPATIBLE = "PROTOCOL_INCOMPATIBLE"  # malformed protocol, repeatedly
     NETWORK_UNAVAILABLE = "NETWORK_UNAVAILABLE"
+    CONNECT_TIMEOUT = "CONNECT_TIMEOUT"
+    AUTH_TIMEOUT = "AUTH_TIMEOUT"
+    CONNECTION_LOST = "CONNECTION_LOST"
+    PONG_TIMEOUT = "PONG_TIMEOUT"
+    PROTOCOL_ERROR = "PROTOCOL_ERROR"  # one malformed exchange: reconnect and resynchronize
+    BUFFER_OVERFLOW = "BUFFER_OVERFLOW"
+    REQUEST_FAILED = "REQUEST_FAILED"
     SYNC_TIMEOUT = "SYNC_TIMEOUT"
     START_FAILED = "START_FAILED"
     STOP_TIMEOUT = "STOP_TIMEOUT"
@@ -76,6 +90,8 @@ class GatewayFailure(StrEnum):
 # Commands are accepted only here; also the states that count as "synchronized".
 ACCEPTS_COMMANDS: frozenset[GatewayState] = frozenset({GatewayState.READY, GatewayState.DEGRADED})
 FINAL: frozenset[GatewayState] = frozenset({GatewayState.STOPPED, GatewayState.DISABLED})
+# Fatal: no automatic retry; an operator fixes the configuration/secret and restarts (F16).
+FATAL: frozenset[GatewayState] = frozenset({GatewayState.AUTH_FAILED, GatewayState.FAILED})
 
 _S = GatewayState
 _STOPPABLE = frozenset(
@@ -89,6 +105,21 @@ _STOPPABLE = frozenset(
         _S.DEGRADED,
         _S.BACKOFF,
         _S.AUTH_FAILED,
+        _S.FAILED,
+    }
+)
+# F16: a fatal endpoint/certificate/protocol failure can be recognized during startup or at
+# runtime (a reconnect meets a changed certificate, a redirect, a rebinding DNS answer...).
+_FAILABLE = frozenset(
+    {
+        _S.STARTING,
+        _S.CONNECTING,
+        _S.AUTHENTICATING,
+        _S.SUBSCRIBING,
+        _S.SNAPSHOTTING,
+        _S.READY,
+        _S.DEGRADED,
+        _S.BACKOFF,
     }
 )
 ALLOWED_TRANSITIONS: Mapping[GatewayState, frozenset[GatewayState]] = {
@@ -103,9 +134,19 @@ ALLOWED_TRANSITIONS: Mapping[GatewayState, frozenset[GatewayState]] = {
     _S.DEGRADED: frozenset({_S.READY, _S.BACKOFF}),
     _S.BACKOFF: frozenset({_S.CONNECTING}),
     _S.AUTH_FAILED: frozenset(),
+    _S.FAILED: frozenset(),
     _S.STOPPING: frozenset({_S.STOPPED}),
     _S.STOPPED: frozenset(),
     _S.DISABLED: frozenset(),
+}
+
+
+_FATAL_MESSAGES: Mapping[GatewayFailure, str] = {
+    GatewayFailure.AUTH_INVALID: "authentication was refused",
+    GatewayFailure.SUBSCRIPTION_UNAUTHORIZED: "the account may not subscribe to state changes",
+    GatewayFailure.ENDPOINT_REJECTED: "the endpoint resolved or redirected outside the policy",
+    GatewayFailure.TLS_CERT_INVALID: "the TLS certificate is untrusted or for another host",
+    GatewayFailure.PROTOCOL_INCOMPATIBLE: "the gateway protocol is repeatedly malformed",
 }
 
 
@@ -154,8 +195,10 @@ class GatewayLifecycle:
 
     def transition(self, new: GatewayState, failure: GatewayFailure | None = None) -> None:
         current = self.state
-        allowed = ALLOWED_TRANSITIONS[current] | (
-            {GatewayState.STOPPING} if current in _STOPPABLE else set()
+        allowed = (
+            ALLOWED_TRANSITIONS[current]
+            | ({GatewayState.STOPPING} if current in _STOPPABLE else set())
+            | ({GatewayState.FAILED} if current in _FAILABLE else set())
         )
         if new not in allowed:
             raise IllegalTransitionError(f"{current.value} -> {new.value}")
@@ -174,17 +217,17 @@ class GatewayLifecycle:
         """Wait until READY/DEGRADED or a state that ends the startup attempt.
 
         Returns the state reached (or the current one on timeout). Raises GatewayFatalError on
-        AUTH_FAILED: invalid credentials at startup stop the application.
+        AUTH_FAILED or FAILED: invalid credentials, a refused certificate or endpoint, or an
+        incompatible protocol at startup stop the application (F16).
         """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + max(0.0, timeout)
         while True:
             state = self.state
-            if state is GatewayState.AUTH_FAILED:
+            if state in FATAL:
+                failure = self.failure or GatewayFailure.AUTH_INVALID
                 raise GatewayFatalError(
-                    self.gateway_id,
-                    self.failure or GatewayFailure.AUTH_INVALID,
-                    "authentication was refused",
+                    self.gateway_id, failure, _FATAL_MESSAGES.get(failure, "fatal gateway failure")
                 )
             if state in ACCEPTS_COMMANDS or state in FINAL or state is GatewayState.STOPPING:
                 return state
@@ -203,6 +246,10 @@ class ManagedGateway(DeviceGateway, Protocol):
 
     gateway_id: str
     lifecycle: GatewayLifecycle
+    # Separate readiness boundary (S2-06): a synchronized protocol connection does not mean the
+    # adapter can control devices. False means every command is refused before dispatch even
+    # while READY (the HA adapter until the S2-07/S2-08 mappings exist).
+    commands_enabled: bool
 
     async def start(self) -> None:
         """Begin connecting/synchronizing; return promptly. Raise GatewayFatalError when the
@@ -267,6 +314,9 @@ class GatewaySupervisor:
         self._built = False
         self._stop_task: asyncio.Task[None] | None = None
         self.started: set[str] = set()
+        # F15: start() calls still running when the startup budget ended. Owned here, awaited
+        # (bounded) by stop_all after each gateway was told to stop.
+        self._pending_starts: set[asyncio.Task[None]] = set()
         self.max_concurrent_starts = 0  # observed, for tests and diagnostics
         self._starting = 0
 
@@ -277,6 +327,18 @@ class GatewaySupervisor:
         if self._built:
             raise RuntimeError("the supervisor was already built")
         self._built = True
+        try:
+            return self._build()
+        except BaseException:
+            # F15: a later factory failed. Instances already built are inactive (factories
+            # open nothing), but they are discarded explicitly so none outlives the failure.
+            for gateway in self.instances.values():
+                if gateway.lifecycle.state is GatewayState.INACTIVE:
+                    gateway.lifecycle.transition(GatewayState.STOPPED)
+            self.instances.clear()
+            raise
+
+    def _build(self) -> dict[str, DeviceGateway]:
         seen: set[str] = set()
         for conn in self.connections:
             if conn.id in seen:
@@ -358,7 +420,11 @@ class GatewaySupervisor:
         if self._closed:
             return False
         gateway = self.instances.get(gateway_id)
-        return gateway is not None and gateway.lifecycle.state in ACCEPTS_COMMANDS
+        return (
+            gateway is not None
+            and gateway.lifecycle.state in ACCEPTS_COMMANDS
+            and getattr(gateway, "commands_enabled", True)
+        )
 
     @property
     def closed(self) -> bool:
@@ -422,13 +488,31 @@ class GatewaySupervisor:
     ) -> None:
         remaining = max(0.0, deadline - self._mono())
         task = asyncio.ensure_future(work)  # type: ignore[arg-type]
-        done, _ = await asyncio.wait({task}, timeout=remaining)
+        try:
+            done, _ = await asyncio.wait({task}, timeout=remaining)
+        except asyncio.CancelledError:
+            # Startup was cancelled (another gateway failed fatally, or the app is stopping):
+            # the start() keeps an owner instead of running on unobserved (F15).
+            self._own_pending(task)
+            raise
         if not done:
-            # start() is owned by the gateway: it is not cancelled blindly; stop() handles it.
+            # The supervisor keeps owning the slow start(): stop_all() stops the gateway first,
+            # then awaits (bounded) and finally cancels this task. Never left unowned (F15).
             logger.warning("GATEWAY_START_SLOW gateway=%s", getattr(gateway, "gateway_id", "?"))
-            task.add_done_callback(lambda t: t.cancelled() or t.exception())
+            self._own_pending(task)
             return
         task.result()
+
+    def _own_pending(self, task: "asyncio.Future[None]") -> None:
+        if task.done():
+            return
+        self._pending_starts.add(task)  # type: ignore[arg-type]
+        task.add_done_callback(self._pending_starts.discard)  # type: ignore[arg-type]
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())
+
+    @property
+    def pending_starts(self) -> int:
+        return len(self._pending_starts)
 
     # ---- stop ----------------------------------------------------------------------------
 
@@ -466,6 +550,13 @@ class GatewaySupervisor:
             )
 
         await asyncio.gather(*(stop_one(gw) for gw in self.instances.values()))
+        pending = list(self._pending_starts)
+        if pending:
+            _, late = await asyncio.wait(pending, timeout=self.stop_timeout_s)
+            for task in late:
+                task.cancel()
+            if late:
+                await asyncio.wait(late, timeout=self.stop_timeout_s)
 
 
 def _leaves(group: BaseExceptionGroup) -> Iterable[BaseException]:

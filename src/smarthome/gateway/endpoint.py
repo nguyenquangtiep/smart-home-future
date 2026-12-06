@@ -1,20 +1,21 @@
 """Gateway endpoint policy: URL, host/port allowlist, address checks and TLS (ADR 0009, S2-05).
 
-This module validates configuration and defines the contract S2-06 must use to connect; it opens
-no socket and sends nothing.
+This module validates configuration and addresses; it opens no socket and sends nothing.
 
 * ``EndpointPolicy.validate_url`` turns a stored base URL (``https://ha.lan:8123``) into a
   ``ValidatedEndpoint``: scheme, host, effective port, the WebSocket URL to use and whether TLS
   is required. It refuses embedded credentials, query, fragment, non-root paths, hosts or ports
   that are not explicitly allowlisted, and plaintext outside the local/test loopback exception.
-* ``EndpointPolicy.check_addresses`` validates the IP addresses a host resolved to. Every address
-  must fall inside an allowlisted network and none may be unspecified, multicast, link-local
-  (this includes cloud metadata 169.254.169.254) or reserved.
+* ``EndpointPolicy.check_addresses`` validates the IP addresses a host resolved to (IPv4-mapped
+  IPv6 addresses are checked as IPv4). None may be unspecified, multicast, link-local (this
+  includes cloud metadata 169.254.169.254) or reserved. A TLS endpoint needs every address
+  inside an allowlisted network; a plaintext endpoint (local/test exception) needs every address
+  to be loopback, whatever the network allowlist says (F14, S2-06).
 * ``EndpointPolicy.resolve_pinned`` resolves with an injectable resolver and returns a
-  ``PinnedEndpoint``. **Contract for S2-06:** connect only to ``PinnedEndpoint.addresses`` and
-  pass ``server_hostname=endpoint.host`` so TLS still verifies the certificate against the
-  configured name. DNS-rebinding protection is only real once that connection path exists and
-  uses the pinned addresses; S2-05 does not claim it.
+  ``PinnedEndpoint``. The S2-06 client (``gateway/ha/client.py``) connects only to
+  ``PinnedEndpoint.addresses`` through its own TCP socket, passes ``server_hostname=endpoint.host``
+  so TLS verifies the configured name, sends ``Host`` with the configured name, disables proxies
+  and refuses redirects. Addresses are resolved and checked again on every connection attempt.
 * ``EndpointPolicy.tls_context`` builds a verifying ``ssl.SSLContext`` (CERT_REQUIRED, hostname
   check, optional operator CA file). There is no option to disable verification.
 """
@@ -83,7 +84,9 @@ def is_loopback_host(host: str) -> bool:
 
 
 def _forbidden(ip: IPAddress) -> bool:
-    return ip.is_unspecified or ip.is_multicast or ip.is_link_local or ip.is_reserved
+    # ``::1`` sits inside the reserved ``::/8`` block; loopback is judged by its own rules.
+    reserved = ip.is_reserved and not ip.is_loopback
+    return ip.is_unspecified or ip.is_multicast or ip.is_link_local or reserved
 
 
 def parse_host_port(entry: str) -> tuple[str, int]:
@@ -200,8 +203,16 @@ class EndpointPolicy:
                 raise EndpointPolicyError(
                     "ADDRESS_FORBIDDEN", "the host resolves to a forbidden address class"
                 )
-            loopback_ok = ip.is_loopback and not endpoint.tls and self.allow_insecure_local
-            if not loopback_ok and not any(ip in net for net in self.allowed_networks):
+            if not endpoint.tls:
+                # F14: the plaintext exception covers loopback destinations only. Every
+                # resolved address must be loopback; an allowlisted LAN address does not make
+                # plaintext acceptable (``localhost`` resolving to 192.168.x.y is refused).
+                if not (self.allow_insecure_local and ip.is_loopback):
+                    raise EndpointPolicyError(
+                        "ADDRESS_PLAINTEXT_NOT_LOOPBACK",
+                        "a plaintext gateway must resolve to loopback addresses only",
+                    )
+            elif not any(ip in net for net in self.allowed_networks):
                 raise EndpointPolicyError(
                     "ADDRESS_NOT_ALLOWED",
                     "the host resolves outside SMARTHOME_HA_ALLOWED_NETWORKS",
