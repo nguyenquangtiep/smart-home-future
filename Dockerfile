@@ -22,4 +22,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
 
-CMD ["uvicorn", "smarthome.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Realtime transport settings (ping 20/10 s, no compression, 4 KiB inbound, 5 s grace) are
+# pinned in smarthome.api.server, not passed as uvicorn flags here.
+CMD ["python", "-m", "smarthome.api.server", "--host", "0.0.0.0", "--port", "8000"]

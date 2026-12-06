@@ -256,3 +256,18 @@ Chưa có route, auth, send timeout, ping/pong hay biến môi trường `SMARTH
 | 4401 / 1011 | `CloseDecision`, `CloseReason.AUTH_REVOKED/AUTH_UNAVAILABLE` | Transport S2-04 gửi close frame |
 
 Chưa có: route stream, sender/receiver, send timeout, ping/pong, giới hạn bắt tay 16/5 s và 20/phút/IP (thuộc S2-04), biến môi trường `SMARTHOME_REALTIME_*`. Thời điểm đóng socket thật chưa được đo.
+
+## Hiện thực S2-04 của mục 2, 4, 6 và 7
+
+[Hồ sơ thực thi S2-04](../../05_backend/S2-04_WEBSOCKET_DELIVERY.md) là nguồn giải thích code và test; bảng dưới chỉ ghi lựa chọn cụ thể hóa thiết kế:
+
+| Thiết kế LLD | Hiện thực | Ghi chú |
+|---|---|---|
+| §2 Endpoint, subprotocol, JSON text | `api/routes/stream.py`, `STREAM_ROUTE` là mục duy nhất của `AUTHENTICATED_WS_ROUTES` | Hub giữ bytes chung; transport gửi text frame |
+| §3 Snapshot trước, không khoảng hở | `attach_authorized` + `authorize()`/`ensure_open()` ngay trước snapshot | Generation đổi trước khi gửi → 1012, snapshot không được gửi |
+| §4 Client, reconnect | `realtime/client.py` (`StreamCache`, `ReconnectPolicy`) | Harness tham chiếu, chưa phải frontend |
+| §6 Sender/receiver, backpressure | `StreamConnection`: 4 task, hủy + join rồi mới đóng; trả quota trong `finally` | Timeout gửi 2 s → 1013 |
+| §6 Bắt tay 16/5 s, 20/phút/IP, 1.024 IP, TTL 120 s | `WsAuthLimits`, `PeerRateLimiter` | Kiểm trước truy vấn DB |
+| §6 Ping/pong, nén, shutdown | `api/server.py`: websockets-sansio, 20/10 s, tắt nén, inbound 4096 byte, grace 5 s | Uvicorn tự đóng WS bằng **1012** khi tắt, trước lifespan; 1001 chỉ cho stream còn mở lúc lifespan dừng |
+| §6 Cấu hình | Biến `SMARTHOME_REALTIME_*` đã thêm vào `Settings` và `.env.example` | Bảng "Cấu hình dự kiến" giờ là cấu hình thật |
+| §7 Đo | `scripts/measure_stream_latency.py` dùng mốc t0/t1 của M-08-1 | Chỉ thăm dò cục bộ; M-08-1/2/3 **chưa đo** |

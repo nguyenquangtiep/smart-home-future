@@ -130,7 +130,8 @@ def test_http_behaviour_and_public_allowlist_are_unchanged():
         ("POST", "/api/v1/auth/login"),
         ("POST", "/api/v1/auth/logout"),
     } == PUBLIC_ROUTES
-    assert frozenset() == AUTHENTICATED_WS_ROUTES  # no production stream route in S2-03
+    # S2-04: exactly the approved production stream route, nothing else.
+    assert frozenset({"/api/v1/homes/{home_id}/stream"}) == AUTHENTICATED_WS_ROUTES
     with TestClient(fixture_app(dev_identity_enabled=False)) as client:
         assert client.get("/health").status_code == 200
         resp = client.get(f"/api/v1/homes/{HOME_ID}")
@@ -288,6 +289,7 @@ def authorization(svc, *, session="sess-1", user="user-owner", home=HOME_ID, rol
     ctx = WsAuthContext(home, user, role, svc.session_key(subject))
     auth = WsAuthorization(svc, subject, ctx, now_mono=svc.monotonic(), now_wall=svc.clock(),
                            absolute_expires_at=absolute, idle_expires_at=idle)  # fmt: skip
+    auth.adopted = True  # as get_ws_authorization() does when the route takes it
     svc._all.add(auth)
     return auth
 

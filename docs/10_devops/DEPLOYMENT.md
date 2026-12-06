@@ -104,3 +104,20 @@ trong Compose, `/health/ready` (P0-16), lệnh `import` cấu hình nhà (P0-10;
 | Compose production (proxy TLS, Postgres, migrate, backup) | Chưa có, P0-17 |
 | Tài nguyên app + Postgres trên mini PC; Argon2id trên máy đích | Chưa đo (M-07-1: PENDING TARGET HARDWARE) |
 | VPN, khôi phục backup, NTP | Chưa thử |
+
+## 7. Realtime WebSocket (S2-04)
+
+**Cập nhật S2-04 — 2026-12-06.** Image chạy `python -m smarthome.api.server --host 0.0.0.0 --port 8000` thay cho lệnh `uvicorn` trực tiếp, để cấu hình WebSocket nằm trong code và có test (`src/smarthome/api/server.py`, `test_production_server_configuration_is_what_the_lld_approved`).
+
+| Thiết lập | Giá trị | Lý do |
+|---|---|---|
+| Cài đặt WebSocket của uvicorn | `websockets-sansio` | Bản `websockets` cũ báo deprecated ở uvicorn 0.54; sansio hỗ trợ ping/pong, giới hạn kích thước, tắt nén (đã kiểm) |
+| Ping / pong timeout | 20 s / 10 s | Dọn peer chết; peer không trả pong bị đóng 1011 |
+| Nén | Tắt | Giảm CPU và rủi ro nén dữ liệu nhạy cảm |
+| Inbound tối đa | 4096 byte | Client không được gửi lệnh qua WS; lớn hơn đóng 1009 |
+| Graceful shutdown | 5 s | Uvicorn đóng WebSocket bằng **1012**, rồi lifespan drain kết nối còn lại |
+| `proxy_headers` | Tắt | IP thật chỉ qua `SMARTHOME_TRUSTED_PROXY_IPS` của ứng dụng |
+
+Yêu cầu reverse proxy (chưa kiểm trên proxy thật, P0-17): chuyển tiếp `Upgrade`/`Connection` cho `/api/v1/homes/*/stream`; idle timeout **> 60 s**; TLS để client dùng `wss://`; giữ nguyên header `Origin` và `Sec-WebSocket-Protocol`; không bật nén WebSocket ở proxy. `SMARTHOME_ALLOWED_ORIGINS` phải chứa đúng origin của trang, kể cả ở local/test (không suy ra từ `Host`).
+
+Biến `SMARTHOME_REALTIME_*` (xem `.env.example`) có mặc định theo LLD P0-08; giá trị 0/âm, per-session > per-home > tổng, queue bytes nhỏ hơn một sự kiện tối đa, timeout gửi ngoài (0, 10] s, hoặc lease không lớn hơn chu kỳ kiểm + 2 s làm ứng dụng từ chối khởi động.

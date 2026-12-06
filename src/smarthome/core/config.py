@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from smarthome.realtime.limits import RealtimeLimits
+
 Environment = Literal["local", "test", "staging", "production"]
 # Environments where in-memory storage, the dev identity, seed-demo, OpenAPI docs and the
 # simulator control route are allowed. Everything else is the strict (fail-closed) mode.
@@ -72,6 +74,30 @@ class Settings(BaseSettings):
     argon2_max_pending: int = Field(default=16, ge=1)
     argon2_wait_s: float = Field(default=5.0, gt=0)
 
+    # Realtime WebSocket stream (LLD P0-08 §6, S2-04). Every value is a hard limit; zero or a
+    # negative value is refused (never "unlimited"). Validated together at startup.
+    realtime_max_connections: int = 64
+    realtime_max_connections_per_home: int = 32
+    realtime_max_connections_per_session: int = 4
+    realtime_queue_events: int = 128
+    realtime_queue_bytes: int = 262_144
+    realtime_event_max_bytes: int = 65_536
+    realtime_snapshot_max_bytes: int = 1_048_576
+    realtime_send_timeout_s: float = 2.0
+    realtime_revalidate_s: float = 15.0
+    realtime_auth_lease_s: float = 30.0
+
+    def realtime_limits(self) -> RealtimeLimits:
+        return RealtimeLimits(
+            max_connections=self.realtime_max_connections,
+            max_connections_per_home=self.realtime_max_connections_per_home,
+            max_connections_per_session=self.realtime_max_connections_per_session,
+            queue_events=self.realtime_queue_events,
+            queue_bytes=self.realtime_queue_bytes,
+            event_max_bytes=self.realtime_event_max_bytes,
+            snapshot_max_bytes=self.realtime_snapshot_max_bytes,
+        )
+
     @field_validator("allowed_origins", "trusted_proxy_ips", mode="before")
     @classmethod
     def _split_list(cls, value: object) -> object:
@@ -105,11 +131,33 @@ class Settings(BaseSettings):
                 raise ConfigError(
                     f"SMARTHOME_ALLOWED_ORIGINS is required in the {self.environment!r} environment"
                 )
+        self._check_realtime()
         if self.argon2_max_pending < self.argon2_max_concurrent:
             raise ConfigError(
                 "SMARTHOME_ARGON2_MAX_PENDING must be >= SMARTHOME_ARGON2_MAX_CONCURRENT"
             )
         return self
+
+    # The revalidation outer deadline (WsAuthLimits.db_deadline_s); the lease must outlast a
+    # revalidation interval plus one deadline so a healthy check always lands in time.
+    _REALTIME_DB_DEADLINE_S = 2.0
+
+    def _check_realtime(self) -> None:
+        try:
+            self.realtime_limits()
+        except ValueError as exc:
+            raise ConfigError(f"SMARTHOME_REALTIME_* limits are invalid: {exc}") from None
+        if not 0 < self.realtime_send_timeout_s <= 10:
+            raise ConfigError("SMARTHOME_REALTIME_SEND_TIMEOUT_S must be in (0, 10] seconds")
+        revalidate, lease = self.realtime_revalidate_s, self.realtime_auth_lease_s
+        if not 0 < revalidate < lease <= 60:
+            raise ConfigError(
+                "SMARTHOME_REALTIME_REVALIDATE_S < SMARTHOME_REALTIME_AUTH_LEASE_S <= 60 required"
+            )
+        if lease <= revalidate + self._REALTIME_DB_DEADLINE_S:
+            raise ConfigError(
+                "SMARTHOME_REALTIME_AUTH_LEASE_S must exceed the revalidation interval + 2 s"
+            )
 
 
 @lru_cache

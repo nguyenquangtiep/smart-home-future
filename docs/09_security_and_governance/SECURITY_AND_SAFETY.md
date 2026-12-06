@@ -139,3 +139,20 @@ Phần này là thiết kế, không chứng nhận đã harden hoặc đã ki�
 | Lệnh được duyệt sau khi đã hết hạn (F4) | Guard quyết định + ghi bền có điều kiện, không hồi sinh trạng thái cuối | — |
 
 Danh tính dev qua `X-Dev-User` vẫn chỉ có ở local/test với cờ bật (Settings từ chối nơi khác), và vẫn phải qua Origin, subprotocol và membership.
+
+## S2-04 — cập nhật thực thi: transport WebSocket
+
+**Cập nhật S2-04 — 2026-12-06.** Đã triển khai và kiểm trên uvicorn thật (chưa nghiệm thu dưới tải, chưa kiểm proxy thật), xem [hồ sơ S2-04](../05_backend/S2-04_WEBSOCKET_DELIVERY.md):
+
+| Mối đe dọa | Biện pháp | Bằng chứng |
+|---|---|---|
+| Lạm dụng bắt tay (dò mật khẩu phiên, làm nghẽn DB) | 20 lần/phút/IP trước mọi truy vấn DB, tối đa 1.024 IP theo dõi, đầy thì từ chối; 16 bắt tay cùng lúc, hạn 5 s | `test_handshake_rate_limit_per_peer`, `test_limiter_tracking_is_bounded_evicts_idle_peers_and_fails_closed_when_full` |
+| Giả IP qua `X-Forwarded-For` | IP lấy từ ASGI `client`; uvicorn `proxy_headers=False`; chỉ cấu hình proxy tin cậy của ứng dụng | `test_peer_is_the_asgi_client_address_never_a_forwarded_header` |
+| Gửi lệnh qua WebSocket | Mọi frame ứng dụng đóng 1008, > 4096 byte đóng 1009; REST + CSRF là đường lệnh duy nhất | `test_prohibited_and_oversized_inbound_messages`, `test_commands_still_go_through_rest_with_csrf_while_streaming` |
+| Dò nhà tồn tại | Nhà lạ và nhà của người khác cùng phản hồi 403 trước accept | `test_unknown_home_and_foreign_home_look_the_same` |
+| Dữ liệu tiếp tục chảy sau thu hồi | Kiểm quyền trước mỗi frame, hủy lần gửi đang dở (F7), thu hồi trong lúc bắt tay (F8) | `test_revocation_during_an_in_flight_send_cancels_it_and_sends_nothing_more`, `test_f8_*` |
+| Rò rỉ qua lý do đóng | Lý do là mã cố định, không token/ID/lỗi thô | Bảng mã đóng §8 hồ sơ S2-04 |
+| Nén làm lộ dữ liệu (CRIME/BREACH) | Tắt per-message deflate | `test_handshake_negotiates_subprotocol_without_compression_and_snapshot_comes_first` |
+| Người duyệt mất quyền giữa lúc duyệt | Đọc lại vai trò người duyệt sau claim, fail-closed không gửi lệnh (F11) | `test_f11_*` |
+
+Rủi ro còn lại: frame đã ghi ra mạng không thu hồi được; giới hạn IP trong bộ nhớ một tiến trình; WSS và idle timeout proxy > 60 s chưa kiểm trên proxy thật (P0-17).

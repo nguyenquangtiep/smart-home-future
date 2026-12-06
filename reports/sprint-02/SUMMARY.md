@@ -31,3 +31,11 @@ S2-02 giải quyết việc phát trạng thái theo nhà mà không chặn đi�
 ## Kết quả F4–F6 và S2-03 — 2026-12-06
 
 S2-02 đã tích hợp: [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge thành main `73d672a`, [CI main](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) đạt 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Trên nhánh S2-03, ba lỗi nền từ review đã sửa: xác nhận và hết hạn không còn cùng thắng một lệnh (F4), projection có trần cứng (F5), cảnh báo lưu trữ phản ánh đúng kết quả chưa lưu (F6). S2-03 thêm cổng xác thực WebSocket trước accept, lease 15/30 s, kiểm lại không touch, thu hồi sau commit và worker có trần. Chưa có stream sản xuất; F7 là hợp đồng cho S2-04; F2/F3 mở cho S2-07/09. P0 vẫn 7/18; M-07-1/M-08/M-09 pending. [Hồ sơ](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md), [thực thi](IMPLEMENTATION_REPORT.md), [QA](QUALITY_REPORT.md).
+
+## Kết quả F8–F11 và S2-04 — 2026-12-06
+
+S2-03 đã tích hợp: [PR #8](https://github.com/nguyenquangtiep/smart-home-future/pull/8) merge thành main `67dea62`, [CI main 47610782417](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47610782417) thành công với 712 test PostgreSQL, eval 7/7, Mermaid 69/69.
+
+S2-04 hoàn thành phần mã của Sprint 2A: endpoint `/api/v1/homes/{home_id}/stream` gửi snapshot trước rồi sự kiện theo thứ tự, cắt client chậm có kiểm soát, dừng ngay khi mất quyền, giới hạn bắt tay theo IP, và chạy trên cấu hình uvicorn production đã kiểm (websockets-sansio, ping 20/10 s, tắt nén). Bốn lỗi nền F8–F11 được sửa trước trong commit riêng. Mã đóng 1008/1009/1011/1012/1013/4401 đã kiểm trên socket thật; regression PostgreSQL cục bộ 815 passed.
+
+**Đánh giá mốc 2A:** đủ mã S2-01…S2-04 và bằng chứng chức năng cục bộ; **chưa** nghiệm thu đầy đủ vì AC-08-6/8/10 cần đo dưới tải (S2-11) và M-08-1/2/3 chưa đo. P0 vẫn 7/18. Tiếp theo: Sprint 2B (S2-05). [Hồ sơ](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).

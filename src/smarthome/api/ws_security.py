@@ -22,6 +22,21 @@ What this module guarantees, before and during a WebSocket connection:
   ``statement_timeout``. Capacity is released when the worker really finishes, never when an
   awaiting coroutine gives up, because a cancelled ``await`` does not stop a worker thread.
 
+* **Race-safe handshake** (F8, F9): a handshake reserves capacity *before* its awaits
+  (``max_authorizations`` counts registered and pending authorizations together) and records,
+  in a bounded per-handshake list, every invalidation processed while it runs. Before the new
+  authorization is registered (synchronously, without another await) it is matched against
+  those invalidations, so a logout, disable, removal or role change committed and processed
+  during the handshake can never authorize a snapshot. The awaited lookups run as one job
+  with a 5 s deadline; at most 16 jobs exist at once and a job keeps its slot until it really
+  finishes (a timed-out or cancelled caller does not stop a worker thread).
+* **Late results** (F10): a revalidation result arriving after the lease or the session
+  deadline passed is ignored: an expired authorization is never revived. Deadline changes wake
+  ``wait_closed`` so it re-arms its timer.
+
+* **Handshake protection** (S2-04): before anything else, at most 20 attempts per minute per
+  trusted peer IP, tracking at most 1024 peers with a 120 s TTL.
+
 Decisions are transport-neutral (``CloseDecision``): 4401 when authorization is invalid,
 revoked, expired or changed, 1011 when it could not be confirmed (internal failure). The S2-04
 transport turns them into close frames; this module never sends frames.
@@ -62,10 +77,12 @@ AUTH_CLOSE_CODE = 4401  # authorization invalid, revoked, expired or changed
 INTERNAL_CLOSE_CODE = 1011  # authorization could not be confirmed
 POLICY_CLOSE_CODE = 1008  # handshake refused before accept (clients see HTTP 403)
 SHUTDOWN_CLOSE_CODE = 1001
+OVERLOAD_CLOSE_CODE = 1013
 
 # WebSocket route templates that pass the authentication gate. Every other WebSocket path is
-# refused (default deny). Empty in S2-03: the production stream route arrives with S2-04.
-AUTHENTICATED_WS_ROUTES: frozenset[str] = frozenset()
+# refused (default deny). Only the approved production stream (S2-04, LLD P0-08 §2).
+STREAM_ROUTE = "/api/v1/homes/{home_id}/stream"
+AUTHENTICATED_WS_ROUTES: frozenset[str] = frozenset({STREAM_ROUTE})
 
 
 @dataclass(frozen=True)
@@ -80,9 +97,33 @@ class WsAuthLimits:
     max_pending: int = 64
     max_authorizations: int = 64  # same as the hub's global connection limit
     tick_s: float = 1.0
+    max_handshakes: int = 16  # handshake lookup jobs alive at once (LLD §6)
+    handshake_deadline_s: float = 5.0
+    max_handshake_invalidations: int = 32  # per pending handshake; overflow fails closed (F8)
+    handshake_rate: int = 20  # attempts per peer IP per window (LLD §6)
+    handshake_window_s: float = 60.0
+    peer_capacity: int = 1024  # tracked peers at most; full and none expired -> refuse
+    peer_ttl_s: float = 120.0
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "WsAuthLimits":
+        return cls(
+            revalidate_s=settings.realtime_revalidate_s,
+            lease_s=settings.realtime_auth_lease_s,
+            max_authorizations=settings.realtime_max_connections,
+        )
 
     def __post_init__(self) -> None:
-        for name in ("max_concurrent", "max_pending", "max_authorizations", "statement_timeout_ms"):
+        for name in (
+            "max_concurrent",
+            "max_pending",
+            "max_authorizations",
+            "statement_timeout_ms",
+            "max_handshakes",
+            "max_handshake_invalidations",
+            "handshake_rate",
+            "peer_capacity",
+        ):
             value = getattr(self, name)
             if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
@@ -96,6 +137,10 @@ class WsAuthLimits:
             raise ValueError("statement timeout must not exceed the outer deadline")
         if self.tick_s <= 0:
             raise ValueError("tick_s must be positive")
+        if not 0 < self.handshake_deadline_s <= 30:
+            raise ValueError("0 < handshake_deadline_s <= 30 required")
+        if not 0 < self.handshake_window_s <= self.peer_ttl_s:
+            raise ValueError("0 < handshake_window_s <= peer_ttl_s required")
 
 
 @dataclass(frozen=True)
@@ -265,6 +310,8 @@ class WsAuthorization:
         self._released = False
         self._subscription: Subscription | None = None
         self._signal: asyncio.Event | None = None
+        self.created_mono = now_mono
+        self.adopted = False  # set when the route takes it; unadopted ones are swept
 
     # ---- state ---------------------------------------------------------------------------
 
@@ -312,12 +359,19 @@ class WsAuthorization:
         logger.info("WS_AUTHORIZATION_CLOSED code=%d reason=%s", decision.code, decision.reason)
         if self._subscription is not None:
             self._subscription.close(decision.close_reason)
+        self._wake()
+
+    def _wake(self) -> None:
         if self._signal is not None:
             self._signal.set()
 
     def apply(self, state: SessionAuthorization | None, started_mono: float) -> None:
-        """Apply a finished revalidation that began at ``started_mono``."""
-        if self._closed is not None:
+        """Apply a finished revalidation that began at ``started_mono``.
+
+        F10: the known deadlines are checked at the current time *first*. A result that
+        arrives after the lease or the session deadline passed (even before any timer ran)
+        cannot revive the authorization."""
+        if self.decision() is not None:
             return
         if state is None or state.user_id != self.subject.user_id:
             self.invalidate(auth_failure("SESSION_INVALID"))
@@ -338,7 +392,8 @@ class WsAuthorization:
         # Never extend beyond what was proven at the moment the check started.
         self._lease_until = max(self._lease_until, started_mono + limits.lease_s)
         self._next_check = started_mono + limits.revalidate_s
-        self.decision(now_mono)
+        if self.decision(now_mono) is None:
+            self._wake()  # deadlines changed: wait_closed re-arms its timer
 
     def bind(self, subscription: Subscription) -> None:
         """Tie a hub subscription to this authorization: invalidation closes it."""
@@ -445,6 +500,97 @@ class RevalidationGate:
         return task.result()
 
 
+# ---- handshake rate limit per trusted peer ---------------------------------------------------
+
+
+class PeerRateLimiter:
+    """At most ``rate`` handshake attempts per peer per ``window_s``, tracking at most
+    ``capacity`` peers. Entries idle for ``ttl_s`` are evicted when room is needed; if the map
+    is full of live peers, new peers are refused (fail closed, never an unbounded map).
+
+    The peer is the ASGI ``client`` address. ``ProxyHeadersMiddleware`` rewrites it only for
+    ``SMARTHOME_TRUSTED_PROXY_IPS``; a forwarded header from anyone else is never read here."""
+
+    def __init__(
+        self,
+        rate: int,
+        window_s: float,
+        capacity: int,
+        ttl_s: float,
+        monotonic: Callable[[], float],
+    ) -> None:
+        self.rate, self.window_s, self.capacity, self.ttl_s = rate, window_s, capacity, ttl_s
+        self._monotonic = monotonic
+        self._peers: dict[str, list[float]] = {}  # peer -> [window_start, count, last_seen]
+
+    @property
+    def tracked(self) -> int:
+        return len(self._peers)
+
+    def admit(self, peer: str) -> str | None:
+        """Count one attempt. Returns a denial code, or None when admitted."""
+        now = self._monotonic()
+        entry = self._peers.get(peer)
+        if entry is None:
+            if len(self._peers) >= self.capacity:
+                self._evict(now)
+                if len(self._peers) >= self.capacity:
+                    return "PEER_TRACKING_FULL"
+            entry = self._peers[peer] = [now, 0.0, now]
+        if now - entry[0] >= self.window_s:
+            entry[0], entry[1] = now, 0.0
+        entry[1] += 1
+        entry[2] = now
+        if entry[1] > self.rate:
+            return "HANDSHAKE_RATE_LIMITED"
+        return None
+
+    def _evict(self, now: float) -> None:
+        for peer in [p for p, e in self._peers.items() if now - e[2] >= self.ttl_s]:
+            del self._peers[peer]
+
+
+def peer_of(scope: dict[str, object]) -> str:
+    client = scope.get("client")
+    if isinstance(client, tuple | list) and client and isinstance(client[0], str):
+        return client[0]
+    return "unknown"
+
+
+# ---- handshake reservations (F8, F9) --------------------------------------------------------
+
+
+class _PendingHandshake:
+    """A handshake between its capacity reservation and its registration.
+
+    Invalidations processed meanwhile are recorded (bounded) and matched against the new
+    authorization before it is registered. Discarded when the handshake ends either way."""
+
+    __slots__ = ("events", "overflow", "limit")
+
+    def __init__(self, limit: int) -> None:
+        self.events: list[tuple[Callable[[WsAuthorization], bool], str]] = []
+        self.overflow = False
+        self.limit = limit
+
+    def record(self, match: Callable[[WsAuthorization], bool], reason: str) -> None:
+        if len(self.events) >= self.limit:
+            self.overflow = True  # too many changes to replay: fail closed
+            return
+        self.events.append((match, reason))
+
+    def denial(self, authorization: WsAuthorization) -> str | None:
+        if self.overflow:
+            return "AUTH_CHANGED"
+        for match, reason in self.events:
+            if match(authorization):
+                return reason
+        return None
+
+
+_Identity = tuple[WsSubject, datetime | None, datetime | None, Member | None]
+
+
 # ---- service ------------------------------------------------------------------------------
 
 
@@ -471,6 +617,15 @@ class WsAuthService:
         self._reader: AuthorizationReader | None = None
         self._key_secret = secrets.token_bytes(32)  # per process: keys are never comparable
         self._all: set[WsAuthorization] = set()
+        self._pending: set[_PendingHandshake] = set()
+        self.peers = PeerRateLimiter(
+            self.limits.handshake_rate,
+            self.limits.handshake_window_s,
+            self.limits.peer_capacity,
+            self.limits.peer_ttl_s,
+            lambda: self.monotonic(),
+        )
+        self._handshake_jobs: set[asyncio.Task[_Identity]] = set()
         self._tasks: set[asyncio.Task[None]] = set()
         self._loop_task: asyncio.Task[None] | None = None
         self._closed = False
@@ -491,6 +646,16 @@ class WsAuthService:
     def active(self) -> int:
         return len(self._all)
 
+    @property
+    def pending(self) -> int:
+        """Handshakes holding an authorization reservation right now."""
+        return len(self._pending)
+
+    @property
+    def handshake_jobs(self) -> int:
+        """Lookup jobs still alive, including ones whose handshake already gave up."""
+        return len(self._handshake_jobs)
+
     def session_key(self, subject: WsSubject) -> str:
         """Opaque per-process quota key: HMAC of the session (or dev user), not reversible."""
         material = (
@@ -507,6 +672,10 @@ class WsAuthService:
         if self._membership is None:
             raise HandshakeDenied("AUTH_NOT_CONFIGURED", INTERNAL_CLOSE_CODE)
         scope = websocket.scope
+        # Before any expensive work: bounded per-peer attempt counting (LLD §6).
+        limited = self.peers.admit(peer_of(scope))
+        if limited is not None:
+            raise HandshakeDenied(limited, OVERLOAD_CLOSE_CODE)
         if scope.get("query_string"):
             raise HandshakeDenied("QUERY_NOT_ALLOWED")  # never accept tokens in the URL
         if SUBPROTOCOL not in scope.get("subprotocols", []):
@@ -514,11 +683,70 @@ class WsAuthService:
         denial = origin_denial(scope.get("headers", []), self.settings, scope.get("scheme", ""))
         if denial is not None:
             raise HandshakeDenied(denial)
-        if len(self._all) >= self.limits.max_authorizations:
-            raise HandshakeDenied("AUTH_CAPACITY", INTERNAL_CLOSE_CODE)
         if type(home_id) is not str or not 1 <= len(home_id) <= 128:
             raise HandshakeDenied("NOT_FOUND")
+        # F9: reserve before any await, so concurrent handshakes cannot overshoot.
+        if len(self._all) + len(self._pending) >= self.limits.max_authorizations:
+            raise HandshakeDenied("AUTH_CAPACITY", INTERNAL_CLOSE_CODE)
+        if len(self._handshake_jobs) >= self.limits.max_handshakes:
+            raise HandshakeDenied("HANDSHAKE_BUSY", INTERNAL_CLOSE_CODE)
+        pending = _PendingHandshake(self.limits.max_handshake_invalidations)
+        self._pending.add(pending)
+        try:
+            subject, absolute, idle, member = await self._run_lookup(websocket, home_id)
+            if member is None:
+                raise HandshakeDenied("NOT_FOUND")  # same answer for unknown home and non-member
+            if self._closed:
+                raise HandshakeDenied("SHUTDOWN", SHUTDOWN_CLOSE_CODE)
+            context = WsAuthContext(
+                home_id=home_id,
+                user_id=subject.user_id,
+                role=member.role,
+                session_key=self.session_key(subject),
+                dev=subject.dev,
+            )
+            authorization = WsAuthorization(
+                self,
+                subject,
+                context,
+                now_mono=self.monotonic(),
+                now_wall=self.clock(),
+                absolute_expires_at=absolute,
+                idle_expires_at=idle,
+            )
+            if authorization.decision() is not None:
+                raise HandshakeDenied("SESSION_EXPIRED")
+            # F8: an invalidation processed during the awaits above may target this context.
+            revoked = pending.denial(authorization)
+            if revoked is not None:
+                raise HandshakeDenied(revoked, AUTH_CLOSE_CODE)
+            self._all.add(authorization)  # same synchronous step as the check above
+            return authorization
+        finally:
+            self._pending.discard(pending)
 
+    async def _run_lookup(self, websocket: WebSocket, home_id: str) -> _Identity:
+        """Run session + membership lookups as one job with the handshake deadline.
+
+        The job keeps its slot in ``_handshake_jobs`` until it really finishes: a deadline or
+        a cancelled caller does not stop a database worker thread, so it is never cancelled
+        once started and its late result is discarded."""
+        job: asyncio.Task[_Identity] = asyncio.ensure_future(self._lookup(websocket, home_id))
+        self._handshake_jobs.add(job)
+
+        def finished(done: "asyncio.Task[_Identity]") -> None:
+            self._handshake_jobs.discard(done)
+            if not done.cancelled():
+                done.exception()  # retrieved: never "exception was never retrieved"
+
+        job.add_done_callback(finished)
+        done, _ = await asyncio.wait({job}, timeout=self.limits.handshake_deadline_s)
+        if not done:
+            raise HandshakeDenied("HANDSHAKE_TIMEOUT", INTERNAL_CLOSE_CODE)
+        return job.result()
+
+    async def _lookup(self, websocket: WebSocket, home_id: str) -> _Identity:
+        assert self._membership is not None
         try:
             subject, absolute, idle = await self._identify(websocket)
             member = await self._membership.get(home_id, subject.user_id)
@@ -527,30 +755,7 @@ class WsAuthService:
         except Exception as exc:
             logger.error("WS_HANDSHAKE_AUTH_FAILED type=%s", type(exc).__name__)
             raise HandshakeDenied("AUTH_UNAVAILABLE", INTERNAL_CLOSE_CODE) from None
-        if member is None:
-            raise HandshakeDenied("NOT_FOUND")  # same answer for unknown home and non-member
-        if self._closed:
-            raise HandshakeDenied("SHUTDOWN", SHUTDOWN_CLOSE_CODE)
-        context = WsAuthContext(
-            home_id=home_id,
-            user_id=subject.user_id,
-            role=member.role,
-            session_key=self.session_key(subject),
-            dev=subject.dev,
-        )
-        authorization = WsAuthorization(
-            self,
-            subject,
-            context,
-            now_mono=self.monotonic(),
-            now_wall=self.clock(),
-            absolute_expires_at=absolute,
-            idle_expires_at=idle,
-        )
-        if authorization.decision() is not None:
-            raise HandshakeDenied("SESSION_EXPIRED")
-        self._all.add(authorization)
-        return authorization
+        return subject, absolute, idle, member
 
     async def _identify(
         self, websocket: WebSocket
@@ -594,9 +799,22 @@ class WsAuthService:
         return SessionAuthorization(subject.user_id, None, None, roles)
 
     def enforce_deadlines(self) -> int:
-        """Invalidate every authorization whose deadline or lease has passed. Returns count."""
+        """Invalidate every authorization whose deadline or lease has passed, and release
+        authorizations no route adopted within the handshake deadline (the peer went away
+        between the gate and the route). Returns the number invalidated."""
         now = self.monotonic()
-        return sum(1 for a in list(self._all) if a.closed is None and a.decision(now) is not None)
+        count = 0
+        for authorization in list(self._all):
+            if (
+                not authorization.adopted
+                and now - authorization.created_mono >= self.limits.handshake_deadline_s
+            ):
+                authorization.invalidate(internal_failure("NOT_ADOPTED"))
+                authorization.release()
+                count += 1
+            elif authorization.closed is None and authorization.decision(now) is not None:
+                count += 1
+        return count
 
     def start_due_revalidations(self) -> list[asyncio.Task[None]]:
         """One scheduler pass: group due authorizations by session (one query per session) and
@@ -705,6 +923,8 @@ class WsAuthService:
         )
 
     def _invalidate_where(self, match: Callable[[WsAuthorization], bool], reason: str) -> int:
+        for pending in self._pending:  # F8: handshakes still awaiting see it before registering
+            pending.record(match, reason)
         hits = [a for a in self._all if a.closed is None and match(a)]
         for authorization in hits:
             authorization.invalidate(auth_failure(reason))
@@ -772,4 +992,5 @@ def get_ws_authorization(websocket: WebSocket) -> WsAuthorization:
     authorization = getattr(websocket.state, "ws_authorization", None)
     if not isinstance(authorization, WsAuthorization):
         raise RuntimeError("WebSocket route reached without the authentication gate")
+    authorization.adopted = True
     return authorization

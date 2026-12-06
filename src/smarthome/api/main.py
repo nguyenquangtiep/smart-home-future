@@ -11,9 +11,10 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from smarthome import __version__
 from smarthome.api.deps import get_graph
-from smarthome.api.routes import agent, auth, health, homes, members, simulator
+from smarthome.api.routes import agent, auth, health, homes, members, simulator, stream
+from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
-from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthService
+from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsAuthService
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
@@ -70,7 +71,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await store.acquire_instance_lock()
             configs = await load_configs(config_store)
             # The hub exists before ControlService so every capture has a sink (S2-02).
-            hub = EventHub()
+            hub = EventHub(settings.realtime_limits())
+            app.state.hub = hub
             app.state.control = await build_control(settings, store, configs, membership, hub)
             realtime = await build_realtime(hub, app.state.control, store, configs)
             realtime.start()
@@ -83,8 +85,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             yield
         finally:
-            # Stop the schedulers before the stores they may use are closed.
+            # Stop admission and close every stream (1001) before the schedulers and stores they
+            # use: authorizations are invalidated, then connection tasks are joined (grace 5 s).
             await app.state.ws_auth.stop()
+            await app.state.streams.drain(5.0)
             if realtime is not None:
                 await realtime.stop()
             if auth_store is not None:
@@ -106,8 +110,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.permissive else None,
     )
     app.state.settings = settings
-    app.state.ws_auth = WsAuthService(settings)
-    app.state.ws_routes = set(AUTHENTICATED_WS_ROUTES)  # empty until the S2-04 stream route
+    app.state.ws_auth = WsAuthService(settings, WsAuthLimits.from_settings(settings))
+    app.state.ws_routes = set(AUTHENTICATED_WS_ROUTES)  # only the S2-04 stream route
+    app.state.streams = StreamRegistry()
 
     @app.exception_handler(passwords.HasherBusyError)
     async def hasher_busy(request: Request, exc: passwords.HasherBusyError) -> Response:
@@ -145,6 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(homes.router)
     app.include_router(members.router)
+    app.include_router(stream.router)
     if settings.permissive:
         app.include_router(simulator.router)
     return app

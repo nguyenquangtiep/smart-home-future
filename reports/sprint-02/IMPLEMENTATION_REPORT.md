@@ -49,3 +49,15 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **File:** mới `api/ws_security.py`; sửa có giới hạn `api/security.py`, `api/main.py`, `api/routes/auth.py`, `api/routes/members.py`, `auth/service.py`, `auth/store.py`, `realtime/limits.py`. Commit nền: `control/execution.py`, `persistence/base.py`, `memory.py`, `postgres.py`, `realtime/limits.py`, `projection.py`, `hub.py`, `service.py`. Không migration, dependency, endpoint sản xuất hay đổi RBAC/cookie/CSRF.
 
 **Test:** 23 ca F4–F6, 67 ca S2-03. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa route stream/transport, F7 chỉ là hợp đồng, CLI/SQL phát hiện trong ~17 s, giới hạn bắt tay theo IP thuộc S2-04, kiểm lại dùng chung kết nối auth. **Bước kế:** S2-04. [Hồ sơ chi tiết](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).
+
+## F8–F11 và S2-04 — phân phối WebSocket đã có code
+
+**Vì sao:** S2-01…S2-03 đã có hợp đồng, hub và cổng quyền nhưng chưa có đường ra client. Review sau PR #8 tìm bốn lỗ hổng: thu hồi trong lúc bắt tay bị bỏ sót (F8), kiểm sức chứa trước `await` (F9), kết quả kiểm lại muộn gia hạn lease đã hết (F10), người duyệt chỉ được kiểm trước claim (F11).
+
+**Cách làm:** commit `609c8dd` sửa F8–F11 kèm test tái hiện (17/22 test F8–F10 và 4/6 test F11 thất bại trên baseline). Commit `f4f009a` thêm transport: `api/routes/stream.py`, `api/server.py`, `realtime/client.py`, cấu hình, giới hạn IP, script client và đo cục bộ.
+
+**Luồng dữ liệu S2-04:** HTTP Upgrade → `authenticate_connection` → `WsAuthService.authenticate` (IP, giữ chỗ, phiên + membership, F8) → `StreamConnection.run` → accept → `authorize` → `attach_authorized` (snapshot + queue) → `authorize` + `ensure_open` → gửi snapshot → vòng lặp `next_authorized_frame` / `send_text` (2 s) / `complete_delivery`; song song receiver và hai bộ chờ đóng → hủy + join → close → `finally` release.
+
+**File:** `src/smarthome/api/routes/stream.py`, `api/server.py`, `api/ws_security.py`, `api/main.py`, `core/config.py`, `realtime/queue.py`, `realtime/client.py`, `control/execution.py`, `Dockerfile`, `.env.example`, `scripts/stream_client.py`, `scripts/measure_stream_latency.py`.
+
+**Test:** 6 ca F11 và 22 ca F8–F10 (cộng 2 ca contract F11 memory + PostgreSQL), 73 ca S2-04. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa đo M-08; proxy WSS chưa kiểm; frame đã gửi không thu hồi được. **Bước tiếp:** S2-05. [Hồ sơ](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).

@@ -73,3 +73,14 @@ Ví dụ: thành viên mở dashboard, trình duyệt gửi Upgrade với cookie
 | Nhận vào hub (S2-04) | `attach_authorized`, `next_authorized_frame` | Kiểm quyền trước/sau attach và trước mỗi frame | `test_event_hub_session_quota_uses_the_opaque_session_key` |
 
 Lệnh chờ xác nhận nay có một người quyết định duy nhất: `ControlService._claim` hoặc `_expire_if_due` giữ guard và ghi bền có điều kiện (F4). Chi tiết bốn sơ đồ ở [hồ sơ S2-03](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).
+
+## Luồng realtime đầu-cuối đã triển khai — S2-04
+
+1. Trình duyệt mở `wss://…/api/v1/homes/home-demo/stream` với cookie phiên, `Origin` và subprotocol `smarthome.realtime.v1`.
+2. Dependency toàn ứng dụng gọi `WsAuthService.authenticate`: giới hạn IP, giữ chỗ, tra phiên + membership trong worker có trần; thu hồi xảy ra trong lúc chờ làm bắt tay thất bại (F8). Bị từ chối → HTTP 403, không có close frame.
+3. `StreamConnection` accept, kiểm lại quyền, `attach_authorized` chụp snapshot và đăng ký queue trong một bước, kiểm quyền + generation rồi gửi snapshot.
+4. Khi simulator báo đèn bật, `ControlService` publish đồng bộ vào `EventHub`; sender lấy frame, kiểm quyền, gửi trong 2 s, rồi mới trả bytes của queue.
+5. Bất cứ lúc nào: thu hồi (4401), DB lỗi/lease hết (1011), reset stream (1012), tràn hoặc gửi chậm (1013), client gửi dữ liệu (1008/1009). Bộ giám sát hủy và join mọi task trước khi đóng; `finally` trả quota và authorization.
+6. Client (`StreamCache`) áp dụng `seq` kế tiếp, bỏ qua bản trùng, gặp khoảng trống thì reconnect lấy snapshot mới và hỏi REST về các lệnh không còn trong snapshot.
+
+Lệnh vẫn chỉ đi qua REST + CSRF. [Hồ sơ S2-04 và năm sơ đồ](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).

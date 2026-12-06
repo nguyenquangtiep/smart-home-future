@@ -1,4 +1,5 @@
-"""F4 on both stores: conditional durable transitions and the confirm/expiry interleaving.
+"""F4 and F11 on both stores: conditional durable transitions, the confirm/expiry
+interleaving and the approver re-check after the durable claim.
 
 Every test runs on the memory store and on a fresh PostgreSQL database (skipped locally
 without SMARTHOME_TEST_DATABASE_URL; mandatory in CI). The PostgreSQL claim runs in a worker
@@ -16,6 +17,7 @@ from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor, CommandRequest, Origin
 from smarthome.demo_home import HOME_ID, INITIAL_STATE, build_demo_home
 from smarthome.domain.capabilities import CapabilityKind, Role
+from smarthome.domain.models import Member
 from smarthome.gateway.simulator import SimulatorGateway
 from smarthome.persistence.base import StaleRecordError
 from smarthome.persistence.memory import MemoryCommandStore
@@ -165,6 +167,43 @@ def test_expiry_wins_then_claim_is_refused_durably(store_kind) -> None:
             )  # fmt: skip
             assert not claimed
             assert not [s for s in sim.sent if s[0] == HEATER]
+        finally:
+            await store.close()
+
+    asyncio.run(body())
+
+
+def test_f11_approver_demoted_while_the_durable_claim_is_pending(store_kind) -> None:
+    async def body() -> None:
+        store = await _open(*store_kind)
+        try:
+            now = {"t": T0}
+            sim = SimulatorGateway(latency_s=0.01, clock=lambda: now["t"])
+            home, members, devices = build_demo_home()
+            control = ControlService(
+                [home], members, devices, {"simulator": sim}, store=store,
+                clock=lambda: now["t"], dispatch_timeout_s=0.2, verify_timeout_s=0.5,
+            )  # fmt: skip
+            for device_id, values in INITIAL_STATE.items():
+                await sim.report(device_id, values)
+            now["t"] += timedelta(seconds=1)
+            record = await control.submit(MEMBER, HEATER_ON)
+            store.claim_gate, store.claim_committed = asyncio.Event(), asyncio.Event()
+            confirm = asyncio.create_task(control.confirm(OWNER, record.id, approve=True))
+            await store.claim_committed.wait()  # durable REQUESTED, caller still suspended
+            control.membership.set(  # type: ignore[attr-defined]
+                Member(user_id=OWNER.user_id, home_id=HOME_ID, display_name="O", role=Role.MEMBER)
+            )
+            store.claim_gate.set()
+            result = await confirm
+            assert result.status is CommandStatus.REJECTED
+            assert [r.code for r in result.reasons] == ["APPROVER_NOT_AUTHORIZED"]
+            assert (await store.get(record.id)).status is CommandStatus.REJECTED
+            assert not [s for s in sim.sent if s[0] == HEATER]
+            audit = [
+                e.action for e in await store.list_audit(HOME_ID, 100) if e.command_id == record.id
+            ]
+            assert "confirmation.approved" not in audit and "confirmation.forbidden" in audit
         finally:
             await store.close()
 

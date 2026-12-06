@@ -32,3 +32,9 @@ Nguồn trạng thái duy nhất: [báo cáo dự án](../../reports/PROJECT_STA
 ## S2-03 — cập nhật thực thi
 
 **Cập nhật S2-03 — 2026-12-06:** [Hồ sơ xác thực WebSocket và F4–F7](S2-03_WEBSOCKET_SECURITY.md) giải thích cổng trước accept, Origin/CSWSH, lease đơn điệu, kiểm lại không touch, hook sau commit, worker có trần, ranh giới hub, bốn sơ đồ Mermaid, test và bàn giao S2-04. Thay đổi store: `CommandStore.save(record, expected=None)` ghi có điều kiện và không hồi sinh trạng thái cuối (`StaleRecordError`); `PostgresAuthStore.session_authorization` đọc phiên theo ID với `statement_timeout`.
+
+## S2-04 — cập nhật thực thi
+
+**Cập nhật S2-04 — 2026-12-06:** Đã triển khai endpoint stream sản xuất `/api/v1/homes/{home_id}/stream` (`api/routes/stream.py`): snapshot trước rồi sự kiện FIFO dạng JSON text frame; một sender, một receiver và hai bộ chờ đóng (quyền, subscription); timeout gửi 2 s; hủy lần gửi đang dở khi mất quyền (F7); giới hạn bắt tay 16 cùng lúc/5 s và 20 lần/phút/IP (tối đa 1.024 IP, TTL 120 s); biến `SMARTHOME_REALTIME_*` có kiểm tra khi khởi động; server production `smarthome.api.server` (websockets-sansio, ping 20 s/pong 10 s, tắt nén, inbound 4 KiB); harness client `realtime/client.py`. Sửa nền F8–F11: thu hồi trong lúc bắt tay, sức chứa authorization khi bắt tay đồng thời, kết quả kiểm lại muộn, kiểm lại người duyệt sau claim. Mã đóng 1008/1009/1011/1012/1013/4401 đã kiểm trên uvicorn thật; regression PostgreSQL cục bộ 815 passed. M-08-1/2/3 chưa đo; P0 vẫn **7/18**. S2-03 đã merge qua PR #8 (`67dea62`, CI main 47610782417, 712 test PostgreSQL).
+
+[Hồ sơ phân phối WebSocket và F7–F11](S2-04_WEBSOCKET_DELIVERY.md) giải thích bắt tay, snapshot và thứ tự, sender/receiver, backpressure, mã đóng, heartbeat, reconnect và bài tập với harness.
