@@ -6,6 +6,7 @@ Every public method is one transaction. Membership changes also write the home's
 
 import hashlib
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -20,6 +21,11 @@ from smarthome.persistence.pgconn import Conn, PgConnection
 # last_seen_at is written at most this often (LLD D-07-15).
 LAST_SEEN_GRANULARITY = timedelta(minutes=5)
 LOGIN_ATTEMPT_RETENTION = timedelta(hours=24)
+_SESSION_SELECT = (
+    "SELECT s.id, s.user_id, u.email, u.display_name, s.csrf_token, s.created_at,"
+    " s.last_seen_at, s.expires_at, s.revoked_at, u.disabled_at AS user_disabled_at"
+    " FROM sessions s JOIN users u ON u.id = s.user_id"
+)
 # Namespaces (first key) of the two-integer advisory locks taken by reserve_attempt. The
 # two-key lock space does not overlap the single-bigint key of the instance lock.
 _LOCK_EMAIL = 0x4C4F_4745  # "LOGE"
@@ -333,13 +339,35 @@ class PostgresAuthStore:
 
     async def get_session(self, token_hash: bytes) -> SessionRow | None:
         def tx(conn: Conn) -> SessionRow | None:
-            row = conn.execute(
-                "SELECT s.id, s.user_id, u.email, u.display_name, s.csrf_token, s.created_at,"
-                " s.last_seen_at, s.expires_at, s.revoked_at, u.disabled_at AS user_disabled_at"
-                " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = %s",
-                (token_hash,),
-            ).fetchone()
+            sql = _SESSION_SELECT + " WHERE s.token_hash = %s"
+            row = conn.execute(sql, (token_hash,)).fetchone()
             return SessionRow(**row) if row else None
+
+        return await self._pg.run(tx)
+
+    async def session_authorization(
+        self, session_id: str, home_ids: Iterable[str], statement_timeout_ms: int
+    ) -> tuple[SessionRow, dict[str, Role]] | None:
+        """Read-only lookup by internal session id for WebSocket revalidation (S2-03).
+
+        One transaction: the session (with its user) and the user's current role in each of
+        ``home_ids``. Never touches ``last_seen_at``. ``statement_timeout`` is transaction-local
+        so a slow or blocked statement is cancelled by PostgreSQL itself.
+        """
+        homes = sorted(set(home_ids))
+
+        def tx(conn: Conn) -> tuple[SessionRow, dict[str, Role]] | None:
+            conn.execute(
+                "SELECT set_config('statement_timeout', %s, true)", (f"{statement_timeout_ms}ms",)
+            )
+            row = conn.execute(_SESSION_SELECT + " WHERE s.id = %s", (session_id,)).fetchone()
+            if row is None:
+                return None
+            roles = conn.execute(
+                "SELECT home_id, role FROM memberships WHERE user_id = %s AND home_id = ANY(%s)",
+                (row["user_id"], homes),
+            ).fetchall()
+            return SessionRow(**row), {r["home_id"]: Role(r["role"]) for r in roles}
 
         return await self._pg.run(tx)
 

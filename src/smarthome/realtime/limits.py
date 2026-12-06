@@ -55,6 +55,9 @@ class CloseReason(StrEnum):
     STREAM_RESET = "STREAM_RESET"  # projection invalidated; a fresh snapshot is required
     SHUTDOWN = "SHUTDOWN"
     DETACHED = "DETACHED"  # the transport released the subscription normally
+    # Set by the S2-03 authorization layer, never by the hub itself.
+    AUTH_REVOKED = "AUTH_REVOKED"  # session/membership/role no longer valid
+    AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE"  # authorization could not be confirmed in time
 
 
 CLOSE_CODES: dict[CloseReason, int] = {
@@ -63,6 +66,8 @@ CLOSE_CODES: dict[CloseReason, int] = {
     CloseReason.STREAM_RESET: 1012,
     CloseReason.SHUTDOWN: 1001,
     CloseReason.DETACHED: 1000,
+    CloseReason.AUTH_REVOKED: 4401,
+    CloseReason.AUTH_UNAVAILABLE: 1011,
 }
 
 AdmissionReason = Literal[

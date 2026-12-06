@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from smarthome.auth import passwords
 from smarthome.auth.store import HomeRole, PostgresAuthStore, SessionRow, UserRow
 from smarthome.core.config import Settings
+from smarthome.domain.capabilities import Role
 from smarthome.domain.state import Clock, utc_now
 
 
@@ -42,6 +43,26 @@ class Principal:
     session_id: str | None = None
     csrf_token: str | None = None
     dev: bool = False
+
+
+@dataclass(frozen=True)
+class AuthenticatedSession:
+    """A principal plus the deadlines of its session, as known right now."""
+
+    principal: Principal
+    absolute_expires_at: datetime
+    idle_expires_at: datetime
+
+
+@dataclass(frozen=True)
+class SessionAuthorization:
+    """Result of a no-touch revalidation: deadlines and the current role in each home asked
+    about (a home missing from ``roles`` means no membership)."""
+
+    user_id: str
+    absolute_expires_at: datetime | None
+    idle_expires_at: datetime | None
+    roles: dict[str, Role]
 
 
 @dataclass(frozen=True)
@@ -212,30 +233,61 @@ class AuthService:
 
     # ---- sessions ------------------------------------------------------------------------
 
-    async def _session_for(self, token: str) -> SessionRow | None:
-        """The session behind ``token`` if it is still usable, else None."""
-        row = await self.store.get_session(token_digest(token))
-        if row is None:
-            return None
-        now = self._clock()
-        idle = timedelta(days=self.settings.session_idle_days)
-        if (
+    def _usable(self, row: SessionRow, now: datetime) -> bool:
+        """The single session-validity rule, shared by HTTP and WebSocket revalidation."""
+        return not (
             row.revoked_at is not None
             or row.user_disabled_at is not None
             or now >= row.expires_at
-            or now >= row.last_seen_at + idle
-        ):
+            or now >= self._idle_deadline(row.last_seen_at)
+        )
+
+    def _idle_deadline(self, last_seen_at: datetime) -> datetime:
+        return last_seen_at + timedelta(days=self.settings.session_idle_days)
+
+    async def _session_for(self, token: str) -> SessionRow | None:
+        """The session behind ``token`` if it is still usable, else None."""
+        row = await self.store.get_session(token_digest(token))
+        if row is None or not self._usable(row, self._clock()):
             return None
         return row
 
-    async def authenticate(self, token: str | None) -> Principal | None:
+    async def authenticate_session(self, token: str | None) -> AuthenticatedSession | None:
+        """Authenticate a cookie value (user activity: ``last_seen_at`` may be touched)."""
         if not token:
             return None
         row = await self._session_for(token)
         if row is None:
             return None
-        await self.store.touch_session(row.id, self._clock())
-        return Principal(row.user_id, row.email, row.display_name, row.id, row.csrf_token)
+        now = self._clock()
+        touched = await self.store.touch_session(row.id, now)
+        principal = Principal(row.user_id, row.email, row.display_name, row.id, row.csrf_token)
+        last_seen = now if touched else row.last_seen_at
+        return AuthenticatedSession(principal, row.expires_at, self._idle_deadline(last_seen))
+
+    async def authenticate(self, token: str | None) -> Principal | None:
+        session = await self.authenticate_session(token)
+        return session.principal if session else None
+
+    async def revalidate_session(
+        self, session_id: str, home_ids: frozenset[str], statement_timeout_ms: int = 1000
+    ) -> SessionAuthorization | None:
+        """No-touch revalidation by internal session id (S2-03, LLD P0-08 §5).
+
+        Same validity rule as ``authenticate`` (revoked, user disabled, absolute and idle
+        expiry) but never writes ``last_seen_at``: server events and heartbeats are not user
+        activity. HTTP activity that touched the session is observed here as a later idle
+        deadline. Returns None when the session is no longer usable.
+        """
+        found = await self.store.session_authorization(session_id, home_ids, statement_timeout_ms)
+        if found is None:
+            return None
+        row, roles = found
+        if not self._usable(row, self._clock()):
+            return None
+        return SessionAuthorization(
+            row.user_id, row.expires_at, self._idle_deadline(row.last_seen_at), roles
+        )
 
     async def logout(self, principal: Principal) -> None:
         if principal.session_id:

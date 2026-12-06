@@ -1,12 +1,16 @@
 """Request authentication: default-deny, session cookie, Origin and CSRF checks.
 
-``authenticate_request`` runs as an application-wide dependency, so a route added later is
-protected without anyone remembering to protect it (LLD D-07-10). The order of checks is the one
-in LLD figure 4: valid session (401), then for state-changing methods Origin and CSRF (403).
-Membership of a home is checked afterwards, per request, in ``identity.current_actor``.
+``authenticate_connection`` runs as the application-wide dependency, so a route added later is
+protected without anyone remembering to protect it (LLD D-07-10). It dispatches on the ASGI
+scope type: HTTP keeps the unchanged ``authenticate_request`` pipeline, WebSocket goes to the
+separate S2-03 authenticator (``ws_security``) before accept, anything else is refused. The
+order of HTTP checks is the one in LLD figure 4: valid session (401), then for state-changing
+methods Origin and CSRF (403). Membership of a home is checked afterwards, per request, in
+``identity.current_actor``.
 """
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, WebSocket, status
+from starlette.requests import HTTPConnection
 
 from smarthome.auth.service import AuthService, Principal, csrf_matches
 from smarthome.core.config import Settings
@@ -86,6 +90,20 @@ async def authenticate_request(request: Request) -> None:
             raise error(401, "AUTH_NOT_CONFIGURED", "Chưa cấu hình xác thực.")
         raise error(401, "UNAUTHENTICATED", "Cần đăng nhập.")
     request.state.principal = principal
+
+
+async def authenticate_connection(connection: HTTPConnection) -> None:
+    """Application-wide entry point. Default deny for every unsupported connection type."""
+    scope_type = connection.scope.get("type")
+    if scope_type == "http" and isinstance(connection, Request):
+        await authenticate_request(connection)
+        return
+    if scope_type == "websocket" and isinstance(connection, WebSocket):
+        from smarthome.api.ws_security import authenticate_websocket  # avoids an import cycle
+
+        await authenticate_websocket(connection)
+        return
+    raise error(401, "UNSUPPORTED_CONNECTION", "Kết nối không được hỗ trợ.")
 
 
 def get_principal(request: Request) -> Principal:
