@@ -179,7 +179,7 @@ def test_registry_routes_by_id_and_expected_type() -> None:
         rid, result = registry.open("result")
         pid, pong = registry.open("pong")
         assert registry.route({"id": pid, "type": "pong"}, 10) is True
-        assert (await pong)[0]["type"] == "pong"
+        assert (await pong).message["type"] == "pong"
         assert registry.route({"id": 99, "type": "result"}, 1) is False  # unknown: ignored
         assert registry.route({"id": pid, "type": "pong"}, 1) is False  # duplicate: ignored
         assert registry.ignored == 2 and not result.done()

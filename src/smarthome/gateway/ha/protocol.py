@@ -17,12 +17,17 @@ Safety rules enforced here:
   reused, at most 64 are outstanding, a reply must have the expected type, unknown or late ids
   are ignored (counted) and nothing is accepted after the epoch closed;
 * raw HA state is parsed into ``HaEntityState`` with receipt metadata (epoch, receive sequence,
-  backend receive time). It is *not* a trusted observation: mapping to devices, capability
-  freshness and trust belong to S2-07/S2-09.
+  backend receive time, monotonic receive time). The receipt is stamped by the receive loop at
+  ingress, before any queueing, future resolution or downstream await (F19); it says when the
+  backend received the frame, never when the device measured anything. It is *not* a trusted
+  observation: mapping, capability freshness and trust belong to ``mapping.py``/``profiles.py``;
+* ``state_changed`` distinguishes an explicit ``new_state: null`` (tombstone) from a missing or
+  malformed ``new_state`` (protocol error, never a silent deletion) (F20).
 """
 
 import asyncio
 import json
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -94,7 +99,9 @@ def parse_message(raw: str | bytes) -> dict[str, Any]:
     if not isinstance(raw, str):
         raise ProtocolError("BINARY_FRAME")
     try:
-        data = json.loads(raw)
+        # Standard JSON has no NaN/Infinity; Python would accept them (and turn 1e999 into
+        # inf), so non-finite numbers are refused here, at the protocol boundary (F20).
+        data = json.loads(raw, parse_constant=_reject_constant, parse_float=_finite_float)
     except ValueError:
         raise ProtocolError("MALFORMED_JSON") from None
     if isinstance(data, list):
@@ -104,6 +111,17 @@ def parse_message(raw: str | bytes) -> dict[str, Any]:
     if not isinstance(data.get("type"), str):
         raise ProtocolError("MISSING_TYPE")
     return data
+
+
+def _reject_constant(name: str) -> Any:
+    raise ValueError("non-finite JSON constant")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
 
 
 def auth_message(token: SecretStr) -> str:
@@ -156,6 +174,19 @@ def result_payload(message: Mapping[str, Any]) -> Any:
     raise ProtocolError("MALFORMED_RESULT")
 
 
+# ---- receipt metadata -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """When the backend received one frame: per-epoch ingress sequence, wall-clock time and
+    monotonic time, all taken by the receive loop right after ``recv()`` (F19)."""
+
+    seq: int
+    at: datetime
+    mono: float
+
+
 # ---- entity state ---------------------------------------------------------------------------
 
 
@@ -172,6 +203,7 @@ class HaEntityState:
     epoch: int
     received_seq: int
     received_at: datetime
+    received_mono: float | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +217,7 @@ class HaStateChange:
     received_seq: int
     received_at: datetime
     size: int = 0
+    received_mono: float | None = None
 
 
 @dataclass(frozen=True)
@@ -198,6 +231,10 @@ class HaSnapshot:
     size: int
     ha_version: str | None = None
     buffered: tuple[HaStateChange, ...] = field(default=())
+    received_mono: float | None = None
+    # Unit system of the HA instance (``get_config``): "°C", "°F" or None when unknown. Climate
+    # entities carry no unit attribute, so their temperatures are only mapped when it is known.
+    temperature_unit: str | None = None
 
 
 def _timestamp(value: Any, *, required: bool) -> datetime | None:
@@ -214,7 +251,14 @@ def _timestamp(value: Any, *, required: bool) -> datetime | None:
     return parsed
 
 
-def parse_state(obj: Any, *, epoch: int, received_seq: int, received_at: datetime) -> HaEntityState:
+def parse_state(
+    obj: Any,
+    *,
+    epoch: int,
+    received_seq: int,
+    received_at: datetime,
+    received_mono: float | None = None,
+) -> HaEntityState:
     if not isinstance(obj, dict):
         raise ProtocolError("INVALID_STATE")
     entity_id = obj.get("entity_id")
@@ -244,6 +288,7 @@ def parse_state(obj: Any, *, epoch: int, received_seq: int, received_at: datetim
         epoch=epoch,
         received_seq=received_seq,
         received_at=received_at,
+        received_mono=received_mono,
     )
 
 
@@ -255,6 +300,7 @@ def parse_snapshot(
     received_at: datetime,
     size: int,
     max_entities: int = MAX_SNAPSHOT_ENTITIES,
+    received_mono: float | None = None,
 ) -> HaSnapshot:
     """Validate the whole ``get_states`` result; one bad entry rejects the snapshot (nothing is
     silently skipped)."""
@@ -264,16 +310,30 @@ def parse_snapshot(
         raise ProtocolError("SNAPSHOT_TOO_LARGE")
     entities: dict[str, HaEntityState] = {}
     for item in result:
-        state = parse_state(item, epoch=epoch, received_seq=received_seq, received_at=received_at)
+        state = parse_state(
+            item,
+            epoch=epoch,
+            received_seq=received_seq,
+            received_at=received_at,
+            received_mono=received_mono,
+        )
         if state.entity_id in entities:
             raise ProtocolError("SNAPSHOT_DUPLICATE_ENTITY")
         entities[state.entity_id] = state
-    return HaSnapshot(epoch, entities, received_seq, received_at, size)
+    return HaSnapshot(epoch, entities, received_seq, received_at, size, received_mono=received_mono)
 
 
 def parse_state_changed(
-    message: Mapping[str, Any], *, epoch: int, received_seq: int, received_at: datetime, size: int
+    message: Mapping[str, Any],
+    *,
+    epoch: int,
+    received_seq: int,
+    received_at: datetime,
+    size: int,
+    received_mono: float | None = None,
 ) -> HaStateChange:
+    """F20: ``new_state: null`` is a tombstone; a *missing* ``new_state`` or a malformed one is a
+    protocol error (``INVALID_EVENT`` / parse error), never a deletion."""
     event = message.get("event")
     if not isinstance(event, dict) or event.get("event_type") != "state_changed":
         raise ProtocolError("UNEXPECTED_EVENT")
@@ -283,20 +343,39 @@ def parse_state_changed(
     entity_id = data.get("entity_id")
     if not isinstance(entity_id, str) or not _ENTITY_ID.match(entity_id):
         raise ProtocolError("INVALID_ENTITY_ID")
-    raw_new = data.get("new_state")
+    if "new_state" not in data:
+        raise ProtocolError("INVALID_EVENT")  # missing is not the same as an explicit null
+    raw_new = data["new_state"]
     new_state = (
         None
         if raw_new is None
-        else parse_state(raw_new, epoch=epoch, received_seq=received_seq, received_at=received_at)
+        else parse_state(
+            raw_new,
+            epoch=epoch,
+            received_seq=received_seq,
+            received_at=received_at,
+            received_mono=received_mono,
+        )
     )
     if new_state is not None and new_state.entity_id != entity_id:
         raise ProtocolError("INVALID_EVENT")
     time_fired = _timestamp(event.get("time_fired"), required=True)
     assert time_fired is not None
-    return HaStateChange(entity_id, new_state, time_fired, epoch, received_seq, received_at, size)
+    return HaStateChange(
+        entity_id, new_state, time_fired, epoch, received_seq, received_at, size, received_mono
+    )
 
 
 # ---- request registry -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Reply:
+    """A routed reply and the receipt stamped when its frame arrived (not when it was read)."""
+
+    message: dict[str, Any]
+    size: int
+    receipt: Receipt | None = None
 
 
 class RequestRegistry:
@@ -314,7 +393,7 @@ class RequestRegistry:
         self.epoch = epoch
         self.limit = limit
         self._next_id = 1
-        self._pending: dict[int, tuple[str, asyncio.Future[tuple[dict[str, Any], int]]]] = {}
+        self._pending: dict[int, tuple[str, asyncio.Future[Reply]]] = {}
         self.closed = False
         self.ignored = 0
 
@@ -326,16 +405,14 @@ class RequestRegistry:
     def last_id(self) -> int:
         return self._next_id - 1
 
-    def open(self, expect: str) -> tuple[int, "asyncio.Future[tuple[dict[str, Any], int]]"]:
+    def open(self, expect: str) -> tuple[int, "asyncio.Future[Reply]"]:
         if self.closed:
             raise RequestError("EPOCH_CLOSED")
         if len(self._pending) >= self.limit:
             raise RequestError("REGISTRY_FULL")
         request_id = self._next_id
         self._next_id += 1
-        future: asyncio.Future[tuple[dict[str, Any], int]] = (
-            asyncio.get_running_loop().create_future()
-        )
+        future: asyncio.Future[Reply] = asyncio.get_running_loop().create_future()
         future.add_done_callback(_observe)
         self._pending[request_id] = (expect, future)
         return request_id, future
@@ -345,8 +422,9 @@ class RequestRegistry:
         if entry is not None and not entry[1].done():
             entry[1].cancel()
 
-    def route(self, message: dict[str, Any], size: int) -> bool:
-        """Deliver a ``result``/``pong``. False when ignored (unknown, late or closed)."""
+    def route(self, message: dict[str, Any], size: int, receipt: Receipt | None = None) -> bool:
+        """Deliver a ``result``/``pong`` with its ingress receipt. False when ignored (unknown,
+        late or closed)."""
         request_id = request_id_of(message)
         if self.closed:
             self.ignored += 1
@@ -362,7 +440,7 @@ class RequestRegistry:
                 future.set_exception(error)
             raise error
         if not future.done():
-            future.set_result((message, size))
+            future.set_result(Reply(message, size, receipt))
         return True
 
     def fail_all(self, error: BaseException) -> None:

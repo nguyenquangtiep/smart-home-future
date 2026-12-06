@@ -133,8 +133,14 @@ def test_authenticates_subscribes_before_snapshot_and_becomes_ready() -> None:
             gw = build(mock)
             await gw.start()
             assert await gw.wait_ready(5) is S.READY
-            assert [f["type"] for f in mock.frames] == ["auth", "subscribe_events", "get_states"]
-            assert [f.get("id") for f in mock.frames[1:]] == [1, 2]
+            # S2-07: get_config (unit system for climate) follows the snapshot request.
+            assert [f["type"] for f in mock.frames] == [
+                "auth",
+                "subscribe_events",
+                "get_states",
+                "get_config",
+            ]
+            assert [f.get("id") for f in mock.frames[1:]] == [1, 2, 3]
             assert mock.frames[1]["event_type"] == "state_changed"
             assert not any(f["type"] == "supported_features" for f in mock.frames)  # no coalescing
             assert gw.ha_version == HA_VERSION and gw.epoch == 1
@@ -351,7 +357,9 @@ def test_heartbeat_with_matching_pong_keeps_the_epoch() -> None:
             await wait_for(lambda: sum(f["type"] == "ping" for f in mock.frames) >= 3)
             assert gw.lifecycle.state is S.READY and gw.epoch == 1
             pings = [f["id"] for f in mock.frames if f["type"] == "ping"]
-            assert pings == sorted(set(pings)) and pings[0] == 3  # after subscribe(1), states(2)
+            assert (
+                pings == sorted(set(pings)) and pings[0] == 4
+            )  # after subscribe(1), states(2), config(3)
             await gw.stop()
 
     run(body)
@@ -457,9 +465,11 @@ def test_reconnect_starts_a_new_epoch_with_fresh_ids_auth_and_snapshot() -> None
                 ("auth", None),
                 ("subscribe_events", 1),
                 ("get_states", 2),
+                ("get_config", 3),
                 ("auth", None),
                 ("subscribe_events", 1),
                 ("get_states", 2),
+                ("get_config", 3),
             ]
             assert gw.sink.epoch == 2  # type: ignore[attr-defined]
             assert len(sleep.delays) == 1 and 0 <= sleep.delays[0] <= 1.0
