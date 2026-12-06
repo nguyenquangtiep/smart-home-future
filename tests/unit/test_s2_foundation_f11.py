@@ -68,7 +68,10 @@ def test_f11_approver_still_owner_after_the_claim_dispatches_once():
         record, approval = await _claim_pending(control, store)
         store.claim_gate.set()
         await approval
-        await until(lambda: record.status is CommandStatus.SUCCEEDED, limit=5000)
+        # The simulator answers after a real 10 ms latency: wait on wall time, not loop turns.
+        async with asyncio.timeout(5):
+            while record.status is not CommandStatus.SUCCEEDED:
+                await asyncio.sleep(0.005)
         assert len([s for s in sim.sent if s[0] == HEATER]) == 1
         assert "confirmation.approved" in await actions(store, record.id)
 
