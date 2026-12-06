@@ -49,3 +49,11 @@ Sprint 2A đã tích hợp: [PR #9](https://github.com/nguyenquangtiep/smart-hom
 S2-05 mở Sprint 2B: vòng đời gateway có quản lý (`ManagedGateway`, `GatewaySupervisor`), factory theo kind trong DB, gateway tắt không mở mạng, ≤ 4 start trong ngân sách chung 30 s, chỉ gửi lệnh tới gateway sẵn sàng, resolver secret chính xác, chính sách URL/mạng/TLS, simulator có vòng đời, đối soát lệnh gián đoạn theo gateway đã đồng bộ. F12 và F13 được tái hiện bằng test trên code cũ rồi sửa trong commit riêng. Gateway HA hợp lệ vẫn fail-closed cho tới S2-06.
 
 **Đánh giá:** AC-09-1/2/9/10/11 có bằng chứng Level A (PARTIAL — A); không tiêu chí tổng hợp nào đạt hoàn toàn. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 vẫn 7/18. Tiếp theo: S2-06. [Hồ sơ](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md); số chạy thật ở [QA](QUALITY_REPORT.md).
+
+## Kết quả F14–F16 và S2-06 — 2026-12-06
+
+S2-05 đã merge qua [PR #11](https://github.com/nguyenquangtiep/smart-home-future/pull/11) (main `066dfce`, [CI main 47639089993](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47639089993), 928 test PostgreSQL).
+
+S2-06 thêm client giao thức Home Assistant (`gateway/ha/`) thay chốt chặn `ADAPTER_NOT_IMPLEMENTED`: kết nối an toàn, xác thực, registry theo epoch, đăng ký trước snapshot, buffer có trần, heartbeat HA, kết nối lại có jitter và giới hạn tần suất. F14 (plaintext chỉ loopback), F15 (task/tài nguyên có chủ), F16 (`FAILED` lúc khởi động và lúc chạy) đã sửa với bằng chứng Level A.
+
+**Đánh giá:** AC-09-2/3/8/10 PARTIAL — A; gateway HA chưa gửi lệnh, chưa phát `StateReport`. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 7/18. Tiếp theo: S2-07.

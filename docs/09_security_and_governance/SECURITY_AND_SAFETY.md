@@ -173,3 +173,20 @@ Rủi ro còn lại: frame đã ghi ra mạng không thu hồi được; giới 
 | HA lỗi bị thay bằng dữ liệu giả | Không fallback simulator; cấu hình HA hợp lệ vẫn `ADAPTER_NOT_IMPLEMENTED` cho tới S2-06 | `test_valid_home_assistant_configuration_is_not_marked_ready` |
 
 Rủi ro còn lại: chống DNS rebinding đầu-cuối, TLS với HA thật, quyền tài khoản HA non-admin và xoay vòng token chưa được kiểm (Level B, S2-06/S2-11). `SecretStr` không mã hóa bộ nhớ.
+
+## S2-06 — cập nhật thực thi: kết nối tới Home Assistant
+
+**Cập nhật S2-06 — 2026-12-06.** Đã triển khai và kiểm trên socket thật với server giả (Level A, chưa có HA thật), xem [hồ sơ S2-06](../07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md):
+
+| Mối đe dọa | Biện pháp | Bằng chứng |
+|---|---|---|
+| Token đi plaintext qua LAN (F14) | Endpoint không TLS: mọi địa chỉ phải loopback, kể cả IPv4-mapped | `test_plaintext_localhost_must_resolve_to_loopback_only` (server nhận 0 kết nối) |
+| DNS rebinding | Phân giải và kiểm lại mỗi lần kết nối; socket tự mở tới IP đã kiểm; rebinding lúc chạy → `FAILED/ENDPOINT_REJECTED` | `test_tls_connects_to_the_pinned_address_and_verifies_the_configured_name`, `test_dns_is_checked_again_on_reconnect_and_rebinding_is_fatal_at_runtime` |
+| Chứng chỉ giả hoặc sai tên | TLS kiểm CA và tên host cấu hình; không có tùy chọn tắt; lỗi → `FAILED/TLS_CERT_INVALID`, token không được gửi | `test_certificate_mismatch_or_untrusted_is_fatal_and_no_token_is_sent` |
+| Redirect dẫn tới đích khác | Socket có sẵn → thư viện từ chối mọi redirect → `ENDPOINT_REJECTED` | `test_redirect_is_refused_and_the_target_never_sees_a_connection` |
+| Proxy hệ thống chặn giữa | `proxy=None`, bỏ qua `HTTPS_PROXY`/`ALL_PROXY` | `test_proxy_environment_variables_are_ignored` |
+| Lộ token hay frame trong log | Token chỉ vào frame `auth`; logger thư viện khóa ở ERROR; lỗi chỉ mang mã cố định, mã lỗi HA theo danh sách cho phép | `test_raw_frames_never_reach_the_logs`, fixture kiểm log mọi ca |
+| Bão thử lại khi token sai | `auth_invalid` → `AUTH_FAILED`, không thử lại; ≤ 6 lần kết nối/phút cho lỗi tạm thời | `test_auth_invalid_is_fatal_never_retried_and_fails_startup`, `test_network_unavailable_backs_off_with_jitter_and_rate_cap` |
+| Lệnh tới thiết bị chưa có mapping | `commands_enabled=False`, `send` ném `HA_COMMAND_NOT_MAPPED` | `test_readiness_boundary_commands_disabled_while_ready` |
+
+Rủi ro còn lại: quyền tài khoản HA không phải admin, thu hồi token khi đang chạy và TLS với CA vận hành thật chưa kiểm (Level B, [kế hoạch lab](../08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md)). Chứng chỉ trong `tests/fixtures/tls` là tổng hợp, chỉ cho test.
