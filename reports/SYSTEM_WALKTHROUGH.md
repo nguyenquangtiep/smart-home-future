@@ -59,3 +59,17 @@ Ví dụ bật đèn, nối tiếp luồng S2-01: `ControlService._capture_comma
 | Bộ lập lịch | `RealtimeService.tick` | Rebuild khi cần, refresh stale, `expire_due_confirmations` | `test_stale_timer_publishes_once_without_synthetic_reports`, `test_confirmation_expiry_goes_through_control_service` |
 
 Chưa có socket: luồng dừng ở hàng đợi trong bộ nhớ. Chi tiết bốn sơ đồ, đối chiếu runtime/DB và giới hạn ở [hồ sơ S2-02](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md).
+
+## Luồng xác thực WebSocket đã triển khai — S2-03
+
+Ví dụ: thành viên mở dashboard, trình duyệt gửi Upgrade với cookie, `Origin: https://home.example` và subprotocol `smarthome.realtime.v1`. Chưa có route stream sản xuất; luồng dưới đây được chứng minh qua route fixture trong test.
+
+| Bước | File và hàm | Dữ liệu / lỗi | Test |
+|---|---|---|---|
+| Dispatch | `api/security.authenticate_connection` | HTTP giữ nguyên; WS ngoài `ws_routes` → đóng 1008 trước accept; scope lạ → 401 | `test_websocket_route_outside_the_allowlist_is_refused_before_accept` |
+| Bắt tay | `WsAuthService.authenticate`, `origin_denial` | Query, subprotocol, Origin, cookie, membership → `WsAuthorization`; lỗi → 403, log chỉ mã | `test_handshake_refusals`, `tests/integration/test_s2_ws_protocol.py` |
+| Kiểm lại | `start_due_revalidations`, `RevalidationGate.run`, `AuthService.revalidate_session` | 15 s, lease 30 s, không touch; DB lỗi/timeout → 1011 | `test_revalidation_never_touches_last_seen_but_observes_http_activity` |
+| Thu hồi | `routes/members.remove_member` → `membership_changed` | Chỉ sau commit; rollback không thu hồi | `test_rolled_back_change_does_not_invalidate` (PostgreSQL) |
+| Nhận vào hub (S2-04) | `attach_authorized`, `next_authorized_frame` | Kiểm quyền trước/sau attach và trước mỗi frame | `test_event_hub_session_quota_uses_the_opaque_session_key` |
+
+Lệnh chờ xác nhận nay có một người quyết định duy nhất: `ControlService._claim` hoặc `_expire_if_due` giữ guard và ghi bền có điều kiện (F4). Chi tiết bốn sơ đồ ở [hồ sơ S2-03](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).

@@ -1,22 +1,26 @@
 # Trạng thái dự án
 
-> **2026-12-04 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `2e7da04d14b1560f3691706b351b9705772a86ba` (PR #5, #6 đã merge; S2-01 hoàn tất). Task hiện hành: S2-02 trên nhánh `feat/s2-02-realtime-event-hub`.
+> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `73d672a0f59b23e7bcb19decee64c6db82db97c0` (PR #7 đã merge; S2-01 và S2-02 hoàn tất về code và bằng chứng tự động). Task hiện hành: sửa F4–F6 và S2-03 trên nhánh `feat/s2-03-websocket-security`.
 
 | Mục | Hiện trạng |
 |---|---|
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
-| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-02; S2-01 đã tích hợp |
-| Hoàn tất trong code nhánh | Projection theo nhà, Event Hub, attach nguyên tử, queue count/byte/in-flight, quota 64/32/4, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận qua ControlService, vòng đời cảnh báo |
-| Đang làm | Review, tài liệu và tích hợp PR S2-02 |
+| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-03; S2-01 và S2-02 đã tích hợp |
+| Hoàn tất trong code nhánh | F4 (một người quyết định giữa xác nhận và hết hạn, ghi bền có điều kiện), F5 (trần projection 200/500/128 lúc thay đổi), F6 (cảnh báo lưu trữ dẫn xuất từ kết quả chưa lưu); cổng WebSocket default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, thu hồi sau commit, worker kiểm lại có trần |
+| Đang làm | Review, tài liệu và tích hợp PR S2-03 |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
-| Tiếp theo | S2-03 xác thực WebSocket, rồi S2-04 endpoint; cả hai còn trong 2A |
-| Chưa làm | WebSocket route/auth, HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
-| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending; F2/F3 mở cho S2-07/09 |
-| Giới hạn | Chưa có biến môi trường realtime; `GATEWAY_OFFLINE` chưa có nguồn phát; `ALERT_LIMIT` chỉ hết khi dựng lại projection |
+| Tiếp theo | S2-04 endpoint stream và transport (sender/receiver, send timeout, ping/pong, F7) |
+| Chưa làm | Route stream sản xuất, HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
+| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending; F2/F3 mở cho S2-07/09; F7 mở cho S2-04 |
+| Giới hạn | Bằng chứng WebSocket là fixture; CLI/SQL phát hiện trong ~17 s; chưa biến môi trường realtime; `GATEWAY_OFFLINE` chưa có nguồn phát |
 | Quyết định | Không có gate duyệt thường lệ mới; safety/profile vật lý giữ quyền chủ dự án |
-| Bằng chứng | [Hồ sơ S2-02](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md) |
+| Bằng chứng | [Hồ sơ S2-03 và F4–F7](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md) |
 
-Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): **618 test với PostgreSQL bắt buộc**, eval 7/7, Mermaid 61/61, Docker. Commit tài liệu tiếp theo được kiểm lại tại PR; trạng thái tích hợp cuối ghi ở PR, không dùng kết quả SHA cũ thay check mới.
+Kết quả chạy thật của nhánh ghi ở [QUALITY_REPORT](sprint-02/QUALITY_REPORT.md); CI và trạng thái tích hợp cuối ghi ở PR, không dùng CI baseline thay check mới.
+
+## Lịch sử S2-02
+
+Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
 ## Lịch sử S2-01
 

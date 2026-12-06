@@ -124,3 +124,18 @@ mọi kế hoạch qua validate + policy, nên văn bản bị chèn không tạ
 Không dùng HTTP dependency để mặc định bảo vệ WS; không dùng service success làm physical success; không tự resend outcome unknown.
 HA account non-admin vẫn có thể có quyền entity rộng, nên token không được trao cho frontend/AI. URL/DNS allowlist và TLS cần test riêng.
 Phần này là thiết kế, không chứng nhận đã harden hoặc đã kiểm phần cứng; M-07-1 và topology production P0-17 còn mở.
+
+## S2-03 — cập nhật thực thi: bảo vệ WebSocket
+
+**Cập nhật S2-03 — 2026-12-06.** Đã triển khai (chưa nghiệm thu transport) các biện pháp sau, xem [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md):
+
+| Mối đe dọa | Biện pháp đã có | Giới hạn |
+|---|---|---|
+| CSWSH — trang lạ mở socket bằng cookie nạn nhân | Đúng một `Origin`, khớp tuyệt đối allowlist, không fallback theo `Host`, `null`/trùng/sai định dạng bị từ chối; cookie `SameSite=Strict` | Cần cấu hình `SMARTHOME_ALLOWED_ORIGINS` cả ở local |
+| Token trong URL, log | Từ chối mọi query string; log chỉ có mã lý do và tên lớp lỗi; `session_key` là HMAC theo tiến trình | — |
+| Quyền cũ sau thu hồi | Hook sau commit; kiểm lại 15 s không touch; lease 30 s; deadline phiên tức thời | CLI/SQL có cửa sổ ≤ ~17 s; frame đã gửi không thu hồi |
+| DB chậm làm treo/tích truy vấn | 4 chạy, 64 nhận, 1/phiên, `statement_timeout` 1 s, deadline 2 s, fail-closed 1011 | Kiểm lại dùng chung kết nối auth |
+| Đường WS lọt cổng | Dependency toàn ứng dụng default-deny, allowlist route rỗng | Route stream S2-04 phải thêm vào allowlist và có test |
+| Lệnh được duyệt sau khi đã hết hạn (F4) | Guard quyết định + ghi bền có điều kiện, không hồi sinh trạng thái cuối | — |
+
+Danh tính dev qua `X-Dev-User` vẫn chỉ có ở local/test với cờ bật (Settings từ chối nơi khác), và vẫn phải qua Origin, subprotocol và membership.

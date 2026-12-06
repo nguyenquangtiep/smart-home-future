@@ -1,5 +1,7 @@
 # P0-08 — Thiết kế chi tiết WebSocket Realtime
 
+> **Cập nhật S2-03 — 2026-12-06:** Đã triển khai cổng xác thực/cấp quyền WebSocket (`api/ws_security.py`): dispatch `HTTPConnection` default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, hook thu hồi sau commit, worker kiểm lại có trần. Đã sửa F4 (race xác nhận/hết hạn), F5 (trần projection), F6 (sức khỏe lưu trữ); F7 là hợp đồng cho S2-04. Chưa có route stream sản xuất/transport. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
 
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
@@ -238,3 +240,19 @@ Bốn DTO strict/frozen, UTC, finite numeric, sequence an toàn và tuple bất 
 | 127 cảnh báo + `ALERT_LIMIT` | `AlertBook` | `ALERT_LIMIT` chỉ hết khi projection dựng lại |
 
 Chưa có route, auth, send timeout, ping/pong hay biến môi trường `SMARTHOME_REALTIME_*`; S2-03/S2-04 đảm nhận. Trần hàng đợi đã có test xác định; M-08-1/2/3 vẫn chưa đo.
+
+## Hiện thực S2-03 của mục 5
+
+[Hồ sơ thực thi S2-03](../../05_backend/S2-03_WEBSOCKET_SECURITY.md) là nguồn giải thích code và test; bảng dưới chỉ ghi lựa chọn cụ thể hóa thiết kế:
+
+| Thiết kế LLD §5 | Hiện thực | Ghi chú |
+|---|---|---|
+| Entry dependency nhận `HTTPConnection`, dispatch theo scope | `security.authenticate_connection`: HTTP → `authenticate_request` không đổi; WebSocket → `ws_security.authenticate_websocket`; loại khác 401 | WS route phải nằm trong `app.state.ws_routes` (hiện rỗng); route chỉ đọc `get_ws_authorization` |
+| Origin chính xác, không Host fallback, HTTPS/WSS ngoài local/test | `origin_denial` trên danh sách header thô | Danh sách rỗng bị từ chối cả ở local/test |
+| `revalidate_session` không touch | `AuthService.revalidate_session` + `PostgresAuthStore.session_authorization` (một giao dịch, `statement_timeout` cục bộ) | Dùng chung `AuthService._usable` với HTTP |
+| Kiểm 15 s, lease 30 s, deadline phiên, không gia hạn khi đang chờ | `WsAuthorization` (đồng hồ đơn điệu), `WsAuthService.start_due_revalidations` | Lease tính từ mốc **bắt đầu** kiểm |
+| Concurrency 4, pending 64, một truy vấn/phiên, DB ≤ 1 s, deadline ngoài 2 s | `RevalidationGate` | Slot chỉ trả khi worker thật sự xong |
+| Hook sau commit | `session_revoked`, `user_sessions_revoked`, `user_disabled`, `membership_changed` gọi từ route sau khi store trả về | CLI/SQL phát hiện bằng kiểm lại |
+| 4401 / 1011 | `CloseDecision`, `CloseReason.AUTH_REVOKED/AUTH_UNAVAILABLE` | Transport S2-04 gửi close frame |
+
+Chưa có: route stream, sender/receiver, send timeout, ping/pong, giới hạn bắt tay 16/5 s và 20/phút/IP (thuộc S2-04), biến môi trường `SMARTHOME_REALTIME_*`. Thời điểm đóng socket thật chưa được đo.

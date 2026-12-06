@@ -268,3 +268,19 @@ Trade-off cần nhớ: `state_match` yếu hơn correlation; profile revision l�
 | DevOps / Integration | Thứ tự khởi động và dừng | `api/main.py` lifespan, `bootstrap.build_realtime` | Nếu dừng store trước scheduler thì tick đang chạy gặp lỗi gì? Đọc `RealtimeService.stop` |
 
 Trade-off cần nhớ: reset cả nhà khi mất một capture là bảo thủ nhưng không bao giờ giao chuỗi thiếu; refresh mọi thiết bị mỗi 250 ms đơn giản nhưng phải đo ở M-08-2. Test queue không phải benchmark LAN hay RAM. Bài tiếp theo là S2-03 (xác thực suốt kết nối), chưa có code.
+
+## Thực hành chuyên sâu S2-03
+
+Đọc [hồ sơ S2-03 và bốn sơ đồ](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md) trước. Chỉ dùng simulator, đồng hồ giả (`app.state.ws_auth.monotonic`) và PostgreSQL thử nghiệm; không mở route stream thật.
+
+| Chương liên quan | Mục tiêu và khái niệm | Source / đánh đổi | Câu hỏi và bài tập |
+|---|---|---|---|
+| Security | Xác thực khác cấp quyền; CSWSH; Origin | `origin_denial`, `WsAuthService.authenticate` | Vì sao CORS không bảo vệ WebSocket? Thêm một trường hợp `Origin` có dấu chấm cuối (`https://home.example.`) vào `test_origin_rules_table` và dự đoán mã lý do |
+| Backend / Auth | Cookie phiên, kiểm lại không touch | `AuthService._usable`, `revalidate_session`, `session_authorization` | Nếu `revalidate_session` gọi `touch_session`, phiên nhàn rỗi có bao giờ hết hạn khi socket mở? Viết test chứng minh `last_seen_at` không đổi sau 10 lần kiểm |
+| Architecture | Lease đơn điệu, deadline tức thời | `WsAuthorization.decision/apply` | Vẽ dòng thời gian: kiểm bắt đầu t=15, trả về t=16,9; lease mới là bao nhiêu và vì sao không dùng t=16,9 |
+| Database / Concurrency | `statement_timeout`, hủy coroutine không dừng thread | `RevalidationGate`, `PgConnection` | Chạy `test_statement_timeout_cancels_a_blocked_lookup`; đổi timeout thành 5000 ms và quan sát deadline ngoài 2 s |
+| Backend / Control | Race xác nhận/hết hạn (F4) | `ControlService._claim`, `_expire_if_due`, `CommandStore.save(expected=)` | Vì sao chỉ ghi có điều kiện là chưa đủ, cần thêm guard runtime? Đọc `test_f4_*` và tìm thứ tự chen mà chỉ guard chặn được |
+| QA | Fixture khác xác minh transport | `tests/integration/test_s2_ws_protocol.py` | Liệt kê ba điều test socket thật chứng minh và ba điều chưa chứng minh được trước S2-04 |
+| DevOps | Cấu hình Origin | `.env.example`, `SMARTHOME_ALLOWED_ORIGINS` | Khởi động local không đặt allowlist rồi bắt tay: mã lý do log là gì, vì sao không fallback theo `Host`? |
+
+Trade-off cần nhớ: kiểm lại mỗi 15 s rẻ hơn kiểm mỗi frame nhưng để lại cửa sổ ≤ 30 s cho thay đổi ngoài tiến trình; đổi vai trò luôn buộc kết nối lại để không phải ghép quyền giữa chừng. Bài tiếp theo là S2-04 (transport), chưa có code.

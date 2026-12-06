@@ -250,3 +250,14 @@ Các test này chứng minh **trần hàng đợi và tính đúng logic**, khô
 - Không replay bền; reconnect luôn lấy snapshot mới.
 
 Hợp đồng cho S2-04: gọi `attach` sau khi S2-03 xác thực; gửi `Attachment.frame`; vòng gửi duy nhất `await sub.wait()` → `begin_delivery()` → gửi → `complete_delivery()`; bắt `SubscriptionClosedError` và đóng bằng `CLOSE_CODES[reason]`; ánh xạ `AdmissionError.reason` sang từ chối handshake; luôn `release()` trong `finally`; kiểm lại quyền trước khi gửi snapshot (S2-03). Mọi lời gọi hub phải ở luồng event loop đã tạo hub.
+
+## 15. Theo dõi sau review: F4–F7 (cập nhật 2026-12-06)
+
+Review độc lập sau khi PR #7 tích hợp (main `73d672a`, [CI 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công, 620 test PostgreSQL, eval 7/7, Mermaid 65/65) tìm thêm bốn điểm. Ba điểm đã sửa trong commit nền riêng trên nhánh S2-03; chi tiết, tái hiện và test ở [hồ sơ S2-03 §9](S2-03_WEBSOCKET_SECURITY.md#9-f4f7-phát-hiện-review-s2-02-và-cách-xử-lý).
+
+| Finding | Mức | Trạng thái | Ảnh hưởng tới mô tả ở trên |
+|---|---|---|---|
+| F4 — xác nhận và hết hạn cùng quyết định một lệnh | HIGH | Đã sửa | `expire_due_confirmations` (mục 10) nay đi qua guard và ghi bền có điều kiện |
+| F5 — trần projection chỉ kiểm khi dựng snapshot | MEDIUM | Đã sửa | Trần 200/500 kiểm lúc thay đổi; vượt trần → `PROJECTION_CAPACITY` thay vì `SNAPSHOT_LIMIT` |
+| F6 — ghi thành công lệnh khác làm hết `STORAGE_DEGRADED` | MEDIUM | Đã sửa | Cảnh báo dẫn xuất từ tập chưa lưu; bộ lập lịch đối soát có back-off |
+| F7 — lần gửi đang diễn ra khi quyền bị thu hồi | — | Hợp đồng cho S2-04 | Không đổi hub |

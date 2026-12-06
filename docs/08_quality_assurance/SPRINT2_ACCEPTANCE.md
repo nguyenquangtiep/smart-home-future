@@ -1,5 +1,7 @@
 # Sprint 2 — Tiêu chí nghiệm thu và truy vết
 
+> **Cập nhật S2-03 — 2026-12-06:** Đã triển khai cổng xác thực/cấp quyền WebSocket (`api/ws_security.py`): dispatch `HTTPConnection` default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, hook thu hồi sau commit, worker kiểm lại có trần. Đã sửa F4 (race xác nhận/hết hạn), F5 (trần projection), F6 (sức khỏe lưu trữ); F7 là hợp đồng cho S2-04. Chưa có route stream sản xuất/transport. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
 
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
@@ -131,3 +133,21 @@ Hai finding từ review S2-01 **chưa được đóng**; S2-02 không cần sử
 |---|---|---|---|
 | F2 | Khi adapter cung cấp `connectivity_at` độc lập, một report giá trị có `observed_at` mới hơn nhưng không mang connectivity không được tự đặt `online` đè lên trạng thái offline/unknown mới hơn theo mốc connectivity; ngược lại connectivity mới không làm mới giá trị capability | S2-07 (mapping), S2-09 (reconnect) | OPEN — chưa có adapter cung cấp mốc độc lập |
 | F3 | Thu hồi profile hoặc đổi revision trong registry phải chặn xác minh (đã có ở predicate S2-01) **và** phát `device.view` mới với nhãn tin cậy đã hạ qua `_invalidate`, không để view cũ hiển thị confirmed | S2-07 (profile), S2-09 | OPEN — chưa có loader/thu hồi profile |
+
+## Bằng chứng thành phần S2-03 và F4–F7
+
+Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-kiểm-thử-và-bằng-chứng); số chạy thật ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md). Mọi bằng chứng WebSocket dưới đây là **fixture** (route test cô lập); không thay thế xác minh transport S2-04.
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-08-7 | Cookie thật/PG, owner/member/guest, khác nhà, không cookie, token giả/đã thu hồi, Origin thiếu/null/lạ/trùng (socket thật), subprotocol, query, dev header khi cờ tắt, user disabled | Snapshot DTO qua route stream thật | PARTIAL |
+| AC-08-8 | Logout, đổi mật khẩu, xóa/đổi vai trò (hook sau commit), CLI disable và SQL đổi vai trò (kiểm lại), idle/absolute, không touch, HTTP activity được thấy, lease hết, DB timeout/quá tải → 1011, rollback không thu hồi | Mốc đóng socket thật ≤ 30 s dưới tải (S2-11) | PARTIAL |
+| AC-08-11 | `PUBLIC_ROUTES` không đổi, HTTP 401/CSRF regression toàn bộ, WS ngoài allowlist bị từ chối | Từ chối frame lệnh trên WS (S2-04) | PARTIAL |
+| AC-09-10 (phần redaction) | Log/ngữ cảnh không có token, ID phiên, CSRF | Quét log transport và HA | PARTIAL |
+
+| Finding | Hành vi đã chứng minh | Test | Trạng thái |
+|---|---|---|---|
+| F4 | Claim đã commit không bị hết hạn ghi đè; hết hạn trước thì claim không chạy; kiểm lại sau `await` membership; ghi có điều kiện thua thì nhường DB; hủy sau claim → `CANCELLED` không gửi; lỗi DB khi claim/hết hạn fail-closed; bản ghi cũ không hồi sinh; quyền người yêu cầu vẫn kiểm lại | `test_f4_*` (memory), `tests/integration/test_s2_foundation_pg.py` (memory + PostgreSQL) | FIXED |
+| F5 | Biên 200 thiết bị, 500 lệnh, 128 cảnh báo khớp DTO; vượt trần fail-closed, kiểm lại chỉ đếm, phục hồi khi về trong trần | `test_f5_*`, `test_snapshot_count_limit_refuses_attach_without_truncation` | FIXED |
+| F6 | A lỗi rồi B thành công vẫn cảnh báo; nhiều kết quả chưa lưu, đối soát từng phần, rebuild giữ cảnh báo, không gửi lại lệnh, tràn theo dõi giữ cảnh báo | `test_f6_*`, `test_storage_degraded_alert_is_deduplicated_and_resolved` | FIXED |
+| F7 | Hợp đồng gửi: không frame mới sau invalidation, timeout, hủy sender, kiểm quyền trước giao, release idempotent, không hứa thu hồi | Chỉ tài liệu | OPEN — S2-04 |

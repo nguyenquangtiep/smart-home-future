@@ -265,3 +265,9 @@ Chưa chạy: build Docker, CI trên GitHub (chưa push), đo độ trễ thực
 [Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-02_REALTIME_EVENT_HUB.md). AC-08-2/3/4/6/9/10 có thêm bằng chứng thành phần (projection, attach, queue, cleanup); AC-08-1/5/7/8/11 còn chờ transport/auth. Không có migration, dependency, endpoint hay thay đổi REST. Finding F1 của review S2-01 đã xử lý; F2/F3 chuyển thành regression bắt buộc cho S2-07/S2-09.
 
 Nhật ký thực thi: baseline `2e7da04d14b1560f3691706b351b9705772a86ba`; nhánh `feat/s2-02-realtime-event-hub`. Lần chạy đầu của test tích hợp cho thấy fixture giữ đồng hồ UTC cố định khiến báo cáo lệnh trùng thời điểm với báo cáo khởi tạo và bị quy tắc equal-time của S2-01 vô hiệu hóa; đã sửa fixture (tiến đồng hồ sau seed), không đổi production. Rà soát tự thực hiện phát hiện bộ lập lịch không thử lại nhà có `REBUILD_FAILED`; đã sửa `EventHub.check` và thêm assertion hồi quy. Kết quả số ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md).
+
+## S2-03 — cập nhật thực thi
+
+**Cập nhật S2-03 — 2026-12-06:** Đã triển khai cổng xác thực/cấp quyền WebSocket (`api/ws_security.py`): dispatch `HTTPConnection` default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, hook thu hồi sau commit, worker kiểm lại có trần. Đã sửa F4 (race xác nhận/hết hạn), F5 (trần projection), F6 (sức khỏe lưu trữ); F7 là hợp đồng cho S2-04. Chưa có route stream sản xuất/transport. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
+[Hồ sơ source, sơ đồ, test và bàn giao](../05_backend/S2-03_WEBSOCKET_SECURITY.md). AC-08-7/8/11 có bằng chứng phần xác thực bằng fixture (TestClient, uvicorn thật, PostgreSQL thật); phần transport S2-04 và đo S2-11 còn thiếu. S2-02 đã tích hợp (PR #7, main `73d672a`, CI main thành công, 620 test PostgreSQL).

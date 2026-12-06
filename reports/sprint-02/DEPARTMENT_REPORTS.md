@@ -68,3 +68,18 @@ Backend/Architecture bổ sung capture tại `_invalidate` cho toàn bộ thiế
 | Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng giả |
 
 Chi tiết ở [hồ sơ S2-02](../../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md); số chạy thật ở [QA](QUALITY_REPORT.md). Đề nghị tiếp tục S2-03 là đề xuất kỹ thuật, không phải chữ ký phê duyệt con người.
+
+## Báo cáo bộ phận — F4–F6 và S2-03
+
+| Bộ phận / vai trò | Đã làm và bằng chứng | Rủi ro / chưa làm / bước kế |
+|---|---|---|
+| PM / Technical Lead | Tách commit nền và S2-03, cập nhật plan/progress/acceptance/báo cáo, sửa trạng thái S2-02 theo PR #7 và CI main, không cộng P0 | 2A còn S2-04 |
+| Architecture | Cổng dispatch theo loại kết nối, hub không biết auth, ranh giới `attach_authorized`; F4 sửa hẹp bằng guard + ghi có điều kiện | Registry trong tiến trình hợp ADR 0001, không dùng nhiều instance |
+| Backend | `ws_security.py`, `revalidate_session`, `session_authorization`, hook route; `save(expected=)`, trần projection, đối soát chưa lưu | Biến môi trường realtime chờ S2-04 |
+| Security | Origin tuyệt đối, không query token, `session_key` HMAC, log chỉ mã lý do, fail-closed 1011, thu hồi sau commit | CLI/SQL có cửa sổ ~17 s; giới hạn bắt tay theo IP ở S2-04 |
+| IoT | F4 bảo đảm không gửi lệnh đã hết hạn tới thiết bị; F6 không gửi lại lệnh | F2/F3 mở cho S2-07/09 |
+| QA | 90 ca mới, full PostgreSQL cục bộ, socket thật với hai triển khai uvicorn, tài liệu/Mermaid | Fixture không thay xác minh transport; M-08 pending |
+| DevOps | Không đổi workflow/Docker/schema; dịch vụ WS dừng trước store khi tắt | Cần `SMARTHOME_ALLOWED_ORIGINS` khi bật stream |
+| Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng giả |
+
+Chi tiết ở [hồ sơ S2-03](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md); số chạy thật ở [QA](QUALITY_REPORT.md). Đề nghị tiếp tục S2-04 là đề xuất kỹ thuật, không phải chữ ký phê duyệt con người.
