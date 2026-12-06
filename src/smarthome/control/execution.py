@@ -57,6 +57,15 @@ unsaved. A later successful write for another command does not resolve it; only 
 every unsaved outcome does (``reconcile_unsaved``, which rewrites the runtime outcome and
 never resends a device command). After the bounded tracking overflowed the alert stays until
 restart, because which outcomes are missing is no longer known.
+
+Gateway lifecycle (S2-05): with ``gateway_available`` (the supervisor) a command is dispatched
+only to a READY/DEGRADED gateway; otherwise it is REJECTED with ``GATEWAY_UNAVAILABLE`` before
+the in-flight row is written, so nothing is sent. ``gateway_status_changed`` marks the devices
+of an unavailable gateway OFFLINE (backend time) and keeps one GATEWAY_OFFLINE alert per
+gateway. Shutdown: ``close_admission`` refuses new commands (``SERVICE_STOPPING``);
+``shutdown`` then ignores further reports and cancels and joins the verification and
+settlement tasks; a command still in flight stays DISPATCHING/DISPATCHED in the store and the
+next start marks it INTERRUPTED. Nothing is resent and no command is sent during shutdown.
 """
 
 import asyncio
@@ -92,6 +101,7 @@ from smarthome.domain.state import (
     Clock,
     Connectivity,
     DeviceView,
+    DisplayStatus,
     PendingCommand,
     Source,
     StateStore,
@@ -101,6 +111,7 @@ from smarthome.gateway.base import DeviceGateway, GatewayError, StateReport
 from smarthome.gateway.dispatch import dispatch_boundary
 from smarthome.persistence.base import CommandStore, StaleRecordError, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
+from smarthome.realtime.alerts import make_alert
 from smarthome.realtime.contracts import (
     AlertData,
     AlertSummary,
@@ -145,6 +156,12 @@ class StoreUnavailableError(Exception):
     code = "STORE_UNAVAILABLE"
 
 
+class ServiceStoppingError(StoreUnavailableError):
+    """The service is shutting down and accepts no new command or approval: nothing was sent."""
+
+    code = "SERVICE_STOPPING"
+
+
 class IdempotencyConflictError(Exception):
     """The idempotency key was already used for a different request."""
 
@@ -186,6 +203,7 @@ class ControlService:
         monotonic: Callable[[], float] = time.monotonic,
         event_sink: EventSink | None = None,
         reliability_profiles: Mapping[tuple[str, CapabilityKind], str] | None = None,
+        gateway_available: Callable[[str], bool] | None = None,
     ) -> None:
         self.homes = {h.id: h for h in homes}
         # ``members`` seeds the static source; pass ``membership`` to use a live one instead.
@@ -225,6 +243,12 @@ class ControlService:
         self._tasks: set[asyncio.Task[None]] = set()
         self._submit_lock = asyncio.Lock()
         self._interrupted: list[CommandRecord] = []
+        # S2-05: None = every configured gateway may dispatch (direct use in unit tests).
+        self._gateway_available = gateway_available
+        self._accepting = True
+        self._closed = False
+        self._gateway_offline: dict[str, tuple[str, datetime]] = {}  # gateway -> (home, since)
+        self._gateway_unavailable: set[str] = set()
         for gateway_id, gw in self.gateways.items():
 
             async def listener(report: StateReport, scope: str = gateway_id) -> None:
@@ -378,6 +402,7 @@ class ControlService:
     async def submit_command(
         self, actor: Actor, request: CommandRequest, idempotency_key: str | None = None
     ) -> SubmitResult:
+        self._check_accepting()
         device = self.device_in_home(actor.home_id, request.device_id)
         fingerprint = request_fingerprint(actor, request) if idempotency_key else None
         # Reserve the key and create the record as one step: concurrent retries see either
@@ -434,6 +459,7 @@ class ControlService:
         return SubmitResult(record=record)
 
     async def confirm(self, approver: Actor, command_id: str, approve: bool) -> CommandRecord:
+        self._check_accepting()
         record = await self.get_command(approver.home_id, command_id)
         device = self.device_in_home(record.home_id, record.device_id)
         if record.status is not CommandStatus.AWAITING_CONFIRMATION:
@@ -639,29 +665,149 @@ class ControlService:
         self._interrupted.extend(recovered)
         return recovered
 
-    async def reconcile_interrupted(self) -> None:
-        """After the first gateway snapshot, record whether each interrupted command's target
-        value is what the device now reports. Informational only: status stays INTERRUPTED."""
-        for record in self._interrupted:
-            device = self.devices.get(record.device_id)
-            cap = device.capability(record.capability) if device else None
-            obs = self.state.observation(record.device_id, record.capability)
-            if (
-                cap is None
-                or obs is None
-                or self.state.connectivity(record.device_id) is not Connectivity.ONLINE
-            ):
-                code, msg = "STATE_UNKNOWN_AFTER_RESTART", "Chưa biết trạng thái thiết bị."
-            elif cap.matches(record.value, obs.value):
-                code, msg = "STATE_MATCHES_AFTER_RESTART", "Thiết bị hiện có giá trị của lệnh."
-            else:
-                code, msg = "STATE_DIFFERS_AFTER_RESTART", "Thiết bị hiện khác giá trị của lệnh."
+    async def reconcile_interrupted(self, synced_gateways: Iterable[str] | None = None) -> None:
+        """After the initial gateway synchronization, record whether each interrupted command's
+        target value is what the device now reports. Informational only: the status stays
+        INTERRUPTED and a match is not proof that the old command caused it.
+
+        ``synced_gateways`` (S2-05): only devices of these gateways may be compared; any other
+        record gets STATE_UNKNOWN_AFTER_RESTART. None keeps the historical behaviour (every
+        gateway counts as synchronized). The value must be trusted and current: the device view
+        status SIMULATED or CONFIRMED (not unknown, untrusted, stale, offline or pending).
+        Each record is reconciled once; a later report never changes the recorded result.
+        """
+        synced = None if synced_gateways is None else frozenset(synced_gateways)
+        pending, self._interrupted = self._interrupted, []
+        for record in pending:
+            code, msg = self._restart_state(record, synced)
             record.reasons = [*record.reasons, Reason(code=code, message=msg)]
             record.updated_at = self._clock()
             self._capture_command(record)
             await self.store.save(record)
             await self._audit(record, "command.reconciled", state=code)
-        self._interrupted.clear()
+
+    def _restart_state(
+        self, record: CommandRecord, synced: frozenset[str] | None
+    ) -> tuple[str, str]:
+        unknown = ("STATE_UNKNOWN_AFTER_RESTART", "Chưa biết trạng thái thiết bị.")
+        device = self.devices.get(record.device_id)
+        cap = device.capability(record.capability) if device else None
+        if device is None or cap is None or (synced is not None and device.gateway not in synced):
+            return unknown
+        obs = self.state.observation(record.device_id, record.capability)
+        if obs is None or self.state.connectivity(record.device_id) is not Connectivity.ONLINE:
+            return unknown
+        current = next(
+            (c for c in self.view(device).capabilities if c.kind is record.capability), None
+        )
+        if current is None or current.status not in _TRUSTED_CURRENT:
+            return unknown
+        if cap.matches(record.value, obs.value):
+            return "STATE_MATCHES_AFTER_RESTART", "Thiết bị hiện có giá trị của lệnh."
+        return "STATE_DIFFERS_AFTER_RESTART", "Thiết bị hiện khác giá trị của lệnh."
+
+    # ---- gateway lifecycle and shutdown (S2-05) ------------------------------------------
+
+    def _check_accepting(self) -> None:
+        if not self._accepting:
+            raise ServiceStoppingError("the service is shutting down")
+
+    def _unavailable_reason(self, device: Device) -> Reason | None:
+        if not self._accepting:
+            return Reason(
+                code="SERVICE_STOPPING", message="Hệ thống đang dừng; lệnh chưa được gửi."
+            )
+        if self._gateway_available is not None and not self._gateway_available(device.gateway):
+            return Reason(
+                code="GATEWAY_UNAVAILABLE",
+                message="Gateway chưa sẵn sàng hoặc đang offline; lệnh chưa được gửi.",
+            )
+        return None
+
+    def close_admission(self) -> None:
+        """First shutdown step (synchronous): refuse new commands and approvals."""
+        self._accepting = False
+
+    @property
+    def accepting(self) -> bool:
+        return self._accepting
+
+    async def shutdown(self, timeout_s: float = 5.0) -> int:
+        """Ignore further gateway reports, cancel and join owned tasks within ``timeout_s``.
+
+        Returns how many tasks were still running after the timeout. A cancelled verification
+        leaves its DISPATCHED row for recovery (INTERRUPTED at the next start); a database
+        write already running in a worker thread finishes there, and the store's close waits
+        for it. Idempotent.
+        """
+        self._accepting = False
+        self._closed = True
+        tasks = [t for t in self._tasks if not t.done()]
+        for task in tasks:
+            task.cancel()
+        if not tasks:
+            return 0
+        _, left = await asyncio.wait(tasks, timeout=timeout_s)
+        if left:
+            logger.error("CONTROL_TASKS_STOP_TIMEOUT count=%d", len(left))
+        return len(left)
+
+    def gateway_status_changed(
+        self, gateway_id: str, home_id: str, available: bool, *, alert: bool = True
+    ) -> None:
+        """Synchronous: called by the supervisor on every lifecycle transition after startup.
+
+        Unavailable: the gateway's devices become OFFLINE at backend time (their last values
+        stay "last known", never current confirmation) and GATEWAY_OFFLINE becomes active.
+        Available again: only the alert resolves; devices come back ONLINE through the
+        gateway's own synchronization reports, not by assumption. ``alert=False`` (a disabled
+        gateway) marks the devices offline without raising a fault alert.
+        """
+        if self._closed or home_id not in self.homes:
+            return
+        now = self._clock()
+        if available:
+            self._gateway_unavailable.discard(gateway_id)
+            if gateway_id in self._gateway_offline:
+                del self._gateway_offline[gateway_id]
+                self._capture_gateway_alert(gateway_id, home_id, now, active=False)
+            return
+        if gateway_id in self._gateway_unavailable:
+            return  # still unavailable (e.g. BACKOFF -> CONNECTING): nothing new to say
+        self._gateway_unavailable.add(gateway_id)
+        source = Source.SIMULATED if self._is_simulated(gateway_id) else Source.REPORTED
+        for device in self.devices.values():
+            if device.gateway == gateway_id and device.home_id == home_id:
+                self.state.apply(device.id, {}, source, now, connectivity=Connectivity.OFFLINE)
+                self._capture_device(device)
+        if alert:
+            self._gateway_offline[gateway_id] = (home_id, now)
+            self._capture_gateway_alert(gateway_id, home_id, now, active=True)
+
+    def _is_simulated(self, gateway_id: str) -> bool:
+        return getattr(self.gateways.get(gateway_id), "name", "") == "simulator"
+
+    def gateway_alerts(self, home_id: str) -> list[AlertSummary]:
+        """Active GATEWAY_OFFLINE alerts of the home (runtime state, re-derived on rebuild)."""
+        return [
+            _gateway_alert(gid, since, active=True)
+            for gid, (owner, since) in sorted(self._gateway_offline.items())
+            if owner == home_id
+        ]
+
+    def _capture_gateway_alert(
+        self, gateway_id: str, home_id: str, at: datetime, *, active: bool
+    ) -> None:
+        try:
+            alert = _gateway_alert(gateway_id, at, active=active)
+        except (ValueError, TypeError):
+            self._capture_failed(home_id)
+            return
+        self._capture(
+            CapturedEvent(
+                home_id=home_id, type="safety.alert", emitted_at=at, data=AlertData(alert=alert)
+            )
+        )
 
     # ---- gateway side --------------------------------------------------------------------
 
@@ -746,6 +892,8 @@ class ControlService:
 
     async def on_report(self, report: StateReport, *, gateway_id: str | None = None) -> None:
         receipt = self._mono()  # ingress, before any await or state mutation
+        if self._closed:
+            return  # shutdown: late gateway callbacks never touch state or stores
         device = self.devices.get(report.device_id)
         if device is None or (gateway_id is not None and device.gateway != gateway_id):
             return
@@ -944,6 +1092,12 @@ class ControlService:
         if key in self._pending:
             await self._finish(record, CommandStatus.REJECTED, reasons=[_busy(device)])
             return
+        unavailable = self._unavailable_reason(device)
+        if unavailable is not None:
+            # Before the in-flight row and the gateway call: nothing is sent.
+            await self._finish(record, CommandStatus.REJECTED, reasons=[unavailable])
+            return
+
         gateway = self.gateways.get(device.gateway)
         if gateway is None:
             await self._finish(
@@ -1362,6 +1516,14 @@ class ControlService:
                 detail=detail,
             )
         )
+
+
+# Device view statuses whose value is trusted and current enough to compare after a restart.
+_TRUSTED_CURRENT = frozenset({DisplayStatus.SIMULATED, DisplayStatus.CONFIRMED})
+
+
+def _gateway_alert(gateway_id: str, at: datetime, *, active: bool) -> AlertSummary:
+    return make_alert("GATEWAY_OFFLINE", at.astimezone(UTC), (gateway_id,), active=active)
 
 
 def _storage_alert(at: datetime, *, active: bool) -> AlertSummary:

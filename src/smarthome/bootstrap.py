@@ -4,7 +4,16 @@ With a database the configuration comes from PostgreSQL and nothing else: an emp
 invalid data stops the application with a clear message instead of falling back to the demo
 home. Without a database (local/test only, enforced by ``Settings``) the demo home is held in
 memory.
+
+S2-05 (LLD P0-09 §3.2): gateways are built by a ``GatewaySupervisor`` from the database
+configuration, inactive. ControlService is created next so its scoped listeners exist before any
+gateway starts; unfinished commands are recovered (never resent), the realtime projection is
+hydrated, and only then do the gateways start and synchronize under one shared budget. The
+interrupted commands are reconciled against synchronized gateways only. ``api/main.py`` owns the
+order and the cleanup of every acquired resource.
 """
+
+from collections.abc import Mapping
 
 from smarthome.control.events import EventSink
 from smarthome.control.execution import ControlService
@@ -14,8 +23,16 @@ from smarthome.core.logging import get_logger
 from smarthome.demo_home import INITIAL_STATE, build_demo_config
 from smarthome.domain.config import ConfigInvalidError
 from smarthome.domain.models import HomeConfig
-from smarthome.gateway.base import DeviceGateway
-from smarthome.gateway.simulator import SimulatorGateway
+from smarthome.gateway.endpoint import EndpointPolicy
+from smarthome.gateway.factory import default_factories
+from smarthome.gateway.lifecycle import (
+    GatewayContext,
+    GatewayFactory,
+    GatewayFatalError,
+    GatewayStatus,
+    GatewaySupervisor,
+)
+from smarthome.gateway.secrets import SettingsSecretResolver
 from smarthome.persistence.base import CommandStore
 from smarthome.persistence.config_store import (
     HomeConfigStore,
@@ -53,32 +70,56 @@ async def load_configs(config_store: HomeConfigStore) -> list[HomeConfig]:
     return configs
 
 
-async def build_control(
+def build_supervisor(
+    settings: Settings,
+    configs: list[HomeConfig],
+    factories: Mapping[str, GatewayFactory] | None = None,
+    **options: object,
+) -> GatewaySupervisor:
+    """Build inactive gateway instances from the database configuration (no network I/O).
+
+    The kind stored in ``gateway_connections`` selects the factory; ``Settings.device_gateway``
+    is never consulted. Raises StartupError for a fatal configuration or secret problem.
+    """
+    context = GatewayContext(
+        settings=settings,
+        secrets=SettingsSecretResolver.from_settings(settings),
+        endpoints=EndpointPolicy.from_settings(settings),
+        # Simulated initial state for simulated devices only; real gateways ignore it.
+        initial_state=INITIAL_STATE,
+    )
+    supervisor = GatewaySupervisor(
+        [gw for config in configs for gw in config.gateways],
+        [d for config in configs for d in config.devices],
+        default_factories() if factories is None else factories,
+        context,
+        **options,  # type: ignore[arg-type]
+    )
+    try:
+        supervisor.build()
+    except GatewayFatalError as exc:
+        raise StartupError(str(exc)) from exc
+    return supervisor
+
+
+def build_control(
     settings: Settings,
     store: CommandStore,
     configs: list[HomeConfig],
+    supervisor: GatewaySupervisor,
     membership: MembershipSource | None = None,
     event_sink: EventSink | None = None,
 ) -> ControlService:
-    gateways: dict[str, DeviceGateway] = {}
-    simulators: dict[str, SimulatorGateway] = {}
-    for config in configs:
-        for gw in config.gateways:
-            if gw.kind != "simulator":
-                raise StartupError(
-                    f"gateway {gw.id!r} is of kind {gw.kind!r}, which is not implemented yet"
-                )
-            simulators[gw.id] = SimulatorGateway(latency_s=settings.sim_latency_s)
-            gateways[gw.id] = simulators[gw.id]
-    devices = [d for config in configs for d in config.devices]
+    """Create ControlService over the supervisor's (inactive) gateways. Synchronous: its
+    scoped report listeners are registered here, before any gateway starts."""
     if membership is None:
         membership = StaticMembershipSource(build_demo_config()[1])
-    control = ControlService(
+    return ControlService(
         homes=[c.home for c in configs],
         members=[],
         membership=membership,
-        devices=devices,
-        gateways=gateways,
+        devices=[d for config in configs for d in config.devices],
+        gateways=supervisor.instances,
         store=store,
         verify_timeout_s=settings.verify_timeout_s,
         dispatch_timeout_s=settings.dispatch_timeout_s,
@@ -86,35 +127,62 @@ async def build_control(
         idempotency_ttl_s=settings.idempotency_ttl_s,
         clock_skew_s=settings.verification_clock_skew_s,
         event_sink=event_sink,
+        gateway_available=supervisor.available,
     )
-    # 1) Close out commands a previous process left unfinished (never resent).
-    recovered = await control.recover()
-    # 2) Resync device state from the gateway (the source of truth after a restart). Only the
-    #    simulator has a known initial state.
-    for device in devices:
-        sim = simulators.get(device.gateway)
-        if sim is not None and device.id in INITIAL_STATE:
-            await sim.report(device.id, INITIAL_STATE[device.id])
-    # 3) Record what the devices now report for each interrupted command.
-    await control.reconcile_interrupted()
-    if recovered:
-        logger.warning("recovered %d interrupted command(s)", len(recovered))
-    return control
+
+
+def connect_lifecycle(supervisor: GatewaySupervisor, control: ControlService) -> None:
+    """From now on every lifecycle transition updates device connectivity and alerts. Called
+    after the initial synchronization, so a gateway that is still connecting at the start is
+    reported once (by ``report_unsynchronized``), not on every intermediate state."""
+
+    def changed(status: GatewayStatus) -> None:
+        control.gateway_status_changed(status.gateway_id, status.home_id, status.accepts_commands)
+
+    supervisor.on_change = changed
+
+
+def report_unsynchronized(supervisor: GatewaySupervisor, control: ControlService) -> None:
+    """After the startup budget: enabled gateways that are not READY/DEGRADED are offline with
+    a GATEWAY_OFFLINE alert. A disabled gateway is intentional, not a fault: its devices are
+    offline and refuse commands, without an alert."""
+    for status in supervisor.statuses():
+        if status.accepts_commands:
+            continue
+        enabled = status.gateway_id in supervisor.instances
+        control.gateway_status_changed(status.gateway_id, status.home_id, False, alert=enabled)
+
+
+async def start_gateways(supervisor: GatewaySupervisor, control: ControlService) -> frozenset[str]:
+    """Start and wait for the initial synchronization, then reconcile interrupted commands
+    against the synchronized gateways only (others: STATE_UNKNOWN_AFTER_RESTART)."""
+    try:
+        synced = await supervisor.start_all()
+    except GatewayFatalError as exc:
+        raise StartupError(str(exc)) from exc
+    report_unsynchronized(supervisor, control)
+    connect_lifecycle(supervisor, control)
+    await control.reconcile_interrupted(synced)
+    return synced
 
 
 async def build_realtime(
     hub: EventHub, control: ControlService, store: CommandStore, configs: list[HomeConfig]
 ) -> RealtimeService:
-    """Hydrate every home's projection after recovery and the simulator resync (S2-02).
+    """The realtime service bound to ControlService (not hydrated yet)."""
+    return RealtimeService(hub, control, store, {c.home.id: c.version for c in configs})
 
-    The hub already received ControlService captures during startup; a home that is not yet
-    hydrated drops them on purpose, because hydration reads the runtime state that contains
-    them. A home whose preload overflows or fails stays unavailable for realtime (REST keeps
-    working) and is retried by the scheduler; nothing is truncated.
+
+async def hydrate_realtime(realtime: RealtimeService) -> None:
+    """Hydrate every home's projection after recovery and before the gateways start (S2-02).
+
+    The hub already received ControlService captures; a home that is not yet hydrated drops
+    them on purpose, because hydration reads the runtime state that contains them. Reports of
+    the initial gateway synchronization then reach hydrated projections as ordinary events. A
+    home whose preload overflows or fails stays unavailable for realtime (REST keeps working)
+    and is retried by the scheduler; nothing is truncated.
     """
-    realtime = RealtimeService(hub, control, store, {c.home.id: c.version for c in configs})
     results = await realtime.hydrate_all()
     unavailable = sorted(home_id for home_id, ok in results.items() if not ok)
     if unavailable:
         logger.warning("realtime projection unavailable for %d home(s)", len(unavailable))
-    return realtime

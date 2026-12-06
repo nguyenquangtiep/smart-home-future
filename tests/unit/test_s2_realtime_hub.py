@@ -619,12 +619,23 @@ def test_snapshot_never_exceeds_128_alerts():
 
 
 def test_external_alerts_survive_stream_reset_but_device_alerts_are_rederived():
+    # COMMAND_UNVERIFIED is not runtime-derived. GATEWAY_OFFLINE was the example here until
+    # S2-05 made it runtime-derived (see the gateway alert test below).
     hub, source = ready_hub()
-    hub.publish_alert("home-a", make_alert("GATEWAY_OFFLINE", T0, ("gw",)))
+    hub.publish_alert("home-a", make_alert("COMMAND_UNVERIFIED", T0, ("a1", "on_off")))
     hub.capture(dev_event("home-a", view("a1", conn=Connectivity.OFFLINE)))
     source.generation["home-a"] += 1  # reset; the runtime says a1 is online
     codes = {a.code for a in hub.attach("home-a", "s").snapshot.data.alerts}
-    assert codes == {"GATEWAY_OFFLINE"}
+    assert codes == {"COMMAND_UNVERIFIED"}
+
+
+def test_gateway_offline_alert_is_rederived_from_runtime_on_reset():
+    """S2-05: a gateway that recovered while the projection was being reset does not keep a
+    stale GATEWAY_OFFLINE alert; one the runtime still reports is re-derived."""
+    hub, source = ready_hub()
+    hub.publish_alert("home-a", make_alert("GATEWAY_OFFLINE", T0, ("gw",)))
+    source.generation["home-a"] += 1  # reset; the runtime has no offline gateway
+    assert hub.attach("home-a", "s").snapshot.data.alerts == ()
 
 
 def test_alert_payload_is_allowlisted():

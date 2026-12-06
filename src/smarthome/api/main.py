@@ -2,8 +2,8 @@
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -18,12 +18,20 @@ from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsA
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
-from smarthome.bootstrap import build_control, build_realtime, load_configs, open_config_store
+from smarthome.bootstrap import (
+    build_control,
+    build_realtime,
+    build_supervisor,
+    hydrate_realtime,
+    load_configs,
+    open_config_store,
+    start_gateways,
+)
 from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
+from smarthome.gateway.lifecycle import GatewayFactory
 from smarthome.persistence.base import CommandStore
 from smarthome.realtime.hub import EventHub
-from smarthome.realtime.service import RealtimeService
 
 logger = get_logger("api")
 
@@ -44,7 +52,14 @@ async def open_store(settings: Settings) -> CommandStore:
     return await PostgresCommandStore.open(settings.database_url.get_secret_value())
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    gateway_factories: Mapping[str, GatewayFactory] | None = None,
+    gateway_options: Mapping[str, object] | None = None,
+) -> FastAPI:
+    """``gateway_factories``/``gateway_options`` let tests inject fake managed gateways and a
+    shorter startup budget; production uses the default factories (simulator, HA gate)."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
@@ -56,45 +71,59 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         # Compute the dummy hash now, in a thread, not inside the first login on the event loop.
         await asyncio.to_thread(passwords.dummy_hash)
-        store = await open_store(settings)
-        config_store = await open_config_store(settings)
-        auth_store: PostgresAuthStore | None = None
-        realtime: RealtimeService | None = None
-        try:
+        # F12: every resource is registered for cleanup the moment it exists, so a failure in
+        # any later step releases exactly what was acquired, once, in reverse order. The stack
+        # also fixes the shutdown order (LLD P0-09 §3.2): refuse commands -> close browser
+        # streams -> stop the scheduler -> stop control tasks and report intake -> stop and join
+        # gateways -> close the auth, configuration and command stores (the instance lock last).
+        async with AsyncExitStack() as stack:
+            store = await open_store(settings)
+            stack.push_async_callback(store.close)
+            config_store = await open_config_store(settings)
+            stack.push_async_callback(config_store.close)
             membership = None
             if settings.database_url is not None:
                 auth_store = await PostgresAuthStore.open(settings.database_url.get_secret_value())
+                stack.push_async_callback(auth_store.close)
                 app.state.auth = AuthService(auth_store, settings)
                 membership = auth_store.membership_source()
             # Startup recovery marks unfinished commands INTERRUPTED; only safe if no other
-            # instance is running against the same database.
+            # instance is running against the same database. Released when the store closes.
             await store.acquire_instance_lock()
             configs = await load_configs(config_store)
             # The hub exists before ControlService so every capture has a sink (S2-02).
             hub = EventHub(settings.realtime_limits())
             app.state.hub = hub
-            app.state.control = await build_control(settings, store, configs, membership, hub)
-            realtime = await build_realtime(hub, app.state.control, store, configs)
+            supervisor = build_supervisor(
+                settings, configs, gateway_factories, **dict(gateway_options or {})
+            )
+            stack.push_async_callback(supervisor.stop_all)
+            app.state.gateways = supervisor
+            control = build_control(settings, store, configs, supervisor, membership, hub)
+            stack.push_async_callback(control.shutdown)
+            app.state.control = control
+            recovered = await control.recover()  # never resent
+            if recovered:
+                logger.warning("recovered %d interrupted command(s)", len(recovered))
+            realtime = await build_realtime(hub, control, store, configs)
+            stack.push_async_callback(realtime.stop)
+            await hydrate_realtime(realtime)
+            await start_gateways(supervisor, control)
             realtime.start()
             app.state.realtime = realtime
             # WebSocket auth reuses the same AuthService and MembershipSource (S2-03).
-            app.state.ws_auth.bind(app.state.auth, app.state.control.membership)
+            app.state.ws_auth.bind(app.state.auth, control.membership)
+            stack.push_async_callback(app.state.streams.drain, 5.0)
+            stack.push_async_callback(app.state.ws_auth.stop)
             app.state.ws_auth.start()
+            stack.callback(supervisor.close_admission)
+            stack.callback(control.close_admission)
             logger.info(
-                "startup complete gateway=%s durable=%s", settings.device_gateway, store.durable
+                "startup complete gateways=%s durable=%s",
+                ",".join(f"{s.gateway_id}:{s.state.value}" for s in supervisor.statuses()),
+                store.durable,
             )
             yield
-        finally:
-            # Stop admission and close every stream (1001) before the schedulers and stores they
-            # use: authorizations are invalidated, then connection tasks are joined (grace 5 s).
-            await app.state.ws_auth.stop()
-            await app.state.streams.drain(5.0)
-            if realtime is not None:
-                await realtime.stop()
-            if auth_store is not None:
-                await auth_store.close()
-            await config_store.close()
-            await store.close()
 
     app = FastAPI(
         title=settings.app_name,

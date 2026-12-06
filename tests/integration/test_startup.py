@@ -216,20 +216,91 @@ def test_placement_outside_the_room_refuses_startup(pg_dsn: str) -> None:
         pass
 
 
-def test_unimplemented_gateway_kind_refuses_startup(pg_dsn: str) -> None:
-    seed(pg_dsn)
-    # Turn the demo into a "real" home with a Home Assistant gateway: not supported yet.
-    with connect(pg_dsn) as conn:
+def _make_home_assistant(dsn: str, url: str, secret_ref: str, enabled: bool = True) -> None:
+    """Turn the demo into a "real" home whose gateway is Home Assistant."""
+    with connect(dsn) as conn:
         conn.execute(
-            "UPDATE gateway_connections SET kind = 'home_assistant',"
-            " url = 'http://ha.local', secret_ref = 'HA_TOKEN'"
+            "UPDATE gateway_connections SET kind = 'home_assistant', url = %s, secret_ref = %s,"
+            " enabled = %s",
+            (url, secret_ref, enabled),
         )
         conn.execute("UPDATE homes SET simulated = false")
+
+
+SENTINEL_TOKEN = "sentinel-ha-token-0f9e8d7c"  # synthetic, never a real credential
+HA_SETTINGS = {"ha_allowed_hosts": ("ha.lan:8123",), "ha_allowed_networks": ("10.0.0.0/24",)}
+
+
+def test_unsupported_secret_reference_refuses_startup(pg_dsn: str) -> None:
+    """S2-05 (replaces the S1 "kind not implemented" test): the reference must be exactly an
+    allowlisted name, never an arbitrary environment variable chosen by the database."""
+    seed(pg_dsn)
+    _make_home_assistant(pg_dsn, "https://ha.lan:8123", "SMARTHOME_DATABASE_URL")
     with (
-        pytest.raises(StartupError, match="not implemented"),
-        TestClient(create_app(settings_for(pg_dsn))),
+        pytest.raises(StartupError, match="SECRET_REF_UNSUPPORTED"),
+        TestClient(create_app(settings_for(pg_dsn, **HA_SETTINGS))),
     ):
         pass
+
+
+def test_missing_home_assistant_token_refuses_startup(pg_dsn: str) -> None:
+    seed(pg_dsn)
+    _make_home_assistant(pg_dsn, "https://ha.lan:8123", "SMARTHOME_HA_TOKEN")
+    with (
+        pytest.raises(StartupError, match="SECRET_MISSING"),
+        TestClient(create_app(settings_for(pg_dsn, ha_token="   ", **HA_SETTINGS))),
+    ):
+        pass
+
+
+def test_url_with_credentials_refuses_startup_without_leaking_them(pg_dsn: str) -> None:
+    seed(pg_dsn)
+    _make_home_assistant(pg_dsn, "https://op:hunter2@ha.lan:8123", "SMARTHOME_HA_TOKEN")
+    with pytest.raises(StartupError, match="URL_CREDENTIALS") as caught:  # noqa: SIM117
+        with TestClient(create_app(settings_for(pg_dsn, ha_token=SENTINEL_TOKEN, **HA_SETTINGS))):
+            pass
+    assert "hunter2" not in str(caught.value) and SENTINEL_TOKEN not in str(caught.value)
+
+
+def test_valid_home_assistant_configuration_fails_closed_without_simulator_fallback(
+    pg_dsn: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The database kind wins over the legacy SMARTHOME_DEVICE_GATEWAY=simulator, and the HA
+    protocol client (S2-06) does not exist yet: startup refuses instead of using the simulator.
+    The synthetic token never appears in the error or the logs."""
+    seed(pg_dsn)
+    _make_home_assistant(pg_dsn, "https://ha.lan:8123", "SMARTHOME_HA_TOKEN")
+    settings = settings_for(
+        pg_dsn, ha_token=SENTINEL_TOKEN, device_gateway="simulator", **HA_SETTINGS
+    )
+    with pytest.raises(StartupError, match="ADAPTER_NOT_IMPLEMENTED") as caught:  # noqa: SIM117
+        with TestClient(create_app(settings)):
+            pass
+    assert SENTINEL_TOKEN not in str(caught.value)
+    assert SENTINEL_TOKEN not in caplog.text and SENTINEL_TOKEN not in repr(settings)
+    assert SENTINEL_TOKEN not in settings.model_dump_json()
+
+
+def test_disabled_home_assistant_gateway_starts_without_secret_or_network(pg_dsn: str) -> None:
+    """A disabled gateway needs no token, opens nothing and its devices refuse commands."""
+    seed(pg_dsn)
+    _make_home_assistant(pg_dsn, "https://ha.lan:8123", "SMARTHOME_HA_TOKEN", enabled=False)
+    with TestClient(create_app(settings_for(pg_dsn))) as client:
+        supervisor = client.app.state.gateways  # type: ignore[attr-defined]
+        assert supervisor.instances == {}
+        assert [s.state.value for s in supervisor.statuses()] == ["disabled"]
+        devices = client.get(DEVICES, headers=OWNER).json()
+        assert {d["connectivity"] for d in devices} == {"offline"}
+        resp = client.post(
+            f"/api/v1/homes/{HOME_ID}/commands",
+            headers=OWNER,
+            json={"device_id": "dev-living-light", "capability": "on_off", "value": True},
+        )
+        body = resp.json()
+        assert body["status"] == "rejected"
+        # The policy already refuses an offline device; the dispatch gate (GATEWAY_UNAVAILABLE)
+        # is the second line of defence, covered in tests/unit/test_s2_gateway_lifecycle.py.
+        assert [r["code"] for r in body["reasons"]] == ["DEVICE_OFFLINE"]
 
 
 @pytest.fixture

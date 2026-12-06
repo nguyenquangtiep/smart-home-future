@@ -29,8 +29,12 @@ AlertCode = Literal[
 ]
 ALERT_LIMIT_ID = "alert-limit"
 SPECIFIC_CAPACITY = 127
-# Re-derived from runtime state on every rebuild instead of being carried over.
-RUNTIME_DERIVED = frozenset({"DEVICE_UNAVAILABLE", "STATE_UNVERIFIABLE", "STORAGE_DEGRADED"})
+# Re-derived from runtime state on every rebuild instead of being carried over. GATEWAY_OFFLINE
+# joined in S2-05: the gateway lifecycle state lives in ControlService, so a gateway that
+# recovered while the home was not hydrated must not keep a stale active alert.
+RUNTIME_DERIVED = frozenset(
+    {"DEVICE_UNAVAILABLE", "STATE_UNVERIFIABLE", "STORAGE_DEGRADED", "GATEWAY_OFFLINE"}
+)
 _SEVERITY: dict[str, Literal["warning", "critical"]] = {
     "GATEWAY_OFFLINE": "warning",
     "DEVICE_UNAVAILABLE": "warning",
