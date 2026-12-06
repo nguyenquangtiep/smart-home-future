@@ -38,6 +38,7 @@ from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.realtime.client import Applied, StreamCache
+from smarthome.realtime.contracts import SafetyEvent
 
 ORIGIN = "https://home.example"
 LIGHT = "dev-living-light"
@@ -473,10 +474,66 @@ def test_graceful_shutdown_closes_streams_and_cleans_up():
                 await asyncio.to_thread(server.stop)
                 return await close_of(ws)
 
+        started = time.monotonic()
         code, _ = run(body())
+        stopped_in = time.monotonic() - started
     # Uvicorn closes open WebSockets with 1012 (service restart) before lifespan shutdown.
     assert code == 1012
+    assert stopped_in < GRACEFUL_SHUTDOWN_S  # within the 5 s shutdown grace
     state = server.app.state
     assert state.streams.active == 0
     assert state.hub.connection_count == 0
     assert state.ws_auth.active == 0
+
+
+# ---- AC-08-1 safety.alert and AC-08-10 connection churn ------------------------------------
+
+
+def test_storage_alert_reaches_the_client_as_a_valid_safety_alert(live):
+    control = live.app.state.control
+    real_save = control.store.save
+
+    async def save_failing_outcomes(record, expected=None):
+        if record.status.value == "succeeded":  # best-effort outcome save, after the device acted
+            raise OSError("disk unavailable")
+        await real_save(record, expected)
+
+    async def body():
+        async with client(live.url, "user-member") as ws:
+            await ws.recv()
+            live.call(lambda: setattr(control.store, "save", save_failing_outcomes))
+            status, _ = await asyncio.to_thread(
+                live.rest, "POST", f"/api/v1/homes/{HOME_ID}/commands",
+                {"device_id": LIGHT, "capability": "on_off", "value": True}, "user-member",
+            )  # fmt: skip
+            assert status == 202
+            while True:
+                raw = await asyncio.wait_for(ws.recv(), 5)
+                if json.loads(raw)["type"] == "safety.alert":
+                    break
+            event = SafetyEvent.model_validate_json(raw)  # the public v1 contract
+            alert = event.data.alert
+            assert (alert.code, alert.state) == ("STORAGE_DEGRADED", "active")
+            for secret in ("session", "csrf", "actor", "idempotency", "disk unavailable"):
+                assert secret not in raw
+
+    run(body())
+
+
+def test_ten_connect_disconnect_cycles_return_to_the_baseline_task_count(live):
+    def task_count() -> int:
+        return len(asyncio.all_tasks())
+
+    async def cycle():
+        async with client(live.url) as ws:
+            await ws.recv()
+
+    run(cycle())  # warm up lazily created server tasks
+    live.wait(lambda: live.app.state.hub.connection_count == 0)
+    baseline = live.call(task_count)
+    for _ in range(10):
+        run(cycle())
+    live.wait(lambda: live.app.state.streams.active == 0 and live.app.state.ws_auth.active == 0)
+    live.wait(lambda: task_count() <= baseline)
+    state = live.app.state
+    assert (state.hub.connection_count, state.streams.active, state.ws_auth.active) == (0, 0, 0)
