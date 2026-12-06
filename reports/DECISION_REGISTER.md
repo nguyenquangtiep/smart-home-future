@@ -35,3 +35,16 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S202-T5 | Product/Security | `ALERT_LIMIT` không tự hết; `STORAGE_DEGRADED` mức critical, dẫn xuất lại từ runtime | Tránh tuyên bố sai "không bỏ sót"; xem lại khi có metric/alert vận hành |
 
 Đây là quyết định kỹ thuật trong scope D1–D7 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md).
+
+## Quyết định kỹ thuật F4–F6 và S2-03 — 2026-12-06
+
+| ID | Bộ phận | Quyết định | Lý do / đánh đổi |
+|---|---|---|---|
+| S203-T1 | Backend/Architecture | F4: guard quyết định runtime theo lệnh + `save(expected=)` có điều kiện; không ghi đè trạng thái cuối bằng trạng thái khác | Sửa hẹp thay vì viết lại máy trạng thái; ghi có điều kiện một câu SQL, không đọc-rồi-ghi |
+| S203-T2 | Backend/Product | F6: `STORAGE_DEGRADED` dẫn xuất từ tập kết quả chưa lưu, đối soát back-off 5 s, không gửi lại lệnh | Trung thực hơn "lần ghi cuối thành công"; đổi lại cảnh báo có thể kéo dài khi DB lỗi lâu |
+| S203-T3 | Security | Cổng WS dispatch theo `HTTPConnection`, default-deny bằng allowlist route rỗng; không dùng lại dependency `Request` | Không có route WS nào tự động được mở; route S2-04 phải được thêm có chủ đích |
+| S203-T4 | Security | Origin bắt buộc khớp tuyệt đối kể cả local/test, không fallback `Host` | Header `Host` giả được; đổi lại dev phải đặt `SMARTHOME_ALLOWED_ORIGINS` |
+| S203-T5 | Security/Architecture | Lease gia hạn từ mốc **bắt đầu** kiểm; đổi vai trò (kể cả nâng) đóng 4401 | Chờ DB không cộng thêm quyền; không ghép quyền giữa kết nối |
+| S203-T6 | Backend/DevOps | Slot worker chỉ trả khi thread thật sự xong; `statement_timeout` cục bộ giao dịch | Hủy coroutine không dừng psycopg; chấp nhận đóng 1011 khi auth DB bận |
+
+Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0005 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).

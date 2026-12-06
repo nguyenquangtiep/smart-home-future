@@ -138,6 +138,8 @@ async def change_role(
         raise _not_found() from None
     except LastOwnerError:
         raise _last_owner() from None
+    # Committed: a role change requires reconnecting with the current role (S2-03).
+    request.app.state.ws_auth.membership_changed(actor.home_id, user_id)
     return _out(row)
 
 
@@ -153,3 +155,4 @@ async def remove_member(
         raise _not_found() from None
     except LastOwnerError:
         raise _last_owner() from None
+    request.app.state.ws_auth.membership_changed(actor.home_id, user_id)  # committed

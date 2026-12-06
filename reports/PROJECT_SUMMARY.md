@@ -17,3 +17,7 @@ Nền Sprint 2A đã có hợp đồng sự kiện bất biến và xác minh ch
 ## Kết quả mới S2-02
 
 Backend đã có lớp phân phối realtime trong tiến trình: mỗi nhà có một projection nhất quán, snapshot và đăng ký nhận sự kiện xảy ra cùng một bước nên không mất thay đổi, client chậm bị tách riêng và mọi mất mát đều buộc lấy snapshot mới. Đây vẫn là modular monolith; không thêm broker, microservice hay lưu trữ mới. Người dùng chưa thấy realtime vì WebSocket route và xác thực thuộc S2-03/S2-04. [Giải thích code](../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md), [kết quả QA](sprint-02/QUALITY_REPORT.md). P0 vẫn 7/18; không có bằng chứng khách hàng, hiệu năng LAN hay phần cứng mới.
+
+## Kết quả mới F4–F6 và S2-03
+
+S2-02 đã tích hợp vào main qua PR #7. Trên nhánh S2-03, hệ thống không còn để một lệnh vừa được duyệt vừa hết hạn (F4), projection có trần cứng (F5) và cảnh báo lưu trữ không tắt sai (F6). Kết nối WebSocket tương lai nay có cổng bảo vệ dùng cùng phiên đăng nhập Sprint 1: kiểm nguồn trang (Origin), phiên, membership trước khi nhận, kiểm lại định kỳ và mất quyền thì bị đóng. Người dùng vẫn chưa thấy realtime vì route stream thuộc S2-04. [Giải thích code](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md), [kết quả QA](sprint-02/QUALITY_REPORT.md). P0 vẫn 7/18; không có bằng chứng khách hàng, hiệu năng LAN hay phần cứng mới.

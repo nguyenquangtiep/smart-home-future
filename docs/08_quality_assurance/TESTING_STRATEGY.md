@@ -134,3 +134,9 @@ Chưa code A/B/C, không PASS từ regression baseline. Kết quả quality gate
 **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
 
 [Hồ sơ source, luồng dữ liệu, test và bàn giao](../05_backend/S2-02_REALTIME_EVENT_HUB.md). AC-08-2/3/4/6/9/10 có thêm bằng chứng thành phần (projection, attach, queue, cleanup); AC-08-1/5/7/8/11 còn chờ transport/auth. Không có migration, dependency, endpoint hay thay đổi REST. Finding F1 của review S2-01 đã xử lý; F2/F3 chuyển thành regression bắt buộc cho S2-07/S2-09.
+
+## S2-03 — cập nhật thực thi
+
+**Cập nhật S2-03 — 2026-12-06:** Đã triển khai cổng xác thực/cấp quyền WebSocket (`api/ws_security.py`): dispatch `HTTPConnection` default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, hook thu hồi sau commit, worker kiểm lại có trần. Đã sửa F4 (race xác nhận/hết hạn), F5 (trần projection), F6 (sức khỏe lưu trữ); F7 là hợp đồng cho S2-04. Chưa có route stream sản xuất/transport. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
+[Hồ sơ source, sơ đồ, test và bàn giao](../05_backend/S2-03_WEBSOCKET_SECURITY.md). AC-08-7/8/11 có bằng chứng phần xác thực bằng fixture (TestClient, uvicorn thật, PostgreSQL thật); phần transport S2-04 và đo S2-11 còn thiếu. S2-02 đã tích hợp (PR #7, main `73d672a`, CI main thành công, 620 test PostgreSQL).

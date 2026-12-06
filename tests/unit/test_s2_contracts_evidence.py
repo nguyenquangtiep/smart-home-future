@@ -180,13 +180,13 @@ class BarrierStore(MemoryCommandStore):
         self.release = asyncio.Event()
         self.fail = fail
 
-    async def save(self, record):
+    async def save(self, record, expected=None):
         if record.status is CommandStatus.DISPATCHING:
             self.entered.set()
             await self.release.wait()
             if self.fail:
                 raise OSError("storage rejected")
-        await super().save(record)
+        await super().save(record, expected)
 
 
 @pytest.mark.parametrize("fail", [False, True])

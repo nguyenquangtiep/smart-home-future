@@ -1,5 +1,7 @@
 # Sprint 2 — Kế hoạch triển khai sau phê duyệt
 
+> **Cập nhật S2-03 — 2026-12-06:** Đã triển khai cổng xác thực/cấp quyền WebSocket (`api/ws_security.py`): dispatch `HTTPConnection` default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, hook thu hồi sau commit, worker kiểm lại có trần. Đã sửa F4 (race xác nhận/hết hạn), F5 (trần projection), F6 (sức khỏe lưu trữ); F7 là hợp đồng cho S2-04. Chưa có route stream sản xuất/transport. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
+
 > **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
 
 > **Cập nhật S2-01 — 2026-12-04:** Đã triển khai hợp đồng sự kiện bất biến, evidence gate, candidate/epoch/generation, capture sink và preload command có giới hạn. Chưa có hub, WebSocket endpoint hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending. AGENTS.md là quy trình tự chủ hiện hành; các yêu cầu duyệt thủ công thường lệ trước đây chỉ còn giá trị lịch sử, không chặn công việc đã được giao.
@@ -248,3 +250,5 @@ S2-01 đã có code và bộ regression riêng, xem [hồ sơ thực thi](../05_
 ## Bàn giao thực thi S2-02
 
 S2-02 đã có code và regression riêng, xem [hồ sơ thực thi](../05_backend/S2-02_REALTIME_EVENT_HUB.md). DoD kỹ thuật: không đường enqueue chặn, trần chứng minh bằng test, seq không gap trong stream khỏe, task cleanup bounded. S2-03 nhận `session_key` mờ và quota trong `attach`; S2-04 nhận `Attachment`, vòng gửi `wait/begin_delivery/complete_delivery`, `CLOSE_CODES` và `release()` trong `finally`. S2-07/S2-09 nhận yêu cầu regression F2/F3 tại [ma trận nghiệm thu](../08_quality_assurance/SPRINT2_ACCEPTANCE.md#theo-dõi-finding-f2f3-cho-s2-07s2-09). Mốc 2A còn S2-03/S2-04; không coi S2-02 là nghiệm thu P0-08.
+
+S2-03 đã có code và regression riêng, xem [hồ sơ thực thi](../05_backend/S2-03_WEBSOCKET_SECURITY.md). DoD kỹ thuật đã có bằng chứng tự động: không socket nào qua cổng khi thiếu phiên/Origin/membership (fixture + socket thật), hook sau commit, lease ≤ 30 s với đồng hồ giả, log không token. Phần "đóng ≤ 30 s trên socket thật dưới loop khỏe" cần transport S2-04 và đo S2-11. S2-02 đã tích hợp qua [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) (main `73d672a`, CI main thành công). Bước kế: S2-04.

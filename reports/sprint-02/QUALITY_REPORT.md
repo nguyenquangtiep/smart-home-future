@@ -68,3 +68,26 @@ Baseline 567 → 618: thêm 51 ca S2-02 (33 unit hub với nguồn runtime giả
 Lỗi gặp trong quá trình: 3 ca service ban đầu thất bại do fixture (đồng hồ UTC cố định, kỳ vọng TTL sai, `submit` hợp lệ ném `StoreUnavailableError` khi lưu trước tác động lỗi) — sửa test theo đúng hợp đồng S2-01, không đổi production. Một lỗi production thật được phát hiện qua rà soát: nhà `REBUILD_FAILED` không được scheduler thử lại; đã sửa và có assertion hồi quy trong `test_rebuild_failure_fails_closed_until_runtime_can_be_read`.
 
 Trần hàng đợi và quota được chứng minh bằng test xác định; điều này **không** chứng minh độ trễ LAN ≤ 500 ms, độ trễ event loop hay mức RAM. M-08-1/2/3, M-07-1 và M-09 vẫn pending. Các AC-08 liên quan vẫn PARTIAL.
+
+## Kết quả kiểm thử F4–F6 và S2-03 — 2026-12-06
+
+Baseline: main `73d672a` (PR #7 đã merge; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công: 620 passed với PostgreSQL bắt buộc, eval 7/7, Mermaid 65/65, Docker). Số dưới đây là lần chạy thật trên nhánh `feat/s2-03-websocket-security`; kết quả CI của PR được ghi ở PR, không suy ra từ số cục bộ.
+
+| Kiểm tra | Môi trường | Kết quả thật |
+|---|---|---|
+| Full pytest, PostgreSQL bắt buộc | Windows, Python 3.12.6, PostgreSQL 18 tạm (initdb cục bộ, cổng 55432), `SMARTHOME_REQUIRE_POSTGRES=1`, toàn bộ thay đổi code | **712 passed, 0 skipped trong 382,83 s; 1 cảnh báo `UvicornDeprecationWarning` của triển khai `websockets` cũ (được test cố ý)** |
+| Full pytest sau commit nền F4–F6 | Như trên, commit `7312605` | 643 passed, 0 skipped |
+| Pytest cục bộ không PostgreSQL | Như trên, không DSN | 556 passed, 156 skipped (chỉ ca PostgreSQL); không coi là thay CI |
+| Nhóm S2-03 | unit 35, socket thật 16 (uvicorn `websockets` và `websockets-sansio`), PostgreSQL 16 | Đạt |
+| Nhóm F4–F6 | unit 17, contract memory + PostgreSQL 6 | Đạt |
+| Ruff check / format | Cục bộ | Đạt |
+| Eval | Cục bộ | 7/7 |
+| Kiểm tài liệu (link, anchor, Mermaid typed) | `tests/unit/test_docs.py` | Đạt |
+| Mermaid render thật | Cục bộ, mermaid-cli 11.17.1 | 69/69 (65 cũ + 4 sơ đồ hồ sơ S2-03) |
+| `git diff --check` | Cục bộ | Sạch |
+
+Tăng 620 → 643 (commit nền): 17 unit F4–F6 + 6 contract memory/PostgreSQL. Tăng tiếp: 35 + 16 + 16 ca S2-03 và 2 ca kiểm tài liệu cho file hồ sơ mới. Hai test S2-02 được **siết** theo hành vi đã sửa, không nới: `test_snapshot_count_limit_refuses_attach_without_truncation` nay kỳ vọng `PROJECTION_CAPACITY` (chặn ngay lúc thay đổi); `test_storage_degraded_alert_is_deduplicated_and_resolved` nay kỳ vọng cảnh báo **còn** sau khi lệnh B lưu được, chỉ hết sau đối soát A. Ba bộ store giả trong test cũ được thêm tham số `expected` vào chữ ký `save`.
+
+Lỗi gặp trong quá trình: (1) tái hiện F4 trên `73d672a` bằng script cố định cho thấy audit có cả `command.expired` và `confirmation.approved` và thiết bị vẫn nhận lệnh — đây là bằng chứng lỗi trước khi sửa; (2) guard bị rò nếu tạo coroutine ghi ném lỗi — sửa bằng `try/except` giải phóng guard; (3) một test quá tải giả định thứ tự duyệt `set` — sửa assertion để không phụ thuộc thứ tự (đúng một kiểm được nhận, một bị từ chối), không nới điều kiện; (4) log `smarthome.*` không lan sang root nên `caplog` không thấy — test gắn handler trực tiếp.
+
+Bằng chứng WebSocket là fixture (route test cô lập, socket thật cho bắt tay). Không chứng minh thời điểm đóng socket sau accept, ping/pong, send timeout hay trễ ≤ 30 s dưới tải. M-07-1, M-08-1/2/3, M-09 vẫn **PENDING VERIFICATION**. AC-08-7/8/11 vẫn PARTIAL.

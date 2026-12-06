@@ -13,6 +13,11 @@ class StoreConflictError(Exception):
     """A uniqueness rule was violated, e.g. a second in-flight command for one capability."""
 
 
+class StaleRecordError(Exception):
+    """A conditional write was refused: the stored command no longer has the expected status,
+    or it is already terminal with a different status. Nothing was written (F4)."""
+
+
 class PreloadOverflowError(Exception):
     """The complete active snapshot exceeds its configured bound; nothing is truncated."""
 
@@ -53,8 +58,13 @@ class CommandStore(Protocol):
         """
         ...
 
-    async def save(self, record: CommandRecord) -> None:
-        """Persist all mutable fields. Raises StoreConflictError on the in-flight rule."""
+    async def save(self, record: CommandRecord, expected: CommandStatus | None = None) -> None:
+        """Persist all mutable fields. Raises StoreConflictError on the in-flight rule.
+
+        Raises StaleRecordError, writing nothing, when ``expected`` is given and the stored
+        status differs, or when the stored status is terminal and differs from
+        ``record.status``: a terminal command is never revived by an outdated record.
+        """
         ...
 
     async def claim(

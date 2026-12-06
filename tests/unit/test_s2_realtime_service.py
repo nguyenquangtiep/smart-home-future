@@ -58,10 +58,10 @@ class FlakyStore(MemoryCommandStore):
         self.preload_started: asyncio.Event | None = None
         self.preload_calls = 0
 
-    async def save(self, record):
+    async def save(self, record, expected=None):
         if self.fail_saves:
             raise OSError("disk unavailable")
-        await super().save(record)
+        await super().save(record, expected)
 
     async def preload_active(self, home_id, limit=500):
         self.preload_calls += 1
@@ -363,7 +363,7 @@ def test_confirmation_expiry_goes_through_control_service():
 
 def test_storage_degraded_alert_is_deduplicated_and_resolved():
     async def body():
-        control, hub, _, store, _ = await setup()
+        control, hub, service, store, clock = await setup()
         heater_on = CommandRequest(device_id=HEATER, capability=K.ON_OFF, value=True)
         pending = [await control.submit(MEMBER, heater_on) for _ in range(2)]
         sub = hub.attach(HOME_ID, "s").subscription
@@ -380,6 +380,14 @@ def test_storage_degraded_alert_is_deduplicated_and_resolved():
         record = await control.submit(MEMBER, CommandRequest(device_id=LIGHT, capability=K.ON_OFF,
                                                              value=True))  # fmt: skip
         await control.wait_until_terminal(record.id, 2)
+        # F6: another command's successful write does not prove the two earlier outcomes
+        # were persisted, so the alert stays active until they are reconciled.
+        assert control.storage_alert(HOME_ID) is not None
+        await service.tick()  # starts the reconcile back-off
+        clock.advance(5)
+        await service.tick()  # reconciles both outcomes, then resolves
+        assert control.storage_alert(HOME_ID) is None
+        assert {(await store.get(r.id)).status for r in pending} == {CommandStatus.CANCELLED}
         alerts = [f["data"]["alert"] for f in drain(sub) if f["type"] == "safety.alert"]
         storage = [(a["id"], a["state"]) for a in alerts if a["code"] == "STORAGE_DEGRADED"]
         assert storage == [("storage-degraded", "active"), ("storage-degraded", "resolved")]

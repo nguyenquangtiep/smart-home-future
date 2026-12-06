@@ -43,8 +43,11 @@ from smarthome.realtime.contracts import (
 )
 from smarthome.realtime.limits import (
     MAX_SEQ,
+    PROJECTION_MAX_ACTIVE_COMMANDS,
+    PROJECTION_MAX_DEVICES,
     AdmissionError,
     CloseReason,
+    ProjectionCapacityError,
     ProjectionIntegrityError,
     RealtimeLimits,
 )
@@ -74,6 +77,10 @@ class ProjectionSource(Protocol):
     def device_views(self, home_id: str) -> Sequence[DeviceView]: ...
 
     def active_commands(self, home_id: str) -> Sequence[CommandSummary]: ...
+
+    def active_command_count(self, home_id: str) -> int:
+        """Cheap count checked before an expensive rebuild (projection capacity, F5)."""
+        ...
 
     def capture_generation(self, home_id: str) -> int: ...
 
@@ -204,6 +211,9 @@ class EventHub:
             else:
                 events = proj.apply_alert(event.data.alert)
             self._publish(home, events, event.emitted_at)
+        except ProjectionCapacityError:
+            self._invalidate(home, "PROJECTION_CAPACITY")
+            raise
         except Exception:
             self._invalidate(home)
             raise
@@ -351,6 +361,13 @@ class EventHub:
         previous = home.projection.alerts if home.projection else home.alerts
         source = self._source
         try:
+            # Cheap capacity check first: while the state is too large, retrying every tick
+            # costs a count, not a full rebuild (F5).
+            if (
+                len(source.device_ids(home_id)) > PROJECTION_MAX_DEVICES
+                or source.active_command_count(home_id) > PROJECTION_MAX_ACTIVE_COMMANDS
+            ):
+                raise ProjectionCapacityError("authoritative state exceeds projection capacity")
             generation = source.capture_generation(home_id)
             proj = HomeProjection(
                 home_id,
@@ -369,12 +386,18 @@ class EventHub:
                 proj.apply_command(command, now)
             for alert in source.active_alerts(home_id):
                 proj.apply_alert(alert)
-        except Exception:
-            logger.error("REALTIME_REBUILD_FAILED")
+        except Exception as exc:
+            reason = (
+                "PROJECTION_CAPACITY"
+                if isinstance(exc, ProjectionCapacityError)
+                else "REBUILD_FAILED"
+            )
+            if home.reason != reason or home.state is not HomeState.UNAVAILABLE:
+                logger.error("REALTIME_REBUILD_FAILED reason=%s", reason)  # once per transition
             home.projection = None
             home.alerts = previous
             home.state = HomeState.UNAVAILABLE
-            home.reason = "REBUILD_FAILED"
+            home.reason = reason
             return False
         home.projection = proj
         home.alerts = None
@@ -424,11 +447,11 @@ class EventHub:
             self._invalidate(home)
         return home.state is HomeState.READY
 
-    def _invalidate(self, home: _Home) -> None:
+    def _invalidate(self, home: _Home, reason: str = "CAPTURE_LOST") -> None:
         self._close_routing(home, CloseReason.STREAM_RESET)
         if home.state is HomeState.READY:
             home.state = HomeState.INVALID
-            home.reason = "CAPTURE_LOST"
+            home.reason = reason
         self._schedule_rebuild()
 
     def _close_routing(self, home: _Home, reason: CloseReason) -> None:

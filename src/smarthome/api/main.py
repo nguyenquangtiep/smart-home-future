@@ -12,7 +12,8 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from smarthome import __version__
 from smarthome.api.deps import get_graph
 from smarthome.api.routes import agent, auth, health, homes, members, simulator
-from smarthome.api.security import authenticate_request
+from smarthome.api.security import authenticate_connection
+from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthService
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
@@ -74,12 +75,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             realtime = await build_realtime(hub, app.state.control, store, configs)
             realtime.start()
             app.state.realtime = realtime
+            # WebSocket auth reuses the same AuthService and MembershipSource (S2-03).
+            app.state.ws_auth.bind(app.state.auth, app.state.control.membership)
+            app.state.ws_auth.start()
             logger.info(
                 "startup complete gateway=%s durable=%s", settings.device_gateway, store.durable
             )
             yield
         finally:
-            # Stop the scheduler before the stores it may use are closed.
+            # Stop the schedulers before the stores they may use are closed.
+            await app.state.ws_auth.stop()
             if realtime is not None:
                 await realtime.stop()
             if auth_store is not None:
@@ -92,14 +97,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         lifespan=lifespan,
         default_response_class=UTF8JSONResponse,
-        # Default-deny: every route needs a session unless it is on PUBLIC_ROUTES.
-        dependencies=[Depends(authenticate_request)],
+        # Default-deny: every HTTP route needs a session unless it is on PUBLIC_ROUTES, every
+        # WebSocket route must be in ws_routes and pass the S2-03 gate before accept.
+        dependencies=[Depends(authenticate_connection)],
         # Interactive docs and the schema are for local/test only (ADR 0005).
         docs_url="/docs" if settings.permissive else None,
         redoc_url="/redoc" if settings.permissive else None,
         openapi_url="/openapi.json" if settings.permissive else None,
     )
     app.state.settings = settings
+    app.state.ws_auth = WsAuthService(settings)
+    app.state.ws_routes = set(AUTHENTICATED_WS_ROUTES)  # empty until the S2-04 stream route
 
     @app.exception_handler(passwords.HasherBusyError)
     async def hasher_busy(request: Request, exc: passwords.HasherBusyError) -> Response:

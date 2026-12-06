@@ -10,6 +10,12 @@ from typing import Literal
 
 MAX_SEQ = 9_007_199_254_740_991  # largest integer a JavaScript client can hold exactly
 
+# Hard projection capacity (F5), equal to the SnapshotData contract limits. These bound the
+# runtime projection only; durable retention and business command rules are separate.
+PROJECTION_MAX_DEVICES = 200
+PROJECTION_MAX_ACTIVE_COMMANDS = 500
+PROJECTION_MAX_ALERTS = 128  # 127 specific alerts + ALERT_LIMIT, enforced by AlertBook
+
 
 @dataclass(frozen=True)
 class RealtimeLimits:
@@ -49,6 +55,9 @@ class CloseReason(StrEnum):
     STREAM_RESET = "STREAM_RESET"  # projection invalidated; a fresh snapshot is required
     SHUTDOWN = "SHUTDOWN"
     DETACHED = "DETACHED"  # the transport released the subscription normally
+    # Set by the S2-03 authorization layer, never by the hub itself.
+    AUTH_REVOKED = "AUTH_REVOKED"  # session/membership/role no longer valid
+    AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE"  # authorization could not be confirmed in time
 
 
 CLOSE_CODES: dict[CloseReason, int] = {
@@ -57,6 +66,8 @@ CLOSE_CODES: dict[CloseReason, int] = {
     CloseReason.STREAM_RESET: 1012,
     CloseReason.SHUTDOWN: 1001,
     CloseReason.DETACHED: 1000,
+    CloseReason.AUTH_REVOKED: 4401,
+    CloseReason.AUTH_UNAVAILABLE: 1011,
 }
 
 AdmissionReason = Literal[
@@ -88,3 +99,8 @@ class SubscriptionClosedError(Exception):
 
 class ProjectionIntegrityError(Exception):
     """A captured event violated home/device/command ownership. The stream was invalidated."""
+
+
+class ProjectionCapacityError(Exception):
+    """Authoritative state exceeds the projection capacity. Nothing is truncated: the home
+    fails closed (PROJECTION_CAPACITY) until the state is back within limits."""

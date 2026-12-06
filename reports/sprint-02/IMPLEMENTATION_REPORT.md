@@ -39,3 +39,13 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **Test:** 51 ca mới (33 hub, 15 service, 3 startup gồm 2 PostgreSQL). **Kết quả:** xem [QUALITY_REPORT](QUALITY_REPORT.md). **Sửa trong quá trình làm:** fixture giữ đồng hồ UTC cố định làm báo cáo lệnh trùng thời điểm seed và bị quy tắc equal-time vô hiệu hóa — sửa fixture, không đổi production; rà soát phát hiện `check()` không thử lại `REBUILD_FAILED` — đã sửa kèm assertion; dựng cảnh báo lưu trữ được bọc để không thể ném lỗi trong đường lưu best effort.
 
 **Giới hạn:** chưa transport/auth, chưa biến môi trường realtime, `GATEWAY_OFFLINE` chưa có nguồn, lệnh gián đoạn lúc khởi động chưa sinh `COMMAND_UNVERIFIED`, chưa đo M-08. **Bước kế:** S2-03. [Hồ sơ chi tiết](../../docs/05_backend/S2-02_REALTIME_EVENT_HUB.md).
+
+## F4–F6 và S2-03 — xác thực WebSocket đã có code
+
+**Vì sao:** review sau PR #7 tìm race xác nhận/hết hạn có thể gửi lệnh đã hết hạn tới thiết bị (F4), projection có thể vượt trần (F5) và cảnh báo lưu trữ có thể tắt sai (F6); đồng thời S2-04 không thể mở stream khi chưa có cổng xác thực. **Cách làm:** commit nền riêng `7312605` (guard quyết định theo lệnh, `save(expected=)` có điều kiện, trần projection lúc thay đổi, cảnh báo dẫn xuất từ tập chưa lưu, đối soát có back-off); commit S2-03 thêm cổng WebSocket default-deny dùng lại `AuthService`/`MembershipSource`.
+
+**Luồng dữ liệu S2-03:** HTTP Upgrade → `authenticate_connection` (scope websocket) → `authenticate_websocket` (route allowlist) → `WsAuthService.authenticate` (query, subprotocol, Origin, sức chứa, cookie → `AuthService.authenticate_session`, membership) → `WsAuthorization` trong registry → route đọc `get_ws_authorization`. Bộ lập lịch 1 s: `enforce_deadlines` → `start_due_revalidations` → `RevalidationGate.run` → `AuthService.revalidate_session` → `PostgresAuthStore.session_authorization` → `WsAuthorization.apply`. Route auth/member → hook sau commit → `invalidate` → `Subscription.close(AUTH_REVOKED)`.
+
+**File:** mới `api/ws_security.py`; sửa có giới hạn `api/security.py`, `api/main.py`, `api/routes/auth.py`, `api/routes/members.py`, `auth/service.py`, `auth/store.py`, `realtime/limits.py`. Commit nền: `control/execution.py`, `persistence/base.py`, `memory.py`, `postgres.py`, `realtime/limits.py`, `projection.py`, `hub.py`, `service.py`. Không migration, dependency, endpoint sản xuất hay đổi RBAC/cookie/CSRF.
+
+**Test:** 23 ca F4–F6, 67 ca S2-03. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa route stream/transport, F7 chỉ là hợp đồng, CLI/SQL phát hiện trong ~17 s, giới hạn bắt tay theo IP thuộc S2-04, kiểm lại dùng chung kết nối auth. **Bước kế:** S2-04. [Hồ sơ chi tiết](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).

@@ -61,6 +61,9 @@ class ControlProjectionSource:
     def active_commands(self, home_id: str) -> Sequence[CommandSummary]:
         return self._control.active_command_summaries(home_id)
 
+    def active_command_count(self, home_id: str) -> int:
+        return self._control.active_command_count(home_id)
+
     def capture_generation(self, home_id: str) -> int:
         return self._control.event_capture_generation.get(home_id, 0)
 
@@ -82,6 +85,8 @@ class RealtimeService:
         preload_attempts: int = 3,
         expiry_batch: int = 64,
         retry_s: float = 5.0,
+        reconcile_s: float = 5.0,
+        reconcile_batch: int = 16,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.hub = hub
@@ -92,6 +97,9 @@ class RealtimeService:
         self.preload_attempts = preload_attempts
         self.expiry_batch = expiry_batch
         self.retry_s = retry_s
+        self.reconcile_s = reconcile_s
+        self.reconcile_batch = reconcile_batch
+        self._reconcile_at: float | None = None
         self._mono = monotonic
         self._retry_at: dict[str, float] = {}
         self._task: asyncio.Task[None] | None = None
@@ -146,6 +154,22 @@ class RealtimeService:
             if self.hub.check(home_id):
                 self.hub.refresh(home_id)
         await self.control.expire_due_confirmations(self.expiry_batch)
+        await self._reconcile()
+
+    async def _reconcile(self) -> None:
+        """Retry unsaved outcomes after a back-off (F6). Rewrites outcomes only, never resends
+        device commands; STORAGE_DEGRADED resolves when every outcome of a home is saved."""
+        if not self.control.unsaved_count():
+            self._reconcile_at = None
+            return
+        now = self._mono()
+        if self._reconcile_at is None:
+            self._reconcile_at = now + self.reconcile_s  # first back-off after the failure
+            return
+        if now < self._reconcile_at:
+            return
+        await self.control.reconcile_unsaved(self.reconcile_batch)
+        self._reconcile_at = now + self.reconcile_s if self.control.unsaved_count() else None
 
     def start(self) -> None:
         if self._task is None or self._task.done():

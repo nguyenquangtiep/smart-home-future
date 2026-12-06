@@ -125,6 +125,8 @@ async def logout(request: Request) -> Response:
     principal: Principal | None = getattr(request.state, "principal", None)
     if principal is not None and principal.session_id is not None:
         await _service(request).logout(principal)
+        # Committed: close WebSocket authorizations of this session (S2-03).
+        request.app.state.ws_auth.session_revoked(principal.session_id)
     out = Response(status_code=status.HTTP_204_NO_CONTENT)
     out.delete_cookie(
         COOKIE_NAME,
@@ -150,3 +152,7 @@ async def change_password(body: PasswordBody, request: Request, principal: Princ
         raise _too_many(exc) from None
     except WeakPasswordError as exc:
         raise error(422, "WEAK_PASSWORD", exc.reason) from None
+    # Committed: the other sessions were revoked, so are their WebSocket authorizations.
+    request.app.state.ws_auth.user_sessions_revoked(
+        principal.user_id, keep_session_id=principal.session_id
+    )

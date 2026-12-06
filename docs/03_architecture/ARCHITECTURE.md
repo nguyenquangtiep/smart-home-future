@@ -286,3 +286,7 @@ runtime tổng quát, gateway lifecycle do bootstrap sở hữu. Compatibility m
 **Cập nhật S2-02 — 2026-12-04:** Package `realtime/` có projection theo nhà, Event Hub đồng bộ trên một event loop, hàng đợi có trần theo count/byte, quota kết nối, reset stream khi mất capture và bộ lập lịch stale/expiry. `control/` không phụ thuộc hub; hub nhận capture qua `EventSink` và đọc runtime qua `ProjectionSource`. Không thêm broker hay lưu trữ; P0 vẫn **7/18**.
 
 [Hồ sơ source, luồng dữ liệu, bốn sơ đồ và test](../05_backend/S2-02_REALTIME_EVENT_HUB.md). Ranh giới không đổi: chỉ ControlService thay đổi thiết bị; realtime chỉ đọc và phân phối. Transport và xác thực thuộc S2-03/S2-04.
+
+## S2-03 — cập nhật thực thi
+
+**Cập nhật S2-03 — 2026-12-06:** Package `api/` có thêm `ws_security.py`: cổng WebSocket chạy trong dependency toàn ứng dụng `authenticate_connection` (dispatch theo loại kết nối, default-deny), dùng lại `AuthService` và `MembershipSource`, giữ registry quyền trong tiến trình và bộ lập lịch kiểm lại có trần. Hub (`realtime/`) vẫn không biết gì về xác thực; ranh giới là `attach_authorized` và `session_key` mờ. `control/` có thêm guard quyết định và ghi bền có điều kiện cho xác nhận/hết hạn (F4). Không thêm broker, JWT hay dịch vụ mới. [Hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md).

@@ -108,7 +108,11 @@ class FakeSource:
         return list(self.views[home_id].values())
 
     def active_commands(self, home_id):
+        self.command_reads = getattr(self, "command_reads", 0) + 1
         return list(self.commands[home_id])
+
+    def active_command_count(self, home_id):
+        return len(self.commands[home_id])
 
     def capture_generation(self, home_id):
         return self.generation[home_id]
@@ -396,12 +400,15 @@ def test_event_and_snapshot_byte_limits():
 
 
 def test_snapshot_count_limit_refuses_attach_without_truncation():
+    # F5: the count limit is enforced when the projection is built, before any snapshot.
     source = FakeSource({"home-a": ["a1"]})
-    source.commands["home-a"] = [command(f"c{i}", "a1") for i in range(501)]
     hub, _ = ready_hub(source=source)
+    source.commands["home-a"] = [command(f"c{i}", "a1") for i in range(501)]
+    assert not hub.rebuild("home-a")
+    assert hub.status("home-a").reason == "PROJECTION_CAPACITY"
     with pytest.raises(AdmissionError) as err:
         hub.attach("home-a", "s")
-    assert err.value.reason == "SNAPSHOT_LIMIT"
+    assert err.value.reason == "PROJECTION_UNAVAILABLE"
 
 
 def test_global_home_and_session_quotas_and_idempotent_release():

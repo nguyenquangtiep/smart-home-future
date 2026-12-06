@@ -34,9 +34,24 @@ Persistence rule: writes that precede a side effect (key reservation, the DISPAT
 the approval claim) must succeed or nothing is sent. Writes after the gateway accepted a
 command are best effort: a storage error is logged and never blocks verification, timeouts
 or later commands. A row left at DISPATCHING becomes INTERRUPTED at the next start.
+
+Confirmation versus expiry (F4): both decide an AWAITING_CONFIRMATION command, so each one
+first takes a per-command runtime guard (``_deciding``) and then writes conditionally: the
+approval claim only from AWAITING_CONFIRMATION before ``confirmation_expires_at``, the expiry
+only from AWAITING_CONFIRMATION (``save(..., expected=...)``). Whoever holds the guard decides;
+the other path backs off. A cancelled caller never abandons a durable write that may still
+commit: the outcome is settled when the write finishes, and a claimed approval whose caller
+was cancelled is finished as CANCELLED without dispatch.
+
+Storage health (F6): STORAGE_DEGRADED stays active while any outcome of the home is still
+unsaved. A later successful write for another command does not resolve it; only reconciling
+every unsaved outcome does (``reconcile_unsaved``, which rewrites the runtime outcome and
+never resends a device command). After the bounded tracking overflowed the alert stays until
+restart, because which outcomes are missing is no longer known.
 """
 
 import asyncio
+import functools
 import json
 import math
 import time
@@ -75,7 +90,7 @@ from smarthome.domain.state import (
 )
 from smarthome.gateway.base import DeviceGateway, GatewayError, StateReport
 from smarthome.gateway.dispatch import dispatch_boundary
-from smarthome.persistence.base import CommandStore, StoreConflictError
+from smarthome.persistence.base import CommandStore, StaleRecordError, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
 from smarthome.realtime.contracts import (
     AlertData,
@@ -180,7 +195,10 @@ class ControlService:
         self.events = event_sink or NullEventSink()
         self.event_capture_generation: dict[str, int] = {}
         self._command_revisions: dict[str, int] = {}
-        self._unsaved: dict[str, str] = {}  # command id -> home id
+        # Command id -> the runtime record whose newest state could not be persisted.
+        self._unsaved: dict[str, CommandRecord] = {}
+        # Awaiting commands a confirmation claim or an expiry is deciding right now (F4).
+        self._deciding: set[str] = set()
         self._unsaved_overflow: set[str] = set()
         self._storage_degraded: dict[str, datetime] = {}  # home id -> degraded since
         self.reliability_profiles = dict(reliability_profiles or {})
@@ -260,6 +278,36 @@ class ControlService:
     def durable_state_uncertain(self, home_id: str) -> bool:
         """True when too many unsaved outcomes were seen to trust a durable read."""
         return home_id in self._unsaved_overflow
+
+    def active_command_count(self, home_id: str) -> int:
+        """Cheap count of runtime non-terminal commands (projection capacity check, F5)."""
+        return sum(1 for r in self._active.values() if r.home_id == home_id)
+
+    def unsaved_count(self, home_id: str | None = None) -> int:
+        """Outcomes whose newest runtime state is not yet persisted (F6)."""
+        if home_id is None:
+            return len(self._unsaved)
+        return sum(1 for r in self._unsaved.values() if r.home_id == home_id)
+
+    async def reconcile_unsaved(self, limit: int = 16) -> int:
+        """Retry persisting remembered runtime outcomes, oldest first. Returns how many were
+        reconciled. Writes the outcome already produced; never resends a device command.
+        Stops at the first failure so a broken database is not hammered."""
+        reconciled = 0
+        for command_id, record in list(self._unsaved.items())[:limit]:
+            try:
+                await self.store.save(record)
+            except StaleRecordError:
+                # The durable row is terminal with another status: it is authoritative.
+                logger.error("COMMAND_RECONCILE_REFUSED_STALE command=%s", command_id)
+            except Exception:
+                return reconciled
+            else:
+                reconciled += 1
+            if self._unsaved.get(command_id) is record:
+                del self._unsaved[command_id]
+            self._refresh_storage_health(record.home_id)
+        return reconciled
 
     def adopt_awaiting(self, home_id: str, records: Iterable[CommandRecord]) -> int:
         """Take runtime ownership of preloaded commands awaiting confirmation.
@@ -393,16 +441,8 @@ class ControlService:
         # Atomic, single-use claim bound to this command id: a concurrent or replayed
         # confirmation, or one after expiry, finds the status already changed and fails.
         new_status = CommandStatus.REQUESTED if approve else CommandStatus.CANCELLED
-        now = self._clock()
-        if not await self.store.claim(
-            record.id, CommandStatus.AWAITING_CONFIRMATION, new_status, approver.user_id, now
-        ):
+        if not await self._claim(record, new_status, approver.user_id):
             raise ConfirmationError("NOT_AWAITING", "Yêu cầu xác nhận không còn hiệu lực.")
-        record.status = new_status
-        record.confirmed_by = approver.user_id
-        record.updated_at = now
-        self._active[record.id] = record
-        self._capture_command(record)
 
         if not approve:
             await self._finish(
@@ -440,6 +480,88 @@ class ControlService:
             return record
         await self._dispatch(record, device)
         return record
+
+    async def _claim(
+        self, record: CommandRecord, new_status: CommandStatus, approver_id: str
+    ) -> bool:
+        """Take the decision guard, claim durably, mirror a won claim in runtime state.
+
+        Checked again after every await before the guard: an expiry that decided meanwhile, or
+        is deciding now, wins and the confirmation fails without writing anything.
+        """
+        if record.status is not CommandStatus.AWAITING_CONFIRMATION or record.id in self._deciding:
+            return False
+        self._deciding.add(record.id)
+        now = self._clock()
+        try:
+            write = asyncio.ensure_future(
+                self.store.claim(
+                    record.id, CommandStatus.AWAITING_CONFIRMATION, new_status, approver_id, now
+                )
+            )
+        except BaseException:
+            self._deciding.discard(record.id)
+            raise
+        try:
+            claimed = await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # The claim may still commit in its worker: keep the guard until it finishes.
+            write.add_done_callback(
+                functools.partial(self._settle_cancelled_claim, record, new_status, approver_id)
+            )
+            raise
+        except Exception as exc:
+            self._deciding.discard(record.id)
+            # Outcome unknown (the commit may have happened): fail closed, send nothing. An
+            # expiry later finds the row claimed and defers to the durable state.
+            logger.error("CONFIRMATION_CLAIM_FAILED command=%s", record.id)
+            raise StoreUnavailableError("approval claim could not be recorded") from exc
+        if claimed:
+            self._mirror_claim(record, new_status, approver_id, now)
+        self._deciding.discard(record.id)
+        return claimed
+
+    def _mirror_claim(
+        self, record: CommandRecord, new_status: CommandStatus, approver_id: str, now: datetime
+    ) -> None:
+        record.status = new_status
+        record.confirmed_by = approver_id
+        record.updated_at = now
+        self._active[record.id] = record
+        self._capture_command(record)
+
+    def _settle_cancelled_claim(
+        self,
+        record: CommandRecord,
+        new_status: CommandStatus,
+        approver_id: str,
+        write: "asyncio.Future[bool]",
+    ) -> None:
+        """Done-callback of a claim whose caller was cancelled. A won claim is finished as
+        CANCELLED without dispatch; the guard is released only after that."""
+        if write.cancelled() or write.exception() is not None or not write.result():
+            self._deciding.discard(record.id)
+            return
+        self._mirror_claim(record, new_status, approver_id, self._clock())
+        code, message = (
+            ("REJECTED_BY_OWNER", "Chủ nhà đã từ chối.")
+            if new_status is CommandStatus.CANCELLED
+            else ("CONFIRMATION_INTERRUPTED", "Xác nhận bị gián đoạn; lệnh chưa được gửi.")
+        )
+
+        async def finish() -> None:
+            try:
+                await self._finish(
+                    record, CommandStatus.CANCELLED, reasons=[Reason(code=code, message=message)]
+                )
+            finally:
+                self._deciding.discard(record.id)
+
+        self._track(asyncio.ensure_future(finish()))
+
+    def _track(self, task: "asyncio.Future[None]") -> None:
+        self._tasks.add(task)  # type: ignore[arg-type]
+        task.add_done_callback(self._tasks.discard)  # type: ignore[arg-type]
 
     # ---- startup recovery ----------------------------------------------------------------
 
@@ -519,7 +641,7 @@ class ControlService:
         )
 
     def _capture_storage(self, home_id: str, degraded: bool) -> None:
-        """STORAGE_DEGRADED while best-effort outcome writes fail; resolved by the next success.
+        """STORAGE_DEGRADED while any outcome of the home is unsaved (see _refresh_storage_health).
         A failed capture never produces another alert (no recursion)."""
         if degraded == (home_id in self._storage_degraded):
             return
@@ -794,6 +916,12 @@ class ControlService:
             # Persist "in flight" BEFORE the side effect: a crash after this point leaves a
             # DISPATCHING row that recovery turns into INTERRUPTED, so it is never resent.
             await self.store.save(record)
+        except StaleRecordError:
+            # The durable row was decided elsewhere (terminal): never send.
+            self._release(record)
+            self._verified.pop(record.id, None)
+            self._defer_to_durable(record)
+            return
         except StoreConflictError:
             self._release(record)
             self._verified.pop(record.id, None)
@@ -969,22 +1097,101 @@ class ControlService:
             del self._pending[key]
 
     async def _expire_if_due(self, record: CommandRecord) -> None:
-        if (
+        """Expire through a conditional durable write (F4); runtime follows the durable winner.
+
+        Order: guard, conditional write of an EXPIRED copy, then the runtime transition. While
+        the write runs the runtime record still says AWAITING_CONFIRMATION, but the guard keeps
+        a confirmation from claiming it. A storage error (not a refusal) still expires the
+        command in runtime: the claim is conditional on the expiry instant, so the durable row
+        can no longer be approved, and the outcome is remembered as unsaved.
+        """
+        if not (
             record.status is CommandStatus.AWAITING_CONFIRMATION
             and record.confirmation_expires_at is not None
             and self._clock() >= record.confirmation_expires_at
         ):
-            await self._finish(
-                record,
-                CommandStatus.EXPIRED,
-                reasons=[Reason(code="CONFIRMATION_EXPIRED", message="Hết hạn xác nhận.")],
-            )
-
-    async def _finish(
-        self, record: CommandRecord, status: CommandStatus, reasons: list[Reason] | None = None
-    ) -> None:
-        # Mutate synchronously first so concurrent coroutines see the final status at once.
+            return
+        if record.id in self._deciding:
+            return  # a claim or another expiry is deciding this command
+        self._deciding.add(record.id)
         now = self._clock()
+        reasons = [Reason(code="CONFIRMATION_EXPIRED", message="Hết hạn xác nhận.")]
+        expired = record.model_copy(deep=True)
+        expired.status = CommandStatus.EXPIRED
+        expired.reasons = list(reasons)
+        expired.updated_at = expired.completed_at = now
+        try:
+            write = asyncio.ensure_future(
+                self.store.save(expired, expected=CommandStatus.AWAITING_CONFIRMATION)
+            )
+        except BaseException:
+            self._deciding.discard(record.id)
+            raise
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            write.add_done_callback(
+                functools.partial(self._settle_cancelled_expiry, record, reasons, now)
+            )
+            raise
+        except Exception:
+            pass  # settled below from the finished write
+        try:
+            if self._settle_expiry(record, reasons, now, write):
+                await self._audit_terminal(record)
+        finally:
+            self._deciding.discard(record.id)
+
+    def _settle_expiry(
+        self,
+        record: CommandRecord,
+        reasons: list[Reason],
+        now: datetime,
+        write: "asyncio.Future[None]",
+    ) -> bool:
+        """Apply the finished expiry write to runtime state. True when the command expired."""
+        exc = None if write.cancelled() else write.exception()
+        if isinstance(exc, StaleRecordError):
+            self._defer_to_durable(record)
+            return False
+        saved = exc is None and not write.cancelled()
+        if not saved:
+            logger.error("COMMAND_EXPIRY_NOT_PERSISTED command=%s", record.id)
+        self._mark_terminal(record, CommandStatus.EXPIRED, reasons, now)
+        self._note_save(record, saved=saved)
+        return True
+
+    def _settle_cancelled_expiry(
+        self,
+        record: CommandRecord,
+        reasons: list[Reason],
+        now: datetime,
+        write: "asyncio.Future[None]",
+    ) -> None:
+        try:
+            if self._settle_expiry(record, reasons, now, write):
+                self._track(asyncio.ensure_future(self._audit_terminal(record)))
+        finally:
+            self._deciding.discard(record.id)
+
+    def _defer_to_durable(self, record: CommandRecord) -> None:
+        """A conditional write lost: the durable row was decided by another path. Runtime
+        stops claiming anything about the command and the projection is rebuilt from runtime
+        state (stream reset) instead of showing an outcome nobody produced here."""
+        logger.error("COMMAND_TRANSITION_LOST command=%s", record.id)
+        if self._active.get(record.id) is record:
+            del self._active[record.id]
+        self._command_revisions[record.home_id] = self._command_revisions.get(record.home_id, 0) + 1
+        self._capture_failed(record.home_id)
+
+    def _mark_terminal(
+        self,
+        record: CommandRecord,
+        status: CommandStatus,
+        reasons: list[Reason] | None,
+        now: datetime,
+    ) -> None:
+        """Synchronous part of a terminal transition: mutate, leave the active set, capture."""
         record.status = status
         if reasons is not None:
             record.reasons = reasons
@@ -993,10 +1200,19 @@ class ControlService:
         self._capture_command(record)
         if record.device_id in self.devices:
             self._capture_device(self.devices[record.device_id])
+
+    async def _finish(
+        self, record: CommandRecord, status: CommandStatus, reasons: list[Reason] | None = None
+    ) -> None:
+        # Mutate synchronously first so concurrent coroutines see the final status at once.
+        self._mark_terminal(record, status, reasons, self._clock())
         await self._save_after_side_effect(record)
+        await self._audit_terminal(record)
+
+    async def _audit_terminal(self, record: CommandRecord) -> None:
         await self._audit(
             record,
-            f"command.{status.value}",
+            f"command.{record.status.value}",
             reasons=[r.code for r in record.reasons],
             verification=record.verification.value if record.verification else None,
         )
@@ -1005,24 +1221,46 @@ class ControlService:
         """Best-effort persistence for transitions that do not gate a side effect."""
         try:
             await self.store.save(record)
+        except StaleRecordError:
+            # The durable row is terminal with another status and stays authoritative; this
+            # is not a storage outage, so it does not raise STORAGE_DEGRADED.
+            logger.error(
+                "COMMAND_WRITE_REFUSED_STALE command=%s status=%s", record.id, record.status.value
+            )
+            self._unsaved.pop(record.id, None)
+            self._refresh_storage_health(record.home_id)
+            return
         except Exception:
             logger.exception(
                 "could not persist command %s (status=%s); outcome kept in memory",
                 record.id,
                 record.status.value,
             )
-            self._remember_unsaved(record)
-            self._capture_storage(record.home_id, True)
+            self._note_save(record, saved=False)
             return
-        self._unsaved.pop(record.id, None)
-        self._capture_storage(record.home_id, False)
+        self._note_save(record, saved=True)
+
+    def _note_save(self, record: CommandRecord, *, saved: bool) -> None:
+        """Track unsaved outcomes and derive STORAGE_DEGRADED from them (F6)."""
+        if saved:
+            if self._unsaved.get(record.id) is not None:
+                del self._unsaved[record.id]
+        else:
+            self._remember_unsaved(record)
+        self._refresh_storage_health(record.home_id)
+
+    def _refresh_storage_health(self, home_id: str) -> None:
+        degraded = home_id in self._unsaved_overflow or any(
+            r.home_id == home_id for r in self._unsaved.values()
+        )
+        self._capture_storage(home_id, degraded)
 
     def _remember_unsaved(self, record: CommandRecord) -> None:
         if record.id not in self._unsaved and len(self._unsaved) >= UNSAVED_LIMIT:
             # Cannot remember more: a later durable read for this home is no longer safe.
             self._unsaved_overflow.add(record.home_id)
             return
-        self._unsaved[record.id] = record.home_id
+        self._unsaved[record.id] = record
 
     async def _audit(self, record: CommandRecord, action: str, **detail: object) -> None:
         actor_id = detail.pop("actor_id", record.actor_id)

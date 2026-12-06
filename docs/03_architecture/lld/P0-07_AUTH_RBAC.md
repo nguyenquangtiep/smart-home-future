@@ -362,3 +362,7 @@ Kiểm tra thủ công (không tự động hóa): **M-07-1** đo thời gian Ar
 | XSS chạy lệnh trong trang đã đăng nhập (HttpOnly không chặn được) | Medium | CSP chặt và không `unsafe-inline` ở P0-11; ADR 0005 mục mối đe dọa |
 | Đổi `ControlService.member` thành async ảnh hưởng người gọi | Low | Người gọi duy nhất là `confirm()` và `identity.py` (sẽ thay) |
 | Thông số Argon2 chưa đo trên máy đích | Medium | M-07-1 |
+
+## S2-03 — cập nhật thực thi
+
+**Cập nhật S2-03 — 2026-12-06:** Quy tắc hiệu lực phiên được gom vào `AuthService._usable` và dùng chung cho HTTP (`authenticate`, `authenticate_session`) và WebSocket (`revalidate_session`). `revalidate_session` đọc phiên theo ID nội bộ, không ghi `last_seen_at`; hoạt động HTTP vẫn touch theo D-07-15 (5 phút). Không đổi quy tắc RBAC, cookie, CSRF hay throttle. Các route logout, đổi mật khẩu, đổi vai trò, xóa thành viên gọi hook vô hiệu hóa WebSocket **sau commit**. [Hồ sơ S2-03](../../05_backend/S2-03_WEBSOCKET_SECURITY.md).

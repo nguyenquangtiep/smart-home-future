@@ -28,3 +28,7 @@ Nguồn trạng thái duy nhất: [báo cáo dự án](../../reports/PROJECT_STA
 **Cập nhật S2-02 — 2026-12-04:** Đã triển khai projection theo nhà, Event Hub có giới hạn (attach nguyên tử, queue count/byte/in-flight, quota, reset stream khi mất capture, hydrate từ preload có giới hạn, stale timer, hết hạn xác nhận, vòng đời cảnh báo). Chưa có WebSocket route/auth (S2-03/04) hay HA networking. P0 vẫn **7/18**; M-07-1/M-08/M-09 pending.
 
 [Hồ sơ Event Hub và projection](S2-02_REALTIME_EVENT_HUB.md) giải thích snapshot nguyên tử, sequence, ngân sách hàng đợi, xử lý mất capture, đối chiếu runtime/DB, stale timer và cảnh báo, kèm tên lớp/hàm/test. API REST và schema DB không đổi; `ControlService` có thêm điểm đọc đồng bộ cho projection và `expire_due_confirmations`.
+
+## S2-03 — cập nhật thực thi
+
+**Cập nhật S2-03 — 2026-12-06:** [Hồ sơ xác thực WebSocket và F4–F7](S2-03_WEBSOCKET_SECURITY.md) giải thích cổng trước accept, Origin/CSWSH, lease đơn điệu, kiểm lại không touch, hook sau commit, worker có trần, ranh giới hub, bốn sơ đồ Mermaid, test và bàn giao S2-04. Thay đổi store: `CommandStore.save(record, expected=None)` ghi có điều kiện và không hồi sinh trạng thái cuối (`StaleRecordError`); `PostgresAuthStore.session_authorization` đọc phiên theo ID với `statement_timeout`.
