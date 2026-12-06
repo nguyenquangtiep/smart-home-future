@@ -83,3 +83,16 @@ Chi tiết ở [hồ sơ S2-02](../../docs/05_backend/S2-02_REALTIME_EVENT_HUB.m
 | Frontend / AI / Product mở rộng | OUT OF SCOPE | Không tạo feature hoặc bằng chứng giả |
 
 Chi tiết ở [hồ sơ S2-03](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md); số chạy thật ở [QA](QUALITY_REPORT.md). Đề nghị tiếp tục S2-04 là đề xuất kỹ thuật, không phải chữ ký phê duyệt con người.
+
+## Báo cáo bộ phận — F8–F11 và S2-04
+
+| Bộ phận | Việc đã làm | Còn mở |
+|---|---|---|
+| Backend | Route stream, `StreamConnection` (sender/receiver/giám sát), `StreamRegistry`, `Subscription.ensure_open/wait_closed`, cấu hình `SMARTHOME_REALTIME_*`, F8–F10 trong `ws_security.py`, F11 trong `ControlService.confirm` | Đo M-08 (S2-11); S2-05 |
+| Architecture | Giữ ranh giới: transport ở `api/`, chỉ đọc hub, REST là đường lệnh duy nhất; quyết định S204-T4/T6 | — |
+| Security | Giới hạn bắt tay theo IP có trần, không tin `X-Forwarded-For`, inbound 1008/1009, nhà lạ và nhà người khác cùng 403, tắt nén, lý do đóng là mã cố định, F8/F11 | Kiểm WSS trên proxy thật |
+| QA | 17 ca socket giả, 23 ca uvicorn thật, 6 ca PostgreSQL, 27 ca cấu hình/harness, 22 ca F8–F10, 6 ca F11; phân biệt mức bằng chứng | Load harness M-08-3, 10 chu kỳ connect/disconnect |
+| DevOps | `smarthome.api.server`, Dockerfile CMD, `.env.example`, mục Realtime trong DEPLOYMENT | Proxy idle > 60 s, Compose production (P0-17) |
+| PM / Technical Lead | Tách commit nền F8–F11 và transport, cập nhật plan/progress/acceptance/báo cáo, sửa trạng thái S2-03 theo PR #8 và CI main, không cộng P0 | Sprint 2B |
+
+Chi tiết ở [hồ sơ S2-04](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md); số chạy thật ở [QA](QUALITY_REPORT.md).

@@ -151,3 +151,34 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | F5 | Biên 200 thiết bị, 500 lệnh, 128 cảnh báo khớp DTO; vượt trần fail-closed, kiểm lại chỉ đếm, phục hồi khi về trong trần | `test_f5_*`, `test_snapshot_count_limit_refuses_attach_without_truncation` | FIXED |
 | F6 | A lỗi rồi B thành công vẫn cảnh báo; nhiều kết quả chưa lưu, đối soát từng phần, rebuild giữ cảnh báo, không gửi lại lệnh, tràn theo dõi giữ cảnh báo | `test_f6_*`, `test_storage_degraded_alert_is_deduplicated_and_resolved` | FIXED |
 | F7 | Hợp đồng gửi: không frame mới sau invalidation, timeout, hủy sender, kiểm quyền trước giao, release idempotent, không hứa thu hồi | Chỉ tài liệu | OPEN — S2-04 |
+
+## Bằng chứng thành phần S2-04 và F7–F11
+
+**Cập nhật S2-04 — 2026-12-06.** Tên test ở [hồ sơ S2-04](../05_backend/S2-04_WEBSOCKET_DELIVERY.md#12-kiểm-thử-và-bằng-chứng); số chạy thật ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md). Phân biệt mức bằng chứng: **socket giả** (deterministic, hub và ControlService thật), **uvicorn thật** (loopback một máy, cấu hình production), **PostgreSQL thật** (phiên và membership). Không có hàng nào là đo LAN, máy đích hay thiết bị vật lý; "xác minh cục bộ" không có nghĩa là đã nghiệm thu.
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-08-1 | Route sản xuất, subprotocol, snapshot/`device.view`/`command.updated` qua uvicorn thật đúng schema; text frame; không field secret | `safety.alert` qua socket thật chưa có ca riêng (đã có ở hub S2-02) | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-2 | Snapshot đúng nhà qua route thật (uvicorn, PostgreSQL); cùng DTO cho owner/member/guest | — | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-3 | Sự kiện trong lúc gửi snapshot theo sau không khoảng hở; tràn khi snapshot đang gửi → 1013, không gửi dở | Ca đồng thời trên socket thật dùng bằng chứng socket giả | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-4 | Vòng đời requested → dispatching → dispatched → succeeded tới client qua uvicorn và PostgreSQL | — | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-5 | Harness: duplicate, gap, sai nhà/stream, schema lạ, reconnect lấy snapshot mới, đối soát lệnh qua REST trên uvicorn | Frontend thật chưa có | IMPLEMENTED — VERIFIED LOCALLY (harness) |
+| AC-08-6 | Client chậm bị cắt 1013 trên socket thật, timeout gửi 2 s, quota phiên, frame đang gửi vẫn được tính | Load harness M-08-3 (64 kết nối, burst, RSS) | PARTIAL |
+| AC-08-7 | Cookie + Origin + membership qua route stream thật; từ chối trước accept (403/400) | — | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-8 | Thu hồi qua REST (4401), CLI disable, DB lỗi (1011), lease/idle không có sự kiện, F8/F10 | Mốc đóng ≤ 30 s dưới tải (S2-11) | PARTIAL |
+| AC-08-9 | Snapshot không chứa session/CSRF/password/actor/idempotency; lý do đóng là mã cố định | Quét log transport dưới tải và HA | IMPLEMENTED — VERIFIED LOCALLY |
+| AC-08-10 | Ngắt sạch, tắt máy (uvicorn 1012 rồi drain), ping không pong → 1011, drain hủy kết nối treo; registry/quota/authorization về 0 | 10 chu kỳ connect/disconnect đo task count; mã 1001 của ứng dụng chỉ có bằng chứng socket giả | PARTIAL |
+| AC-08-11 | Frame text/binary → 1008, > 4096 byte → 1009 trên socket thật; REST + CSRF vẫn là đường lệnh duy nhất; regression REST toàn bộ | — | IMPLEMENTED — VERIFIED LOCALLY |
+| M-08-1/2/3 | `scripts/measure_stream_latency.py` (thăm dò cục bộ) | Workload chuẩn, LAN, máy đích | PENDING VERIFICATION |
+| M-07-1, M-09 | Không đổi | Máy đích, thiết bị vật lý | PENDING VERIFICATION / PENDING HARDWARE |
+
+| Finding | Hành vi đã chứng minh | Test | Trạng thái |
+|---|---|---|---|
+| F7 | Không bắt đầu frame mới sau invalidation; hủy lần gửi đang dở; timeout 2 s; quota trả sau khi join; gửi/đóng không chồng nhau; release idempotent. Frame đã ghi ra mạng không thu hồi được (giới hạn ghi nhận) | `tests/unit/test_s2_stream_connection.py`, `tests/integration/test_s2_stream_uvicorn.py` | FIXED |
+| F8 | Thu hồi phiên/khóa người dùng/xóa membership/đổi vai trò trong lúc bắt tay → từ chối; ghi nhận có trần 32, tràn fail-closed; hủy không đăng ký gì | `test_f8_*` | FIXED |
+| F9 | Bắt tay đồng thời không vượt 64; trả chỗ khi từ chối/timeout/hủy/tắt máy; worker treo giữ slot; authorization không được nhận bị dọn sau 5 s | `test_f9_*` | FIXED |
+| F10 | Kết quả muộn không hồi sinh lease/phiên; deadline mới đánh thức `wait_closed` | `test_f10_*` | FIXED |
+| F11 | Người duyệt mất quyền owner trong lúc claim → `REJECTED/APPROVER_NOT_AUTHORIZED`, không gửi lệnh; lỗi tra cứu và hủy fail-closed | `test_f11_*`, `test_f11_approver_demoted_while_the_durable_claim_is_pending` (memory + PostgreSQL) | FIXED |
+| F2, F3 | Không đổi | — | OPEN — S2-07/S2-09 |
+
+**Mốc Sprint 2A (S2-01…S2-04).** Mã đã đủ bốn task và các AC-08 chức năng đã có bằng chứng cục bộ. Mốc **chưa** được coi là nghiệm thu đầy đủ vì AC-08-6/8/10 còn phụ thuộc đo dưới tải (S2-11) và M-08 chưa đo. P0-08 và P0-09 chưa hoàn tất.

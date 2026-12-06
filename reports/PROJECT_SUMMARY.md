@@ -21,3 +21,7 @@ Backend đã có lớp phân phối realtime trong tiến trình: mỗi nhà có
 ## Kết quả mới F4–F6 và S2-03
 
 S2-02 đã tích hợp vào main qua PR #7. Trên nhánh S2-03, hệ thống không còn để một lệnh vừa được duyệt vừa hết hạn (F4), projection có trần cứng (F5) và cảnh báo lưu trữ không tắt sai (F6). Kết nối WebSocket tương lai nay có cổng bảo vệ dùng cùng phiên đăng nhập Sprint 1: kiểm nguồn trang (Origin), phiên, membership trước khi nhận, kiểm lại định kỳ và mất quyền thì bị đóng. Người dùng vẫn chưa thấy realtime vì route stream thuộc S2-04. [Giải thích code](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md), [kết quả QA](sprint-02/QUALITY_REPORT.md). P0 vẫn 7/18; không có bằng chứng khách hàng, hiệu năng LAN hay phần cứng mới.
+
+## Kết quả mới F8–F11 và S2-04
+
+S2-03 đã tích hợp vào main qua PR #8. Trên nhánh S2-04, dashboard đã có kênh realtime thật: mở `/api/v1/homes/{home_id}/stream` là nhận ngay ảnh chụp toàn nhà, sau đó là từng thay đổi theo đúng thứ tự. Client đọc chậm bị cắt có kiểm soát (1013) thay vì làm chậm điều khiển; ai mất quyền thì luồng dừng ngay cả khi đang gửi dở (4401). Bốn lỗi nền được sửa trước: thu hồi trong lúc bắt tay không còn lọt (F8), số kết nối không vượt trần khi nhiều người vào cùng lúc (F9), kết quả kiểm quyền đến muộn không làm quyền sống lại (F10), và chủ nhà vừa bị hạ quyền không thể duyệt một lệnh nguy hiểm (F11). Chưa có số đo LAN hay máy đích; P0 vẫn 7/18. [Hồ sơ](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).

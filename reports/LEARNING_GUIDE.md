@@ -284,3 +284,25 @@ Trade-off cần nhớ: reset cả nhà khi mất một capture là bảo thủ n
 | DevOps | Cấu hình Origin | `.env.example`, `SMARTHOME_ALLOWED_ORIGINS` | Khởi động local không đặt allowlist rồi bắt tay: mã lý do log là gì, vì sao không fallback theo `Host`? |
 
 Trade-off cần nhớ: kiểm lại mỗi 15 s rẻ hơn kiểm mỗi frame nhưng để lại cửa sổ ≤ 30 s cho thay đổi ngoài tiến trình; đổi vai trò luôn buộc kết nối lại để không phải ghép quyền giữa chừng. Bài tiếp theo là S2-04 (transport), chưa có code.
+
+## Thực hành chuyên sâu S2-04
+
+Đọc [hồ sơ S2-04 và năm sơ đồ](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md) trước. Chỉ dùng simulator và danh tính dev ở local.
+
+**Câu hỏi:**
+
+1. Vì sao snapshot và đăng ký queue phải xảy ra trong cùng một bước không có `await`? Điều gì xảy ra với sự kiện phát ra trong lúc snapshot đang được ghi ra socket?
+2. Queue đầy: vì sao đóng 1013 an toàn hơn bỏ sự kiện cũ nhất?
+3. Vì sao `complete_delivery()` chạy sau khi `send_text` xong? Liên hệ với trần 256 KiB.
+4. F8: tại sao không thể "tìm authorization để vô hiệu hóa" khi bắt tay chưa đăng ký nó? Giải pháp ghi nhận có trần đánh đổi gì?
+5. F10: vẽ dòng thời gian khi kết quả kiểm lại về sau mốc lease 30 s nhưng trước khi timer chạy.
+6. F11: vì sao kiểm người duyệt trước claim là chưa đủ?
+7. Vì sao client thấy 1012 khi server tắt dù ứng dụng gửi 1001?
+
+**Bài tập với harness thật:**
+
+1. Chạy `python -m smarthome.api.server --port 8000` (đặt `SMARTHOME_DEV_IDENTITY_ENABLED=true`, `SMARTHOME_ALLOWED_ORIGINS=http://127.0.0.1:8000`), rồi `python scripts/stream_client.py --origin http://127.0.0.1:8000 --dev-user user-member`. Bật đèn qua REST và ghi chuỗi `seq`.
+2. Dừng server khi client đang chạy; quan sát mã đóng và độ trễ reconnect do `ReconnectPolicy` chọn.
+3. Viết test cho `StreamCache`: snapshot `seq=10`, sự kiện `12`, rồi `11`; giải thích kết quả.
+4. Trong `tests/unit/test_s2_stream_connection.py`, chặn lần gửi sự kiện thứ hai bằng `send_gate` và `send_timeout_s=0.05`; chứng minh 1013 và quota về 0.
+5. Chạy `python scripts/measure_stream_latency.py --connections 4` hai lần; giải thích vì sao số này không phải M-08-1.

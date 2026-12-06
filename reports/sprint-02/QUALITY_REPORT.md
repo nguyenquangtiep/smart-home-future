@@ -91,3 +91,27 @@ Tăng 620 → 643 (commit nền): 17 unit F4–F6 + 6 contract memory/PostgreSQL
 Lỗi gặp trong quá trình: (1) tái hiện F4 trên `73d672a` bằng script cố định cho thấy audit có cả `command.expired` và `confirmation.approved` và thiết bị vẫn nhận lệnh — đây là bằng chứng lỗi trước khi sửa; (2) guard bị rò nếu tạo coroutine ghi ném lỗi — sửa bằng `try/except` giải phóng guard; (3) một test quá tải giả định thứ tự duyệt `set` — sửa assertion để không phụ thuộc thứ tự (đúng một kiểm được nhận, một bị từ chối), không nới điều kiện; (4) log `smarthome.*` không lan sang root nên `caplog` không thấy — test gắn handler trực tiếp.
 
 Bằng chứng WebSocket là fixture (route test cô lập, socket thật cho bắt tay). Không chứng minh thời điểm đóng socket sau accept, ping/pong, send timeout hay trễ ≤ 30 s dưới tải. M-07-1, M-08-1/2/3, M-09 vẫn **PENDING VERIFICATION**. AC-08-7/8/11 vẫn PARTIAL.
+
+## Kết quả kiểm thử F8–F11 và S2-04 — 2026-12-06
+
+Baseline: main `67dea62` ([PR #8](https://github.com/nguyenquangtiep/smart-home-future/pull/8) đã merge; [CI main 47610782417](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47610782417) thành công: 712 passed với PostgreSQL bắt buộc, eval 7/7, Mermaid 69/69, Docker). Số dưới đây là lần chạy thật trên nhánh `feat/s2-04-websocket-delivery`; kết quả CI của PR được ghi ở PR.
+
+| Kiểm tra | Môi trường | Kết quả thật |
+|---|---|---|
+| Full pytest, PostgreSQL bắt buộc | Windows, Python 3.12.6, PostgreSQL 18 tạm (cổng 55432), `SMARTHOME_REQUIRE_POSTGRES=1`, toàn bộ code F8–F11 + S2-04 | **815 passed, 0 skipped trong 638,45 s; 1 cảnh báo** (`UvicornDeprecationWarning` của triển khai `websockets` cũ, do test S2-03 cố ý kiểm cả hai triển khai) |
+| Pytest không PostgreSQL | Như trên, không DSN | 652 passed, 163 skipped (chỉ ca PostgreSQL) |
+| Nhóm S2-04 | socket giả 17, uvicorn thật 23, PostgreSQL 6, cấu hình/harness 27 | Đạt; nhóm socket giả + uvicorn chạy lặp 5 lần đều 40/40 |
+| Nhóm F8–F11 | unit 22 + 6, contract memory + PostgreSQL 2 | Đạt |
+| Ruff check / format | Cục bộ | Đạt |
+| Eval | Cục bộ | 7/7 |
+| Kiểm tài liệu | `tests/unit/test_docs.py` | 165 passed |
+| Mermaid render thật | Cục bộ, mermaid-cli | 75/75 (69 cũ + 5 sơ đồ hồ sơ S2-04 + 1 sơ đồ ARCHITECTURE) |
+| Docker build | Máy dev không có Docker daemon | **Không chạy cục bộ**; dựa vào job CI `docker` |
+| `git diff --check` | Cục bộ | Sạch |
+| Thăm dò trễ cục bộ (không phải M-08) | `scripts/measure_stream_latency.py`, 2 kết nối, 200 report ở 20/s, cùng máy | p50 ≈ 1,6–1,9 ms, p95 ≈ 3,3–4,7 ms, p99 ≈ 5–18 ms, max ≈ 265–278 ms (3 lần chạy) |
+
+Tăng 712 → 815: 28 ca F8–F11 (unit) + 2 ca contract F11 (memory và PostgreSQL), 73 ca S2-04. Lần chạy này trước khi có hồ sơ S2-04; hồ sơ mới thêm 2 ca kiểm tài liệu, nên CI của PR dự kiến 817; một assertion S2-03 được **cập nhật đúng hợp đồng mới**: `AUTHENTICATED_WS_ROUTES` nay là đúng một route stream thay vì rỗng. Các helper test dựng `WsAuthorization` thủ công đặt `adopted = True` vì F9 dọn authorization không được route nhận; không nới assertion nào.
+
+Lỗi gặp trong quá trình: (1) tái hiện trên baseline — F11 cho DISPATCHED khi người duyệt bị hạ quyền, F8 bắt tay thành công dù đã thu hồi, F10 hồi sinh lease; (2) test tràn queue ban đầu gán sink sai thuộc tính nên đo nhầm `SEND_TIMEOUT` — sửa test dùng `control.events`; (3) test PostgreSQL chờ close frame trong khi còn `device.view` xếp trước — test đọc bỏ frame dữ liệu tới close; (4) script đo dùng `time.monotonic` có độ phân giải ~16 ms trên Windows — đổi sang `time.perf_counter`; (5) một ca Mermaid có dấu `;` trong `Note` — sửa nội dung.
+
+**Mức độ bằng chứng.** Uvicorn thật là loopback một máy với cấu hình production; không phải LAN, máy đích hay tải M-08. Mã 1001 do ứng dụng gửi chỉ có bằng chứng socket giả vì uvicorn đóng 1012 trước lifespan. M-07-1, M-08-1/2/3, M-09 vẫn **PENDING VERIFICATION**. AC-08-6/8/10 PARTIAL; các AC-08 còn lại "IMPLEMENTED — VERIFIED LOCALLY", chưa nghiệm thu.

@@ -290,3 +290,20 @@ runtime tổng quát, gateway lifecycle do bootstrap sở hữu. Compatibility m
 ## S2-03 — cập nhật thực thi
 
 **Cập nhật S2-03 — 2026-12-06:** Package `api/` có thêm `ws_security.py`: cổng WebSocket chạy trong dependency toàn ứng dụng `authenticate_connection` (dispatch theo loại kết nối, default-deny), dùng lại `AuthService` và `MembershipSource`, giữ registry quyền trong tiến trình và bộ lập lịch kiểm lại có trần. Hub (`realtime/`) vẫn không biết gì về xác thực; ranh giới là `attach_authorized` và `session_key` mờ. `control/` có thêm guard quyết định và ghi bền có điều kiện cho xác nhận/hết hạn (F4). Không thêm broker, JWT hay dịch vụ mới. [Hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md).
+
+## S2-04 — cập nhật thực thi
+
+**Cập nhật S2-04 — 2026-12-06:** Đã triển khai endpoint stream sản xuất `/api/v1/homes/{home_id}/stream` (`api/routes/stream.py`): snapshot trước rồi sự kiện FIFO dạng JSON text frame; một sender, một receiver và hai bộ chờ đóng (quyền, subscription); timeout gửi 2 s; hủy lần gửi đang dở khi mất quyền (F7); giới hạn bắt tay 16 cùng lúc/5 s và 20 lần/phút/IP (tối đa 1.024 IP, TTL 120 s); biến `SMARTHOME_REALTIME_*` có kiểm tra khi khởi động; server production `smarthome.api.server` (websockets-sansio, ping 20 s/pong 10 s, tắt nén, inbound 4 KiB); harness client `realtime/client.py`. Sửa nền F8–F11: thu hồi trong lúc bắt tay, sức chứa authorization khi bắt tay đồng thời, kết quả kiểm lại muộn, kiểm lại người duyệt sau claim. Mã đóng 1008/1009/1011/1012/1013/4401 đã kiểm trên uvicorn thật; regression PostgreSQL cục bộ 815 passed. M-08-1/2/3 chưa đo; P0 vẫn **7/18**. S2-03 đã merge qua PR #8 (`67dea62`, CI main 47610782417, 712 test PostgreSQL).
+
+Vị trí trong kiến trúc: `api/routes/stream.py` là transport (thuộc `api/`), chỉ đọc từ `realtime.EventHub` và chỉ dùng cổng `api/ws_security.py`; không import `control` để gửi lệnh. `api/server.py` là điểm khởi động production. Ranh giới không đổi: chỉ `ControlService` thay đổi thiết bị, REST là đường lệnh duy nhất.
+
+```mermaid
+flowchart LR
+    client["Client<br/>(StreamCache)"] -->|"WSS, cookie, Origin,<br/>smarthome.realtime.v1"| stream["api/routes/stream.py<br/>StreamConnection"]
+    stream -->|"authenticate / authorize"| wsauth["api/ws_security.py<br/>WsAuthService"]
+    stream -->|"attach_authorized, frames"| hub["realtime/hub.py<br/>EventHub"]
+    control["control/execution.py<br/>ControlService"] -->|"publish (đồng bộ)"| hub
+    client -->|"REST + CSRF: lệnh"| rest["api/routes/commands"] --> control
+```
+
+[Hồ sơ S2-04](../05_backend/S2-04_WEBSOCKET_DELIVERY.md).

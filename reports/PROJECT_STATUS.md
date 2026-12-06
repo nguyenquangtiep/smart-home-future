@@ -1,22 +1,27 @@
 # Trạng thái dự án
 
-> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `73d672a0f59b23e7bcb19decee64c6db82db97c0` (PR #7 đã merge; S2-01 và S2-02 hoàn tất về code và bằng chứng tự động). Task hiện hành: sửa F4–F6 và S2-03 trên nhánh `feat/s2-03-websocket-security`.
+> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `67dea622823d0735d154ecc82565123ff7135269` ([PR #8](https://github.com/nguyenquangtiep/smart-home-future/pull/8) đã merge; [CI main 47610782417](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47610782417) thành công với 712 test PostgreSQL, eval 7/7, Mermaid 69/69). S2-01, S2-02, S2-03 đã tích hợp. Task hiện hành: sửa F8–F11 và S2-04 trên nhánh `feat/s2-04-websocket-delivery`.
 
 | Mục | Hiện trạng |
 |---|---|
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
-| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-03; S2-01 và S2-02 đã tích hợp |
-| Hoàn tất trong code nhánh | F4 (một người quyết định giữa xác nhận và hết hạn, ghi bền có điều kiện), F5 (trần projection 200/500/128 lúc thay đổi), F6 (cảnh báo lưu trữ dẫn xuất từ kết quả chưa lưu); cổng WebSocket default-deny, Origin/subprotocol, phiên và membership trước accept, lease 15/30 s đơn điệu, kiểm lại không touch, thu hồi sau commit, worker kiểm lại có trần |
-| Đang làm | Review, tài liệu và tích hợp PR S2-03 |
+| Giai đoạn SDLC | Triển khai Sprint 2A, task S2-04 (task cuối của 2A); S2-01…S2-03 đã tích hợp |
+| Hoàn tất trong code nhánh | F8 (thu hồi trong lúc bắt tay), F9 (sức chứa authorization nguyên tử), F10 (kết quả kiểm lại muộn không hồi sinh), F11 (kiểm lại người duyệt sau claim); endpoint `/api/v1/homes/{home_id}/stream`: snapshot trước, FIFO text frame, sender/receiver có giám sát, timeout gửi 2 s, F7, giới hạn bắt tay 16/5 s và 20/phút/IP, `SMARTHOME_REALTIME_*`, server production websockets-sansio (ping 20/10 s, tắt nén, inbound 4 KiB), harness client |
+| Đang làm | Review, tài liệu và tích hợp PR S2-04 |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
-| Tiếp theo | S2-04 endpoint stream và transport (sender/receiver, send timeout, ping/pong, F7) |
-| Chưa làm | Route stream sản xuất, HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
-| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending; F2/F3 mở cho S2-07/09; F7 mở cho S2-04 |
-| Giới hạn | Bằng chứng WebSocket là fixture; CLI/SQL phát hiện trong ~17 s; chưa biến môi trường realtime; `GATEWAY_OFFLINE` chưa có nguồn phát |
+| Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08 chức năng có bằng chứng cục bộ; AC-08-6/8/10 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
+| Tiếp theo | Sprint 2B: S2-05 vòng đời gateway; S2-07/S2-09 với F2/F3; S2-11 đo M-08 |
+| Chưa làm | HA client, thử B/C, UI/3D, AI nâng cao, 2B–2D |
+| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng đều pending; F2/F3 mở cho S2-07/09 |
+| Giới hạn | Bằng chứng transport là uvicorn loopback một máy; proxy WSS chưa kiểm; frame đã gửi không thu hồi được; giới hạn IP trong một tiến trình; `GATEWAY_OFFLINE` chưa có nguồn phát |
 | Quyết định | Không có gate duyệt thường lệ mới; safety/profile vật lý giữ quyền chủ dự án |
-| Bằng chứng | [Hồ sơ S2-03 và F4–F7](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md) |
+| Bằng chứng | [Hồ sơ S2-04 và F7–F11](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
 
 Kết quả chạy thật của nhánh ghi ở [QUALITY_REPORT](sprint-02/QUALITY_REPORT.md); CI và trạng thái tích hợp cuối ghi ở PR, không dùng CI baseline thay check mới.
+
+## Lịch sử S2-03
+
+Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6` code S2-03, `d206782` tài liệu) **đã tích hợp**: [PR #8](https://github.com/nguyenquangtiep/smart-home-future/pull/8) merge thành main `67dea62`; [CI main 47610782417](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47610782417) thành công với 712 test PostgreSQL bắt buộc, eval 7/7, Mermaid 69/69, Docker. Review sau tích hợp ghi F8–F11, xử lý trong task S2-04.
 
 ## Lịch sử S2-02
 

@@ -48,3 +48,17 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S203-T6 | Backend/DevOps | Slot worker chỉ trả khi thread thật sự xong; `statement_timeout` cục bộ giao dịch | Hủy coroutine không dừng psycopg; chấp nhận đóng 1011 khi auth DB bận |
 
 Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0005 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-03_WEBSOCKET_SECURITY.md).
+
+## Quyết định kỹ thuật F8–F11 và S2-04 — 2026-12-06
+
+| ID | Bộ phận | Quyết định | Lý do / đánh đổi |
+|---|---|---|---|
+| S204-T1 | Security/Backend | F8: mỗi bắt tay đang chờ ghi tối đa 32 invalidation khớp; tràn thì từ chối; đối chiếu và đăng ký trong một bước đồng bộ | Không giữ lịch sử thu hồi vô hạn; đổi lại bão thu hồi có thể từ chối bắt tay hợp lệ (client thử lại) |
+| S204-T2 | Backend | F9: sức chứa tính cả bắt tay đang chờ; authorization không được route nhận bị dọn sau 5 s | Không vượt 64 khi đồng thời; job DB treo vẫn giữ slot (fail-closed) |
+| S204-T3 | Backend/Product | F11: đọc lại người duyệt sau claim; mất quyền → `REJECTED/APPROVER_NOT_AUTHORIZED`, không gửi lệnh | Thêm một lần đọc membership mỗi lần duyệt; an toàn quan trọng hơn |
+| S204-T4 | Architecture | Một sender + một receiver + hai bộ chờ đóng; hủy và join tất cả trước khi đóng socket | Gửi và đóng không chồng nhau; mã đóng theo thứ tự ưu tiên cố định |
+| S204-T5 | DevOps | Server production qua `smarthome.api.server` chọn rõ `websockets-sansio`, `proxy_headers=False` | Cấu hình có test thay vì cờ CLI; IP chỉ qua proxy tin cậy của ứng dụng |
+| S204-T6 | Architecture | Chấp nhận 1012 của uvicorn khi tắt máy thay vì ép 1001 | Uvicorn đóng WS trước lifespan; 1012 ("khởi động lại") hợp với client sẽ reconnect |
+| S204-T7 | Product/Frontend | Harness tham chiếu `StreamCache`/`ReconnectPolicy` trong `realtime/`, không làm frontend | Frontend sau dùng cùng quy tắc; không replay/resume |
+
+Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0005 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
