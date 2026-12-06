@@ -225,7 +225,7 @@ Trình tự S2-04 phải theo:
 | Lỗi DB khi claim | `StoreUnavailableError`, không gửi | Kết quả không rõ thì fail-closed; lần hết hạn sau thấy DB đã khác thì nhường cho DB (`_defer_to_durable`: bỏ khỏi runtime, reset stream) |
 | Lỗi DB khi hết hạn | Runtime vẫn `EXPIRED`, ghi nhớ chưa lưu, `STORAGE_DEGRADED` | Claim vốn có điều kiện theo mốc hết hạn nên không thể thắng sau đó |
 
-Quyền người yêu cầu và người duyệt giữ nguyên: claim chỉ là bước tranh chấp, policy vẫn chạy lại với vai trò hiện tại của người yêu cầu (`test_f4_requester_reauthorization_still_applies_after_a_won_claim`).
+Quyền người yêu cầu và người duyệt giữ nguyên: claim chỉ là bước tranh chấp, policy vẫn chạy lại với vai trò hiện tại của người yêu cầu (`test_f4_requester_reauthorization_still_applies_after_a_won_claim`). **Đính chính (S2-04, F11):** ở commit S2-03, người duyệt chỉ được kiểm **trước** claim; việc kiểm lại người duyệt sau claim được bổ sung ở commit `609c8dd` (`tests/unit/test_s2_foundation_f11.py`).
 
 ### F5 — Trần projection cứng (MEDIUM, đã sửa)
 

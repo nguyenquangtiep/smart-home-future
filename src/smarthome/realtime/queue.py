@@ -4,7 +4,7 @@ Only the hub enqueues (synchronously, never waiting). Only the transport's singl
 dequeues, using a two-step delivery so a frame being written stays accounted for::
 
     frame = sub.begin_delivery()     # head frame becomes in flight, still counted
-    await websocket.send_bytes(frame)
+    await websocket.send_text(frame.decode("utf-8"))   # JSON text frame (LLD wire contract)
     sub.complete_delivery()          # only now are its count and bytes released
 
 Overflow never drops one event and continues: the subscription is closed with
@@ -54,6 +54,7 @@ class Subscription:
         self._released = False
         self._last_delivered = snapshot_seq
         self._signal: asyncio.Event | None = None
+        self._closed_signal: asyncio.Event | None = None
 
     # ---- state ---------------------------------------------------------------------------
 
@@ -107,8 +108,17 @@ class Subscription:
         self._in_flight = None
         self._bytes = 0
         self._wake()
+        if self._closed_signal is not None:
+            self._closed_signal.set()
 
     # ---- transport side ------------------------------------------------------------------
+
+    def ensure_open(self) -> None:
+        """Pre-send check for frames outside the queue (the snapshot): stream generation first,
+        then closure. Raises SubscriptionClosedError when the stream is no longer valid."""
+        self._owner._before_delivery(self)
+        if self._closed is not None:
+            raise SubscriptionClosedError(self._closed)
 
     def begin_delivery(self) -> bytes | None:
         """Next frame to send, or None when the queue is empty. Raises when closed."""
@@ -138,6 +148,15 @@ class Subscription:
                 self._signal = asyncio.Event()
             self._signal.clear()
             await self._signal.wait()
+
+    async def wait_closed(self) -> CloseReason:
+        """Return when the subscription is closed (overflow, reset, revocation, shutdown)."""
+        if self._closed is None:
+            if self._closed_signal is None:
+                self._closed_signal = asyncio.Event()
+            await self._closed_signal.wait()
+        assert self._closed is not None
+        return self._closed
 
     def release(self) -> None:
         """Unregister and return quota. Idempotent; call from the transport's ``finally``."""

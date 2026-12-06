@@ -34,6 +34,9 @@ What this module guarantees, before and during a WebSocket connection:
   deadline passed is ignored: an expired authorization is never revived. Deadline changes wake
   ``wait_closed`` so it re-arms its timer.
 
+* **Handshake protection** (S2-04): before anything else, at most 20 attempts per minute per
+  trusted peer IP, tracking at most 1024 peers with a 120 s TTL.
+
 Decisions are transport-neutral (``CloseDecision``): 4401 when authorization is invalid,
 revoked, expired or changed, 1011 when it could not be confirmed (internal failure). The S2-04
 transport turns them into close frames; this module never sends frames.
@@ -74,10 +77,12 @@ AUTH_CLOSE_CODE = 4401  # authorization invalid, revoked, expired or changed
 INTERNAL_CLOSE_CODE = 1011  # authorization could not be confirmed
 POLICY_CLOSE_CODE = 1008  # handshake refused before accept (clients see HTTP 403)
 SHUTDOWN_CLOSE_CODE = 1001
+OVERLOAD_CLOSE_CODE = 1013
 
 # WebSocket route templates that pass the authentication gate. Every other WebSocket path is
-# refused (default deny). Empty in S2-03: the production stream route arrives with S2-04.
-AUTHENTICATED_WS_ROUTES: frozenset[str] = frozenset()
+# refused (default deny). Only the approved production stream (S2-04, LLD P0-08 §2).
+STREAM_ROUTE = "/api/v1/homes/{home_id}/stream"
+AUTHENTICATED_WS_ROUTES: frozenset[str] = frozenset({STREAM_ROUTE})
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,18 @@ class WsAuthLimits:
     max_handshakes: int = 16  # handshake lookup jobs alive at once (LLD §6)
     handshake_deadline_s: float = 5.0
     max_handshake_invalidations: int = 32  # per pending handshake; overflow fails closed (F8)
+    handshake_rate: int = 20  # attempts per peer IP per window (LLD §6)
+    handshake_window_s: float = 60.0
+    peer_capacity: int = 1024  # tracked peers at most; full and none expired -> refuse
+    peer_ttl_s: float = 120.0
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "WsAuthLimits":
+        return cls(
+            revalidate_s=settings.realtime_revalidate_s,
+            lease_s=settings.realtime_auth_lease_s,
+            max_authorizations=settings.realtime_max_connections,
+        )
 
     def __post_init__(self) -> None:
         for name in (
@@ -104,6 +121,8 @@ class WsAuthLimits:
             "statement_timeout_ms",
             "max_handshakes",
             "max_handshake_invalidations",
+            "handshake_rate",
+            "peer_capacity",
         ):
             value = getattr(self, name)
             if type(value) is not int or value < 1:
@@ -120,6 +139,8 @@ class WsAuthLimits:
             raise ValueError("tick_s must be positive")
         if not 0 < self.handshake_deadline_s <= 30:
             raise ValueError("0 < handshake_deadline_s <= 30 required")
+        if not 0 < self.handshake_window_s <= self.peer_ttl_s:
+            raise ValueError("0 < handshake_window_s <= peer_ttl_s required")
 
 
 @dataclass(frozen=True)
@@ -479,6 +500,63 @@ class RevalidationGate:
         return task.result()
 
 
+# ---- handshake rate limit per trusted peer ---------------------------------------------------
+
+
+class PeerRateLimiter:
+    """At most ``rate`` handshake attempts per peer per ``window_s``, tracking at most
+    ``capacity`` peers. Entries idle for ``ttl_s`` are evicted when room is needed; if the map
+    is full of live peers, new peers are refused (fail closed, never an unbounded map).
+
+    The peer is the ASGI ``client`` address. ``ProxyHeadersMiddleware`` rewrites it only for
+    ``SMARTHOME_TRUSTED_PROXY_IPS``; a forwarded header from anyone else is never read here."""
+
+    def __init__(
+        self,
+        rate: int,
+        window_s: float,
+        capacity: int,
+        ttl_s: float,
+        monotonic: Callable[[], float],
+    ) -> None:
+        self.rate, self.window_s, self.capacity, self.ttl_s = rate, window_s, capacity, ttl_s
+        self._monotonic = monotonic
+        self._peers: dict[str, list[float]] = {}  # peer -> [window_start, count, last_seen]
+
+    @property
+    def tracked(self) -> int:
+        return len(self._peers)
+
+    def admit(self, peer: str) -> str | None:
+        """Count one attempt. Returns a denial code, or None when admitted."""
+        now = self._monotonic()
+        entry = self._peers.get(peer)
+        if entry is None:
+            if len(self._peers) >= self.capacity:
+                self._evict(now)
+                if len(self._peers) >= self.capacity:
+                    return "PEER_TRACKING_FULL"
+            entry = self._peers[peer] = [now, 0.0, now]
+        if now - entry[0] >= self.window_s:
+            entry[0], entry[1] = now, 0.0
+        entry[1] += 1
+        entry[2] = now
+        if entry[1] > self.rate:
+            return "HANDSHAKE_RATE_LIMITED"
+        return None
+
+    def _evict(self, now: float) -> None:
+        for peer in [p for p, e in self._peers.items() if now - e[2] >= self.ttl_s]:
+            del self._peers[peer]
+
+
+def peer_of(scope: dict[str, object]) -> str:
+    client = scope.get("client")
+    if isinstance(client, tuple | list) and client and isinstance(client[0], str):
+        return client[0]
+    return "unknown"
+
+
 # ---- handshake reservations (F8, F9) --------------------------------------------------------
 
 
@@ -540,6 +618,13 @@ class WsAuthService:
         self._key_secret = secrets.token_bytes(32)  # per process: keys are never comparable
         self._all: set[WsAuthorization] = set()
         self._pending: set[_PendingHandshake] = set()
+        self.peers = PeerRateLimiter(
+            self.limits.handshake_rate,
+            self.limits.handshake_window_s,
+            self.limits.peer_capacity,
+            self.limits.peer_ttl_s,
+            lambda: self.monotonic(),
+        )
         self._handshake_jobs: set[asyncio.Task[_Identity]] = set()
         self._tasks: set[asyncio.Task[None]] = set()
         self._loop_task: asyncio.Task[None] | None = None
@@ -587,6 +672,10 @@ class WsAuthService:
         if self._membership is None:
             raise HandshakeDenied("AUTH_NOT_CONFIGURED", INTERNAL_CLOSE_CODE)
         scope = websocket.scope
+        # Before any expensive work: bounded per-peer attempt counting (LLD §6).
+        limited = self.peers.admit(peer_of(scope))
+        if limited is not None:
+            raise HandshakeDenied(limited, OVERLOAD_CLOSE_CODE)
         if scope.get("query_string"):
             raise HandshakeDenied("QUERY_NOT_ALLOWED")  # never accept tokens in the URL
         if SUBPROTOCOL not in scope.get("subprotocols", []):

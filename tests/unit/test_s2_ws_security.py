@@ -130,7 +130,8 @@ def test_http_behaviour_and_public_allowlist_are_unchanged():
         ("POST", "/api/v1/auth/login"),
         ("POST", "/api/v1/auth/logout"),
     } == PUBLIC_ROUTES
-    assert frozenset() == AUTHENTICATED_WS_ROUTES  # no production stream route in S2-03
+    # S2-04: exactly the approved production stream route, nothing else.
+    assert frozenset({"/api/v1/homes/{home_id}/stream"}) == AUTHENTICATED_WS_ROUTES
     with TestClient(fixture_app(dev_identity_enabled=False)) as client:
         assert client.get("/health").status_code == 200
         resp = client.get(f"/api/v1/homes/{HOME_ID}")
