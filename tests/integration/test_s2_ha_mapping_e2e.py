@@ -110,7 +110,10 @@ def test_live_change_reaches_control_service_as_a_trusted_observation() -> None:
             assert await gw.wait_ready(5) is S.READY
             assert control.state.connectivity(LIGHT.id) is Connectivity.ONLINE
             assert cap(control, LIGHT, K.ON_OFF).value is None  # snapshot: no observation
-            updated = now_iso()
+            # Strictly after the epoch invalidation (snapshot receipt time): ControlService
+            # deliberately drops values observed at or before it, and the Windows clock can
+            # return the same instant for both.
+            updated = now_iso(1)
             await mock.push(
                 lambda sub: state_changed(
                     sub,
