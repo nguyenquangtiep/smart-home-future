@@ -25,6 +25,15 @@ discarded and never used.
 loop (the only ``recv()`` caller), the epoch-scoped ``RequestRegistry`` and the subscription id.
 State events are handed synchronously to ``on_event``; the loop never awaits report processing,
 so request results are routed even while reports are slow.
+
+Receipt (F19): the receive loop stamps every frame (ingress sequence, wall clock, monotonic
+clock) immediately after ``recv()``, before routing it to a future or handing it to
+``on_event``. A result read late by its caller keeps the time it actually arrived, and its
+sequence orders it correctly against the events received around it.
+
+Deadlines (F18): every request has one absolute monotonic deadline. Sending and waiting for the
+reply share it; a request whose remaining time is already exhausted is not sent at all, and a
+request that may have reached the peer is never resent automatically.
 """
 
 import asyncio
@@ -35,6 +44,7 @@ import ssl
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from pydantic import SecretStr
@@ -42,11 +52,14 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
 from smarthome.core.logging import get_logger
+from smarthome.domain.state import utc_now
 from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError, Resolver
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.protocol import (
     AuthRejected,
     ProtocolError,
+    Receipt,
+    Reply,
     RequestError,
     RequestRegistry,
 )
@@ -187,7 +200,13 @@ async def open_connection(
 # ---- one protocol session (epoch) ----------------------------------------------------------
 
 
-EventHandler = Callable[[dict[str, Any], int], None]
+EventHandler = Callable[[dict[str, Any], int, Receipt], None]
+_TEMPERATURE_UNITS = frozenset({"°C", "°F"})
+
+
+def remaining(deadline: float) -> float:
+    """Seconds left until the monotonic ``deadline`` (never negative)."""
+    return max(0.0, deadline - time.monotonic())
 
 
 class HaSession:
@@ -200,6 +219,8 @@ class HaSession:
         *,
         on_event: EventHandler,
         max_pending: int = protocol.MAX_PENDING_REQUESTS,
+        clock: Callable[[], datetime] = utc_now,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.ws = ws
         self.epoch = epoch
@@ -212,6 +233,13 @@ class HaSession:
         self.failed = asyncio.Event()
         self.ignored_events = 0
         self.receive_loops_started = 0
+        self._clock = clock
+        self._mono = monotonic
+        self._ingress_seq = 0
+
+    def _stamp(self) -> Receipt:
+        self._ingress_seq += 1
+        return Receipt(self._ingress_seq, self._clock(), self._mono())
 
     # -- authentication (before the receive loop) --
 
@@ -256,17 +284,18 @@ class HaSession:
         try:
             while True:
                 raw = await self.ws.recv()
+                receipt = self._stamp()  # F19: ingress, before routing or any await
                 size = len(raw)
                 message = protocol.parse_message(raw)
                 kind = message["type"]
                 if kind == "event":
                     sub = self.subscription_id
                     if sub is not None and message.get("id") == sub:
-                        self._on_event(message, size)
+                        self._on_event(message, size, receipt)
                     else:
                         self.ignored_events += 1
                 elif kind in ("result", "pong"):
-                    self.registry.route(message, size)
+                    self.registry.route(message, size, receipt)
                 else:
                     self.ignored_events += 1  # unknown message type: ignored, counted
         except asyncio.CancelledError:
@@ -293,15 +322,32 @@ class HaSession:
 
     # -- requests --
 
-    async def request(self, payload: dict[str, Any], *, expect: str, timeout: float) -> Any:
+    async def request(
+        self,
+        payload: dict[str, Any],
+        *,
+        expect: str,
+        timeout: float | None = None,
+        deadline: float | None = None,
+    ) -> Reply | None:
         """Send one command; only the receive loop reads its reply. Raises RequestError
-        (``REQUEST_TIMEOUT``, allowlisted HA code, ``REGISTRY_FULL``) or EpochFailure."""
+        (``REQUEST_TIMEOUT``, allowlisted HA code, ``REGISTRY_FULL``) or EpochFailure.
+
+        F18: ``deadline`` (monotonic) or ``timeout`` (converted to a deadline once) bounds the
+        whole operation: send and reply wait share it. Nothing is sent when no time is left;
+        a request that may have been delivered is never resent."""
         if self.failure is not None:
             raise self.failure
+        if deadline is None:
+            deadline = time.monotonic() + (timeout if timeout is not None else 0.0)
+        if remaining(deadline) <= 0:
+            raise RequestError("REQUEST_TIMEOUT")  # exhausted before sending: nothing sent
         request_id, future = self.registry.open(expect)
         try:
-            await asyncio.wait_for(self.ws.send(json.dumps({**payload, "id": request_id})), timeout)
-            message, size = await asyncio.wait_for(future, timeout)
+            await asyncio.wait_for(
+                self.ws.send(json.dumps({**payload, "id": request_id})), remaining(deadline)
+            )
+            reply = await asyncio.wait_for(future, remaining(deadline))
         except TimeoutError:
             raise RequestError("REQUEST_TIMEOUT") from None
         except ConnectionClosed:
@@ -311,19 +357,25 @@ class HaSession:
             self.registry.discard(request_id)
         if expect == "pong":
             return None
-        return message, size
+        return reply
 
-    async def subscribe_state_changed(self, timeout: float) -> int:
+    async def subscribe_state_changed(
+        self, timeout: float | None = None, *, deadline: float | None = None
+    ) -> int:
         """Subscribe before ``get_states``. The id is registered before sending so an event can
-        never arrive for an unknown subscription."""
+        never arrive for an unknown subscription. Send and acknowledgement share one deadline."""
         if self.failure is not None:
             raise self.failure
+        if deadline is None:
+            deadline = time.monotonic() + (timeout if timeout is not None else 0.0)
+        if remaining(deadline) <= 0:
+            raise EpochFailure(GatewayFailure.SYNC_TIMEOUT)
         request_id, future = self.registry.open("result")
         self.subscription_id = request_id
         payload = {"id": request_id, "type": "subscribe_events", "event_type": "state_changed"}
         try:
-            await asyncio.wait_for(self.ws.send(json.dumps(payload)), timeout)
-            message, _ = await asyncio.wait_for(future, timeout)
+            await asyncio.wait_for(self.ws.send(json.dumps(payload)), remaining(deadline))
+            reply = await asyncio.wait_for(future, remaining(deadline))
         except TimeoutError:
             raise EpochFailure(GatewayFailure.SYNC_TIMEOUT) from None
         except ConnectionClosed:
@@ -331,7 +383,7 @@ class HaSession:
         finally:
             self.registry.discard(request_id)
         try:
-            protocol.result_payload(message)
+            protocol.result_payload(reply.message)
         except RequestError as exc:
             if exc.code in ("unauthorized", "not_allowed"):
                 raise EpochFailure(GatewayFailure.SUBSCRIPTION_UNAUTHORIZED, fatal=True) from None
@@ -340,12 +392,16 @@ class HaSession:
             raise EpochFailure(GatewayFailure.PROTOCOL_ERROR) from None
         return request_id
 
-    async def get_states(self, timeout: float) -> tuple[Any, int]:
+    async def get_states(
+        self, timeout: float | None = None, *, deadline: float | None = None
+    ) -> tuple[Any, int, Receipt | None]:
+        """``get_states`` result, its size and the receipt of the frame that carried it."""
         try:
-            message, size = await self.request(
-                {"type": "get_states"}, expect="result", timeout=timeout
+            reply = await self.request(
+                {"type": "get_states"}, expect="result", timeout=timeout, deadline=deadline
             )
-            return protocol.result_payload(message), size
+            assert reply is not None
+            return protocol.result_payload(reply.message), reply.size, reply.receipt
         except RequestError as exc:
             code = (
                 GatewayFailure.SYNC_TIMEOUT
@@ -355,6 +411,20 @@ class HaSession:
             raise EpochFailure(code) from None
         except ProtocolError:
             raise EpochFailure(GatewayFailure.PROTOCOL_ERROR) from None
+
+    async def get_temperature_unit(self, *, deadline: float) -> str | None:
+        """``get_config`` → ``unit_system.temperature`` ("°C"/"°F"). None when the server
+        refuses, answers something else or the deadline is exhausted: climate temperatures are
+        then left unmapped instead of guessing a unit. A lost connection still ends the epoch."""
+        try:
+            reply = await self.request({"type": "get_config"}, expect="result", deadline=deadline)
+            assert reply is not None
+            result = protocol.result_payload(reply.message)
+        except (RequestError, ProtocolError):
+            return None
+        units = result.get("unit_system") if isinstance(result, dict) else None
+        unit = units.get("temperature") if isinstance(units, dict) else None
+        return unit if isinstance(unit, str) and unit in _TEMPERATURE_UNITS else None
 
     async def ping(self, timeout: float) -> None:
         """HA application ping; the reply must be ``pong`` with the same id. Transport liveness
@@ -375,7 +445,7 @@ class HaSession:
         """Low-level ``call_service`` mechanics (tested against mock servers only). Returns the
         result context id. An ACK is *not* verification; nothing calls this from
         ``DeviceGateway.send`` until the S2-07 mappings and S2-08 dispatch exist."""
-        message, _ = await self.request(
+        reply = await self.request(
             {
                 "type": "call_service",
                 "domain": domain,
@@ -386,7 +456,8 @@ class HaSession:
             expect="result",
             timeout=timeout,
         )
-        result = protocol.result_payload(message)
+        assert reply is not None
+        result = protocol.result_payload(reply.message)
         context = result.get("context") if isinstance(result, dict) else None
         context_id = context.get("id") if isinstance(context, dict) else None
         return context_id if isinstance(context_id, str) and len(context_id) <= 64 else None

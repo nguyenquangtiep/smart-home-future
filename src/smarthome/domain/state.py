@@ -103,6 +103,9 @@ class StateStore:
         self._connectivity: dict[str, tuple[Connectivity, datetime]] = {}
         self._last_seen: dict[str, datetime] = {}
         self.quality: dict[tuple[str, CapabilityKind], EvidenceQuality] = {}
+        # Specific public reason of a downgraded capability (INVALID_REPORT,
+        # UNSUPPORTED_MAPPING, ASSUMED_REPORT...); absent means the generic default.
+        self.quality_reasons: dict[tuple[str, CapabilityKind], str] = {}
 
     def apply(
         self,
@@ -112,11 +115,17 @@ class StateStore:
         observed_at: datetime,
         connectivity: Connectivity | None = None,
         correlation_id: str | None = None,
+        *,
+        infer_connectivity: bool = True,
     ) -> frozenset[CapabilityKind]:
         """Apply a report and return the capabilities whose value was accepted.
 
         Out-of-order data (older than what is already known) is ignored, for values and for
         connectivity alike. Callers must only act on the accepted capabilities.
+
+        ``infer_connectivity=False`` (F2): the adapter reports connectivity separately with its
+        own timestamp, so accepted values never imply ``online`` (an older value cannot
+        override a newer offline/unknown statement, and value time is not connectivity time).
         """
         per_device = self._observations.setdefault(device_id, {})
         accepted: set[CapabilityKind] = set()
@@ -128,16 +137,23 @@ class StateStore:
                 value=value, source=source, observed_at=observed_at, correlation_id=correlation_id
             )
             accepted.add(kind)
-        new_conn = connectivity or (Connectivity.ONLINE if values else None)
+        new_conn = connectivity or (Connectivity.ONLINE if values and infer_connectivity else None)
         if new_conn is not None:
             current_conn = self._connectivity.get(device_id)
             if current_conn is None or current_conn[1] <= observed_at:
                 self._connectivity[device_id] = (new_conn, observed_at)
-        if accepted or connectivity is Connectivity.ONLINE:
+        if (accepted and infer_connectivity) or connectivity is Connectivity.ONLINE:
             previous = self._last_seen.get(device_id)
             if previous is None or observed_at > previous:
                 self._last_seen[device_id] = observed_at
         return frozenset(accepted)
+
+    def _reason(self, device_id: str, kind: CapabilityKind) -> str | None:
+        quality = self.quality.get((device_id, kind))
+        if quality not in {EvidenceQuality.UNTRUSTED, EvidenceQuality.ASSUMED}:
+            return None
+        default = "ASSUMED_REPORT" if quality is EvidenceQuality.ASSUMED else "UNTRUSTED_REPORT"
+        return self.quality_reasons.get((device_id, kind), default)
 
     def observation(self, device_id: str, kind: CapabilityKind) -> Observation | None:
         return self._observations.get(device_id, {}).get(kind)
@@ -190,10 +206,7 @@ class StateStore:
                     pending_value=in_flight.value if in_flight else None,
                     pending_command_id=in_flight.command_id if in_flight else None,
                     evidence=self.quality.get((device.id, cap.kind)),
-                    quality_reason="UNTRUSTED_REPORT"
-                    if self.quality.get((device.id, cap.kind))
-                    in {EvidenceQuality.UNTRUSTED, EvidenceQuality.ASSUMED}
-                    else None,
+                    quality_reason=self._reason(device.id, cap.kind),
                 )
             )
         return DeviceView(

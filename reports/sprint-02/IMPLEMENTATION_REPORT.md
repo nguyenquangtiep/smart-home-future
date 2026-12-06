@@ -83,3 +83,13 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **File:** `gateway/ha/protocol.py`, `client.py`, `gateway.py` (mới); `factory.py`, `lifecycle.py`, `endpoint.py`, `simulator.py`, `core/config.py`, `pyproject.toml`, `.env.example`; test `tests/unit/test_s2_ha_protocol.py`, `test_s2_ha_findings.py`, `tests/integration/test_s2_ha_client.py`, `ha_mock.py`, `tests/fixtures/tls/`, cập nhật `test_startup.py` (thay 1 ca `ADAPTER_NOT_IMPLEMENTED` cũ bằng 3 ca) và `test_s2_gateway_security.py` (thay 1 ca cũ).
 
 **Test:** 20 ca protocol unit, 19 ca F14–F16, 33 ca socket thật, 3 ca startup PostgreSQL. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa gửi lệnh, chưa có Level B/C. **Tiếp theo:** S2-07. [Hồ sơ](../../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## F17–F20 và S2-07 — ánh xạ trạng thái Home Assistant đã có code
+
+**Vì sao:** S2-06 chỉ giữ trạng thái HA thô, chưa tin; muốn hiển thị và sau này xác minh lệnh thì cần biến nó thành quan sát có kiểm tra, có đơn vị chuẩn và có nguồn gốc, mà không bịa độ tươi hay độ tin.
+
+**Luồng dữ liệu:** `HaSession` (receipt lúc nhận) → `parse_*` → `HaMappingSink.apply_snapshot`/`apply_change` → `HaStateLedger._apply` (thứ tự, tombstone, trần) → `map_entity` (thuần) + `ProfileRegistry.resolve` → `StateReport` trạng thái + giá trị đã đổi (hoặc `unverified`) → `HomeAssistantGateway._emit` → `ControlService.on_report` → `StateStore` → `EventHub` → trình duyệt.
+
+**File:** mới `gateway/ha/mapping.py`, `profiles.py`, `sink.py`; sửa `gateway/ha/gateway.py`, `protocol.py`, `client.py` (F17–F20, commit `c9310c4`), `gateway/base.py`, `domain/state.py`, `control/execution.py`, `gateway/factory.py`, `gateway/lifecycle.py`, `bootstrap.py`, `core/config.py`, `.env.example`; test mới `tests/unit/test_s2_ha_mapping.py`, `test_s2_ha_sink.py`, `test_s2_ha_ledger_findings.py`, `tests/integration/test_s2_ha_mapping_e2e.py`, `ha_home.py`; cập nhật `test_s2_ha_client.py`, `test_s2_ha_protocol.py`, `ha_mock.py` (thêm `get_config`, kỳ vọng frame cũ đã lỗi thời).
+
+**Test:** 87 ca mapping, 26 ca sink/ControlService, 5 ca socket loopback, 17 ca F17–F20. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa gửi lệnh, chưa có Level B/C, giá trị `unknown` sau khởi động tới khi thiết bị báo thay đổi. **Tiếp theo:** S2-08. [Hồ sơ](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).

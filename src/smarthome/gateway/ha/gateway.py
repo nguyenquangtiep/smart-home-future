@@ -25,11 +25,13 @@ client. One background task (``_run``) owns every connection epoch:
 * ``stop()`` (idempotent) cancels the owner task, which closes the socket, fails pending requests,
   cancels the report worker, and makes ``send``/reports inert. No device command is sent.
 
-Readiness boundary: READY means the protocol connection is synchronized. ``commands_enabled`` is
-False — there is no device mapping yet (S2-07) and no safe dispatch (S2-08) — so the supervisor
-refuses every command for this gateway and ``send`` fails closed even if called. Raw HA state is
-kept in ``HaStateLedger`` (untrusted, per entity, with receipt metadata) for the mapping task; no
-``StateReport`` is emitted to ControlService.
+Readiness boundary: READY means the protocol connection is synchronized; DEGRADED means it is
+synchronized but some configured entities or capabilities are unusable (reported by the mapping
+sink). ``commands_enabled`` stays False: the S2-07 mapping prepares service descriptors, but
+safe dispatch, result correlation and outcome-unknown handling belong to S2-08, so the
+supervisor refuses every command for this gateway and ``send`` fails closed even if called.
+Raw HA state is ordered in ``HaStateLedger``; the factory installs ``sink.HaMappingSink``, which
+maps configured entities and reports through this gateway's scoped listeners (``_emit``).
 """
 
 import asyncio
@@ -41,6 +43,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Protocol
 
 from pydantic import SecretStr
@@ -48,7 +51,7 @@ from pydantic import SecretStr
 from smarthome.core.logging import get_logger
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.domain.state import Clock, utc_now
-from smarthome.gateway.base import GatewayError, ReportListener
+from smarthome.gateway.base import GatewayError, ReportListener, StateReport
 from smarthome.gateway.endpoint import EndpointPolicy, Resolver, ValidatedEndpoint
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.client import (
@@ -58,8 +61,9 @@ from smarthome.gateway.ha.client import (
     HaSession,
     classify_connect_error,
     open_connection,
+    remaining,
 )
-from smarthome.gateway.ha.protocol import HaSnapshot, HaStateChange, ProtocolError
+from smarthome.gateway.ha.protocol import HaSnapshot, HaStateChange, ProtocolError, Receipt
 from smarthome.gateway.lifecycle import GatewayFailure, GatewayLifecycle, GatewayState
 
 logger = get_logger("gateway.ha")
@@ -168,71 +172,124 @@ class HaStateSink(Protocol):
     async def apply_change(self, change: HaStateChange) -> None: ...
 
 
-class HaStateLedger:
-    """Latest raw revision per entity of the current epoch, untrusted (handoff to S2-07).
+class LedgerOutcome(StrEnum):
+    APPLIED = "applied"  # a newer revision replaced the stored one (or a new entity)
+    REMOVED = "removed"  # a tombstone removed the entity and raised its deletion watermark
+    DUPLICATE = "duplicate"  # same revision again (or same tombstone): nothing changes
+    OLDER = "older"  # older than the stored revision or the deletion watermark: ignored
+    CONFLICT = "conflict"  # same last_updated, different content: marked, not chosen
 
-    Ordering per entity follows LLD P0-09 §3.1 at protocol level only: a revision older than the
-    stored ``last_updated`` is ignored (counted); the same timestamp with different content is
-    marked as a conflict instead of choosing one; a tombstone removes the entity with its
-    ``time_fired``. Capability mapping, freshness and trust stay with S2-07/S2-09.
+
+@dataclass(frozen=True)
+class LedgerResult:
+    outcome: LedgerOutcome
+    previous: protocol.HaEntityState | None = None
+    current: protocol.HaEntityState | None = None
+
+
+class HaStateLedger:
+    """Latest raw revision per entity of the current epoch, untrusted.
+
+    Ordering per entity (LLD P0-09 §3.1, F17):
+
+    * a revision older than the stored ``last_updated`` is ignored (``OLDER``);
+    * the same ``last_updated`` with the same content is a duplicate; with different content it
+      is a conflict: the entity is marked (``conflicts``) instead of choosing one revision, and
+      the mapping reports its capabilities as unverified until a newer revision arrives or the
+      next epoch's snapshot replaces everything;
+    * ``new_state: null`` is a tombstone. It raises the entity's *deletion watermark*
+      (``removed``) monotonically: an older tombstone never lowers it, and a state whose
+      ``last_updated`` is not newer than the watermark never resurrects the entity;
+    * entities, tombstones and conflicts are each bounded. A watermark is never evicted to make
+      room (that would let stale state resurrect a removed entity): exceeding a bound ends the
+      epoch (``BUFFER_OVERFLOW``) and the next epoch resynchronizes from a fresh snapshot;
+    * a change of another epoch never writes.
     """
 
-    def __init__(self, max_entities: int = protocol.MAX_SNAPSHOT_ENTITIES) -> None:
+    def __init__(
+        self,
+        max_entities: int = protocol.MAX_SNAPSHOT_ENTITIES,
+        max_tombstones: int | None = None,
+    ) -> None:
         self.max_entities = max_entities
+        self.max_tombstones = max_entities if max_tombstones is None else max_tombstones
         self.epoch = 0
         self.entities: dict[str, protocol.HaEntityState] = {}
         self.removed: dict[str, datetime] = {}
-        self.conflicts: set[str] = set()
+        self.conflicts: dict[str, datetime] = {}
         self.ignored_older = 0
         self.changes_applied = 0
+        self.temperature_unit: str | None = None
+        self.ha_version: str | None = None
 
     async def apply_snapshot(self, snapshot: HaSnapshot) -> None:
+        self._reset(snapshot)
+        for change in snapshot.buffered:
+            self._apply(change)
+
+    def _reset(self, snapshot: HaSnapshot) -> None:
+        if len(snapshot.entities) > self.max_entities:
+            raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW)
         self.epoch = snapshot.epoch
         self.entities = dict(snapshot.entities)
         self.removed = {}
-        self.conflicts = set()
-        for change in snapshot.buffered:
-            self._apply(change)
+        self.conflicts = {}
+        self.temperature_unit = snapshot.temperature_unit
+        self.ha_version = snapshot.ha_version
 
     async def apply_change(self, change: HaStateChange) -> None:
         if change.epoch != self.epoch:
             return  # an old epoch never overwrites the current one
         self._apply(change)
 
-    def _apply(self, change: HaStateChange) -> None:
-        current = self.entities.get(change.entity_id)
+    def _apply(self, change: HaStateChange) -> LedgerResult:
+        entity_id = change.entity_id
+        current = self.entities.get(entity_id)
+        watermark = self.removed.get(entity_id)
         new = change.new_state
         if new is None:
-            if current is None or change.time_fired >= current.last_updated:
-                self.entities.pop(change.entity_id, None)
-                self.removed[change.entity_id] = change.time_fired
-                self.changes_applied += 1
-            else:
+            if watermark is not None and change.time_fired <= watermark:
+                if change.time_fired < watermark:
+                    self.ignored_older += 1
+                    return LedgerResult(LedgerOutcome.OLDER, current, current)
+                return LedgerResult(LedgerOutcome.DUPLICATE, current, current)
+            if current is not None and change.time_fired < current.last_updated:
                 self.ignored_older += 1
-            return
-        removed_at = self.removed.get(change.entity_id)
-        if removed_at is not None and new.last_updated <= removed_at:
+                return LedgerResult(LedgerOutcome.OLDER, current, current)
+            if watermark is None and len(self.removed) >= self.max_tombstones:
+                raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW)  # never evict a watermark
+            self.entities.pop(entity_id, None)
+            self.conflicts.pop(entity_id, None)
+            self.removed[entity_id] = change.time_fired
+            self.changes_applied += 1
+            return LedgerResult(LedgerOutcome.REMOVED, current, None)
+        if watermark is not None and new.last_updated <= watermark:
             self.ignored_older += 1  # never resurrect a removed entity with an older state
-            return
+            return LedgerResult(LedgerOutcome.OLDER, current, current)
         if current is not None:
             if new.last_updated < current.last_updated:
                 self.ignored_older += 1
-                return
+                return LedgerResult(LedgerOutcome.OLDER, current, current)
             if new.last_updated == current.last_updated:
-                same = (new.state, dict(new.attributes), new.context_id) == (
-                    current.state,
-                    dict(current.attributes),
-                    current.context_id,
-                )
-                if same:
-                    return  # duplicate
-                self.conflicts.add(change.entity_id)
-                return
-        if current is None and len(self.entities) >= self.max_entities:
+                if _same_revision(new, current):
+                    return LedgerResult(LedgerOutcome.DUPLICATE, current, current)
+                self.conflicts[entity_id] = new.last_updated  # bounded: subset of entities
+                return LedgerResult(LedgerOutcome.CONFLICT, current, current)
+        elif len(self.entities) >= self.max_entities:
             raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW)
-        self.removed.pop(change.entity_id, None)
-        self.entities[change.entity_id] = new
+        self.removed.pop(entity_id, None)  # the newer state itself now guards against older
+        self.conflicts.pop(entity_id, None)
+        self.entities[entity_id] = new
         self.changes_applied += 1
+        return LedgerResult(LedgerOutcome.APPLIED, current, new)
+
+
+def _same_revision(a: protocol.HaEntityState, b: protocol.HaEntityState) -> bool:
+    return (a.state, dict(a.attributes), a.context_id) == (
+        b.state,
+        dict(b.attributes),
+        b.context_id,
+    )
 
 
 # ---- gateway --------------------------------------------------------------------------------
@@ -257,7 +314,7 @@ Connector = Callable[[], Awaitable[Any]]
 
 class HomeAssistantGateway:
     name = "home_assistant"
-    commands_enabled = False  # readiness boundary: no device mapping/dispatch before S2-07/08
+    commands_enabled = False  # readiness boundary: no safe dispatch before S2-08
 
     def __init__(
         self,
@@ -290,6 +347,9 @@ class HomeAssistantGateway:
         self.sink: HaStateSink = (
             sink if sink is not None else HaStateLedger(self.limits.max_snapshot_entities)
         )
+        bind = getattr(self.sink, "bind", None)
+        if callable(bind):
+            bind(self._emit)  # the mapping sink reports through this gateway's listeners
         self._resolver = resolver
         self.reconnect = reconnect or ReconnectPolicy()
         self._sleep = sleep
@@ -308,7 +368,6 @@ class HomeAssistantGateway:
         self._queue_ready = asyncio.Event()
         self._worker: asyncio.Task[None] | None = None
         self._budget = _ByteBudget(self.limits.buffer_bytes)
-        self._seq = 0
         self._protocol_errors = 0
         self.ha_version: str | None = None
         self.epochs_started = 0
@@ -317,8 +376,15 @@ class HomeAssistantGateway:
     # ---- DeviceGateway ---------------------------------------------------------------------
 
     def subscribe(self, listener: ReportListener) -> None:
-        # Kept for the S2-07 mapping; S2-06 emits no StateReport (raw HA state is untrusted).
+        # Registered before start (scoped by the supervisor); the mapping sink reports through
+        # ``_emit``. A plain ledger sink emits nothing.
         self._listeners.append(listener)
+
+    async def _emit(self, report: StateReport) -> None:
+        if self._stopping:
+            return  # no late report after stop
+        for listener in list(self._listeners):
+            await listener(report)
 
     async def send(
         self, device: Device, kind: object, value: object, correlation_id: str
@@ -439,7 +505,11 @@ class HomeAssistantGateway:
         except BaseException as exc:
             raise classify_connect_error(exc) from None
         session = HaSession(
-            ws, epoch, on_event=self._on_event, max_pending=self.limits.max_pending_requests
+            ws,
+            epoch,
+            on_event=self._on_event,
+            max_pending=self.limits.max_pending_requests,
+            clock=self._clock,
         )
         self._session = session
         if self._stopping:
@@ -447,21 +517,26 @@ class HomeAssistantGateway:
         self._move(S.AUTHENTICATING)
         self.ha_version = await session.authenticate(self._token, self.timeouts.auth_step_s)
         self._move(S.SUBSCRIBING)
-        loop = asyncio.get_running_loop()
-        sync_deadline = loop.time() + self.timeouts.sync_s
+        # F18: one absolute deadline for the whole synchronization (subscribe, snapshot, unit
+        # lookup and handing the snapshot to the sink); each step uses what is left of it.
+        sync_deadline = time.monotonic() + self.timeouts.sync_s
         self._syncing = True
         session.start_receiving()
-        await self._until_failed(session, session.subscribe_state_changed(self.timeouts.sync_s))
+        await self._until_failed(session, session.subscribe_state_changed(deadline=sync_deadline))
         self._move(S.SNAPSHOTTING)
-        remaining = max(0.0, sync_deadline - loop.time())
-        result, size = await self._until_failed(session, session.get_states(remaining))
-        self._seq += 1
+        result, size, receipt = await self._until_failed(
+            session, session.get_states(deadline=sync_deadline)
+        )
+        # F19: the receipt was stamped when the frame arrived, not now: an event received while
+        # this coroutine was waiting to run has a higher sequence than the snapshot.
+        receipt = receipt or Receipt(0, self._clock(), time.monotonic())
         try:
             snapshot = protocol.parse_snapshot(
                 result,
                 epoch=epoch,
-                received_seq=self._seq,
-                received_at=self._clock(),
+                received_seq=receipt.seq,
+                received_at=receipt.at,
+                received_mono=receipt.mono,
                 size=size,
                 max_entities=self.limits.max_snapshot_entities,
             )
@@ -470,29 +545,43 @@ class HomeAssistantGateway:
                 raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW) from None
             raise EpochFailure(GatewayFailure.PROTOCOL_ERROR) from None
         self._budget.take(size)  # snapshot + buffered events share one budget
-        # Atomic handoff on this loop: buffered events go with the snapshot; from now on events
-        # go to the live queue, which the worker only drains after the snapshot was applied.
-        buffered = tuple(self._sync_buffer)
-        self._sync_buffer = []
-        self._syncing = False
-        snapshot = HaSnapshot(
-            snapshot.epoch,
-            snapshot.entities,
-            snapshot.received_seq,
-            snapshot.received_at,
-            snapshot.size,
-            self.ha_version,
-            buffered,
-        )
         try:
-            await self._until_failed(session, self.sink.apply_snapshot(snapshot))
+            unit = await self._until_failed(
+                session, session.get_temperature_unit(deadline=sync_deadline)
+            )
+            # Atomic handoff on this loop: every event received since the subscription goes
+            # with the snapshot (the ledger orders them by revision); from now on events go to
+            # the live queue, which the worker only drains after the snapshot was applied.
+            buffered = tuple(self._sync_buffer)
+            self._sync_buffer = []
+            self._syncing = False
+            snapshot = HaSnapshot(
+                snapshot.epoch,
+                snapshot.entities,
+                snapshot.received_seq,
+                snapshot.received_at,
+                snapshot.size,
+                self.ha_version,
+                buffered,
+                snapshot.received_mono,
+                unit,
+            )
+            left = remaining(sync_deadline)
+            if left <= 0:
+                raise EpochFailure(GatewayFailure.SYNC_TIMEOUT)
+            try:
+                await self._until_failed(
+                    session, asyncio.wait_for(self.sink.apply_snapshot(snapshot), left)
+                )
+            except TimeoutError:
+                raise EpochFailure(GatewayFailure.SYNC_TIMEOUT) from None
         finally:
-            self._budget.give(size + sum(c.size for c in buffered))
+            self._budget.give(size + sum(c.size for c in self._drained(snapshot)))
         if self._stopping or session.failure is not None:
             raise session.failure or EpochFailure(GatewayFailure.CONNECTION_LOST)
         self._worker = asyncio.ensure_future(self._process_reports(epoch))
         self._protocol_errors = 0
-        self._move(S.READY)
+        self._move(S.DEGRADED if self._sink_degraded() else S.READY)
         self.reconnect.ready()
         logger.info(
             "HA_SYNCHRONIZED gateway=%s epoch=%d entities=%d buffered=%d ha_version=%s",
@@ -503,6 +592,22 @@ class HomeAssistantGateway:
             self.ha_version or "-",
         )
         await self._heartbeat(session)
+
+    @staticmethod
+    def _drained(snapshot: HaSnapshot | Any) -> tuple[HaStateChange, ...]:
+        return snapshot.buffered if isinstance(snapshot, HaSnapshot) else ()
+
+    def _sink_degraded(self) -> bool:
+        """DEGRADED: transport synchronized, some configured entities/capabilities unusable."""
+        return bool(getattr(self.sink, "degraded", False))
+
+    def _update_health(self) -> None:
+        state = self.lifecycle.state
+        if state not in (S.READY, S.DEGRADED) or self._stopping:
+            return
+        target = S.DEGRADED if self._sink_degraded() else S.READY
+        if target is not state:
+            self.lifecycle.transition(target)
 
     async def _until_failed(self, session: HaSession, work: Awaitable[Any]) -> Any:
         """Await ``work`` but end as soon as the epoch fails (overflow, lost socket)."""
@@ -548,16 +653,16 @@ class HomeAssistantGateway:
 
     # ---- events (called synchronously by the receive loop) ---------------------------------
 
-    def _on_event(self, message: dict[str, Any], size: int) -> None:
+    def _on_event(self, message: dict[str, Any], size: int, receipt: Receipt) -> None:
         session = self._session
         if session is None or self._stopping:
             return
-        self._seq += 1
         change = protocol.parse_state_changed(
             message,
             epoch=session.epoch,
-            received_seq=self._seq,
-            received_at=self._clock(),
+            received_seq=receipt.seq,
+            received_at=receipt.at,
+            received_mono=receipt.mono,
             size=size,
         )
         if self._syncing:
@@ -583,6 +688,7 @@ class HomeAssistantGateway:
                     self.stale_reports_dropped += 1
                     continue
                 await self.sink.apply_change(change)
+                self._update_health()
             except EpochFailure as exc:
                 if self._session is not None:
                     self._session.fail(exc)

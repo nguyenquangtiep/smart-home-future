@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     ha_sync_timeout_s: float = 10.0  # subscription + snapshot of one connection epoch
     ha_service_timeout_s: float = 2.5  # one service request; must fit the dispatch deadline
     ha_reconnect_max_delay_s: float = 60.0
+    # S2-07 reliability profiles (JSON, operator-managed). Unset: no profile, every HA value
+    # stays untrusted. Test-scope profiles load only in the test environment.
+    ha_profiles_file: str | None = None
 
     @field_validator("database_url", "llm_api_key", "ha_token", mode="before")
     @classmethod
@@ -114,7 +117,7 @@ class Settings(BaseSettings):
             snapshot_max_bytes=self.realtime_snapshot_max_bytes,
         )
 
-    @field_validator("ha_ca_file", mode="before")
+    @field_validator("ha_ca_file", "ha_profiles_file", mode="before")
     @classmethod
     def _empty_path_is_unset(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

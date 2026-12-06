@@ -18,6 +18,7 @@ from smarthome.control.policy import Origin
 from smarthome.core.config import Settings, get_settings
 from smarthome.demo_home import HOME_ID
 from smarthome.domain.capabilities import CapabilityKind
+from smarthome.domain.state import Connectivity
 from smarthome.gateway.ha.gateway import HomeAssistantGateway
 from smarthome.persistence import __main__ as cli
 from smarthome.persistence.base import InstanceLockError
@@ -314,7 +315,11 @@ def test_valid_home_assistant_gateway_synchronizes_but_refuses_commands(
 ) -> None:
     """S2-06 (replaces the S2-05 ADAPTER_NOT_IMPLEMENTED test, obsolete now that the protocol
     client exists): the database kind selects the HA client (no simulator fallback), it
-    synchronizes with the mock server, and commands stay refused before the S2-07 mappings."""
+    synchronizes with the mock server, and commands stay refused (dispatch is S2-08).
+
+    S2-07: the seeded demo devices reference ``sim.*`` entities the mock does not have, so the
+    synchronized gateway is DEGRADED (configured entities missing), not READY, and those
+    devices are offline instead of being reported as healthy."""
     seed(pg_dsn)
     with mock_ha_thread() as mock:
         _make_home_assistant(pg_dsn, f"http://127.0.0.1:{mock.port}", "SMARTHOME_HA_TOKEN")
@@ -322,7 +327,9 @@ def test_valid_home_assistant_gateway_synchronizes_but_refuses_commands(
             supervisor = client.app.state.gateways  # type: ignore[attr-defined]
             (gateway,) = supervisor.instances.values()
             assert isinstance(gateway, HomeAssistantGateway)
-            assert [s.state.value for s in supervisor.statuses()] == ["ready"]
+            assert [s.state.value for s in supervisor.statuses()] == ["degraded"]
+            control = client.app.state.control  # type: ignore[attr-defined]
+            assert control.state.connectivity("dev-living-light") is Connectivity.OFFLINE
             resp = client.post(
                 f"/api/v1/homes/{HOME_ID}/commands",
                 headers=OWNER,

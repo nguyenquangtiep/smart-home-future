@@ -57,3 +57,11 @@ S2-05 đã merge qua [PR #11](https://github.com/nguyenquangtiep/smart-home-futu
 S2-06 thêm client giao thức Home Assistant (`gateway/ha/`) thay chốt chặn `ADAPTER_NOT_IMPLEMENTED`: kết nối an toàn, xác thực, registry theo epoch, đăng ký trước snapshot, buffer có trần, heartbeat HA, kết nối lại có jitter và giới hạn tần suất. F14 (plaintext chỉ loopback), F15 (task/tài nguyên có chủ), F16 (`FAILED` lúc khởi động và lúc chạy) đã sửa với bằng chứng Level A.
 
 **Đánh giá:** AC-09-2/3/8/10 PARTIAL — A; gateway HA chưa gửi lệnh, chưa phát `StateReport`. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 7/18. Tiếp theo: S2-07.
+
+## Kết quả F17–F20 và S2-07 — 2026-12-06
+
+S2-06 đã merge qua [PR #12](https://github.com/nguyenquangtiep/smart-home-future/pull/12) (main `3b210b3`, [CI main 47658846898](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47658846898), 1006 test PostgreSQL).
+
+S2-07 thêm ánh xạ trạng thái Home Assistant: mapper thuần cho tập con an toàn của 8 domain, hồ sơ tin cậy có phiên bản (mặc định không tin), và `HaMappingSink` báo cáo qua listener có phạm vi tới `ControlService`. Snapshot chỉ khôi phục kết nối; chỉ giá trị thay đổi mới được báo, với `observed_at` là revision HA. F17 (watermark xóa, sổ ghi có trần), F18 (deadline tuyệt đối), F19 (receipt lúc nhận), F20 (null khác thiếu) đã sửa; F2 và F3 sửa xong phần mapping, phần kết nối lại đầu-cuối còn cho S2-09.
+
+**Đánh giá:** AC-09-1/3/4/5 và phần tiền đề của AC-09-6 có bằng chứng Level A (PARTIAL — A); gateway HA vẫn không gửi lệnh. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 7/18. Tiếp theo: S2-08.

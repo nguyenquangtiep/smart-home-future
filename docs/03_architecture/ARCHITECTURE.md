@@ -346,3 +346,22 @@ flowchart LR
 ```
 
 [Hồ sơ S2-06](../07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## S2-07 — cập nhật thực thi
+
+**Cập nhật S2-07 — 2026-12-06:** Đã triển khai ánh xạ trạng thái Home Assistant (`gateway/ha/mapping.py`, `profiles.py`, `sink.py`): tập con an toàn của 8 domain trong LLD P0-09 §6; capability hiệu lực = đã cấu hình ∩ entity hỗ trợ ∩ mapper đã cài; kiểm kiểu chặt, số hữu hạn, không kẹp, đổi đơn vị tường minh (°F→°C, kW→W, độ sáng 0–255→%). Snapshot chỉ khôi phục kết nối, không tạo quan sát; chỉ giá trị thay đổi mới được báo, có `observed_at` = revision HA. Hồ sơ tin cậy mặc định không tin, `assumed_state=true` luôn chặn tin cậy, hồ sơ test không nạp được ngoài môi trường test. Đã sửa F17–F20 và phần mapping của F2/F3. `commands_enabled` vẫn `False` (dispatch là S2-08). Bằng chứng Level A.
+
+Vị trí trong kiến trúc: mapping thuần nằm trong adapter (`gateway/ha/`), schema HA không đi ra ngoài adapter. `HaMappingSink` báo cáo qua listener có phạm vi của gateway; `ControlService` vẫn là nơi duy nhất thay đổi trạng thái thiết bị. `StateReport.unverified` hạ chất lượng từng capability thay vì vô hiệu hóa cả thiết bị.
+
+```mermaid
+flowchart LR
+    ha["HA socket"] --> led["HaStateLedger<br/>(F17)"]
+    led --> sink["HaMappingSink"]
+    sink --> map["mapping.py<br/>(thuần)"]
+    sink --> prof["ProfileRegistry"]
+    sink -->|"StateReport scoped"| cs["ControlService"]
+    cs --> st["StateStore"]
+    cs --> hub["EventHub"]
+```
+
+[Hồ sơ ánh xạ, ma trận 8 domain, sơ đồ, test và bàn giao](../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md). Bằng chứng Level A không thay Level B/C.

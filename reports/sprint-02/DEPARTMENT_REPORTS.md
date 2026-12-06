@@ -124,3 +124,18 @@ Chi tiết ở [hồ sơ S2-05](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFE
 | PM | Báo cáo tổng hợp, trạng thái S2-05 đã merge | Báo cáo này | — |
 
 Chi tiết ở [hồ sơ S2-06](../../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md); số chạy thật ở [QA](QUALITY_REPORT.md).
+
+## Báo cáo bộ phận — F17–F20 và S2-07
+
+| Bộ phận | Đóng góp | Bằng chứng | Còn mở |
+|---|---|---|---|
+| IoT | Mapper 8 domain, sink, `DEGRADED` theo entity, đơn vị từ `get_config`, F17–F20 | `test_s2_ha_mapping.py`, `test_s2_ha_mapping_e2e.py`, `test_s2_ha_ledger_findings.py` | Level B với integration thật |
+| Backend | `StateReport.unverified`, `quality_reasons`, `infer_connectivity`, `set_reliability_profiles`, `SMARTHOME_HA_PROFILES_FILE`; không migration | `test_s2_ha_sink.py` | Thay hồ sơ khi đang chạy (S2-09) |
+| Quản trị dữ liệu | Chuẩn hóa đơn vị, kiểm chất lượng, dòng dõi (`observed_at`, `correlation_id`, `profile_revision`), độ tươi không bị làm mới giả | Hồ sơ S2-07 §5–§10, §16 | — |
+| Kiến trúc | Mapping chỉ trong adapter; `ControlService` vẫn là nơi duy nhất đổi trạng thái; ghi điểm hiện thực vào LLD P0-09 | LLD, ARCHITECTURE | — |
+| Security | Mặc định không tin, phạm vi hồ sơ theo môi trường, không rò metadata HA, khóa có mã không có descriptor | `test_profile_scopes_*`, `test_public_views_carry_no_raw_ha_metadata` | Duyệt hồ sơ pilot (chủ dự án, Level C) |
+| QA | Fixture nhà HA tổng hợp, ma trận tương thích 5 mức, cập nhật nghiệm thu | `ha_home.py`, `SPRINT2_ACCEPTANCE.md` | Level B |
+| DevOps | `DEPLOYMENT.md` §10, `.env.example` | CI nhánh | — |
+| PM | Báo cáo tổng hợp, trạng thái S2-06 đã merge, tách commit sửa lỗi/mapping/tài liệu | Báo cáo này | — |
+
+Chi tiết ở [hồ sơ S2-07](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md); số chạy thật ở [QA](QUALITY_REPORT.md).

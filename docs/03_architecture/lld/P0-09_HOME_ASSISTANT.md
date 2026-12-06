@@ -356,3 +356,15 @@ Projection S2-02 đọc `DeviceView` qua `ControlService.public_device_view`; m�
 ## Hiện thực S2-06 của mục 2.1, 3 và 3.1
 
 **2026-12-06.** Đã có client giao thức (`gateway/ha/`) theo §2.1 và §3: một vòng nhận, registry `(epoch,id)` trần 64, subscribe trước `get_states`, buffer đồng bộ, frame 4 MiB, snapshot 5 000 entity, hàng đợi 1 024 sự kiện và ngân sách byte chung 4 MiB, ping 20 s/pong 10 s, full jitter ≤ 60 s, 6 lần/phút, reset sau 60 s READY, epoch mới mỗi lần kết nối. Điều chỉnh so với thiết kế: (1) một deadline đồng bộ 10 s cho cả subscribe và snapshot của một epoch thay vì 10 s mỗi bước (chặt hơn); (2) thêm trạng thái `FAILED` cho lỗi endpoint, chứng chỉ và giao thức nghiêm trọng (F16), `AUTH_FAILED` giữ cho token và quyền subscribe; (3) `commands_enabled` tách sẵn sàng giao thức khỏi khả năng điều khiển. Merge capability và watermark §3.1 mới ở mức giao thức trong `HaStateLedger`; phần theo capability, `DEGRADED` theo entity và `StateReport` thuộc S2-07/S2-09. Level A đã kiểm; B/C chưa chạy. [Hồ sơ S2-06](../../07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## Hiện thực S2-07 của mục 4 và 6
+
+**2026-12-06.** Đã có mapping theo §6 (`gateway/ha/mapping.py`) cho đủ 8 domain, đúng tập con an toàn; registry hồ sơ theo §4 (`gateway/ha/profiles.py`, `MAPPING_VERSION = "s2-07.1"`) và sink (`gateway/ha/sink.py`). Các điểm hiện thực chọn và cần biết:
+
+- Snapshot (ban đầu và sau kết nối lại) **không mang giá trị**, chỉ kết nối và dấu chất lượng: giá trị chỉ nhận từ thay đổi trực tiếp có hồ sơ tin cậy (thực thi R3 theo hướng bảo thủ).
+- Chỉ capability có giá trị **thay đổi** mới được báo lại, với `observed_at = last_updated`; `last_reported` chưa dùng, chờ Level B xác nhận ngữ nghĩa.
+- Đơn vị nhiệt độ climate lấy từ `get_config` trong cùng deadline đồng bộ; không biết đơn vị thì không ánh xạ nhiệt độ.
+- Fingerprint gồm firmware/integration là tùy chọn; yêu cầu mà không quan sát được thì không khớp.
+- Xung đột cùng `last_updated` đánh capability `INVALID_REPORT` tới revision mới hơn hoặc epoch sau, không ép kết nối lại.
+
+[Hồ sơ S2-07](../../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).

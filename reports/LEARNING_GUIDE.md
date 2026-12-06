@@ -352,3 +352,25 @@ Trade-off cần nhớ: fail-closed khi HA chưa có client làm ứng dụng kh�
 3. Viết test: `pong_mode="wrong_id"` phải kết thúc bằng `PONG_TIMEOUT` (gợi ý: test có sẵn dùng `HaTimeouts(pong_s=...)` ngắn).
 4. Gọi `EndpointPolicy.check_addresses` với `ws://localhost:8123` và địa chỉ `::ffff:127.0.0.1`, rồi `10.0.0.5`; giải thích kết quả theo F14.
 5. Vẽ lại Hình 4 của hồ sơ cho trường hợp chứng chỉ HA đổi sang chứng chỉ tự ký trong lúc chạy.
+
+## Thực hành chuyên sâu S2-07 — chất lượng dữ liệu, độ tươi, đổi đơn vị, dòng dõi
+
+Đọc [hồ sơ S2-07](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md) trước. Chỉ dùng fixture trong `tests/integration/ha_home.py` và server HA giả; không kết nối HA thật.
+
+**Câu hỏi:**
+
+1. *Chất lượng dữ liệu.* Vì sao `brightness: true` bị từ chối dù Python coi `True == 1`? Tìm chỗ kiểm trong `mapping.py`.
+2. *Chuẩn hóa.* Vì sao mapper không kẹp 40 °C về 30 °C cho điều hòa cấu hình 16–30? Điều gì sẽ sai nếu kẹp?
+3. *Đổi đơn vị.* Một sensor báo `"1e999"` W. Nó bị chặn ở tầng nào, và với mã nào?
+4. *Độ tươi.* Vì sao snapshot sau kết nối lại giữ `observed_at` cũ thay vì đặt thành "bây giờ"?
+5. *Dòng dõi.* Từ một giá trị `confirmed` trên trình duyệt, bạn lần ngược được tới đâu trong backend? Trường nào không bao giờ ra trình duyệt?
+6. *Quản trị.* Vì sao một hồ sơ `test` trong `production` phải chặn khởi động thay vì bị bỏ qua?
+7. *Kết nối.* Phân biệt `connectivity_at` với `observed_at`; vì sao F2 cần cả hai?
+
+**Bài tập:**
+
+1. Chạy `python -m pytest tests/unit/test_s2_ha_mapping.py -q`, rồi thêm ca sensor `power` báo `"0.0005"` kW và giải thích kết quả.
+2. Trong `test_s2_ha_sink.py`, viết test: không có hồ sơ, đèn đổi `on` → trình duyệt thấy gì (`value`, `status`, `quality_reason`)?
+3. Viết test climate °F với `target_temp_step: 1`; giải thích vì sao descriptor bị chặn còn giá trị vẫn đọc được.
+4. Viết một file hồ sơ `lab` đã duyệt, nạp với `environment="local"` rồi `"production"`; ghi lại thông báo lỗi.
+5. Trong `test_s2_ha_mapping_e2e.py`, đẩy một `state_changed` với `brightness: 999` và kiểm `on_off` vẫn `confirmed` còn `brightness` là `INVALID_REPORT`.

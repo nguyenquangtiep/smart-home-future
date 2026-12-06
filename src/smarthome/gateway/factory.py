@@ -4,8 +4,9 @@
   initial state of its own devices only.
 * ``home_assistant``: the configuration is checked completely (endpoint policy, TLS context,
   exact secret reference bound to this gateway, secret present), then an *inactive*
-  ``HomeAssistantGateway`` (S2-06 protocol client) is returned. The factory opens nothing: the
-  supervisor starts it. The simulator is never used as a fallback.
+  ``HomeAssistantGateway`` (S2-06 protocol client) with the S2-07 mapping sink (configured
+  devices of this gateway only, reliability profiles from the context) is returned. The
+  factory opens nothing: the supervisor starts it. The simulator is never used as a fallback.
 
 Tests inject their own factories (fake managed gateways) through ``create_app``.
 """
@@ -18,6 +19,8 @@ from pydantic import SecretStr
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError, ValidatedEndpoint
 from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
+from smarthome.gateway.ha.profiles import ProfileRegistry
+from smarthome.gateway.ha.sink import HaMappingSink
 from smarthome.gateway.lifecycle import (
     GatewayContext,
     GatewayFactory,
@@ -70,6 +73,7 @@ def home_assistant_factory(
     conn: GatewayConnection, devices: Sequence[Device], context: GatewayContext
 ) -> ManagedGateway:
     endpoint, tls, token = check_home_assistant(conn, context)
+    profiles = context.profiles if isinstance(context.profiles, ProfileRegistry) else None
     return HomeAssistantGateway(
         conn,
         devices,
@@ -78,6 +82,7 @@ def home_assistant_factory(
         token=token,
         tls=tls,
         timeouts=HaTimeouts.from_settings(context.settings),
+        sink=HaMappingSink(conn, devices, profiles=profiles),
         reconnect=ReconnectPolicy(
             max_delay_s=float(getattr(context.settings, "ha_reconnect_max_delay_s", 60.0))
         ),

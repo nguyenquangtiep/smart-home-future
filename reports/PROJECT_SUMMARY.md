@@ -33,3 +33,9 @@ S2-04 và bản bổ sung nghiệm thu đã tích hợp vào main qua [PR #9](ht
 ## Kết quả mới F14–F16 và S2-06
 
 S2-05 đã tích hợp qua [PR #11](https://github.com/nguyenquangtiep/smart-home-future/pull/11) (main `066dfce`, [CI main 47639089993](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47639089993), 928 test PostgreSQL). S2-06 thêm client giao thức WebSocket của Home Assistant: kết nối an toàn tới địa chỉ đã kiểm, xác thực, một vòng nhận với registry theo epoch, đăng ký trước snapshot, hàng đợi báo cáo có trần, heartbeat và kết nối lại có giới hạn. F14–F16 đã sửa. Gateway HA đồng bộ được nhưng **chưa gửi lệnh** và chưa biến trạng thái HA thành quan sát đáng tin (S2-07/S2-08). Bằng chứng Level A; P0 vẫn 7/18. [Hồ sơ S2-06](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## Kết quả mới F17–F20 và S2-07
+
+S2-06 đã tích hợp qua [PR #12](https://github.com/nguyenquangtiep/smart-home-future/pull/12) (main `3b210b3`, [CI main 47658846898](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47658846898), 1006 test PostgreSQL).
+
+S2-07 biến trạng thái thô của Home Assistant thành quan sát thiết bị có kiểm tra và có nguồn gốc. Mapper thuần ánh xạ tập con an toàn của 8 domain; capability hiệu lực là giao của cấu hình, khả năng thật của entity và mapper. Giá trị chỉ được tin khi có hồ sơ tin cậy đã duyệt khớp danh tính và không có `assumed_state`; mặc định là không tin. Snapshot chỉ khôi phục kết nối, không bịa quan sát mới; chỉ giá trị thay đổi mới được báo. Đã sửa F17–F20 và phần mapping của F2 (kết nối có mốc riêng) và F3 (đổi/gỡ hồ sơ làm mất tin cậy ngay). Gateway HA vẫn không gửi lệnh; bằng chứng là Level A. [Hồ sơ S2-07](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).

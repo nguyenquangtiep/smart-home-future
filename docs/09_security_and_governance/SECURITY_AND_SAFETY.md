@@ -190,3 +190,19 @@ Rủi ro còn lại: chống DNS rebinding đầu-cuối, TLS với HA thật, q
 | Lệnh tới thiết bị chưa có mapping | `commands_enabled=False`, `send` ném `HA_COMMAND_NOT_MAPPED` | `test_readiness_boundary_commands_disabled_while_ready` |
 
 Rủi ro còn lại: quyền tài khoản HA không phải admin, thu hồi token khi đang chạy và TLS với CA vận hành thật chưa kiểm (Level B, [kế hoạch lab](../08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md)). Chứng chỉ trong `tests/fixtures/tls` là tổng hợp, chỉ cho test.
+
+## S2-07 — cập nhật thực thi
+
+**Cập nhật S2-07 — 2026-12-06:** Đã triển khai ánh xạ trạng thái Home Assistant (`gateway/ha/mapping.py`, `profiles.py`, `sink.py`): tập con an toàn của 8 domain trong LLD P0-09 §6; capability hiệu lực = đã cấu hình ∩ entity hỗ trợ ∩ mapper đã cài; kiểm kiểu chặt, số hữu hạn, không kẹp, đổi đơn vị tường minh (°F→°C, kW→W, độ sáng 0–255→%). Snapshot chỉ khôi phục kết nối, không tạo quan sát; chỉ giá trị thay đổi mới được báo, có `observed_at` = revision HA. Hồ sơ tin cậy mặc định không tin, `assumed_state=true` luôn chặn tin cậy, hồ sơ test không nạp được ngoài môi trường test. Đã sửa F17–F20 và phần mapping của F2/F3. `commands_enabled` vẫn `False` (dispatch là S2-08). Bằng chứng Level A.
+
+| Rủi ro | Biện pháp | Bằng chứng |
+|---|---|---|
+| Trạng thái thô/giả định bị coi là sự thật | Mặc định không tin; `assumed_state=true` chặn; cần hồ sơ `approved` khớp fingerprint | `test_s2_ha_sink.py::test_assumed_state_*`, `test_mismatched_or_unapproved_profiles_*` |
+| Hồ sơ thử nghiệm lọt vào production | Phạm vi theo môi trường; vi phạm → từ chối khởi động | `test_profile_scopes_do_not_leak_between_environments`, `test_invalid_profiles_file_refuses_startup` |
+| Hồ sơ bị thu hồi nhưng view cũ vẫn "confirmed" | `set_reliability_profiles` → `_invalidate` (generation, candidate, `device.view` mới) | `test_f3_*` |
+| Rò metadata HA ra trình duyệt | DTO công khai không có attribute, context, entity id | `test_public_views_carry_no_raw_ha_metadata` |
+| Mapping bị hiểu là quyền gửi lệnh | `commands_enabled=False`; `send` → `HA_COMMAND_NOT_MAPPED`; khóa có `code_format` không có descriptor, không gửi PIN | `test_valid_descriptors_do_not_enable_commands`, `test_lock_requiring_a_code_has_no_writable_mapping` |
+
+Rủi ro còn lại: chưa kiểm attribute của integration thật (Level B); lệch đồng hồ HA và backend có thể làm mất vài thay đổi đầu sau kết nối lại; phân loại an toàn vẫn lấy từ cấu hình, không bao giờ từ domain HA.
+
+[Hồ sơ ánh xạ, ma trận 8 domain, sơ đồ, test và bàn giao](../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md). Bằng chứng Level A không thay Level B/C.

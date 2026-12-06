@@ -92,3 +92,19 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S206-T8 | `SMARTHOME_HA_SERVICE_TIMEOUT_S` đặt rõ > dispatch thì từ chối; mặc định thì lấy min | Không gia hạn deadline lệnh, không phá cấu hình dispatch thấp hiện có | Giá trị hiệu lực có thể nhỏ hơn 2,5 s |
 
 Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0004/0009, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).
+
+## Quyết định kỹ thuật F17–F20 và S2-07 — 2026-12-06
+
+| ID | Bộ phận | Quyết định | Lý do và đánh đổi |
+|---|---|---|---|
+| S207-T1 | IoT/Data | Snapshot (ban đầu và sau kết nối lại) chỉ mang kết nối và dấu chất lượng, không mang giá trị | R3: `last_updated` của snapshot có thể rất cũ; đổi lại capability hiện `unknown` sau khởi động tới khi thiết bị báo thay đổi |
+| S207-T2 | IoT/Data | Chỉ báo lại capability có giá trị đổi so với revision trước cùng epoch, `observed_at = last_updated` | Pin/độ sáng không làm mới capability khác; giá trị lặp không làm tươi giả |
+| S207-T3 | Backend | Thêm `StateReport.unverified` để hạ chất lượng từng capability thay vì vô hiệu hóa cả thiết bị | Một attribute hỏng không làm mất capability độc lập; mã lý do giới hạn trong 4 mã công khai |
+| S207-T4 | Backend | `StateStore.apply(infer_connectivity=False)` khi adapter báo `connectivity_at` riêng | Sửa phần mapping của F2; simulator giữ hành vi cũ (mặc định `True`) |
+| S207-T5 | Security/IoT | Hồ sơ tin cậy trong file JSON do người vận hành quản lý, mặc định không tin, phạm vi theo môi trường; vi phạm → từ chối khởi động | Không thêm schema DB hay UI; đổi hồ sơ cần khởi động lại |
+| S207-T6 | Backend | `set_reliability_profiles` vô hiệu hóa thiết bị có hồ sơ đổi/gỡ qua `_invalidate` | Phần hồ sơ của F3; ảnh hưởng cả xác minh và hiển thị |
+| S207-T7 | IoT | Đơn vị nhiệt độ climate lấy từ `get_config` trong cùng deadline đồng bộ; không rõ đơn vị thì không ánh xạ | Không đoán °C; thêm một request vào mỗi epoch |
+| S207-T8 | IoT | Xung đột cùng `last_updated` đánh `INVALID_REPORT`, không ép kết nối lại | Tránh vòng kết nối lại; capability tạm không dùng được tới revision mới |
+| S207-T9 | IoT | Fingerprint yêu cầu firmware/integration mà không quan sát được thì không khớp | Fail-closed; hiện chưa quan sát được hai trường này |
+
+Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0003/0006/0009, không phải phê duyệt con người mới. Duyệt hồ sơ tin cậy pilot vẫn cần chủ dự án và kiểm định vật lý. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).

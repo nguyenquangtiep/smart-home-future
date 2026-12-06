@@ -90,6 +90,7 @@ class MockHA:
         self.events_after_snapshot: list[Callable[[int], str]] = []
         self.snapshot_override: Any = None
         self.snapshot_delay_s = 0.0
+        self.temperature_unit: str | None = "°C"  # get_config unit_system; None → error
         self.on: dict[str, Handler] = {}
         # observations
         self.connections = 0
@@ -193,6 +194,8 @@ class MockHA:
                 await self._get_states(ws, message)
             elif kind == "ping":
                 await self._pong(ws, message)
+            elif kind == "get_config":
+                await self._get_config(ws, message)
             elif kind == "call_service":
                 await ws.send(
                     json.dumps(
@@ -243,6 +246,23 @@ class MockHA:
         )
         for build in self.events_after_snapshot:
             await ws.send(build(self.sub_id))
+
+    async def _get_config(self, ws: ServerConnection, message: dict[str, Any]) -> None:
+        if self.temperature_unit is None:
+            reply = {
+                "id": message["id"],
+                "type": "result",
+                "success": False,
+                "error": {"code": "unknown_command", "message": "no config"},
+            }
+        else:
+            reply = {
+                "id": message["id"],
+                "type": "result",
+                "success": True,
+                "result": {"unit_system": {"temperature": self.temperature_unit}},
+            }
+        await ws.send(json.dumps(reply))
 
     async def _pong(self, ws: ServerConnection, message: dict[str, Any]) -> None:
         mode = self.pong_mode

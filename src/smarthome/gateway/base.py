@@ -39,6 +39,11 @@ class StateReport(BaseModel):
     epoch: int = 0
     profile_revision: str | None = None
     fresh: bool | None = None
+    # Capabilities this report says something about without a trusted value: the capability's
+    # quality is downgraded (generic public code, e.g. INVALID_REPORT, UNSUPPORTED_MAPPING,
+    # UNTRUSTED_REPORT, ASSUMED_REPORT) and its verification candidate is dropped, without
+    # touching the device's other capabilities (S2-07).
+    unverified: dict[CapabilityKind, str] = {}
 
 
 ReportListener = Callable[[StateReport], Awaitable[None]]
