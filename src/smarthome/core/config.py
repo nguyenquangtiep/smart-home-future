@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     ha_allowed_networks: Annotated[tuple[str, ...], NoDecode] = ()
     ha_ca_file: str | None = None
     ha_allow_insecure_local: bool = False
+    # S2-06 protocol client deadlines (LLD P0-09 §3). Validated in _check_gateway_timeouts.
+    ha_connect_timeout_s: float = 5.0  # DNS + TCP + TLS + WebSocket upgrade
+    ha_auth_timeout_s: float = 5.0  # per authentication step
+    ha_sync_timeout_s: float = 10.0  # subscription + snapshot of one connection epoch
+    ha_service_timeout_s: float = 2.5  # one service request; must fit the dispatch deadline
+    ha_reconnect_max_delay_s: float = 60.0
 
     @field_validator("database_url", "llm_api_key", "ha_token", mode="before")
     @classmethod
@@ -156,6 +162,7 @@ class Settings(BaseSettings):
                 )
         self._check_realtime()
         self._check_gateway_endpoints()
+        self._check_gateway_timeouts()
         if self.argon2_max_pending < self.argon2_max_concurrent:
             raise ConfigError(
                 "SMARTHOME_ARGON2_MAX_PENDING must be >= SMARTHOME_ARGON2_MAX_CONCURRENT"
@@ -173,6 +180,44 @@ class Settings(BaseSettings):
             EndpointPolicy.from_settings(self)
         except EndpointPolicyError as exc:
             raise ConfigError(f"SMARTHOME_HA_* endpoint settings are invalid: {exc.code}") from None
+
+    @property
+    def effective_ha_service_timeout_s(self) -> float:
+        """The HA service request deadline actually used: never longer than dispatch."""
+        return min(self.ha_service_timeout_s, self.dispatch_timeout_s)
+
+    def _check_gateway_timeouts(self) -> None:
+        import math
+
+        from smarthome.gateway.lifecycle import SYNC_BUDGET_S
+
+        values = {
+            "SMARTHOME_HA_CONNECT_TIMEOUT_S": (self.ha_connect_timeout_s, 30.0),
+            "SMARTHOME_HA_AUTH_TIMEOUT_S": (self.ha_auth_timeout_s, 30.0),
+            "SMARTHOME_HA_SYNC_TIMEOUT_S": (self.ha_sync_timeout_s, 60.0),
+            "SMARTHOME_HA_SERVICE_TIMEOUT_S": (self.ha_service_timeout_s, 10.0),
+            "SMARTHOME_HA_RECONNECT_MAX_DELAY_S": (self.ha_reconnect_max_delay_s, 600.0),
+        }
+        for name, (value, upper) in values.items():
+            if not math.isfinite(value) or not 0 < value <= upper:
+                raise ConfigError(f"{name} must be a finite number in (0, {upper:g}] seconds")
+        if self.ha_reconnect_max_delay_s < 1:
+            raise ConfigError("SMARTHOME_HA_RECONNECT_MAX_DELAY_S must be at least 1 second")
+        # A service request must fit inside the existing dispatch deadline: the HA client never
+        # extends the overall command deadline. An explicit value above it is refused; the
+        # default is capped at the dispatch deadline instead (effective_ha_service_timeout_s).
+        explicit = "ha_service_timeout_s" in self.model_fields_set
+        if explicit and self.ha_service_timeout_s > self.dispatch_timeout_s:
+            raise ConfigError(
+                "SMARTHOME_HA_SERVICE_TIMEOUT_S must not exceed SMARTHOME_DISPATCH_TIMEOUT_S"
+            )
+        # One complete first connection (connect, two auth steps, subscription + snapshot) must
+        # fit the shared 30 s startup synchronization budget.
+        first = self.ha_connect_timeout_s + 2 * self.ha_auth_timeout_s + self.ha_sync_timeout_s
+        if first > SYNC_BUDGET_S:
+            raise ConfigError(
+                "SMARTHOME_HA_CONNECT_TIMEOUT_S + 2 x AUTH + SYNC must fit the 30 s startup budget"
+            )
 
     # The revalidation outer deadline (WsAuthLimits.db_deadline_s); the lease must outlast a
     # revalidation interval plus one deadline so a healthy check always lands in time.

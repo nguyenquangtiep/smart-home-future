@@ -12,6 +12,9 @@ authors = [{ name = "Smart Home Future Team" }]
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
+    # Direct dependency of the Home Assistant client (S2-06): asyncio client with sock=,
+    # proxy=None and redirect refusal for preconnected sockets. Verified with 17.4.
+    "websockets>=17.0,<18",
     "langgraph>=0.2.60",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
