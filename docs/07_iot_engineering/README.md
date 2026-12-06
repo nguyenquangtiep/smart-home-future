@@ -10,6 +10,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 
 - [IOT_INTEGRATION.md](IOT_INTEGRATION.md)
 - [S2-05_GATEWAY_LIFECYCLE.md](S2-05_GATEWAY_LIFECYCLE.md) — vòng đời gateway, supervisor, secret, endpoint, F12/F13 (S2-05)
+- [S2-06_HA_WEBSOCKET_CLIENT.md](S2-06_HA_WEBSOCKET_CLIENT.md) — client giao thức HA, kết nối an toàn, epoch, F14–F16 (S2-06)
 
 ## Trạng thái và bước tiếp
 

@@ -328,3 +328,21 @@ flowchart LR
 ```
 
 [Hồ sơ S2-05](../07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).
+
+## S2-06 — cập nhật thực thi
+
+**Cập nhật S2-06 — 2026-12-06:** Đã triển khai client giao thức WebSocket của Home Assistant (`gateway/ha/`): mỗi lần kết nối phân giải và kiểm lại địa chỉ, tự mở socket tới IP đã kiểm, TLS kiểm theo tên host cấu hình, không proxy, không redirect, một deadline kết nối 5 s; xác thực `auth_required → auth → auth_ok` (5 s mỗi bước); một vòng nhận duy nhất với `RequestRegistry` theo epoch (id từ 1, tối đa 64); `subscribe_events` trước `get_states`, buffer sự kiện trong lúc đồng bộ, snapshot đã kiểm (≤ 5 000 entity) bàn giao cho sổ ghi trạng thái thô chưa đáng tin; hàng đợi báo cáo riêng (1 024 sự kiện, 4 MiB chung); ping 20 s/pong 10 s; backoff full jitter tối đa 60 s, ≤ 6 lần/phút, reset sau 60 s READY. F14 (đích plaintext phải đều là loopback), F15 (mọi task có chủ) và F16 (trạng thái `FAILED` cho lỗi nghiêm trọng lúc khởi động và lúc chạy) đã sửa. Gateway HA vẫn **không gửi lệnh** (`commands_enabled=False`) cho tới mapping S2-07; bằng chứng là Level A (server giả loopback, chứng chỉ tổng hợp); Level B/C chưa chạy; P0 vẫn **7/18**.
+
+Vị trí trong kiến trúc: `gateway/ha/` (`protocol.py`, `client.py`, `gateway.py`) thuộc package `gateway/`, không import `control`, `api` hay agent. ControlService không đổi: supervisor từ chối lệnh tới gateway có `commands_enabled=False`. Mỗi gateway HA có ba task có chủ: task chủ `_run`, vòng nhận của `HaSession`, worker báo cáo.
+
+```mermaid
+flowchart LR
+    sup["GatewaySupervisor"] -->|"start/stop"| gw["HomeAssistantGateway<br/>task chủ _run"]
+    gw -->|"epoch mới"| sess["HaSession<br/>vòng nhận duy nhất"]
+    sess -->|"result/pong"| reg["RequestRegistry<br/>(epoch)"]
+    sess -->|"state_changed"| q["Hàng đợi báo cáo<br/>1 024 / 4 MiB"]
+    q --> worker["Worker báo cáo"] --> ledger["HaStateLedger<br/>(thô, chưa tin)"]
+    ledger -.->|"S2-07"| control["ControlService"]
+```
+
+[Hồ sơ S2-06](../07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).

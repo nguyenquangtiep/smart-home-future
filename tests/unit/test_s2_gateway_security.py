@@ -13,7 +13,13 @@ from smarthome.core.config import ConfigError, Settings
 from smarthome.domain.models import GatewayConnection
 from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError
 from smarthome.gateway.factory import check_home_assistant, home_assistant_factory
-from smarthome.gateway.lifecycle import GatewayContext, GatewayFailure, GatewayFatalError
+from smarthome.gateway.ha.gateway import HomeAssistantGateway
+from smarthome.gateway.lifecycle import (
+    GatewayContext,
+    GatewayFailure,
+    GatewayFatalError,
+    GatewayState,
+)
 from smarthome.gateway.secrets import (
     HA_TOKEN_REF,
     SecretRefError,
@@ -270,13 +276,17 @@ def test_home_assistant_gate_fails_closed_without_leaking(
     assert SENTINEL not in str(caught.value) and "pw@" not in str(caught.value)
 
 
-def test_valid_home_assistant_configuration_is_not_marked_ready() -> None:
-    """S2-06 owns the protocol client: a complete, valid configuration still fails closed."""
+def test_valid_home_assistant_configuration_builds_an_inactive_gateway_without_commands() -> None:
+    """S2-06 (replaces the S2-05 ADAPTER_NOT_IMPLEMENTED gate, obsolete now that the protocol
+    client exists): a valid configuration yields an INACTIVE HomeAssistantGateway that opened
+    nothing, is not READY and refuses commands (no mapping before S2-07)."""
     gateway = ha()
     context = _context(SENTINEL)
     context.secrets.bind([gateway])  # type: ignore[attr-defined]
     check_home_assistant(gateway, context)  # every gate passes
-    with pytest.raises(GatewayFatalError) as caught:
-        home_assistant_factory(gateway, [], context)
-    assert caught.value.failure is GatewayFailure.ADAPTER_NOT_IMPLEMENTED
-    assert SENTINEL not in str(caught.value)
+    built = home_assistant_factory(gateway, [], context)
+    assert isinstance(built, HomeAssistantGateway)
+    assert built.lifecycle.state is GatewayState.INACTIVE
+    assert built.commands_enabled is False
+    assert built._run_task is None and built._session is None  # nothing started, no socket
+    assert SENTINEL not in repr(built) and SENTINEL not in str(vars(built))

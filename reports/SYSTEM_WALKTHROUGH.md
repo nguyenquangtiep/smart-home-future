@@ -96,3 +96,23 @@ Lệnh vẫn chỉ đi qua REST + CSRF. [Hồ sơ S2-04 và năm sơ đồ](../d
 7. Tắt máy (LIFO): từ chối lệnh mới (503 `SERVICE_STOPPING`) → khóa gateway → dừng WS auth và stream → dừng scheduler → `ControlService.shutdown()` (bỏ qua báo cáo muộn, hủy và join task, lệnh đang bay giữ cho recovery) → `stop_all()` gateway → đóng auth, config, command store (chờ worker, không mở lại kết nối; instance lock nhả cuối).
 
 Không gửi lệnh nào trong lúc khởi động hay tắt máy. [Hồ sơ S2-05 và năm sơ đồ](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).
+
+## Luồng kết nối Home Assistant — S2-06
+
+Khi một gateway HA được bật trong cấu hình nhà, supervisor gọi `HomeAssistantGateway.start()`. Task chủ `_run` mở một epoch: phân giải và kiểm địa chỉ (`EndpointPolicy.resolve_pinned`), mở socket tới IP đã kiểm, TLS theo tên cấu hình, nâng cấp WebSocket không proxy/redirect; nhận `auth_required`, gửi token, nhận `auth_ok`; khởi động vòng nhận duy nhất; `subscribe_events` rồi `get_states`; sự kiện trong lúc đồng bộ vào buffer; snapshot đã kiểm và buffer chuyển cho `HaStateLedger`; gateway `READY` và bắt đầu ping 20 s. Sự kiện sau đó đi qua hàng đợi có trần tới worker riêng. Mất mạng → `BACKOFF` (thiết bị offline, `GATEWAY_OFFLINE`), chờ jitter, epoch mới. Token sai → `AUTH_FAILED`; chứng chỉ/địa chỉ/giao thức sai → `FAILED`; cả hai không thử lại. ControlService vẫn từ chối mọi lệnh tới gateway HA vì `commands_enabled=False`.
+
+```mermaid
+sequenceDiagram
+    participant SV as GatewaySupervisor
+    participant G as HomeAssistantGateway
+    participant H as Home Assistant
+    participant L as HaStateLedger
+    SV->>G: start()
+    G->>H: kết nối IP đã kiểm, TLS, auth
+    G->>H: subscribe_events, get_states
+    H-->>G: snapshot + sự kiện đã buffer
+    G->>L: apply_snapshot (thô, chưa tin)
+    G-->>SV: READY (lệnh vẫn bị từ chối)
+```
+
+[Hồ sơ S2-06 và năm sơ đồ](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).

@@ -77,3 +77,18 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S205-T8 | Backend | `reconcile_interrupted(synced)` chỉ so giá trị `SIMULATED`/`CONFIRMED` của gateway đã đồng bộ, mỗi bản ghi một lần | Đối soát vẫn chỉ mang tính thông tin; gateway đồng bộ muộn không đổi kết quả đã ghi |
 
 Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0004/0006/0009, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).
+
+## Quyết định kỹ thuật F14–F16 và S2-06 — 2026-12-06
+
+| ID | Quyết định | Lý do | Đánh đổi |
+|---|---|---|---|
+| S206-T1 | Tự mở socket tới IP đã kiểm rồi đưa cho `websockets.connect(sock=...)` | Thư viện không tự phân giải tên, chặn DNS rebinding giữa lúc kiểm và lúc kết nối; redirect tự bị từ chối | Tự quản thử nhiều địa chỉ và deadline TCP |
+| S206-T2 | Plaintext chỉ khi mọi địa chỉ là loopback (F14) | Token không bao giờ đi plaintext qua LAN | Lab LAN không TLS không còn chạy được; phải có CA lab |
+| S206-T3 | Thêm trạng thái `FAILED`, vào được từ mọi trạng thái hoạt động (F16) | Chứng chỉ/địa chỉ/giao thức sai lúc chạy không được thử lại mãi | Vận hành phải sửa và khởi động lại |
+| S206-T4 | `commands_enabled` tách sẵn sàng giao thức khỏi khả năng điều khiển | `READY` không được ngụ ý gửi lệnh khi chưa có mapping | Thêm một thuộc tính vào hợp đồng `ManagedGateway` |
+| S206-T5 | Một deadline đồng bộ 10 s cho cả subscribe và snapshot | Chặt hơn thiết kế (10 s mỗi bước), vừa ngân sách khởi động 30 s | HA rất chậm có thể cần nâng `SMARTHOME_HA_SYNC_TIMEOUT_S` |
+| S206-T6 | Ba epoch liên tiếp lỗi giao thức → `PROTOCOL_INCOMPATIBLE` | Phân biệt một frame hỏng với HA không tương thích | Ngưỡng 3 là quyết định dự án, chưa đo |
+| S206-T7 | Ledger thô chỉ thứ tự theo `last_updated`, không phát `StateReport` | Giữ ranh giới bằng chứng; merge capability thuộc S2-07/S2-09 | Chưa có giá trị dùng được cho UI tới S2-07 |
+| S206-T8 | `SMARTHOME_HA_SERVICE_TIMEOUT_S` đặt rõ > dispatch thì từ chối; mặc định thì lấy min | Không gia hạn deadline lệnh, không phá cấu hình dispatch thấp hiện có | Giá trị hiệu lực có thể nhỏ hơn 2,5 s |
+
+Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0004/0009, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).

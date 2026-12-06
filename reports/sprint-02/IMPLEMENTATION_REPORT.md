@@ -73,3 +73,13 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **Luồng dữ liệu:** lifespan → stores (+cleanup) → instance lock → `load_configs` → `EventHub` → `build_supervisor` (factory theo kind, secret bind, gateway INACTIVE) → `build_control` (listener, `gateway_available`) → `recover` → hydrate → `start_all` (≤ 4, 30 s chung) → báo cáo đồng bộ → `report_unsynchronized` → `connect_lifecycle` → `reconcile_interrupted(synced)` → scheduler, WS auth → phục vụ. Tắt máy theo LIFO của stack.
 
 **Test:** 27 ca lifecycle/supervisor/simulator/control, 55 ca secret/endpoint, 16 ca ứng dụng (F12/F13, khởi động, đồng bộ muộn), 4 ca PostgreSQL F13, 5 ca startup PostgreSQL thay 1 ca cũ, 1 ca hub mới. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa có client HA; Level B/C chưa chạy; câu lệnh PostgreSQL treo vẫn có thể kéo dài quá thời hạn dọn. **Bước tiếp:** S2-06. [Hồ sơ](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).
+
+## F14–F16 và S2-06 — client giao thức Home Assistant đã có code
+
+**Vì sao:** S2-05 chỉ có chốt chặn; muốn đi tới mapping và lệnh thật thì cần một kết nối HA an toàn, có giới hạn và có vòng đời.
+
+**Luồng dữ liệu:** supervisor → `HomeAssistantGateway._run` → `open_connection` (resolve + socket tới IP đã kiểm + TLS + WebSocket) → `HaSession.authenticate` → vòng nhận → `subscribe_state_changed` → `get_states` → `parse_snapshot` → `HaStateLedger.apply_snapshot` → READY → hàng đợi báo cáo → worker → `apply_change`. Heartbeat song song; lỗi → `_end_epoch` → BACKOFF/AUTH_FAILED/FAILED.
+
+**File:** `gateway/ha/protocol.py`, `client.py`, `gateway.py` (mới); `factory.py`, `lifecycle.py`, `endpoint.py`, `simulator.py`, `core/config.py`, `pyproject.toml`, `.env.example`; test `tests/unit/test_s2_ha_protocol.py`, `test_s2_ha_findings.py`, `tests/integration/test_s2_ha_client.py`, `ha_mock.py`, `tests/fixtures/tls/`, cập nhật `test_startup.py` (thay 1 ca `ADAPTER_NOT_IMPLEMENTED` cũ bằng 3 ca) và `test_s2_gateway_security.py` (thay 1 ca cũ).
+
+**Test:** 20 ca protocol unit, 19 ca F14–F16, 33 ca socket thật, 3 ca startup PostgreSQL. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa gửi lệnh, chưa có Level B/C. **Tiếp theo:** S2-07. [Hồ sơ](../../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md).

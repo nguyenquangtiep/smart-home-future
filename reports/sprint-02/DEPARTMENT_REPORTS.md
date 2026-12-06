@@ -110,3 +110,17 @@ Chi tiết ở [hồ sơ S2-04](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.m
 | PM / Technical Lead | Tách commit F12–F13, vòng đời và tài liệu; ghi PR #9/#10 và baseline 819 test; không cộng P0 | S2-06 |
 
 Chi tiết ở [hồ sơ S2-05](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md); số chạy thật ở [QA](QUALITY_REPORT.md).
+
+## Báo cáo bộ phận — F14–F16 và S2-06
+
+| Bộ phận | Đóng góp | Bằng chứng | Còn mở |
+|---|---|---|---|
+| IoT | Client giao thức HA, ledger thô, epoch, kết nối lại | `test_s2_ha_client.py` | Mapping S2-07, F2/F3 |
+| Backend | Settings `SMARTHOME_HA_*_TIMEOUT_S` có kiểm tra, dependency `websockets` trực tiếp | `test_s2_ha_protocol.py` (settings) | — |
+| Kiến trúc | `FAILED`, `commands_enabled`, ghi điều chỉnh vào LLD P0-09 | LLD, `test_s2_ha_findings.py` | — |
+| Security | F14, pin địa chỉ, TLS theo tên cấu hình, không proxy/redirect, không lộ token | ca TLS/redirect/proxy/loopback/log | Level B với CA vận hành |
+| QA | Server HA giả, chứng chỉ tổng hợp, kế hoạch lab Level B | `ha_mock.py`, `S2-06_HA_LEVEL_B_LAB_PLAN.md` | Chạy Level B |
+| DevOps | `DEPLOYMENT.md` §9, `.env.example` | CI nhánh | Proxy HA thật |
+| PM | Báo cáo tổng hợp, trạng thái S2-05 đã merge | Báo cáo này | — |
+
+Chi tiết ở [hồ sơ S2-06](../../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md); số chạy thật ở [QA](QUALITY_REPORT.md).

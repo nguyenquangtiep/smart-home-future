@@ -35,6 +35,7 @@ class SimBehavior(StrEnum):
 
 class SimulatorGateway:
     name = "simulator"
+    commands_enabled = True  # simulated devices are controllable once READY
 
     def __init__(
         self,

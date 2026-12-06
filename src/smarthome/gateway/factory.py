@@ -3,17 +3,21 @@
 * ``simulator``: a ``SimulatorGateway`` bound to its configured gateway id, with the simulated
   initial state of its own devices only.
 * ``home_assistant``: the configuration is checked completely (endpoint policy, TLS context,
-  exact secret reference bound to this gateway, secret present) and then startup fails closed
-  with ``ADAPTER_NOT_IMPLEMENTED``: the protocol client is S2-06. Nothing is connected, no
-  authentication frame exists, and the simulator is never used as a fallback.
+  exact secret reference bound to this gateway, secret present), then an *inactive*
+  ``HomeAssistantGateway`` (S2-06 protocol client) is returned. The factory opens nothing: the
+  supervisor starts it. The simulator is never used as a fallback.
 
 Tests inject their own factories (fake managed gateways) through ``create_app``.
 """
 
+import ssl
 from collections.abc import Mapping, Sequence
 
+from pydantic import SecretStr
+
 from smarthome.domain.models import Device, GatewayConnection
-from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError
+from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError, ValidatedEndpoint
+from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
 from smarthome.gateway.lifecycle import (
     GatewayContext,
     GatewayFactory,
@@ -37,15 +41,16 @@ def simulator_factory(
     )
 
 
-def check_home_assistant(conn: GatewayConnection, context: GatewayContext) -> None:
+def check_home_assistant(
+    conn: GatewayConnection, context: GatewayContext
+) -> tuple[ValidatedEndpoint, ssl.SSLContext | None, SecretStr]:
     """Every startup gate of an enabled Home Assistant gateway (raises GatewayFatalError)."""
     policy = context.endpoints
     if not isinstance(policy, EndpointPolicy):
         raise GatewayFatalError(conn.id, GatewayFailure.CONFIG_INVALID, "no endpoint policy")
     try:
         endpoint = policy.validate_url(conn.url)
-        if endpoint.tls:
-            policy.tls_context()
+        tls = policy.tls_context() if endpoint.tls else None
     except EndpointPolicyError as exc:
         failure = (
             GatewayFailure.TLS_CONFIG_INVALID
@@ -54,21 +59,28 @@ def check_home_assistant(conn: GatewayConnection, context: GatewayContext) -> No
         )
         raise GatewayFatalError(conn.id, failure, f"{exc.code}: {exc.detail}") from None
     try:
-        context.secrets.resolve(conn)  # type: ignore[attr-defined]
+        token = context.secrets.resolve(conn)  # type: ignore[attr-defined]
     except SecretRefError as exc:
         failure = GatewayFailure.__members__.get(exc.code, GatewayFailure.SECRET_MISSING)
         raise GatewayFatalError(conn.id, failure, exc.detail) from None
+    return endpoint, tls, token
 
 
 def home_assistant_factory(
     conn: GatewayConnection, devices: Sequence[Device], context: GatewayContext
 ) -> ManagedGateway:
-    check_home_assistant(conn, context)
-    raise GatewayFatalError(
-        conn.id,
-        GatewayFailure.ADAPTER_NOT_IMPLEMENTED,
-        "the Home Assistant protocol client is not implemented yet (S2-06); "
-        "set gateway_connections.enabled=false to start without it",
+    endpoint, tls, token = check_home_assistant(conn, context)
+    return HomeAssistantGateway(
+        conn,
+        devices,
+        policy=context.endpoints,  # type: ignore[arg-type]
+        endpoint=endpoint,
+        token=token,
+        tls=tls,
+        timeouts=HaTimeouts.from_settings(context.settings),
+        reconnect=ReconnectPolicy(
+            max_delay_s=float(getattr(context.settings, "ha_reconnect_max_delay_s", 60.0))
+        ),
     )
 
 

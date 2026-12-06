@@ -137,3 +137,17 @@ Biến `SMARTHOME_REALTIME_*` (xem `.env.example`) có mặc định theo LLD P0
 Xoay vòng token: tạo token mới trên HA, cập nhật môi trường triển khai, khởi động lại có kiểm soát, xác nhận trạng thái gateway (sau S2-06), rồi thu hồi token cũ trên HA. Không đưa token vào DB, log, CLI hay kho mã.
 
 Tắt máy: ngoài 5 s của transport trình duyệt (§7), dọn tài nguyên có thời hạn riêng: task điều khiển ≤ 5 s, mỗi gateway ≤ 5 s, mỗi store chờ worker ≤ 5 s; worker PostgreSQL bị treo tự đóng kết nối khi câu lệnh xong (log `STORE_CLOSE_DEFERRED`). Instance lock được nhả cuối cùng khi CommandStore đóng.
+
+## 9. Client Home Assistant (S2-06)
+
+**Cập nhật S2-06 — 2026-12-06.** Gateway HA bật giờ thật sự kết nối (không còn `ADAPTER_NOT_IMPLEMENTED`) nhưng chưa nhận lệnh. Dependency mới trực tiếp: `websockets>=17,<18`. Không đổi Dockerfile hay migration.
+
+| Biến | Mặc định | Ghi chú |
+|---|---|---|
+| `SMARTHOME_HA_CONNECT_TIMEOUT_S` | 5 | DNS + TCP + TLS + nâng cấp WebSocket |
+| `SMARTHOME_HA_AUTH_TIMEOUT_S` | 5 | Mỗi bước xác thực |
+| `SMARTHOME_HA_SYNC_TIMEOUT_S` | 10 | Subscribe + snapshot của một lần kết nối |
+| `SMARTHOME_HA_SERVICE_TIMEOUT_S` | 2,5 | Không vượt `SMARTHOME_DISPATCH_TIMEOUT_S` |
+| `SMARTHOME_HA_RECONNECT_MAX_DELAY_S` | 60 | Trần backoff |
+
+Vận hành: mạng phải cho backend tới đúng `host:port` trong `SMARTHOME_HA_ALLOWED_HOSTS`, không qua proxy (client bỏ qua biến proxy). Nếu HA đứng sau reverse proxy, proxy không được redirect và idle timeout phải > 30 s (ping 20 s). Trạng thái `auth_failed` hoặc `failed` cần người vận hành sửa token/chứng chỉ/endpoint rồi khởi động lại; hệ thống không tự thử lại. Kế hoạch lab: [Level B](../08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md).

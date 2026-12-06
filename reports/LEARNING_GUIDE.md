@@ -330,3 +330,25 @@ Trade-off cần nhớ: kiểm lại mỗi 15 s rẻ hơn kiểm mỗi frame như
 5. Với PostgreSQL cục bộ, chạy `tests/integration/test_s2_lifecycle_pg.py` và giải thích vì sao `test_stuck_worker_closes_the_connection_itself_after_close_gave_up` vẫn nhận được kết quả `finished` sau khi `close()` đã trả về.
 
 Trade-off cần nhớ: fail-closed khi HA chưa có client làm ứng dụng không khởi động với gateway HA bật, nhưng tránh hoàn toàn trạng thái READY giả hay âm thầm dùng simulator. Bài tiếp theo là S2-06 (client giao thức), chưa có code.
+
+## Thực hành chuyên sâu S2-06
+
+Đọc [hồ sơ S2-06 và năm sơ đồ](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md) trước. Chỉ dùng server HA giả, chứng chỉ trong `tests/fixtures/tls` và token sentinel tổng hợp; không cần và không được dùng HA thật hay token thật.
+
+**Câu hỏi:**
+
+1. `HaSession._receive_loop` là nơi duy nhất gọi `recv()`. Điều gì xảy ra nếu `ping()` cũng tự gọi `recv()`?
+2. Vì sao `subscribe_state_changed` đăng ký `id` vào registry **trước** khi gửi frame?
+3. `HaStateLedger` nhận `off` lúc 08:00:05 từ buffer và `on` lúc 08:00:00 từ snapshot. Giá trị cuối là gì, vì sao?
+4. Phân biệt `AUTH_FAILED` và `FAILED`. Cho một ví dụ mỗi loại.
+5. Vì sao gateway `READY` vẫn bị `GatewaySupervisor.available()` trả False?
+6. Vì sao `ReconnectPolicy` cần cả backoff và cửa sổ 6 lần/60 s? Jitter cho 0 thì sao?
+7. Trần 4 MiB có giới hạn tổng bộ nhớ tiến trình không?
+
+**Bài tập:**
+
+1. Chạy `python -m pytest tests/integration/test_s2_ha_client.py -v` và ghi các trạng thái trong `GATEWAY_STATE` cho ca `auth_invalid`.
+2. Trong `tests/integration/ha_mock.py`, đặt `events_before_snapshot` 3 sự kiện cùng entity và kiểm ledger giữ bản mới nhất.
+3. Viết test: `pong_mode="wrong_id"` phải kết thúc bằng `PONG_TIMEOUT` (gợi ý: test có sẵn dùng `HaTimeouts(pong_s=...)` ngắn).
+4. Gọi `EndpointPolicy.check_addresses` với `ws://localhost:8123` và địa chỉ `::ffff:127.0.0.1`, rồi `10.0.0.5`; giải thích kết quả theo F14.
+5. Vẽ lại Hình 4 của hồ sơ cho trường hợp chứng chỉ HA đổi sang chứng chỉ tự ký trong lúc chạy.

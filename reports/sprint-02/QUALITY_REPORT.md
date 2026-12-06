@@ -142,3 +142,19 @@ Tái hiện trên code cũ (đã khôi phục sau đó): F12 — mở ConfigStor
 Lỗi gặp trong quá trình: (1) `GatewayConnection.kind` là Literal nên gateway giả dùng kind `home_assistant`, kind lạ dựng bằng `model_construct`; (2) `EventHub` kiểm luồng sở hữu, test ứng dụng gọi qua `client.portal.call`; (3) snapshot cũng chứa `DEVICE_UNAVAILABLE`/`COMMAND_UNVERIFIED` hợp lệ nên assertion kiểm chứa `GATEWAY_OFFLINE` thay vì chỉ có nó; (4) gateway HA tắt: policy trả `DEVICE_OFFLINE` trước `GATEWAY_UNAVAILABLE` — assertion theo hành vi thật, có chú thích; (5) lần full đầu 925 passed, 1 failed ở kiểm khám phá tài liệu vì hồ sơ S2-05 được tạo trong lúc suite đang chạy; lần chạy lại trên trạng thái cuối đạt 928/928.
 
 **Mức độ bằng chứng.** Level A: chính sách cấu hình, gateway giả, simulator, PostgreSQL thật. Không có HA thật, mạng thật hay thiết bị. AC-09-1/2/9/10/11 PARTIAL — A; AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C vẫn **PENDING**.
+
+## Kết quả kiểm thử F14–F16 và S2-06 — 2026-12-06
+
+| Kiểm tra | Môi trường | Kết quả |
+|---|---|---|
+| Full pytest không PostgreSQL | Windows, Python 3.12.6, websockets 17.4, code S2-06 | **829 passed, 173 skipped** (các ca bỏ qua đều cần PostgreSQL) |
+| Full pytest, PostgreSQL bắt buộc | [CI nhánh 47657249824](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47657249824) trên commit code `4fcbda5`, Ubuntu, PostgreSQL CI | **1002 passed** |
+| Full pytest PostgreSQL cục bộ | — | **Không chạy**: server PostgreSQL tạm bị hệ điều hành dừng do thiếu bộ nhớ; dựa vào CI bắt buộc |
+| Nhóm S2-06 lặp 5 lần | `test_s2_ha_client.py` + `test_s2_ha_protocol.py` | 72/72 mỗi lần |
+| Nhóm S2-06 | protocol unit 20, F14–F16 19, socket thật 33, startup PostgreSQL 3 (thay 1 ca cũ), security factory 1 (thay 1 ca cũ) | Đạt |
+| Ruff check / format | Cục bộ | Đạt |
+| Eval | Cục bộ | 7/7 |
+| Kiểm tài liệu (`test_docs.py`) | Cục bộ | Đạt |
+| Mermaid render thật | Cục bộ, mermaid-cli | 89/89 (81 cũ + 6 sơ đồ hồ sơ S2-06 + 1 ARCHITECTURE + 1 SYSTEM_WALKTHROUGH) |
+
+Lỗi gặp và sửa trong lúc làm: test ứng dụng đặt `dispatch_timeout_s` thấp làm ràng buộc service ≤ dispatch từ chối mặc định 2,5 s → chỉ từ chối khi đặt rõ, mặc định lấy min (S206-T8). Bằng chứng là **Level A** (server giả loopback, chứng chỉ tổng hợp); không có Level B/C. Kết quả CI của PR và main sau merge ghi ở PR.

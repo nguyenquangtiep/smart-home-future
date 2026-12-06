@@ -11,6 +11,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [SPRINT1_ACCEPTANCE.md](SPRINT1_ACCEPTANCE.md)
 - [SPRINT2_ACCEPTANCE.md](SPRINT2_ACCEPTANCE.md)
 - [TESTING_STRATEGY.md](TESTING_STRATEGY.md)
+- [S2-06_HA_LEVEL_B_LAB_PLAN.md](S2-06_HA_LEVEL_B_LAB_PLAN.md) — kế hoạch lab Home Assistant Level B (opt-in, chưa chạy)
 
 ## Trạng thái và bước tiếp
 

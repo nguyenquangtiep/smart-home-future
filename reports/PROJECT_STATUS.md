@@ -1,27 +1,31 @@
 # Trạng thái dự án
 
-> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `e7bfe458d93d888e93ea266935011e92bcb0d868` ([PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) và [PR #10](https://github.com/nguyenquangtiep/smart-home-future/pull/10) đã merge; [CI main 47628150002](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47628150002) thành công với 819 test PostgreSQL, eval 7/7, Mermaid 75/75, Docker). S2-01…S2-04 (Sprint 2A) đã tích hợp. Task hiện hành: S2-05 và F12–F13 trên nhánh `feat/s2-05-gateway-lifecycle` (Sprint 2B).
+> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `066dfce4845cc2af0214267fc27bce9302c46d29` ([PR #11](https://github.com/nguyenquangtiep/smart-home-future/pull/11) đã merge S2-05 và F12–F13; [CI main 47639089993](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47639089993) thành công với 928 test PostgreSQL, eval 7/7, Mermaid 81/81, Docker). S2-01…S2-05 đã tích hợp. Task hiện hành: S2-06 và F14–F16 trên nhánh `feat/s2-06-ha-websocket-client` (Sprint 2B).
 
 | Mục | Hiện trạng |
 |---|---|
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
-| Giai đoạn SDLC | Triển khai Sprint 2B, task S2-05; Sprint 2A (S2-01…S2-04) đã tích hợp |
-| Hoàn tất trong code nhánh | F12 (dọn tài nguyên khi khởi động lỗi giữa chừng, `AsyncExitStack`), F13 (tắt máy có thứ tự; store PostgreSQL không đóng dưới câu lệnh đang chạy, không mở lại kết nối sau đóng); `ManagedGateway` + `GatewayLifecycle` + `GatewaySupervisor` (factory theo kind trong DB, gateway tắt không secret/mạng, ≤ 4 start, ngân sách chung 30 s, chỉ gửi lệnh tới READY/DEGRADED); resolver secret chính xác `SMARTHOME_HA_TOKEN`; chính sách URL/host/mạng/TLS + hợp đồng pin địa chỉ cho S2-06; HA hợp lệ vẫn fail-closed `ADAPTER_NOT_IMPLEMENTED`; simulator có vòng đời; đối soát lệnh gián đoạn theo gateway đã đồng bộ; `GATEWAY_OFFLINE` có nguồn phát |
-| Đang làm | Tích hợp S2-05 sau khi CI đạt |
+| Giai đoạn SDLC | Triển khai Sprint 2B, task S2-06; S2-05 đã merge ([PR #11](https://github.com/nguyenquangtiep/smart-home-future/pull/11)) |
+| Hoàn tất trong code nhánh | Client giao thức Home Assistant `gateway/ha/` (kết nối tới IP đã kiểm, TLS theo tên cấu hình, không proxy/redirect; `auth_required → auth → auth_ok`; một vòng nhận, registry theo epoch ≤ 64; subscribe trước snapshot, buffer đồng bộ; hàng đợi báo cáo 1 024 / 4 MiB; ping 20 s/pong 10 s; full jitter ≤ 60 s, ≤ 6 lần/phút); F14 (plaintext chỉ tới loopback), F15 (task/tài nguyên gateway có chủ), F16 (`FAILED` cho lỗi nghiêm trọng lúc khởi động và lúc chạy); `commands_enabled=False` cho HA; `websockets>=17,<18` trực tiếp |
+| Đang làm | Tích hợp S2-06 sau khi CI đạt |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
 | Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08-6/8 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
-| Tiếp theo | S2-06 client giao thức Home Assistant; S2-07/S2-09 với F2/F3; S2-11 đo M-08 |
-| Chưa làm | HA client, thử B/C, UI/3D, AI nâng cao, phần còn lại 2B–2D |
+| Tiếp theo | S2-07 mapping capability (bật lệnh theo mapping, `StateReport` từ ledger); S2-08 dispatch; S2-09 với F2/F3; S2-11 đo M-08 |
+| Chưa làm | Mapping/dispatch HA, thử B/C, UI/3D, AI nâng cao, phần còn lại 2B–2D |
 | Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; F2/F3 mở cho S2-07/09 |
-| Giới hạn | AC-09-1/2/9/10/11 chỉ có bằng chứng Level A (cấu hình, gateway giả, PostgreSQL); chống DNS rebinding đầu-cuối chờ đường kết nối S2-06; câu lệnh PostgreSQL treo có thể kéo dài quá thời hạn dọn (an toàn giữ bằng cờ đóng); bằng chứng transport realtime vẫn là uvicorn loopback một máy |
+| Giới hạn | AC-09-2/3/8/10 chỉ có bằng chứng Level A (server HA giả loopback, chứng chỉ tổng hợp); gateway HA chưa gửi lệnh và chưa phát `StateReport`; thread `getaddrinfo` không dừng được khi hủy; trần 4 MiB không phải tổng bộ nhớ; bằng chứng transport realtime vẫn là uvicorn loopback một máy |
 | Quyết định | Không có gate duyệt thường lệ mới; safety/profile vật lý giữ quyền chủ dự án |
-| Bằng chứng | [Hồ sơ S2-05 và F12–F13](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
+| Bằng chứng | [Hồ sơ S2-06 và F14–F16](../docs/07_iot_engineering/S2-06_HA_WEBSOCKET_CLIENT.md), [kế hoạch Level B](../docs/08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
 
 Kết quả chạy thật của nhánh ghi ở [QUALITY_REPORT](sprint-02/QUALITY_REPORT.md); CI và trạng thái tích hợp cuối ghi ở PR, không dùng CI baseline thay check mới.
 
+## Lịch sử S2-06
+
+Nhánh `feat/s2-06-ha-websocket-client` tách commit sửa F14–F16 (`endpoint.py`, `lifecycle.py`, ranh giới `commands_enabled`) khỏi commit client giao thức và commit tài liệu; trạng thái tích hợp ghi ở PR.
+
 ## Lịch sử S2-05
 
-Nhánh `feat/s2-05-gateway-lifecycle` tách commit sửa F12–F13 khỏi commit vòng đời gateway và commit tài liệu; trạng thái tích hợp ghi ở PR.
+Nhánh `feat/s2-05-gateway-lifecycle` tách commit sửa F12–F13 khỏi commit vòng đời gateway và commit tài liệu. Đã merge qua [PR #11](https://github.com/nguyenquangtiep/smart-home-future/pull/11) thành main `066dfce`; [CI main 47639089993](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47639089993) thành công với 928 test PostgreSQL.
 
 ## Lịch sử S2-04
 

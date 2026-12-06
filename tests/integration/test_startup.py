@@ -1,11 +1,15 @@
 """S1-04: startup from the database, seed-demo, restart, invalid data (AC-06-9, 10, 11)."""
 
 import asyncio
+import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from ha_mock import SENTINEL_TOKEN as HA_MOCK_TOKEN
+from ha_mock import MockHA
 
 from smarthome.api.main import create_app
 from smarthome.bootstrap import StartupError
@@ -14,6 +18,7 @@ from smarthome.control.policy import Origin
 from smarthome.core.config import Settings, get_settings
 from smarthome.demo_home import HOME_ID
 from smarthome.domain.capabilities import CapabilityKind
+from smarthome.gateway.ha.gateway import HomeAssistantGateway
 from smarthome.persistence import __main__ as cli
 from smarthome.persistence.base import InstanceLockError
 from smarthome.persistence.config_store import PostgresHomeConfigStore
@@ -262,23 +267,98 @@ def test_url_with_credentials_refuses_startup_without_leaking_them(pg_dsn: str) 
     assert "hunter2" not in str(caught.value) and SENTINEL_TOKEN not in str(caught.value)
 
 
-def test_valid_home_assistant_configuration_fails_closed_without_simulator_fallback(
+@contextmanager
+def mock_ha_thread(**options: object) -> Iterator[MockHA]:
+    """Run an isolated mock HA server on its own event loop (the app has another one)."""
+    loop = asyncio.new_event_loop()
+    mock = MockHA(**options)  # type: ignore[arg-type]
+    ready = threading.Event()
+    done: list[asyncio.Future[None]] = []
+
+    def serve() -> None:
+        asyncio.set_event_loop(loop)
+
+        async def main() -> None:
+            async with mock:
+                stop = loop.create_future()
+                done.append(stop)
+                ready.set()
+                await stop
+
+        loop.run_until_complete(main())
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    assert ready.wait(10)
+    try:
+        yield mock
+    finally:
+        loop.call_soon_threadsafe(done[0].set_result, None)
+        thread.join(10)
+        loop.close()
+
+
+def _ha_settings(dsn: str, port: int, **overrides: object) -> Settings:
+    return settings_for(
+        dsn,
+        ha_token=HA_MOCK_TOKEN,
+        ha_allowed_hosts=(f"127.0.0.1:{port}",),
+        ha_allow_insecure_local=True,  # loopback mock, local/test only
+        device_gateway="simulator",  # legacy value: must not override the database kind
+        **overrides,
+    )
+
+
+def test_valid_home_assistant_gateway_synchronizes_but_refuses_commands(
     pg_dsn: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The database kind wins over the legacy SMARTHOME_DEVICE_GATEWAY=simulator, and the HA
-    protocol client (S2-06) does not exist yet: startup refuses instead of using the simulator.
-    The synthetic token never appears in the error or the logs."""
+    """S2-06 (replaces the S2-05 ADAPTER_NOT_IMPLEMENTED test, obsolete now that the protocol
+    client exists): the database kind selects the HA client (no simulator fallback), it
+    synchronizes with the mock server, and commands stay refused before the S2-07 mappings."""
     seed(pg_dsn)
-    _make_home_assistant(pg_dsn, "https://ha.lan:8123", "SMARTHOME_HA_TOKEN")
-    settings = settings_for(
-        pg_dsn, ha_token=SENTINEL_TOKEN, device_gateway="simulator", **HA_SETTINGS
-    )
-    with pytest.raises(StartupError, match="ADAPTER_NOT_IMPLEMENTED") as caught:  # noqa: SIM117
-        with TestClient(create_app(settings)):
-            pass
-    assert SENTINEL_TOKEN not in str(caught.value)
-    assert SENTINEL_TOKEN not in caplog.text and SENTINEL_TOKEN not in repr(settings)
-    assert SENTINEL_TOKEN not in settings.model_dump_json()
+    with mock_ha_thread() as mock:
+        _make_home_assistant(pg_dsn, f"http://127.0.0.1:{mock.port}", "SMARTHOME_HA_TOKEN")
+        with TestClient(create_app(_ha_settings(pg_dsn, mock.port))) as client:
+            supervisor = client.app.state.gateways  # type: ignore[attr-defined]
+            (gateway,) = supervisor.instances.values()
+            assert isinstance(gateway, HomeAssistantGateway)
+            assert [s.state.value for s in supervisor.statuses()] == ["ready"]
+            resp = client.post(
+                f"/api/v1/homes/{HOME_ID}/commands",
+                headers=OWNER,
+                json={"device_id": "dev-living-light", "capability": "on_off", "value": True},
+            )
+            assert resp.json()["status"] == "rejected"
+        assert not any(f["type"] == "call_service" for f in mock.frames)
+    assert HA_MOCK_TOKEN not in caplog.text
+
+
+def test_unreachable_home_assistant_starts_degraded_without_fallback(pg_dsn: str) -> None:
+    """Ordinary network unavailability is not a credential problem: the app starts after the
+    budget with the gateway offline, its devices offline, and no simulator in its place."""
+    seed(pg_dsn)
+    with mock_ha_thread() as mock:
+        port = mock.port
+    _make_home_assistant(pg_dsn, f"http://127.0.0.1:{port}", "SMARTHOME_HA_TOKEN")
+    app = create_app(_ha_settings(pg_dsn, port), gateway_options={"sync_budget_s": 0.5})
+    with TestClient(app) as client:
+        supervisor = client.app.state.gateways  # type: ignore[attr-defined]
+        (gateway,) = supervisor.instances.values()
+        assert isinstance(gateway, HomeAssistantGateway)
+        assert supervisor.statuses()[0].state.value in {"connecting", "backoff"}
+        devices = client.get(DEVICES, headers=OWNER).json()
+        assert {d["connectivity"] for d in devices} == {"offline"}
+
+
+def test_home_assistant_auth_invalid_at_startup_refuses_startup(pg_dsn: str) -> None:
+    seed(pg_dsn)
+    with mock_ha_thread(token="sentinel-other-token-0") as mock:
+        _make_home_assistant(pg_dsn, f"http://127.0.0.1:{mock.port}", "SMARTHOME_HA_TOKEN")
+        with pytest.raises(StartupError, match="AUTH_INVALID") as caught:  # noqa: SIM117
+            with TestClient(create_app(_ha_settings(pg_dsn, mock.port))):
+                pass
+        assert mock.connections == 1
+    assert HA_MOCK_TOKEN not in str(caught.value)
 
 
 def test_disabled_home_assistant_gateway_starts_without_secret_or_network(pg_dsn: str) -> None:
