@@ -81,11 +81,11 @@ class FailOnceStore(MemoryCommandStore):
         super().__init__()
         self.failed = False
 
-    async def save(self, record):  # type: ignore[override]
+    async def save(self, record, expected=None):  # type: ignore[override]
         if record.status is CommandStatus.DISPATCHED and not self.failed:
             self.failed = True
             raise OSError("database connection lost")
-        await super().save(record)
+        await super().save(record, expected)
 
 
 def test_gap_b_storage_error_after_send_does_not_wedge_the_capability() -> None:
@@ -129,10 +129,10 @@ class FailDispatchingSaveStore(MemoryCommandStore):
         super().__init__()
         self.down = True
 
-    async def save(self, record):  # type: ignore[override]
+    async def save(self, record, expected=None):  # type: ignore[override]
         if record.status is CommandStatus.DISPATCHING and self.down:
             raise OSError("database unavailable")
-        await super().save(record)
+        await super().save(record, expected)
 
 
 def test_store_failure_before_dispatch_sends_nothing_and_does_not_wedge() -> None:

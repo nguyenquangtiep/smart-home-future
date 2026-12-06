@@ -5,7 +5,7 @@ from datetime import datetime
 
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import IN_FLIGHT, TERMINAL, UNFINISHED, CommandRecord, CommandStatus
-from smarthome.persistence.base import IdempotencyHit, StoreConflictError
+from smarthome.persistence.base import IdempotencyHit, StaleRecordError, StoreConflictError
 
 
 class MemoryCommandStore:
@@ -38,7 +38,13 @@ class MemoryCommandStore:
         self._commands[record.id] = record.model_copy(deep=True)
         return None
 
-    async def save(self, record: CommandRecord) -> None:
+    async def save(self, record: CommandRecord, expected: CommandStatus | None = None) -> None:
+        stored = self._commands.get(record.id)
+        if stored is not None:
+            if expected is not None and stored.status is not expected:
+                raise StaleRecordError("stored status is not the expected one")
+            if stored.status in TERMINAL and stored.status is not record.status:
+                raise StaleRecordError("stored command is already terminal")
         if record.status in IN_FLIGHT:
             for other in self._commands.values():
                 if (

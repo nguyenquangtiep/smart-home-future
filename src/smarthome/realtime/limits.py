@@ -10,6 +10,12 @@ from typing import Literal
 
 MAX_SEQ = 9_007_199_254_740_991  # largest integer a JavaScript client can hold exactly
 
+# Hard projection capacity (F5), equal to the SnapshotData contract limits. These bound the
+# runtime projection only; durable retention and business command rules are separate.
+PROJECTION_MAX_DEVICES = 200
+PROJECTION_MAX_ACTIVE_COMMANDS = 500
+PROJECTION_MAX_ALERTS = 128  # 127 specific alerts + ALERT_LIMIT, enforced by AlertBook
+
 
 @dataclass(frozen=True)
 class RealtimeLimits:
@@ -88,3 +94,8 @@ class SubscriptionClosedError(Exception):
 
 class ProjectionIntegrityError(Exception):
     """A captured event violated home/device/command ownership. The stream was invalidated."""
+
+
+class ProjectionCapacityError(Exception):
+    """Authoritative state exceeds the projection capacity. Nothing is truncated: the home
+    fails closed (PROJECTION_CAPACITY) until the state is back within limits."""

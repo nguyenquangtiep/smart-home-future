@@ -19,7 +19,12 @@ from psycopg.types.json import Jsonb
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import TERMINAL, UNFINISHED, CommandRecord, CommandStatus
 from smarthome.persistence import migrate
-from smarthome.persistence.base import IdempotencyHit, InstanceLockError, StoreConflictError
+from smarthome.persistence.base import (
+    IdempotencyHit,
+    InstanceLockError,
+    StaleRecordError,
+    StoreConflictError,
+)
 
 T = TypeVar("T")
 
@@ -143,13 +148,18 @@ class PostgresCommandStore:
 
         return await self._run(tx)
 
-    async def save(self, record: CommandRecord) -> None:
-        def tx(conn: psycopg.Connection[dict[str, Any]]) -> None:
-            conn.execute(
+    async def save(self, record: CommandRecord, expected: CommandStatus | None = None) -> None:
+        def tx(conn: psycopg.Connection[dict[str, Any]]) -> bool:
+            # Conditional in SQL, not read-then-write: the guard and the update are one
+            # statement, so a concurrent claim cannot slip between them (F4).
+            row = conn.execute(
                 "UPDATE commands SET status = %s, reasons = %s, updated_at = %s,"
                 " dispatched_at = %s, completed_at = %s, confirmation_expires_at = %s,"
                 " confirmed_by = %s, correlation_id = %s, verification = %s,"
-                " verified_value = %s WHERE id = %s",
+                " verified_value = %s WHERE id = %s"
+                " AND status = coalesce(%s, status)"
+                " AND (NOT (status = ANY(%s)) OR status = %s)"
+                " RETURNING id",
                 (
                     record.status.value,
                     Jsonb([r.model_dump() for r in record.reasons]),
@@ -162,13 +172,22 @@ class PostgresCommandStore:
                     record.verification.value if record.verification else None,
                     _json_or_none(record.verified_value),
                     record.id,
+                    expected.value if expected is not None else None,
+                    _TERMINAL,
+                    record.status.value,
                 ),
-            )
+            ).fetchone()
+            if row is not None:
+                return True
+            exists = conn.execute("SELECT 1 FROM commands WHERE id = %s", (record.id,)).fetchone()
+            return exists is None  # a missing row is not a refused transition
 
         try:
-            await self._run(tx)
+            written = await self._run(tx)
         except psycopg.errors.UniqueViolation as exc:
             raise StoreConflictError(str(exc)) from exc
+        if not written:
+            raise StaleRecordError("stored command status refused this write")
 
     async def claim(
         self,
