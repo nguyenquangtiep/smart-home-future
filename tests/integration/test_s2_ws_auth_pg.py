@@ -295,6 +295,7 @@ def test_stuck_worker_fails_closed_and_keeps_capacity_until_it_finishes(ws_world
         ctx = WsAuthContext(HOME_ID, subject.user_id, Role.OWNER, svc.session_key(subject))
         auth = WsAuthorization(svc, subject, ctx, now_mono=mono.t, now_wall=stack.clock(),
                                absolute_expires_at=None, idle_expires_at=None)  # fmt: skip
+        auth.adopted = True  # as get_ws_authorization() does
         svc._all.add(auth)
         held, release = threading.Event(), threading.Event()
 
@@ -313,6 +314,7 @@ def test_stuck_worker_fails_closed_and_keeps_capacity_until_it_finishes(ws_world
         other = WsAuthorization(svc, WsSubject("u2", "s2"), WsAuthContext(HOME_ID, "u2",
                                 Role.MEMBER, "k-2"), now_mono=mono.t, now_wall=stack.clock(),
                                 absolute_expires_at=None, idle_expires_at=None)  # fmt: skip
+        other.adopted = True
         svc._all.add(other)
         mono.t += 15
         await svc.revalidate_now()

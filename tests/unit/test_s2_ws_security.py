@@ -288,6 +288,7 @@ def authorization(svc, *, session="sess-1", user="user-owner", home=HOME_ID, rol
     ctx = WsAuthContext(home, user, role, svc.session_key(subject))
     auth = WsAuthorization(svc, subject, ctx, now_mono=svc.monotonic(), now_wall=svc.clock(),
                            absolute_expires_at=absolute, idle_expires_at=idle)  # fmt: skip
+    auth.adopted = True  # as get_ws_authorization() does when the route takes it
     svc._all.add(auth)
     return auth
 

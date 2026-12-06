@@ -43,6 +43,15 @@ the other path backs off. A cancelled caller never abandons a durable write that
 commit: the outcome is settled when the write finishes, and a claimed approval whose caller
 was cancelled is finished as CANCELLED without dispatch.
 
+Approver after the claim (F11): the approver is checked before the claim (to refuse early) and
+again after the durable claim, because the owner may be demoted or removed while the claim is
+pending. A claimed approval whose approver is no longer allowed to confirm is finished as
+REJECTED (``APPROVER_NOT_AUTHORIZED``) without dispatch, and is not audited as approved. The
+requester is then re-checked against the policy as before. If the post-claim lookups fail the
+command is finished as REJECTED (``AUTHORIZATION_UNAVAILABLE``); if they are cancelled it is
+finished as CANCELLED (``CONFIRMATION_INTERRUPTED``). A rejection is not re-checked: it has no
+device side effect.
+
 Storage health (F6): STORAGE_DEGRADED stays active while any outcome of the home is still
 unsaved. A later successful write for another command does not resolve it; only reconciling
 every unsaved outcome does (``reconcile_unsaved``, which rewrites the runtime outcome and
@@ -452,10 +461,57 @@ class ControlService:
             )
             return record
 
+        # F11: the claim awaited the store; re-resolve both people before anything is sent.
+        try:
+            live = await self.member(record.home_id, approver.user_id)
+            requester = await self.member(record.home_id, record.actor_id)
+        except asyncio.CancelledError:
+            self._track(
+                asyncio.ensure_future(
+                    self._finish(
+                        record,
+                        CommandStatus.CANCELLED,
+                        reasons=[
+                            Reason(
+                                code="CONFIRMATION_INTERRUPTED",
+                                message="Xác nhận bị gián đoạn; lệnh chưa được gửi.",
+                            )
+                        ],
+                    )
+                )
+            )
+            raise
+        except Exception as exc:
+            logger.error("CONFIRMATION_REAUTHORIZATION_FAILED command=%s", record.id)
+            await self._finish(
+                record,
+                CommandStatus.REJECTED,
+                reasons=[
+                    Reason(
+                        code="AUTHORIZATION_UNAVAILABLE",
+                        message="Không kiểm tra lại được quyền; lệnh chưa được gửi.",
+                    )
+                ],
+            )
+            raise StoreUnavailableError("authorization could not be re-checked") from exc
+        approver_now = approver.model_copy(update={"role": live.role}) if live else None
+        if approver_now is None or not policy.may_confirm(approver_now, device):
+            await self._audit(record, "confirmation.forbidden", actor_id=approver.user_id)
+            await self._finish(
+                record,
+                CommandStatus.REJECTED,
+                reasons=[
+                    Reason(
+                        code="APPROVER_NOT_AUTHORIZED",
+                        message="Người duyệt không còn quyền xác nhận; lệnh chưa được gửi.",
+                    )
+                ],
+            )
+            return record
+
         await self._audit(record, "confirmation.approved", actor_id=approver.user_id)
         # Approval is not authorization: re-run the policy with the requester's own role
         # and the current device state.
-        requester = await self.member(record.home_id, record.actor_id)
         if requester is None:
             await self._finish(
                 record,
