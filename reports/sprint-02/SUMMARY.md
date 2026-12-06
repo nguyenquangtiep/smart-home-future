@@ -41,3 +41,11 @@ S2-04 hoàn thành phần mã của Sprint 2A: endpoint `/api/v1/homes/{home_id}
 **Đánh giá mốc 2A:** đủ mã S2-01…S2-04 và bằng chứng chức năng cục bộ; **chưa** nghiệm thu đầy đủ vì AC-08-6/8/10 cần đo dưới tải (S2-11) và M-08-1/2/3 chưa đo. P0 vẫn 7/18. Tiếp theo: Sprint 2B (S2-05). [Hồ sơ](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
 
 **Tích hợp S2-04:** [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) merge thành main `e907343`, [CI main 47625211403](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47625211403) thành công (817 test PostgreSQL, eval 7/7, Mermaid 75/75, Docker). Bản bổ sung sau đó thêm bằng chứng `safety.alert` qua socket thật và 10 chu kỳ connect/disconnect; AC-08-10 chuyển sang IMPLEMENTED — VERIFIED LOCALLY, còn AC-08-6/8 PARTIAL.
+
+## Kết quả F12–F13 và S2-05 — 2026-12-06
+
+Sprint 2A đã tích hợp: [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) (S2-04) và [PR #10](https://github.com/nguyenquangtiep/smart-home-future/pull/10) (bổ sung AC-08-1/10) merge, main `e7bfe45`, [CI main 47628150002](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47628150002) thành công với 819 test PostgreSQL, eval 7/7, Mermaid 75/75, Docker.
+
+S2-05 mở Sprint 2B: vòng đời gateway có quản lý (`ManagedGateway`, `GatewaySupervisor`), factory theo kind trong DB, gateway tắt không mở mạng, ≤ 4 start trong ngân sách chung 30 s, chỉ gửi lệnh tới gateway sẵn sàng, resolver secret chính xác, chính sách URL/mạng/TLS, simulator có vòng đời, đối soát lệnh gián đoạn theo gateway đã đồng bộ. F12 và F13 được tái hiện bằng test trên code cũ rồi sửa trong commit riêng. Gateway HA hợp lệ vẫn fail-closed cho tới S2-06.
+
+**Đánh giá:** AC-09-1/2/9/10/11 có bằng chứng Level A (PARTIAL — A); không tiêu chí tổng hợp nào đạt hoàn toàn. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 vẫn 7/18. Tiếp theo: S2-06. [Hồ sơ](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md); số chạy thật ở [QA](QUALITY_REPORT.md).

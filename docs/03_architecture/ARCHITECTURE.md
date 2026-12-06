@@ -307,3 +307,24 @@ flowchart LR
 ```
 
 [Hồ sơ S2-04](../05_backend/S2-04_WEBSOCKET_DELIVERY.md).
+
+## S2-05 — cập nhật thực thi
+
+**Cập nhật S2-05 — 2026-12-06:** Đã triển khai vòng đời gateway có quản lý (`gateway/lifecycle.py`): `ManagedGateway` (`start`/`wait_ready`/`stop`) tách khỏi `DeviceGateway`, state machine theo LLD P0-09 §3 không cho báo `READY` khi chưa qua `SNAPSHOTTING`; `GatewaySupervisor` dựng gateway theo `gateway_connections.kind` trong DB (không theo `SMARTHOME_DEVICE_GATEWAY`), không dựng/đọc secret/mở mạng cho gateway tắt, start tối đa 4 cùng lúc trong một ngân sách đồng bộ chung 30 s, chỉ cho gửi lệnh tới gateway `READY`/`DEGRADED` (`GATEWAY_UNAVAILABLE`), dừng mỗi gateway đúng một lần có hạn; resolver secret chính xác (`gateway/secrets.py`, chỉ `SMARTHOME_HA_TOKEN`, một secret một gateway); chính sách URL/host/mạng/TLS và hợp đồng pin địa chỉ cho S2-06 (`gateway/endpoint.py`); gateway HA hợp lệ vẫn fail-closed `ADAPTER_NOT_IMPLEMENTED`, không fallback simulator; simulator có vòng đời thật. F12 (rò CommandStore khi mở ConfigStore lỗi) và F13 (đóng kết nối dưới câu lệnh worker đang chạy, callback muộn mở lại kết nối) đã tái hiện bằng test trên code cũ và sửa bằng `AsyncExitStack` cùng đóng-khi-rảnh trong store PostgreSQL. Chưa có client giao thức HA, chưa thử HA thật hay phần cứng; P0 vẫn **7/18**.
+
+Vị trí trong kiến trúc: `gateway/lifecycle.py`, `gateway/factory.py`, `gateway/secrets.py`, `gateway/endpoint.py` thuộc package `gateway/` và không import `control` hay `api`. `ControlService` chỉ nhận thêm một hàm `gateway_available` và một điểm vào đồng bộ `gateway_status_changed`; nó vẫn là nơi duy nhất thay đổi trạng thái thiết bị. `api/main.py` sở hữu thứ tự khởi động/tắt bằng một `AsyncExitStack`.
+
+```mermaid
+flowchart LR
+    db[("PostgreSQL<br/>gateway_connections.kind")] --> sup["gateway/lifecycle.py<br/>GatewaySupervisor"]
+    sup -->|"factory theo kind"| fac["gateway/factory.py"]
+    fac --> sim["SimulatorGateway<br/>(ManagedGateway)"]
+    fac -.->|"S2-06"| ha["HA adapter<br/>(chưa có: ADAPTER_NOT_IMPLEMENTED)"]
+    sec["gateway/secrets.py"] --> fac
+    ep["gateway/endpoint.py"] --> fac
+    sup -->|"available(), status"| control["control/execution.py<br/>ControlService"]
+    sim -->|"send/subscribe"| control
+    control -->|"capture"| hub["realtime/hub.py<br/>EventHub"]
+```
+
+[Hồ sơ S2-05](../07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).

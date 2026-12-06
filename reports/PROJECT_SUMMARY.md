@@ -4,7 +4,7 @@
 
 Người dùng mục tiêu: chủ nhà, thành viên và khách với quyền khác nhau. Hệ thống giải quyết việc điều khiển nhiều hãng nhưng không để UI/AI bỏ qua policy. Kiến trúc modular monolith là một backend chia module rõ; local-first không bảo đảm thiết bị cloud hoạt động khi Internet mất.
 
-Stack: Python3.12, FastAPI, Pydantic, LangGraph prototype, PostgreSQL, pytest/Ruff, Docker/CI. REST là đường gửi lệnh; DeviceGateway giữ HA có thể thay thế. Đã có simulator, state/capability, policy/execution, persistence, auth/RBAC. WebSocket/HA có thiết kế Accepted, chưa code; frontend/3D/AI thật/automation/memory là tương lai.
+Stack: Python3.12, FastAPI, Pydantic, LangGraph prototype, PostgreSQL, pytest/Ruff, Docker/CI. REST là đường gửi lệnh; DeviceGateway giữ HA có thể thay thế. Đã có simulator, state/capability, policy/execution, persistence, auth/RBAC. Realtime WebSocket đã có (S2-01…S2-04); vòng đời gateway và cổng cấu hình Home Assistant đã có (S2-05), client giao thức HA chưa code; frontend/3D/AI thật/automation/memory là tương lai.
 
 Mười bộ phận trong [mục lục](../docs/README.md) chia quyền sở hữu tài liệu, không là mười microservice. Mốc: nền Sprint00 → persistence/auth Sprint01 → thiết kế Sprint02 → tổ chức repository → Sprint2A–2D. Kết quả và hạn chế cập nhật ở [status](PROJECT_STATUS.md).
 
@@ -25,3 +25,7 @@ S2-02 đã tích hợp vào main qua PR #7. Trên nhánh S2-03, hệ thống kh�
 ## Kết quả mới F8–F11 và S2-04
 
 S2-03 đã tích hợp vào main qua PR #8. Trên nhánh S2-04, dashboard đã có kênh realtime thật: mở `/api/v1/homes/{home_id}/stream` là nhận ngay ảnh chụp toàn nhà, sau đó là từng thay đổi theo đúng thứ tự. Client đọc chậm bị cắt có kiểm soát (1013) thay vì làm chậm điều khiển; ai mất quyền thì luồng dừng ngay cả khi đang gửi dở (4401). Bốn lỗi nền được sửa trước: thu hồi trong lúc bắt tay không còn lọt (F8), số kết nối không vượt trần khi nhiều người vào cùng lúc (F9), kết quả kiểm quyền đến muộn không làm quyền sống lại (F10), và chủ nhà vừa bị hạ quyền không thể duyệt một lệnh nguy hiểm (F11). Chưa có số đo LAN hay máy đích; P0 vẫn 7/18. [Hồ sơ](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
+
+## Kết quả mới F12–F13 và S2-05
+
+S2-04 và bản bổ sung nghiệm thu đã tích hợp vào main qua [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) và [PR #10](https://github.com/nguyenquangtiep/smart-home-future/pull/10) ([CI main 47628150002](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47628150002), 819 test). Trên nhánh S2-05, mỗi gateway giờ có một người chủ: hệ thống đọc loại gateway từ cơ sở dữ liệu, không khởi động gateway bị tắt, chờ đồng bộ ban đầu trong một ngân sách chung 30 giây và chỉ gửi lệnh khi gateway thật sự sẵn sàng. Cấu hình Home Assistant được kiểm kỹ (địa chỉ cho phép, TLS bắt buộc, token chỉ lấy từ môi trường triển khai và không bao giờ xuất hiện trong log) nhưng vẫn từ chối khởi động cho tới khi có client giao thức (S2-06), thay vì giả vờ dùng simulator. Hai lỗi vận hành được sửa: khởi động lỗi giữa chừng không còn rò kết nối cơ sở dữ liệu (F12), và tắt máy không còn đóng kết nối khi câu lệnh đang chạy hay để callback muộn mở lại kết nối (F13). Chưa kết nối HA thật hay thiết bị thật; P0 vẫn 7/18. [Hồ sơ](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).
