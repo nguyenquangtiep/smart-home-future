@@ -9,6 +9,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 ## Tài liệu chính
 
 - [IOT_INTEGRATION.md](IOT_INTEGRATION.md)
+- [S2-05_GATEWAY_LIFECYCLE.md](S2-05_GATEWAY_LIFECYCLE.md) — vòng đời gateway, supervisor, secret, endpoint, F12/F13 (S2-05)
 
 ## Trạng thái và bước tiếp
 

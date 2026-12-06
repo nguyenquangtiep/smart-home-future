@@ -69,7 +69,8 @@ class ControlProjectionSource:
 
     def active_alerts(self, home_id: str) -> Sequence[AlertSummary]:
         alert = self._control.storage_alert(home_id)
-        return [alert] if alert is not None else []
+        storage = [alert] if alert is not None else []
+        return [*storage, *self._control.gateway_alerts(home_id)]
 
 
 class RealtimeService:

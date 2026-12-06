@@ -121,3 +121,19 @@ trong Compose, `/health/ready` (P0-16), lệnh `import` cấu hình nhà (P0-10;
 Yêu cầu reverse proxy (chưa kiểm trên proxy thật, P0-17): chuyển tiếp `Upgrade`/`Connection` cho `/api/v1/homes/*/stream`; idle timeout **> 60 s**; TLS để client dùng `wss://`; giữ nguyên header `Origin` và `Sec-WebSocket-Protocol`; không bật nén WebSocket ở proxy. `SMARTHOME_ALLOWED_ORIGINS` phải chứa đúng origin của trang, kể cả ở local/test (không suy ra từ `Host`).
 
 Biến `SMARTHOME_REALTIME_*` (xem `.env.example`) có mặc định theo LLD P0-08; giá trị 0/âm, per-session > per-home > tổng, queue bytes nhỏ hơn một sự kiện tối đa, timeout gửi ngoài (0, 10] s, hoặc lease không lớn hơn chu kỳ kiểm + 2 s làm ứng dụng từ chối khởi động.
+
+## 8. Gateway và Home Assistant (S2-05)
+
+**Cập nhật S2-05 — 2026-12-06.** Adapter được chọn theo `gateway_connections.kind` trong DB; `SMARTHOME_DEVICE_GATEWAY` chỉ còn để tương thích. Một gateway HA bật hiện vẫn làm khởi động thất bại với `ADAPTER_NOT_IMPLEMENTED` (client giao thức là S2-06); đặt `enabled=false` để chạy không có nó. Không có thay đổi Dockerfile hay migration.
+
+| Biến | Mặc định | Quy tắc |
+|---|---|---|
+| `SMARTHOME_HA_TOKEN` | không có | `SecretStr`; chỉ đọc khi gateway bật có `secret_ref=SMARTHOME_HA_TOKEN`; trống = thiếu |
+| `SMARTHOME_HA_ALLOWED_HOSTS` | rỗng | `host:port` bắt buộc có cổng; rỗng = không cho gateway nào |
+| `SMARTHOME_HA_ALLOWED_NETWORKS` | rỗng | CIDR; từ chối `/0` và dải link-local/multicast/reserved |
+| `SMARTHOME_HA_CA_FILE` | không có | CA của vận hành; không có tùy chọn tắt kiểm certificate |
+| `SMARTHOME_HA_ALLOW_INSECURE_LOCAL` | `false` | `true` chỉ ở local/test và chỉ tới host loopback có trong allowlist |
+
+Xoay vòng token: tạo token mới trên HA, cập nhật môi trường triển khai, khởi động lại có kiểm soát, xác nhận trạng thái gateway (sau S2-06), rồi thu hồi token cũ trên HA. Không đưa token vào DB, log, CLI hay kho mã.
+
+Tắt máy: ngoài 5 s của transport trình duyệt (§7), dọn tài nguyên có thời hạn riêng: task điều khiển ≤ 5 s, mỗi gateway ≤ 5 s, mỗi store chờ worker ≤ 5 s; worker PostgreSQL bị treo tự đóng kết nối khi câu lệnh xong (log `STORE_CLOSE_DEFERRED`). Instance lock được nhả cuối cùng khi CommandStore đóng.

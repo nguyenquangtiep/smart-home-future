@@ -348,3 +348,7 @@ Chi tiết code, dữ liệu và ba sequence diagram ở [hợp đồng thực t
 ## Ghi chú S2-02 cho các task HA
 
 Projection S2-02 đọc `DeviceView` qua `ControlService.public_device_view`; mọi thay đổi trust/connectivity phải đi qua `_invalidate` hoặc capture để stream không lệch. `GATEWAY_OFFLINE` có điểm vào `EventHub.publish_alert` nhưng chờ vòng đời gateway S2-05/S2-09. Hai finding F2 (connectivity suy ra từ giá trị) và F3 (thu hồi profile phải hạ trust đang hiển thị) được theo dõi tại [ma trận nghiệm thu](../../08_quality_assurance/SPRINT2_ACCEPTANCE.md#theo-dõi-finding-f2f3-cho-s2-07s2-09).
+
+## Hiện thực S2-05 của mục 3, 3.2 và 7
+
+**2026-12-06.** Đã có `ManagedGateway`, `GatewayLifecycle` (bảng chuyển trạng thái theo Hình 2, thêm `DISABLED` và `INACTIVE`; `SNAPSHOTTING` là bước đồng bộ, `BACKOFF` là offline), `GatewaySupervisor` (factory theo kind, ≤ 4 start, ngân sách chung 30 s, `available()`, `stop_all()` một lần), resolver secret chính xác, `EndpointPolicy` (URL, host:port, mạng, TLS, `resolve_pinned`) và thứ tự khởi động/tắt §3.2 bằng `AsyncExitStack`. `reconcile_interrupted` nhận tập gateway đã đồng bộ, chỉ so giá trị `SIMULATED`/`CONFIRMED` và đối soát mỗi bản ghi một lần. Cấu hình dự kiến §7 nay có trong `Settings`, trừ các timeout kết nối/xác thực/đồng bộ và reconnect thuộc S2-06. `GATEWAY_OFFLINE` có nguồn phát: `ControlService.gateway_status_changed`, và thành cảnh báo dẫn xuất từ runtime. Chưa có client giao thức; A cho lifecycle/cấu hình có test, B/C chưa chạy. [Hồ sơ S2-05](../../07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).

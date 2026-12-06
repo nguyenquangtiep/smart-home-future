@@ -156,3 +156,20 @@ Danh tính dev qua `X-Dev-User` vẫn chỉ có ở local/test với cờ bật 
 | Người duyệt mất quyền giữa lúc duyệt | Đọc lại vai trò người duyệt sau claim, fail-closed không gửi lệnh (F11) | `test_f11_*` |
 
 Rủi ro còn lại: frame đã ghi ra mạng không thu hồi được; giới hạn IP trong bộ nhớ một tiến trình; WSS và idle timeout proxy > 60 s chưa kiểm trên proxy thật (P0-17).
+
+## S2-05 — cập nhật thực thi: secret và endpoint gateway
+
+**Cập nhật S2-05 — 2026-12-06.** Đã triển khai cổng cấu hình (Level A, chưa kết nối HA thật), xem [hồ sơ S2-05](../07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md):
+
+| Mối đe dọa | Biện pháp | Bằng chứng |
+|---|---|---|
+| DB chỉ định biến môi trường hay file tùy ý để lấy secret | `secret_ref` chỉ là tên khớp tuyệt đối `SMARTHOME_HA_TOKEN`; resolver không đọc `os.environ` theo tên từ DB | `test_only_the_exact_allowlisted_reference_is_accepted`, `test_resolver_never_reads_arbitrary_environment` |
+| Dùng chung token giữa nhiều nhà | Một secret chỉ bind cho một gateway bật; bind kiểm cặp gateway/home | `test_secret_is_bound_to_one_gateway_and_home` |
+| Lộ token | `SecretStr`, chuỗi trống coi là thiếu; lỗi/log/`repr`/`model_dump_json` không có token (sentinel tổng hợp) | `test_settings_token_is_secret_and_blank_means_unset`, `test_valid_home_assistant_configuration_fails_closed_without_simulator_fallback` |
+| Credentials trong URL, query, đường dẫn lạ | Chỉ URL gốc http/https không userinfo/query/fragment | `test_unsafe_urls_are_rejected`, `test_url_with_credentials_refuses_startup_without_leaking_them` |
+| SSRF tới metadata/link-local/công cộng | Host:port và mạng phải có trong allowlist; cấm unspecified/multicast/link-local/reserved, kể cả IPv4-mapped | `test_every_resolved_address_must_be_allowlisted_and_safe` |
+| DNS rebinding | Mỗi lần phân giải được kiểm lại; hợp đồng `PinnedEndpoint` + `server_hostname` cho S2-06 | `test_pinned_endpoint_rechecks_each_resolution_and_keeps_tls_name` (chưa có đường kết nối thật) |
+| Token đi plaintext | TLS bắt buộc, kiểm certificate và hostname; `ws://` chỉ loopback có cờ ở local/test, cấm ở staging/production | `test_plaintext_only_for_allowlisted_loopback_in_local_test`, `test_settings_refuse_insecure_gateway_outside_local_and_invalid_lists`, `test_tls_context_always_verifies_and_a_missing_ca_file_is_fatal` |
+| HA lỗi bị thay bằng dữ liệu giả | Không fallback simulator; cấu hình HA hợp lệ vẫn `ADAPTER_NOT_IMPLEMENTED` cho tới S2-06 | `test_valid_home_assistant_configuration_is_not_marked_ready` |
+
+Rủi ro còn lại: chống DNS rebinding đầu-cuối, TLS với HA thật, quyền tài khoản HA non-admin và xoay vòng token chưa được kiểm (Level B, S2-06/S2-11). `SecretStr` không mã hóa bộ nhớ.

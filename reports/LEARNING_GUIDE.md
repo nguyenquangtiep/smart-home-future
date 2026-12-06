@@ -306,3 +306,27 @@ Trade-off cần nhớ: kiểm lại mỗi 15 s rẻ hơn kiểm mỗi frame như
 3. Viết test cho `StreamCache`: snapshot `seq=10`, sự kiện `12`, rồi `11`; giải thích kết quả.
 4. Trong `tests/unit/test_s2_stream_connection.py`, chặn lần gửi sự kiện thứ hai bằng `send_gate` và `send_timeout_s=0.05`; chứng minh 1013 và quota về 0.
 5. Chạy `python scripts/measure_stream_latency.py --connections 4` hai lần; giải thích vì sao số này không phải M-08-1.
+
+## Thực hành chuyên sâu S2-05
+
+Đọc [hồ sơ S2-05 và năm sơ đồ](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md) trước. Chỉ dùng simulator, gateway giả và token sentinel tổng hợp; không cần và không dùng token Home Assistant thật.
+
+**Câu hỏi:**
+
+1. Vì sao `GatewayLifecycle.transition` từ chối `CONNECTING → READY`? Lỗi nào trong vận hành thật mà quy tắc này ngăn được?
+2. Ngân sách đồng bộ chung 30 s khác gì 30 s cho mỗi gateway khi nhà có 8 gateway mà 2 cái mất mạng?
+3. Tại sao `SMARTHOME_DEVICE_GATEWAY=simulator` không được phép ghi đè một gateway HA trong DB?
+4. `AsyncExitStack` bảo đảm điều gì mà một khối `try/finally` mở tài nguyên trước `try` không bảo đảm (F12)?
+5. Vì sao `close()` của store phải lấy khóa kết nối, và vì sao không thể "hủy" worker thread đang chạy câu lệnh (F13)?
+6. Gateway mất kết nối: vì sao thiết bị được đặt `OFFLINE` theo giờ backend nhưng khi kết nối lại thì không tự `ONLINE`?
+7. `resolve_pinned` chưa đủ để nói hệ thống chống DNS rebinding. Còn thiếu gì và thuộc task nào?
+
+**Bài tập thực hành:**
+
+1. Chạy `python -m pytest tests/unit/test_s2_gateway_lifecycle.py -v` và vẽ lại chuỗi trạng thái mà `test_status_listener_sees_every_transition_without_secrets` ghi được.
+2. Đổi `start_cost_s` trong `test_startup_budget_is_shared_not_per_gateway` thành 7 và dự đoán danh sách thời gian chờ trước khi chạy.
+3. Trong `tests/unit/test_s2_gateway_security.py`, thêm một URL nguy hiểm mới (ví dụ `https://ha.lan:8123/..;/`) và xác định mã lỗi trước khi chạy.
+4. Chạy `tests/integration/test_s2_lifecycle_app.py -k order -v`, rồi đổi thứ tự hai dòng `push_async_callback` trong `api/main.py` để thấy test thứ tự tắt máy thất bại; hoàn tác.
+5. Với PostgreSQL cục bộ, chạy `tests/integration/test_s2_lifecycle_pg.py` và giải thích vì sao `test_stuck_worker_closes_the_connection_itself_after_close_gave_up` vẫn nhận được kết quả `finished` sau khi `close()` đã trả về.
+
+Trade-off cần nhớ: fail-closed khi HA chưa có client làm ứng dụng không khởi động với gateway HA bật, nhưng tránh hoàn toàn trạng thái READY giả hay âm thầm dùng simulator. Bài tiếp theo là S2-06 (client giao thức), chưa có code.

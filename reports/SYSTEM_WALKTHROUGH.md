@@ -84,3 +84,15 @@ Lệnh chờ xác nhận nay có một người quyết định duy nhất: `Con
 6. Client (`StreamCache`) áp dụng `seq` kế tiếp, bỏ qua bản trùng, gặp khoảng trống thì reconnect lấy snapshot mới và hỏi REST về các lệnh không còn trong snapshot.
 
 Lệnh vẫn chỉ đi qua REST + CSRF. [Hồ sơ S2-04 và năm sơ đồ](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
+
+## Luồng khởi động, vòng đời gateway và tắt máy — S2-05
+
+1. `Settings` kiểm `SMARTHOME_HA_*` (host:port bắt buộc có cổng, mạng không quá rộng, cờ `ws://` chỉ ở local/test).
+2. Lifespan mở CommandStore, ConfigStore, AuthStore; mỗi cái đăng ký `close` vào `AsyncExitStack` ngay khi có (F12). Lấy instance lock, đọc và kiểm `HomeConfig`.
+3. `build_supervisor` dựng gateway `INACTIVE` theo `gateway_connections.kind`; gateway tắt chỉ ghi `DISABLED`. Gateway HA bật: kiểm URL, TLS, `secret_ref` và token, rồi `ADAPTER_NOT_IMPLEMENTED` (chưa có S2-06).
+4. `build_control` tạo `ControlService` với listener có scope trên từng gateway và `gateway_available=supervisor.available`; `recover()` đổi lệnh dở thành `INTERRUPTED`, không gửi lại; projection được hydrate.
+5. `start_gateways`: ≤ 4 gateway start cùng lúc trong ngân sách chung 30 s; simulator phát trạng thái ban đầu `SIMULATED` qua listener vào projection. Gateway chưa đồng bộ: thiết bị `OFFLINE` + `GATEWAY_OFFLINE`. `reconcile_interrupted(synced)` ghi kết quả đối soát một lần.
+6. Khi chạy: lệnh tới gateway không `READY`/`DEGRADED` bị `REJECTED/GATEWAY_UNAVAILABLE` trước khi ghi hay gửi; gateway mất kết nối làm thiết bị offline, đồng bộ lại thì cảnh báo resolve.
+7. Tắt máy (LIFO): từ chối lệnh mới (503 `SERVICE_STOPPING`) → khóa gateway → dừng WS auth và stream → dừng scheduler → `ControlService.shutdown()` (bỏ qua báo cáo muộn, hủy và join task, lệnh đang bay giữ cho recovery) → `stop_all()` gateway → đóng auth, config, command store (chờ worker, không mở lại kết nối; instance lock nhả cuối).
+
+Không gửi lệnh nào trong lúc khởi động hay tắt máy. [Hồ sơ S2-05 và năm sơ đồ](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).

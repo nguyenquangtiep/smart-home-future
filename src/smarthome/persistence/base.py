@@ -30,6 +30,18 @@ def check_preload(rows: list[CommandRecord], limit: int) -> list[CommandRecord]:
     return rows
 
 
+class StoreClosedError(RuntimeError):
+    """The store was closed (shutdown): no new database work is started and no connection is
+    reopened. A late callback gets this error instead of a fresh connection (F13)."""
+
+
+# How long ``close()`` waits for a worker thread that is still running a statement. A cancelled
+# coroutine does not stop its thread: close takes the connection lock so it never closes the
+# connection under a running statement. If the worker is stuck, close returns and the worker
+# closes the connection itself as soon as its statement ends (it sees the closed flag).
+CLOSE_WAIT_S = 5.0
+
+
 class InstanceLockError(RuntimeError):
     """Another backend instance is already running against this database."""
 

@@ -12,8 +12,17 @@ from typing import Any, TypeVar
 
 import psycopg
 
+from smarthome.core.logging import get_logger
 from smarthome.persistence import migrate
-from smarthome.persistence.postgres import SchemaVersionError, connect
+from smarthome.persistence.base import CLOSE_WAIT_S, StoreClosedError
+from smarthome.persistence.postgres import (
+    SchemaVersionError,
+    _close_quietly,
+    _close_when_idle,
+    connect,
+)
+
+logger = get_logger("persistence.pgconn")
 
 T = TypeVar("T")
 Conn = psycopg.Connection[dict[str, Any]]
@@ -24,6 +33,7 @@ class PgConnection:
         self._conn = conn
         self._dsn = dsn
         self._lock = threading.Lock()
+        self._closed = False
 
     @classmethod
     async def open(cls, dsn: str, min_version: int) -> "PgConnection":
@@ -50,13 +60,22 @@ class PgConnection:
 
         def work() -> T:
             with self._lock:
-                self._ensure()
-                with self._conn.transaction():
-                    if isolation:
-                        self._conn.execute(f"SET TRANSACTION ISOLATION LEVEL {isolation}")
-                    return fn(self._conn)
+                if self._closed:
+                    raise StoreClosedError("the connection is closed")
+                try:
+                    self._ensure()
+                    with self._conn.transaction():
+                        if isolation:
+                            self._conn.execute(f"SET TRANSACTION ISOLATION LEVEL {isolation}")
+                        return fn(self._conn)
+                finally:
+                    if self._closed:  # close() gave up waiting for this statement
+                        _close_quietly(self._conn)
 
         return await asyncio.to_thread(work)
 
-    async def close(self) -> None:
-        await asyncio.to_thread(self._conn.close)
+    async def close(self, wait_s: float = CLOSE_WAIT_S) -> None:
+        """Refuse new work, then close once no statement runs (see postgres.py). Idempotent."""
+        self._closed = True
+        if not await asyncio.to_thread(_close_when_idle, self._lock, lambda: self._conn, wait_s):
+            logger.error("STORE_CLOSE_DEFERRED store=pgconn")

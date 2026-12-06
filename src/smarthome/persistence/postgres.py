@@ -18,13 +18,18 @@ from psycopg.types.json import Jsonb
 
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import TERMINAL, UNFINISHED, CommandRecord, CommandStatus
+from smarthome.core.logging import get_logger
 from smarthome.persistence import migrate
 from smarthome.persistence.base import (
+    CLOSE_WAIT_S,
     IdempotencyHit,
     InstanceLockError,
     StaleRecordError,
+    StoreClosedError,
     StoreConflictError,
 )
+
+logger = get_logger("persistence.postgres")
 
 T = TypeVar("T")
 
@@ -56,6 +61,7 @@ class PostgresCommandStore:
         self._dsn = dsn
         self._lock = threading.Lock()
         self._holds_instance_lock = False
+        self._closed = False
 
     @classmethod
     async def open(cls, dsn: str) -> "PostgresCommandStore":
@@ -73,9 +79,15 @@ class PostgresCommandStore:
     async def _run(self, fn: Callable[[psycopg.Connection[dict[str, Any]]], T]) -> T:
         def work() -> T:
             with self._lock:
-                self._ensure_connection()
-                with self._conn.transaction():
-                    return fn(self._conn)
+                if self._closed:
+                    raise StoreClosedError("the command store is closed")
+                try:
+                    self._ensure_connection()
+                    with self._conn.transaction():
+                        return fn(self._conn)
+                finally:
+                    if self._closed:  # close() gave up waiting for this statement
+                        _close_quietly(self._conn)
 
         return await asyncio.to_thread(work)
 
@@ -95,6 +107,8 @@ class PostgresCommandStore:
     async def acquire_instance_lock(self) -> None:
         def work() -> None:
             with self._lock:
+                if self._closed:
+                    raise StoreClosedError("the command store is closed")
                 self._ensure_connection()
                 if not _try_instance_lock(self._conn):
                     raise InstanceLockError("another instance is already using this database")
@@ -284,8 +298,31 @@ class PostgresCommandStore:
 
         return await self._run(tx)
 
-    async def close(self) -> None:
-        await asyncio.to_thread(self._conn.close)
+    async def close(self, wait_s: float = CLOSE_WAIT_S) -> None:
+        """Refuse new work, then close the connection once no statement is running on it.
+        Closing the session releases the instance lock. Idempotent."""
+        self._closed = True
+        if not await asyncio.to_thread(_close_when_idle, self._lock, lambda: self._conn, wait_s):
+            logger.error("STORE_CLOSE_DEFERRED store=commands")
+
+
+def _close_quietly(conn: psycopg.Connection[dict[str, Any]]) -> None:
+    with contextlib.suppress(psycopg.Error):
+        conn.close()
+
+
+def _close_when_idle(
+    lock: threading.Lock, conn: Callable[[], psycopg.Connection[dict[str, Any]]], wait_s: float
+) -> bool:
+    """Close under the connection lock. False when a running statement held it past
+    ``wait_s``; that worker closes the connection itself when it finishes."""
+    if not lock.acquire(timeout=wait_s):
+        return False
+    try:
+        _close_quietly(conn())
+        return True
+    finally:
+        lock.release()
 
 
 def _try_instance_lock(conn: psycopg.Connection[dict[str, Any]]) -> bool:

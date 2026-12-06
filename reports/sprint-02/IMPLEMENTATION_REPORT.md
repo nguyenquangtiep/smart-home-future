@@ -63,3 +63,13 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **Test:** 6 ca F11 và 22 ca F8–F10 (cộng 2 ca contract F11 memory + PostgreSQL), 73 ca S2-04. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa đo M-08; proxy WSS chưa kiểm; frame đã gửi không thu hồi được. **Bước tiếp:** S2-05. [Hồ sơ](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
 
 **Sau tích hợp:** [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) đã merge (main `e907343`). Bản bổ sung chỉ thêm test (không đổi mã sản phẩm) để đóng khoảng trống bằng chứng của AC-08-1 (`safety.alert` qua socket thật) và AC-08-10 (chu kỳ kết nối, thời gian tắt máy).
+
+## F12–F13 và S2-05 — vòng đời gateway đã có code
+
+**Vì sao:** S2-06 cần một nơi sở hữu kết nối HA: khởi động có thứ tự, chờ đồng bộ có hạn, dừng sạch, secret và địa chỉ được kiểm. Review lifecycle trước đó tìm hai lỗi: tài nguyên mở trước `try` bị rò khi bước sau lỗi (F12), và store đóng kết nối dưới worker đang chạy, callback muộn mở lại kết nối (F13).
+
+**Cách làm:** commit sửa F12–F13 (lifespan `AsyncExitStack`, đóng-khi-rảnh trong `postgres.py`/`pgconn.py`, `StoreClosedError`, `ControlService.close_admission/shutdown`) kèm test tái hiện (1/5 test bước lỗi và 3/4 test PostgreSQL thất bại trên code cũ). Commit vòng đời thêm `gateway/lifecycle.py`, `factory.py`, `secrets.py`, `endpoint.py`, sửa `simulator.py`, `bootstrap.py`, `core/config.py`, `realtime/alerts.py`, `realtime/service.py`, `.env.example`.
+
+**Luồng dữ liệu:** lifespan → stores (+cleanup) → instance lock → `load_configs` → `EventHub` → `build_supervisor` (factory theo kind, secret bind, gateway INACTIVE) → `build_control` (listener, `gateway_available`) → `recover` → hydrate → `start_all` (≤ 4, 30 s chung) → báo cáo đồng bộ → `report_unsynchronized` → `connect_lifecycle` → `reconcile_interrupted(synced)` → scheduler, WS auth → phục vụ. Tắt máy theo LIFO của stack.
+
+**Test:** 27 ca lifecycle/supervisor/simulator/control, 55 ca secret/endpoint, 16 ca ứng dụng (F12/F13, khởi động, đồng bộ muộn), 4 ca PostgreSQL F13, 5 ca startup PostgreSQL thay 1 ca cũ, 1 ca hub mới. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa có client HA; Level B/C chưa chạy; câu lệnh PostgreSQL treo vẫn có thể kéo dài quá thời hạn dọn. **Bước tiếp:** S2-06. [Hồ sơ](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).

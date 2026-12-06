@@ -182,3 +182,23 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | F2, F3 | Không đổi | — | OPEN — S2-07/S2-09 |
 
 **Mốc Sprint 2A (S2-01…S2-04).** Mã đã đủ bốn task và các AC-08 chức năng đã có bằng chứng cục bộ. Mốc **chưa** được coi là nghiệm thu đầy đủ vì AC-08-6/8 còn phụ thuộc đo dưới tải (S2-11) và M-08 chưa đo. PR #9 đã merge thành main `e907343` ([CI main 47625211403](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47625211403), 817 test PostgreSQL). P0-08 và P0-09 chưa hoàn tất.
+
+## Bằng chứng thành phần S2-05 và F12–F13
+
+**Cập nhật S2-05 — 2026-12-06.** Tên test ở [hồ sơ S2-05](../07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md#13-kiểm-thử-và-bằng-chứng); số chạy thật ở [QUALITY_REPORT](../../reports/sprint-02/QUALITY_REPORT.md). Mọi bằng chứng là **Level A**: chính sách cấu hình, gateway giả, simulator và PostgreSQL thật. Chưa có client giao thức HA (S2-06), chưa chạy HA thật (Level B) hay thiết bị vật lý (Level C). Các dòng AC-09 ở bảng mục 3 giữ nguyên làm đặc tả; trạng thái hiện hành là bảng dưới đây.
+
+| Tiêu chí | Phần có kiểm chứng tự động | Phần còn thiếu | Trạng thái hiện hành |
+|---|---|---|---|
+| AC-09-1 (phần gateway instance) | Gateway id toàn cục, không trùng giữa hai nhà; thiết bị gắn gateway nhà khác bị từ chối; simulator chỉ nhận trạng thái thiết bị của chính nó; báo cáo đúng scope gateway | Entity ref HA, mapping, đổi ref có kiểm (S2-07) | PARTIAL — A |
+| AC-09-2 (phần lifecycle) | State machine không cho `READY` khi chưa đồng bộ; startup → READY (simulator); mạng lỗi → `BACKOFF`, app mở; `AUTH_FAILED` lúc start → dừng startup; không tự retry sau `AUTH_FAILED`; stop từ mọi trạng thái; ≤ 4 start; ngân sách chung 30 s; thiếu secret/sai URL → fail startup | Backoff/jitter/rate cap 6/phút, timeout từng bước, HA mạng thật (S2-06, Level B) | PARTIAL — A |
+| AC-09-9 (phần restart) | Lệnh dở → `INTERRUPTED` không gửi lại (memory + PostgreSQL); đối soát chỉ với gateway đã đồng bộ và giá trị đáng tin hiện tại; mỗi bản ghi một lần; gateway đồng bộ muộn không đổi kết quả; thiết bị đã gỡ → unknown | HA snapshot thật sau restart (Level B) | PARTIAL — A |
+| AC-09-10 (phần secret/URL/TLS) | `secret_ref` khớp tuyệt đối, không đọc env tùy ý; token trống = thiếu; một secret một gateway; redaction Settings/lỗi/log bằng sentinel; URL credentials/query/fragment/path; host:port allowlist; mạng cấm và pin địa chỉ; TLS luôn kiểm; `ws://` chỉ loopback local/test | TLS/CA với HA thật, DNS rebinding đầu-cuối, quyền non-admin, xoay vòng token (Level B) | PARTIAL — A |
+| AC-09-11 (phần tài nguyên) | Gateway offline → thiết bị offline + `GATEWAY_OFFLINE`, resolve khi đồng bộ lại; task simulator/control/gateway dừng có hạn; store không mở lại sau đóng; worker treo tự đóng kết nối; REST vẫn chạy khi một gateway offline | Mất HA/Internet/DB trong lab, buffer HA (S2-06/S2-09, Level B) | PARTIAL — A |
+| AC-08-6/8 | Không đổi | Đo dưới tải (S2-11) | PARTIAL |
+| M-07-1, M-08-1/2/3, M-09, HA Level B/C | Không đổi | Máy đích, LAN, HA lab, phần cứng | PENDING |
+
+| Finding | Hành vi đã chứng minh | Test | Trạng thái |
+|---|---|---|---|
+| F12 | Mỗi bước khởi động lỗi chỉ dọn tài nguyên đã có, đúng một lần, thứ tự ngược (store, config, auth, lock, cấu hình, ControlService, hydrate, scheduler, WS auth, start gateway, hủy). Tái hiện trên code cũ: mở ConfigStore lỗi làm rò CommandStore | `test_failed_resource_step_releases_exactly_what_was_acquired`, `test_failure_after_gateways_exist_stops_them_and_closes_every_store`, `test_gateway_start_failure_stops_started_gateways_and_closes_stores`, `test_startup_cancellation_leaves_gateways_for_stop_all` | FIXED |
+| F13 | Thứ tự tắt máy mười bước; lệnh mới 503 `SERVICE_STOPPING`; task xác minh bị hủy, lệnh đang bay giữ cho recovery, không gửi lại; báo cáo trễ của simulator bị hủy; store không đóng dưới câu lệnh đang chạy, không mở lại kết nối sau đóng, worker treo tự đóng; instance lock nhả cuối. Tái hiện trên code cũ: gọi sau close âm thầm kết nối lại, close không chờ câu lệnh | `test_shutdown_runs_in_the_documented_order_and_each_step_once`, `test_command_in_flight_at_shutdown_is_kept_for_recovery_and_never_resent`, `tests/integration/test_s2_lifecycle_pg.py` | FIXED (giới hạn: câu lệnh PostgreSQL treo có thể kéo dài quá thời hạn dọn; an toàn giữ bằng cờ đóng) |
+| F2, F3 | Không đổi; S2-05 chỉ thêm nguồn `GATEWAY_OFFLINE` | — | OPEN — S2-07/S2-09 |

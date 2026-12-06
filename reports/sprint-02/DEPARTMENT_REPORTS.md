@@ -96,3 +96,17 @@ Chi tiết ở [hồ sơ S2-03](../../docs/05_backend/S2-03_WEBSOCKET_SECURITY.m
 | PM / Technical Lead | Tách commit nền F8–F11 và transport, cập nhật plan/progress/acceptance/báo cáo, sửa trạng thái S2-03 theo PR #8 và CI main, không cộng P0 | Sprint 2B |
 
 Chi tiết ở [hồ sơ S2-04](../../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md); số chạy thật ở [QA](QUALITY_REPORT.md).
+
+## Báo cáo bộ phận — F12–F13 và S2-05
+
+| Bộ phận | Việc đã làm | Còn mở |
+|---|---|---|
+| IoT | `ManagedGateway`, `GatewayLifecycle`, `GatewaySupervisor`, factory simulator/HA, simulator có vòng đời và trạng thái ban đầu theo gateway | Client giao thức HA (S2-06), mapping (S2-07) |
+| Backend | `AsyncExitStack` trong lifespan (F12), đóng-khi-rảnh và `StoreClosedError` (F13), cổng `gateway_available`, `close_admission/shutdown`, `gateway_status_changed`, đối soát theo gateway đã đồng bộ | — |
+| Architecture | Thứ tự khởi động/tắt LLD P0-09 §3.2; ranh giới `gateway/` không import control/api; quyết định S205-T1/T3/T7 | — |
+| Security | Resolver secret chính xác, một secret một gateway, redaction bằng sentinel, chính sách URL/host/mạng/TLS, hợp đồng pin địa chỉ | TLS/DNS rebinding với HA thật, quyền non-admin (Level B) |
+| QA | 27 + 55 ca unit, 16 ca ứng dụng, 4 ca PostgreSQL F13, 5 ca startup PostgreSQL; tái hiện F12/F13 trên code cũ; phân biệt Level A với B/C | Level B HA lab; S2-11 |
+| DevOps | Biến `SMARTHOME_HA_*` trong `.env.example` và DEPLOYMENT §8, quy trình xoay vòng token, thời hạn dọn tài nguyên tách khỏi 5 s transport | Proxy/WSS thật (P0-17) |
+| PM / Technical Lead | Tách commit F12–F13, vòng đời và tài liệu; ghi PR #9/#10 và baseline 819 test; không cộng P0 | S2-06 |
+
+Chi tiết ở [hồ sơ S2-05](../../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md); số chạy thật ở [QA](QUALITY_REPORT.md).

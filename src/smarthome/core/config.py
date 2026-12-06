@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     # Reserved for a future LLM-backed node. The sample flow never needs it.
     llm_api_key: SecretStr | None = None
 
-    # Device control. Only the built-in simulator exists today; "home_assistant" is task P0-HA.
+    # Legacy (S2-05): the gateway of each device comes from the database configuration
+    # (GatewayConnection.kind); this value is kept for compatibility and never overrides it.
     device_gateway: Literal["simulator"] = "simulator"
     sim_latency_s: float = 0.3
     verify_timeout_s: float = 5.0
@@ -48,7 +49,16 @@ class Settings(BaseSettings):
     command_retention_days: int = 90
     audit_retention_days: int = 365
 
-    @field_validator("database_url", "llm_api_key", mode="before")
+    # Home Assistant gateway (ADR 0009, LLD P0-09 §7). The token is only read for an enabled
+    # gateway whose secret_ref is exactly "SMARTHOME_HA_TOKEN". The URL comes from the database;
+    # it must match an allowlisted host:port, and resolved addresses an allowlisted network.
+    ha_token: SecretStr | None = None
+    ha_allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
+    ha_allowed_networks: Annotated[tuple[str, ...], NoDecode] = ()
+    ha_ca_file: str | None = None
+    ha_allow_insecure_local: bool = False
+
+    @field_validator("database_url", "llm_api_key", "ha_token", mode="before")
     @classmethod
     def _empty_secret_is_unset(cls, value: object) -> object:
         # "SMARTHOME_DATABASE_URL=" copied from .env.example must mean "not configured", not
@@ -98,7 +108,20 @@ class Settings(BaseSettings):
             snapshot_max_bytes=self.realtime_snapshot_max_bytes,
         )
 
-    @field_validator("allowed_origins", "trusted_proxy_ips", mode="before")
+    @field_validator("ha_ca_file", mode="before")
+    @classmethod
+    def _empty_path_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator(
+        "allowed_origins",
+        "trusted_proxy_ips",
+        "ha_allowed_hosts",
+        "ha_allowed_networks",
+        mode="before",
+    )
     @classmethod
     def _split_list(cls, value: object) -> object:
         if isinstance(value, str):
@@ -132,11 +155,24 @@ class Settings(BaseSettings):
                     f"SMARTHOME_ALLOWED_ORIGINS is required in the {self.environment!r} environment"
                 )
         self._check_realtime()
+        self._check_gateway_endpoints()
         if self.argon2_max_pending < self.argon2_max_concurrent:
             raise ConfigError(
                 "SMARTHOME_ARGON2_MAX_PENDING must be >= SMARTHOME_ARGON2_MAX_CONCURRENT"
             )
         return self
+
+    def _check_gateway_endpoints(self) -> None:
+        from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError
+
+        if self.ha_allow_insecure_local and not self.permissive:
+            raise ConfigError(
+                "SMARTHOME_HA_ALLOW_INSECURE_LOCAL=true is only allowed in local/test"
+            )
+        try:
+            EndpointPolicy.from_settings(self)
+        except EndpointPolicyError as exc:
+            raise ConfigError(f"SMARTHOME_HA_* endpoint settings are invalid: {exc.code}") from None
 
     # The revalidation outer deadline (WsAuthLimits.db_deadline_s); the lease must outlast a
     # revalidation interval plus one deadline so a healthy check always lands in time.

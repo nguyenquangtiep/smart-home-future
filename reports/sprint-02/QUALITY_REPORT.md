@@ -119,3 +119,26 @@ Lỗi gặp trong quá trình: (1) tái hiện trên baseline — F11 cho DISPAT
 **CI và tích hợp S2-04.** CI PR #9 sau sửa test: 817 passed trên cả hai run (47624801988, 47624807131), eval 7/7, Mermaid 75/75, Docker đạt. [PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) merge thành main `e907343`; [CI main 47625211403](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47625211403) thành công với 817 passed.
 
 **Bản bổ sung nghiệm thu (nhánh `test/s2-04-acceptance-followups`).** Thêm 2 ca uvicorn thật (`safety.alert` `STORAGE_DEGRADED` đúng schema `SafetyEvent`, 10 chu kỳ connect/disconnect quay lại số task ban đầu) và assertion tắt máy < 5 s. Cục bộ: nhóm stream 42/42 chạy lặp 3 lần đều đạt; full không PostgreSQL 656 passed, 163 skipped. Kết quả CI ghi ở PR.
+
+## Kết quả kiểm thử F12–F13 và S2-05 — 2026-12-06
+
+Baseline: main `e7bfe45` ([PR #9](https://github.com/nguyenquangtiep/smart-home-future/pull/9) và [PR #10](https://github.com/nguyenquangtiep/smart-home-future/pull/10) đã merge; [CI main 47628150002](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47628150002) thành công: 819 passed với PostgreSQL bắt buộc, eval 7/7, Mermaid 75/75, Docker). Số dưới đây là lần chạy thật trên nhánh `feat/s2-05-gateway-lifecycle`; kết quả CI của PR được ghi ở PR.
+
+| Kiểm tra | Môi trường | Kết quả thật |
+|---|---|---|
+| Full pytest, PostgreSQL bắt buộc | Windows, Python 3.12.6, PostgreSQL 18 tạm (cổng 55432), `SMARTHOME_REQUIRE_POSTGRES=1`, toàn bộ code và tài liệu S2-05 | **928 passed, 0 skipped trong 331,67 s; 1 cảnh báo** (`UvicornDeprecationWarning` cũ của test S2-03 cố ý kiểm triển khai `websockets` cũ) |
+| Nhóm S2-05 | lifecycle unit 27, secret/endpoint 55, ứng dụng 16, PostgreSQL F13 4, startup PostgreSQL 5 (thay 1 ca cũ), hub 1 | Đạt |
+| Ruff check / format | Cục bộ | Đạt |
+| Eval | Cục bộ | 7/7 |
+| Kiểm tài liệu | `tests/unit/test_docs.py` | 167 passed |
+| Mermaid render thật | Cục bộ, mermaid-cli | 81/81 (75 cũ + 5 sơ đồ hồ sơ S2-05 + 1 sơ đồ ARCHITECTURE) |
+| Docker build | Máy dev không có Docker daemon | **Không chạy cục bộ**; dựa vào job CI `docker` |
+| `git diff --check` | Cục bộ | Sạch |
+
+Tăng 819 → 928 (+109): 27 + 55 + 16 + 4 ca mới, startup +4 (5 ca thay `test_unimplemented_gateway_kind_refuses_startup`, vì hành vi đúng nay là kiểm cấu hình HA rồi fail-closed `ADAPTER_NOT_IMPLEMENTED`), hub +1, kiểm tài liệu +2 cho hồ sơ mới. Hai assertion cũ được **cập nhật theo hợp đồng mới, không nới**: test cảnh báo ngoài của hub đổi ví dụ từ `GATEWAY_OFFLINE` sang `COMMAND_UNVERIFIED` vì `GATEWAY_OFFLINE` nay là cảnh báo dẫn xuất từ runtime (S205-T7), có test riêng chứng minh nó được dựng lại khi reset.
+
+Tái hiện trên code cũ (đã khôi phục sau đó): F12 — mở ConfigStore lỗi làm CommandStore không được đóng (1 ca bước lỗi thất bại); F13 — 3/4 ca PostgreSQL thất bại (gọi sau `close` âm thầm mở kết nối mới, `close` không chờ câu lệnh đang chạy, worker treo không tự đóng kết nối).
+
+Lỗi gặp trong quá trình: (1) `GatewayConnection.kind` là Literal nên gateway giả dùng kind `home_assistant`, kind lạ dựng bằng `model_construct`; (2) `EventHub` kiểm luồng sở hữu, test ứng dụng gọi qua `client.portal.call`; (3) snapshot cũng chứa `DEVICE_UNAVAILABLE`/`COMMAND_UNVERIFIED` hợp lệ nên assertion kiểm chứa `GATEWAY_OFFLINE` thay vì chỉ có nó; (4) gateway HA tắt: policy trả `DEVICE_OFFLINE` trước `GATEWAY_UNAVAILABLE` — assertion theo hành vi thật, có chú thích; (5) lần full đầu 925 passed, 1 failed ở kiểm khám phá tài liệu vì hồ sơ S2-05 được tạo trong lúc suite đang chạy; lần chạy lại trên trạng thái cuối đạt 928/928.
+
+**Mức độ bằng chứng.** Level A: chính sách cấu hình, gateway giả, simulator, PostgreSQL thật. Không có HA thật, mạng thật hay thiết bị. AC-09-1/2/9/10/11 PARTIAL — A; AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C vẫn **PENDING**.

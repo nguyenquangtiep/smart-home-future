@@ -62,3 +62,18 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S204-T7 | Product/Frontend | Harness tham chiếu `StreamCache`/`ReconnectPolicy` trong `realtime/`, không làm frontend | Frontend sau dùng cùng quy tắc; không replay/resume |
 
 Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0005 và ADR 0007, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/05_backend/S2-04_WEBSOCKET_DELIVERY.md).
+
+## Quyết định kỹ thuật F12–F13 và S2-05 — 2026-12-06
+
+| ID | Bộ phận | Quyết định | Lý do / đánh đổi |
+|---|---|---|---|
+| S205-T1 | Architecture/Backend | Lifespan dùng một `AsyncExitStack`; mỗi tài nguyên đăng ký cleanup ngay khi tạo, thứ tự LIFO cũng là thứ tự tắt máy (F12) | Một cơ chế cho cả khởi động lỗi và tắt máy; đổi lại thứ tự shutdown nằm ở thứ tự đăng ký, nên có test ghi đúng mười bước |
+| S205-T2 | Backend | Store PostgreSQL đóng dưới khóa kết nối, chờ ≤ 5 s; sau đó worker tự đóng; gọi sau close nhận `StoreClosedError`, không reconnect (F13) | Không thể dừng thread an toàn; chọn "không công việc mới, đóng khi rảnh" thay vì hứa dừng tức thì |
+| S205-T3 | Architecture | `ManagedGateway` tách khỏi `DeviceGateway`; ControlService chỉ nhận `gateway_available` và `gateway_status_changed` | Không đổi chữ ký `send/subscribe`; HA không lọt vào control/domain |
+| S205-T4 | IoT/Security | Gateway HA hợp lệ vẫn fail-closed `ADAPTER_NOT_IMPLEMENTED` sau khi kiểm hết cấu hình; không fallback simulator | Không đánh dấu READY giả; vận hành tắt gateway bằng `enabled=false` nếu cần chạy |
+| S205-T5 | Security | `secret_ref` chỉ khớp tuyệt đối `SMARTHOME_HA_TOKEN`; một secret một gateway bật; gateway tắt không bind/đọc secret | Không cho DB chọn biến môi trường/file; đổi lại chưa hỗ trợ nhiều nhà nhiều token |
+| S205-T6 | Security/IoT | `EndpointPolicy` kiểm URL, host:port, mạng (cấm link-local/multicast/reserved, IPv4-mapped), TLS luôn kiểm; `resolve_pinned` là hợp đồng cho S2-06 | Chặn SSRF ở cấu hình; chống DNS rebinding đầu-cuối chỉ có khi S2-06 dùng địa chỉ đã pin |
+| S205-T7 | Backend/Realtime | `GATEWAY_OFFLINE` thành cảnh báo dẫn xuất từ runtime (`RUNTIME_DERIVED`), phát từ `ControlService.gateway_status_changed`; không dùng `EventHub.mark_unavailable` cho gateway offline | Gateway hồi phục khi projection đang rebuild không để lại cảnh báo cũ; test hub cũ đổi ví dụ cảnh báo ngoài sang `COMMAND_UNVERIFIED` |
+| S205-T8 | Backend | `reconcile_interrupted(synced)` chỉ so giá trị `SIMULATED`/`CONFIRMED` của gateway đã đồng bộ, mỗi bản ghi một lần | Đối soát vẫn chỉ mang tính thông tin; gateway đồng bộ muộn không đổi kết quả đã ghi |
+
+Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0004/0006/0009, không phải phê duyệt con người mới. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-05_GATEWAY_LIFECYCLE.md).

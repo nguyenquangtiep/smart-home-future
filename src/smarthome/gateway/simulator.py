@@ -2,6 +2,13 @@
 
 Every report it produces carries ``Source.SIMULATED`` so the UI can label it as such.
 Per-device behaviours reproduce the failure cases the system must handle.
+
+Managed lifecycle (S2-05): ``start()`` goes STARTING -> SNAPSHOTTING, emits the configured
+initial simulated state (still ``Source.SIMULATED``, never physical confirmation) and becomes
+READY. ``stop()`` refuses new commands, cancels and joins the delayed-report tasks it owns and
+emits nothing afterwards. Neither start nor stop sends a device command. An instance that was
+never started (direct use in unit tests) keeps the historical behaviour; under the supervisor
+ControlService only dispatches to READY/DEGRADED gateways.
 """
 
 import asyncio
@@ -14,6 +21,9 @@ from smarthome.domain.models import Device
 from smarthome.domain.state import Clock, Connectivity, Source, utc_now
 from smarthome.gateway.base import GatewayError, ReportListener, StateReport
 from smarthome.gateway.dispatch import mark_dispatched
+from smarthome.gateway.lifecycle import GatewayLifecycle, GatewayState
+
+_SILENCED = frozenset({GatewayState.STOPPING, GatewayState.STOPPED})
 
 
 class SimBehavior(StrEnum):
@@ -27,8 +37,18 @@ class SimulatorGateway:
     name = "simulator"
 
     def __init__(
-        self, latency_s: float = 0.3, clock: Clock = utc_now, correlate: bool = True
+        self,
+        latency_s: float = 0.3,
+        clock: Clock = utc_now,
+        correlate: bool = True,
+        *,
+        gateway_id: str = "simulator",
+        initial_state: Mapping[str, Mapping[CapabilityKind, CommandValue]] | None = None,
     ) -> None:
+        self.gateway_id = gateway_id
+        self.lifecycle = GatewayLifecycle(gateway_id)
+        self.initial_state = {k: dict(v) for k, v in (initial_state or {}).items()}
+        self._stop_task: asyncio.Task[None] | None = None
         self.latency_s = latency_s
         # True: echo the command's correlation id on resulting reports (like an adapter that
         # supports correlation). False: behave like a protocol without correlation.
@@ -41,6 +61,44 @@ class SimulatorGateway:
 
     def subscribe(self, listener: ReportListener) -> None:
         self._listeners.append(listener)
+
+    # ---- managed lifecycle (S2-05) -------------------------------------------------------
+
+    async def start(self) -> None:
+        if self.lifecycle.state is not GatewayState.INACTIVE:
+            return  # idempotent
+        self.lifecycle.transition(GatewayState.STARTING)
+        self.lifecycle.transition(GatewayState.SNAPSHOTTING)
+        for device_id, values in self.initial_state.items():
+            if self.lifecycle.state is not GatewayState.SNAPSHOTTING:
+                return  # stopped during the initial synchronization
+            await self.report(device_id, values)
+        if self.lifecycle.state is GatewayState.SNAPSHOTTING:
+            self.lifecycle.transition(GatewayState.READY)
+
+    async def wait_ready(self, timeout: float) -> GatewayState:
+        return await self.lifecycle.wait_settled(timeout)
+
+    async def stop(self) -> None:
+        if self._stop_task is None:
+            self._stop_task = asyncio.ensure_future(self._stop())
+        await asyncio.shield(self._stop_task)
+
+    async def _stop(self) -> None:
+        state = self.lifecycle.state
+        if state in _SILENCED:
+            return
+        if state is GatewayState.INACTIVE:
+            self.lifecycle.transition(GatewayState.STOPPED)
+        else:
+            self.lifecycle.transition(GatewayState.STOPPING)
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if self.lifecycle.state is GatewayState.STOPPING:
+            self.lifecycle.transition(GatewayState.STOPPED)
 
     def behavior(self, device_id: str) -> SimBehavior:
         return self._behavior.get(device_id, SimBehavior.NORMAL)
@@ -66,6 +124,8 @@ class SimulatorGateway:
     async def send(
         self, device: Device, kind: CapabilityKind, value: CommandValue, correlation_id: str
     ) -> str | None:
+        if self.lifecycle.state in _SILENCED:
+            raise GatewayError("gateway mô phỏng đã dừng")
         behavior = self.behavior(device.id)
         if behavior is SimBehavior.OFFLINE:
             raise GatewayError("thiết bị mô phỏng đang offline")
@@ -95,5 +155,7 @@ class SimulatorGateway:
         }
 
     async def _emit(self, report: StateReport) -> None:
+        if self.lifecycle.state in _SILENCED:
+            return  # no report after stop
         for listener in self._listeners:
             await listener(report)
