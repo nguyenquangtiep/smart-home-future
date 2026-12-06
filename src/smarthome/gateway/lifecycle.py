@@ -274,6 +274,7 @@ class GatewayContext:
     secrets: object  # SecretResolver
     endpoints: object  # EndpointPolicy
     initial_state: Mapping[str, Mapping[object, object]] = field(default_factory=dict)
+    profiles: object = None  # ProfileRegistry (S2-07); None means no trust
 
 
 GatewayFactory = Callable[[GatewayConnection, Sequence[Device], GatewayContext], ManagedGateway]

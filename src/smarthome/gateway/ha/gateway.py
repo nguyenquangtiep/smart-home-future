@@ -25,11 +25,13 @@ client. One background task (``_run``) owns every connection epoch:
 * ``stop()`` (idempotent) cancels the owner task, which closes the socket, fails pending requests,
   cancels the report worker, and makes ``send``/reports inert. No device command is sent.
 
-Readiness boundary: READY means the protocol connection is synchronized. ``commands_enabled`` is
-False — there is no device mapping yet (S2-07) and no safe dispatch (S2-08) — so the supervisor
-refuses every command for this gateway and ``send`` fails closed even if called. Raw HA state is
-kept in ``HaStateLedger`` (untrusted, per entity, with receipt metadata) for the mapping task; no
-``StateReport`` is emitted to ControlService.
+Readiness boundary: READY means the protocol connection is synchronized; DEGRADED means it is
+synchronized but some configured entities or capabilities are unusable (reported by the mapping
+sink). ``commands_enabled`` stays False: the S2-07 mapping prepares service descriptors, but
+safe dispatch, result correlation and outcome-unknown handling belong to S2-08, so the
+supervisor refuses every command for this gateway and ``send`` fails closed even if called.
+Raw HA state is ordered in ``HaStateLedger``; the factory installs ``sink.HaMappingSink``, which
+maps configured entities and reports through this gateway's scoped listeners (``_emit``).
 """
 
 import asyncio
@@ -49,7 +51,7 @@ from pydantic import SecretStr
 from smarthome.core.logging import get_logger
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.domain.state import Clock, utc_now
-from smarthome.gateway.base import GatewayError, ReportListener
+from smarthome.gateway.base import GatewayError, ReportListener, StateReport
 from smarthome.gateway.endpoint import EndpointPolicy, Resolver, ValidatedEndpoint
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.client import (
@@ -312,7 +314,7 @@ Connector = Callable[[], Awaitable[Any]]
 
 class HomeAssistantGateway:
     name = "home_assistant"
-    commands_enabled = False  # readiness boundary: no device mapping/dispatch before S2-07/08
+    commands_enabled = False  # readiness boundary: no safe dispatch before S2-08
 
     def __init__(
         self,
@@ -345,6 +347,9 @@ class HomeAssistantGateway:
         self.sink: HaStateSink = (
             sink if sink is not None else HaStateLedger(self.limits.max_snapshot_entities)
         )
+        bind = getattr(self.sink, "bind", None)
+        if callable(bind):
+            bind(self._emit)  # the mapping sink reports through this gateway's listeners
         self._resolver = resolver
         self.reconnect = reconnect or ReconnectPolicy()
         self._sleep = sleep
@@ -371,8 +376,15 @@ class HomeAssistantGateway:
     # ---- DeviceGateway ---------------------------------------------------------------------
 
     def subscribe(self, listener: ReportListener) -> None:
-        # Kept for the S2-07 mapping; S2-06 emits no StateReport (raw HA state is untrusted).
+        # Registered before start (scoped by the supervisor); the mapping sink reports through
+        # ``_emit``. A plain ledger sink emits nothing.
         self._listeners.append(listener)
+
+    async def _emit(self, report: StateReport) -> None:
+        if self._stopping:
+            return  # no late report after stop
+        for listener in list(self._listeners):
+            await listener(report)
 
     async def send(
         self, device: Device, kind: object, value: object, correlation_id: str

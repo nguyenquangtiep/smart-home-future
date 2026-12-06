@@ -21,10 +21,12 @@ from smarthome.control.membership import MembershipSource, StaticMembershipSourc
 from smarthome.core.config import Settings
 from smarthome.core.logging import get_logger
 from smarthome.demo_home import INITIAL_STATE, build_demo_config
+from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.config import ConfigInvalidError
 from smarthome.domain.models import HomeConfig
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.factory import default_factories
+from smarthome.gateway.ha.profiles import ProfileError, ProfileRegistry, load_profiles
 from smarthome.gateway.lifecycle import (
     GatewayContext,
     GatewayFactory,
@@ -70,6 +72,24 @@ async def load_configs(config_store: HomeConfigStore) -> list[HomeConfig]:
     return configs
 
 
+def load_reliability_profiles(settings: Settings) -> ProfileRegistry:
+    """The operator's reliability profiles (S2-07). Invalid or not allowed in this environment
+    (e.g. a test profile outside tests) refuses startup instead of being ignored."""
+    try:
+        return load_profiles(settings.ha_profiles_file, environment=settings.environment)
+    except ProfileError as exc:
+        raise StartupError(f"reliability profiles: {exc}") from exc
+
+
+def _approved_profiles(
+    supervisor: GatewaySupervisor, configs: list[HomeConfig]
+) -> dict[tuple[str, CapabilityKind], str]:
+    registry = getattr(supervisor.context, "profiles", None)
+    if not isinstance(registry, ProfileRegistry):
+        return {}
+    return registry.approved(d for config in configs for d in config.devices)
+
+
 def build_supervisor(
     settings: Settings,
     configs: list[HomeConfig],
@@ -87,6 +107,7 @@ def build_supervisor(
         endpoints=EndpointPolicy.from_settings(settings),
         # Simulated initial state for simulated devices only; real gateways ignore it.
         initial_state=INITIAL_STATE,
+        profiles=load_reliability_profiles(settings),
     )
     supervisor = GatewaySupervisor(
         [gw for config in configs for gw in config.gateways],
@@ -128,6 +149,7 @@ def build_control(
         clock_skew_s=settings.verification_clock_skew_s,
         event_sink=event_sink,
         gateway_available=supervisor.available,
+        reliability_profiles=_approved_profiles(supervisor, configs),
     )
 
 

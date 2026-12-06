@@ -182,6 +182,12 @@ class Candidate:
     generation: int
 
 
+# Generic public quality reasons a gateway may attach to a capability (realtime contract).
+QUALITY_REASONS = frozenset(
+    {"UNTRUSTED_REPORT", "ASSUMED_REPORT", "INVALID_REPORT", "UNSUPPORTED_MAPPING"}
+)
+
+
 class ControlService:
     """Owns command lifecycle, pending state and verification for one or more homes."""
 
@@ -890,6 +896,42 @@ class ControlService:
                 del self._candidates[key]
         self._capture_device(device)
 
+    def _apply_unverified(self, device: Device, report: StateReport) -> bool:
+        """Per-capability downgrade (S2-07): mark quality, drop that capability's candidate;
+        the device's other capabilities and their evidence are untouched."""
+        changed = False
+        for kind, reason in report.unverified.items():
+            if device.capability(kind) is None:
+                continue
+            key = (device.id, kind)
+            code = reason if reason in QUALITY_REASONS else "INVALID_REPORT"
+            self.state.quality[key] = (
+                EvidenceQuality.ASSUMED if code == "ASSUMED_REPORT" else EvidenceQuality.UNTRUSTED
+            )
+            self.state.quality_reasons[key] = code
+            self._candidates.pop(key, None)
+            changed = True
+        return changed
+
+    def set_reliability_profiles(self, profiles: Mapping[tuple[str, CapabilityKind], str]) -> int:
+        """Replace the approved profile identities (F3). Every device with a removed or changed
+        profile is invalidated: verification eligibility ends (generation, candidates) and a new
+        ``device.view`` shows the downgraded trust instead of a stale "confirmed". Returns the
+        number of devices invalidated."""
+        new = dict(profiles)
+        changed_devices = {
+            device_id
+            for (device_id, _kind) in set(self.reliability_profiles) | set(new)
+            if self.reliability_profiles.get((device_id, _kind)) != new.get((device_id, _kind))
+        }
+        self.reliability_profiles = new
+        now = self._clock()
+        for device_id in sorted(changed_devices):
+            device = self.devices.get(device_id)
+            if device is not None:
+                self._invalidate(device, now)
+        return len(changed_devices)
+
     async def on_report(self, report: StateReport, *, gateway_id: str | None = None) -> None:
         receipt = self._mono()  # ingress, before any await or state mutation
         if self._closed:
@@ -946,6 +988,7 @@ class ControlService:
                 for kind in report.values
             )
         )
+        self._apply_unverified(device, report)
         conn_at = report.connectivity_at or report.observed_at
         current_conn = self.state.connectivity_at(device.id)
         if report.connectivity is not None and (current_conn is None or conn_at >= current_conn):
@@ -986,10 +1029,12 @@ class ControlService:
                 report.observed_at,
                 None,
                 report.correlation_id,
+                infer_connectivity=report.connectivity_at is None,
             )
             if kind not in applied:
                 continue
             self.state.quality[key] = quality
+            self.state.quality_reasons.pop(key, None)
             accepted.update(applied)
             self._profiles[key] = report.profile_revision
             self._candidates[key] = Candidate(
