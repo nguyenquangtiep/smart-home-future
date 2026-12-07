@@ -176,8 +176,8 @@ async def create_non_admin(owner_token: str) -> tuple[str, str, str]:
     password = secrets.token_urlsafe(24)
     connection = await _ws_session(owner_token)
     try:
-        # system-users is the standard non-admin group (homeassistant/auth/const.py, 2026.12.0). A user
-        # with no group reads no entities, so the group must be set explicitly; it is not admin.
+        # system-users is the standard non-admin group (auth/const.py, HA 2026.12.0). A user
+        # with no group reads no entities, so the group is set explicitly; it is not admin.
         created = await _ws_call(
             connection,
             1,
