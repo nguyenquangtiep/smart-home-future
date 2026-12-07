@@ -236,6 +236,48 @@ def test_service_rejection_is_a_definite_failure_with_a_fixed_code() -> None:
     run(body)
 
 
+def test_error_result_after_possible_partial_execution_is_an_unknown_outcome() -> None:
+    """S2-09 classification: only error codes raised before the service handler runs are a
+    proven refusal. ``home_assistant_error`` can follow a partial execution, so the command is an
+    unknown outcome. It ends by evidence or the deadline (TIMED_OUT), never FAILED, and is not
+    resent. The raw HA detail never reaches the public stream."""
+
+    async def body() -> None:
+        async with MockHA() as mock:
+            gateway, control, events = build(mock)
+            await gateway.start()
+            await wait_ready(gateway)
+
+            async def partial_failure(mock_: MockHA, ws, message) -> None:
+                await ws.send(
+                    json.dumps(
+                        {
+                            "id": message["id"],
+                            "type": "result",
+                            "success": False,
+                            "error": {
+                                "code": "home_assistant_error",
+                                "message": "raw HA detail sk-leak-check",
+                            },
+                        }
+                    )
+                )
+
+            mock.on["call_service"] = partial_failure
+            record = await control.submit(OWNER, OFF)
+            final = await wait_terminal(control, record)
+            codes = [r.code for r in final.reasons]
+            assert final.status is CommandStatus.TIMED_OUT
+            assert "GATEWAY_OUTCOME_UNKNOWN" in codes and "NOT_VERIFIED" in codes
+            assert "GATEWAY_ERROR" not in codes
+            public = "".join(e.data.model_dump_json() for e in events.events)
+            assert "sk-leak-check" not in public
+            assert len(service_calls(mock)) == 1  # never resent
+            await gateway.stop()
+
+    run(body)
+
+
 def test_missing_acknowledgement_times_out_unverified_and_is_never_resent() -> None:
     async def body() -> None:
         async with MockHA() as mock:

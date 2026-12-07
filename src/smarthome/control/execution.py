@@ -1433,9 +1433,12 @@ class ControlService:
         if gateway_corr is not None:
             record.correlation_id = gateway_corr
             await self._adopt_gateway_correlation(record, device, gateway_corr)
-        if record.status is not CommandStatus.DISPATCHING:  # verified during send
-            return
-        await self._enter_dispatched(record, device, acknowledged=acknowledged)
+        if record.status is CommandStatus.DISPATCHING:
+            await self._enter_dispatched(record, device, acknowledged=acknowledged)
+        elif acknowledged:
+            # Verified while the acknowledgement was pending (S2-09 ACK audit): the acknowledgement
+            # is a separate fact and is recorded once here, without reopening the command.
+            await self._audit_acknowledged(record)
 
     async def _enter_dispatched(
         self, record: CommandRecord, device: Device, *, acknowledged: bool
@@ -1469,6 +1472,19 @@ class ControlService:
             acknowledged=acknowledged,
             correlation=record.correlation_id is not None,
             reasons=[r.code for r in record.reasons] or None,
+        )
+
+    async def _audit_acknowledged(self, record: CommandRecord) -> None:
+        """A gateway acknowledgement that arrived when the command was no longer DISPATCHING.
+
+        Written by exactly one path per transmission (the dispatch task or the late settlement),
+        so it is never duplicated. It never changes the status and never implies verification.
+        """
+        await self._audit(
+            record,
+            "command.acknowledged",
+            status=record.status.value,
+            correlation=record.correlation_id is not None,
         )
 
     async def _settle_late(
@@ -1523,6 +1539,10 @@ class ControlService:
             # The caller stopped waiting before the acknowledgement: the transmission is now
             # known to have completed, so the verification window opens here.
             await self._enter_dispatched(record, device, acknowledged=True)
+        else:
+            # Acknowledged after the command had settled (timed out, verified, or refused by
+            # evidence). The late fact is recorded once; the terminal status is never changed.
+            await self._audit_acknowledged(record)
 
     def _before_boundary(self, record: CommandRecord, device: Device) -> bool:
         """True only for a correlation-requiring gateway whose explicit boundary never opened."""

@@ -40,6 +40,7 @@ from smarthome.api.ws_security import SUBPROTOCOL
 from smarthome.demo_home import HOME_ID
 from smarthome.gateway.ha.profiles import MAPPING_VERSION
 from smarthome.persistence.postgres import connect
+from smarthome.realtime.contracts import SafetyEvent
 
 LIGHT_ID = "dev-living-light"
 ENTITY = "light.living"
@@ -187,11 +188,12 @@ def test_verified_success_persists_and_reaches_the_event_hub(ha_stack) -> None:
     def audited_actions() -> list[str]:
         return [r[0] for r in _rows(dsn, audit_sql, (command_id,))]
 
-    # When the report verifies the command while the send is still resuming, the DISPATCHED
-    # transition is skipped by design and no command.dispatched audit row is written. The terminal
-    # row is the deterministic contract, so wait for it. Known limit (S2-09): that path does not
-    # record whether a service ACK arrived.
+    # The terminal row is the deterministic contract, so wait for it. When the report verifies the
+    # command while the send is still resuming, the DISPATCHED transition is skipped, and the ACK
+    # is recorded as command.acknowledged instead (S2-09 ACK audit). Either way, exactly one row
+    # records the acknowledgement.
     assert _wait(lambda: "command.succeeded" in audited_actions()), audited_actions()
+    assert _wait(lambda: len(_ack_records(dsn, command_id)) == 1), audited_actions()
     assert audited_actions().count("command.succeeded") == 1
     updates = [
         e for e in captured if e.type == "command.updated" and e.data.command.id == command_id
@@ -290,6 +292,17 @@ def _login(port: int) -> Login:
 
 def _dispatching_ids(dsn: str) -> list[str]:
     return [r[0] for r in _rows(dsn, "SELECT id FROM commands WHERE status = %s", ("dispatching",))]
+
+
+def _ack_records(dsn: str, command_id: str) -> list[str]:
+    """Audit rows that record the gateway acknowledgement; exactly one per transmission."""
+    rows = _rows(
+        dsn,
+        "SELECT action FROM audit_events WHERE command_id = %s"
+        " AND action IN ('command.dispatched', 'command.acknowledged') ORDER BY seq",
+        (command_id,),
+    )
+    return [r[0] for r in rows]
 
 
 @pytest.fixture
@@ -410,6 +423,7 @@ def test_websocket_flow_verified_success_is_durable_before_the_ha_effect(harness
     _assert_public_payloads_are_clean(flow)
 
     assert durable_at_send and flow.command_id in durable_at_send[0]
+    assert _wait(lambda: len(_ack_records(harness.dsn, flow.command_id)) == 1)
     assert len(_ha_call_frames(harness.mock)) == 1  # exactly one transmission
     assert _rows(
         harness.dsn,
@@ -446,6 +460,7 @@ def test_websocket_flow_ack_without_evidence_ends_timed_out(harness: Harness) ->
     _assert_public_payloads_are_clean(flow)
 
     assert durable_at_send and flow.command_id in durable_at_send[0]
+    assert _ack_records(harness.dsn, flow.command_id) == ["command.dispatched"]
     assert len(_ha_call_frames(harness.mock)) == 1  # the timeout never causes a resend
     assert _rows(
         harness.dsn,
@@ -472,9 +487,149 @@ def test_websocket_flow_report_before_ack_is_adopted_and_verified(harness: Harne
     _assert_public_payloads_are_clean(flow)
 
     assert durable_at_send and flow.command_id in durable_at_send[0]
+    assert _wait(lambda: len(_ack_records(harness.dsn, flow.command_id)) == 1)
     assert len(_ha_call_frames(harness.mock)) == 1
     assert _rows(
         harness.dsn,
         "SELECT status, verification, correlation_id FROM commands WHERE id = %s",
         (flow.command_id,),
     ) == [("succeeded", "correlated", "ctx-e2e-late")]
+
+
+def _is_terminal_for(command_id: str) -> Callable[[dict[str, Any]], bool]:
+    def terminal(message: dict[str, Any]) -> bool:
+        if message["type"] != "command.updated":
+            return False
+        command = message["data"]["command"]
+        return command["id"] == command_id and command["status"] in TERMINAL_STATUSES
+
+    return terminal
+
+
+def _alerts(messages: list[dict[str, Any]], code: str) -> list[dict[str, Any]]:
+    """Public alert payloads with the given code, validated against the v1 contract."""
+    found = []
+    for message in messages:
+        if message["type"] == "safety.alert":
+            SafetyEvent.model_validate(message)
+            if message["data"]["alert"]["code"] == code:
+                found.append(message["data"]["alert"])
+    return found
+
+
+async def _collect(
+    ws: Any, seconds: float, stop: Callable[[dict[str, Any]], bool] | None = None
+) -> list[dict[str, Any]]:
+    """Read frames for up to ``seconds``; return early when ``stop`` matches a frame."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    seen: list[dict[str, Any]] = []
+    while (remaining := deadline - loop.time()) > 0:
+        try:
+            message = json.loads(await asyncio.wait_for(ws.recv(), remaining))
+        except TimeoutError:
+            break
+        seen.append(message)
+        if stop is not None and stop(message):
+            break
+    return seen
+
+
+def test_unverified_command_alert_is_raised_and_resolved_over_the_socket(harness: Harness) -> None:
+    """A timed-out command raises COMMAND_UNVERIFIED on the public stream. A later verified success
+    on the same capability resolves the same alert. Only one active alert exists per capability."""
+    replies = iter(["silent", "verified"])
+
+    async def reply(mock_, ws, message) -> None:
+        if next(replies) == "silent":
+            await ws.send(_ack(message, "ctx-unv-1"))  # acknowledged, never reported
+            return
+        await ws.send(_ack(message, "ctx-unv-2"))
+        await mock_.push(_light_event("ctx-unv-2", "off"))
+
+    harness.mock.on["call_service"] = reply
+    login = _login(harness.live.port)
+
+    async def body() -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
+        url = f"ws://127.0.0.1:{harness.live.port}{STREAM}"
+        headers = [("Origin", HOME_ORIGIN), ("Cookie", f"smarthome_session={login.cookie}")]
+        async with ws_connect(url, subprotocols=[SUBPROTOCOL], additional_headers=headers) as ws:
+            snapshot = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            messages: list[dict[str, Any]] = []
+            ids: list[str] = []
+            for value in (True, False):
+                status, _, posted = await asyncio.to_thread(
+                    _http,
+                    harness.live.port,
+                    "POST",
+                    COMMANDS,
+                    login,
+                    {"device_id": LIGHT_ID, "capability": "on_off", "value": value},
+                )
+                assert status == 202, posted
+                ids.append(posted["id"])
+                messages += await _read_until(ws, _is_terminal_for(ids[-1]))
+            messages += await _collect(ws, 1.0)
+        return snapshot, messages, ids
+
+    snapshot, messages, ids = asyncio.run(body())
+    _assert_stream_identity_and_order(Flow(snapshot, messages, ids[-1]))
+    alerts = _alerts(messages, "COMMAND_UNVERIFIED")
+    active = [a for a in alerts if a["state"] == "active"]
+    resolved = [a for a in alerts if a["state"] == "resolved"]
+    assert len(active) == 1, alerts  # deduplicated: one active alert for the capability
+    assert (active[0]["device_id"], active[0]["command_id"]) == (LIGHT_ID, ids[0])
+    assert len(resolved) == 1 and resolved[0]["id"] == active[0]["id"]
+    assert [a["state"] for a in alerts] == ["active", "resolved"]
+    serialized = json.dumps(messages)
+    assert SENTINEL_TOKEN not in serialized and "ctx-unv" not in serialized
+    assert len(_ha_call_frames(harness.mock)) == 2  # one transmission per command
+
+
+def test_gateway_offline_alert_is_raised_on_disconnect_and_resolved_after_reconnect(
+    harness: Harness,
+) -> None:
+    """The network fails while a command is in flight. The gateway goes OFFLINE (one active
+    GATEWAY_OFFLINE alert), reconnects and resynchronizes, and the same alert is resolved. The
+    in-flight command is never resent."""
+
+    async def drop_connection(mock_, ws, message) -> None:
+        await mock_.drop_all()  # no acknowledgement: the connection is lost after the frame
+
+    harness.mock.on["call_service"] = drop_connection
+    login = _login(harness.live.port)
+
+    def resolved(message: dict[str, Any]) -> bool:
+        return (
+            message["type"] == "safety.alert"
+            and message["data"]["alert"]["code"] == "GATEWAY_OFFLINE"
+            and message["data"]["alert"]["state"] == "resolved"
+        )
+
+    async def body() -> tuple[dict[str, Any], list[dict[str, Any]], str]:
+        url = f"ws://127.0.0.1:{harness.live.port}{STREAM}"
+        headers = [("Origin", HOME_ORIGIN), ("Cookie", f"smarthome_session={login.cookie}")]
+        async with ws_connect(url, subprotocols=[SUBPROTOCOL], additional_headers=headers) as ws:
+            snapshot = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            status, _, posted = await asyncio.to_thread(
+                _http,
+                harness.live.port,
+                "POST",
+                COMMANDS,
+                login,
+                {"device_id": LIGHT_ID, "capability": "on_off", "value": True},
+            )
+            assert status == 202, posted
+            messages = await _read_until(ws, _is_terminal_for(posted["id"]))
+            messages += await _collect(ws, 20.0, stop=resolved)
+        return snapshot, messages, posted["id"]
+
+    snapshot, messages, command_id = asyncio.run(body())
+    _assert_stream_identity_and_order(Flow(snapshot, messages, command_id))
+    alerts = _alerts(messages, "GATEWAY_OFFLINE")
+    assert [a["state"] for a in alerts] == ["active", "resolved"], alerts
+    assert alerts[0]["id"] == alerts[1]["id"]
+    assert _command_statuses(Flow(snapshot, messages, command_id))[-1] == "timed_out"
+    assert len(_ha_call_frames(harness.mock)) == 1  # the lost command was never resent
+    serialized = json.dumps(messages)
+    assert SENTINEL_TOKEN not in serialized

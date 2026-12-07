@@ -93,6 +93,10 @@ RECONNECT_WINDOW_S = 60.0
 RECONNECT_MAX_PER_WINDOW = 6
 STABLE_READY_S = 60.0
 PROTOCOL_ERRORS_BEFORE_FATAL = 3
+# Error results that Home Assistant returns before any service handler runs (S2-09): the
+# command was not executed. Every other error result may follow a partial execution, so it is an
+# unknown outcome, not a proven refusal. Confirmation on a real Home Assistant is Level B work.
+SERVICE_REFUSAL_BEFORE_EXECUTION = frozenset({"invalid_format", "not_found"})
 
 S = GatewayState
 
@@ -511,7 +515,10 @@ class HomeAssistantGateway:
         except RequestError as exc:
             if exc.code == "REQUEST_TIMEOUT":
                 raise GatewayOutcomeUnknown("HA_ACK_TIMEOUT") from None
-            # Home Assistant answered with an error result: the service call was refused.
+            if exc.code not in SERVICE_REFUSAL_BEFORE_EXECUTION:
+                # An error result does not prove that nothing ran: the service may have partly
+                # executed before it failed. Treat it like any ambiguous reply (no resend).
+                raise GatewayOutcomeUnknown("HA_SERVICE_ERROR_UNCERTAIN") from None
             raise GatewayError("HA_SERVICE_REJECTED") from None
         except (EpochFailure, ProtocolError) as exc:
             raise GatewayOutcomeUnknown("HA_OUTCOME_UNKNOWN") from exc
