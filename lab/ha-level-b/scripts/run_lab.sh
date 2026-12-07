@@ -42,7 +42,7 @@ export HA_VERSION_PINNED="$HA_VERSION"
 export SHF_UID="$(id -u)" SHF_GID="$(id -g)"
 
 case "$action" in
-  init|up|bootstrap|test|down|purge) ;;
+  init|up|bootstrap|test|down|purge|logs) ;;
   *) echo "usage: run_lab.sh init|up|bootstrap|test|down|purge" >&2; exit 2 ;;
 esac
 
@@ -78,6 +78,10 @@ case "$action" in
     ;;
   down)
     compose --profile test --profile bootstrap down -v --remove-orphans
+    ;;
+  logs)
+    # Diagnostics only: keep warnings and demo-related lines; never print tokens or auth frames.
+    compose logs --no-color --tail 400 homeassistant 2>&1 | grep -iE 'demo|light|error|warning|exception|traceback' | tail -n 150 || true
     ;;
   purge)
     compose --profile test --profile bootstrap down -v --remove-orphans || true
