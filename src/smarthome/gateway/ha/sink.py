@@ -36,7 +36,7 @@ from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.domain.state import Connectivity, Source
-from smarthome.gateway.base import StateReport
+from smarthome.gateway.base import IngressStamp, StateReport
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.gateway import HaStateLedger, LedgerOutcome
 from smarthome.gateway.ha.mapping import (
@@ -58,6 +58,14 @@ Emit = Callable[[StateReport], Awaitable[None]]
 
 async def _drop(report: StateReport) -> None:
     return None
+
+
+def _ingress_of(entity: protocol.HaEntityState) -> IngressStamp | None:
+    """The socket receipt of a revision. None when the revision was not stamped by the receive
+    loop: such a report may update the observed state but can never verify a command."""
+    if entity.received_mono is None:
+        return None
+    return IngressStamp(epoch=entity.epoch, seq=entity.received_seq, mono=entity.received_mono)
 
 
 class HaMappingSink(HaStateLedger):
@@ -85,6 +93,8 @@ class HaMappingSink(HaStateLedger):
         self.profiles = profiles or ProfileRegistry.empty()
         self._emit: Emit = emit or _drop
         self.mappings: dict[str, EntityMapping] = {}
+        # Untrusted capabilities last reported per device, with their reason (F21).
+        self._downgraded: dict[str, dict[CapabilityKind, str]] = {}
         self.ignored_unknown = 0
         self.reports_emitted = 0
 
@@ -103,9 +113,43 @@ class HaMappingSink(HaStateLedger):
         )
 
     def descriptor(self, device_id: str, kind: CapabilityKind) -> ServiceDescriptor | None:
-        """Service mapping for S2-08. Authorizes nothing: commands stay disabled in S2-07."""
+        """The current service descriptor. It authorizes nothing by itself: admission_block
+        decides whether a command may use it (S2-08)."""
         mapping = self.mappings.get(device_id)
         return mapping.descriptors.get(kind) if mapping is not None else None
+
+    def admission_block(self, device: Device, kind: CapabilityKind) -> str | None:
+        """Capability-specific qualification for one command (S2-08 F24). None when admitted.
+
+        Every condition must hold: the device is the configured one of this gateway and home,
+        its entity is the current online mapping, the capability is writable with a current
+        service descriptor, no assumed or conflicted state, and an approved profile matches the
+        observed identity. A profile approved for another capability never qualifies this one.
+        """
+        if device.gateway != self.gateway_id or device.home_id != self.home_id:
+            return "DEVICE_NOT_CONFIGURED"
+        configured = self.devices_by_entity.get(device.external_ref)
+        if configured is None or configured.id != device.id:
+            return "DEVICE_NOT_CONFIGURED"
+        mapping = self.mappings.get(device.id)
+        if mapping is None or mapping.entity_id != device.external_ref:
+            return "ENTITY_NOT_SYNCHRONIZED"
+        if mapping.connectivity_detail == "REVISION_CONFLICT":
+            return "STATE_CONFLICTED"  # checked first: a conflict is also not ONLINE
+        if mapping.connectivity is not Connectivity.ONLINE:
+            return "ENTITY_NOT_ONLINE"
+        if mapping.assumed:
+            return "ASSUMED_STATE"
+        if kind in mapping.issues:
+            return "CAPABILITY_UNQUALIFIED"
+        if kind in mapping.write_blocks:
+            return mapping.write_blocks[kind]  # e.g. CODE_REQUIRED: no PIN is ever sent
+        if mapping.descriptors.get(kind) is None:
+            return "NO_SERVICE_MAPPING"
+        observed = ObservedIdentity(ha_version=self.ha_version)
+        if self.profiles.resolve(device, kind, observed) is None:
+            return "PROFILE_NOT_APPROVED"
+        return None
 
     # ---- HaStateSink ----------------------------------------------------------------------
 
@@ -114,11 +158,14 @@ class HaMappingSink(HaStateLedger):
         for change in snapshot.buffered:
             self._apply(change)  # ordering only; buffered changes are not observations
         self.mappings = {}
+        self._downgraded = {}
         for entity_id, device in self.devices_by_entity.items():
             entity = self.entities.get(entity_id)
             if entity is None:
                 detail = "ENTITY_REMOVED" if entity_id in self.removed else "ENTITY_MISSING"
                 mapping = missing_entity(device, detail)
+            elif entity_id in self.conflicts:
+                mapping = self._conflict_mapping(device)  # fail closed (F23)
             else:
                 mapping = self._map(device, entity)
             self.mappings[device.id] = mapping
@@ -138,19 +185,9 @@ class HaMappingSink(HaStateLedger):
         if result.outcome in (LedgerOutcome.OLDER, LedgerOutcome.DUPLICATE):
             return
         if result.outcome is LedgerOutcome.CONFLICT:
-            current = self.mappings.get(device.id) or missing_entity(device)
-            conflict = Issue(QualityReason.INVALID_REPORT, "REVISION_CONFLICT")
-            mapping = EntityMapping(
-                current.device_id,
-                current.entity_id,
-                current.connectivity,
-                {},
-                {cap.kind: conflict for cap in device.capabilities},
-                current.descriptors,
-                current.write_blocks,
-                current.assumed,
-                current.connectivity_detail,
-            )
+            # Two revisions with the same time and different content: neither is chosen, so no
+            # value, no trust and no service descriptor may survive (F23).
+            mapping = self._conflict_mapping(device)
             self.mappings[device.id] = mapping
             await self._report_status(device, mapping, change.received_at)
             return
@@ -168,6 +205,21 @@ class HaMappingSink(HaStateLedger):
         await self._report_values(device, previous, mapping, result.current, change.received_at)
 
     # ---- reporting ------------------------------------------------------------------------
+
+    @staticmethod
+    def _conflict_mapping(device: Device) -> EntityMapping:
+        conflict = Issue(QualityReason.INVALID_REPORT, "REVISION_CONFLICT")
+        return EntityMapping(
+            device.id,
+            device.external_ref,
+            Connectivity.UNKNOWN,
+            {},
+            {cap.kind: conflict for cap in device.capabilities},
+            {},
+            {},
+            False,
+            "REVISION_CONFLICT",
+        )
 
     def _map(self, device: Device, entity: protocol.HaEntityState) -> EntityMapping:
         try:
@@ -199,6 +251,22 @@ class HaMappingSink(HaStateLedger):
             )
         )
 
+    def _trust(
+        self,
+        device: Device,
+        kind: CapabilityKind,
+        mapping: EntityMapping,
+        observed: ObservedIdentity,
+    ) -> tuple[str | None, str | None]:
+        """(downgrade reason, profile revision). Exactly one is None. Evaluated on every revision
+        (F21): a repeated value does not skip the trust check."""
+        if mapping.assumed:
+            return QualityReason.ASSUMED_REPORT.value, None
+        revision = self.profiles.resolve(device, kind, observed)
+        if revision is None:
+            return QualityReason.UNTRUSTED_REPORT.value, None
+        return None, revision
+
     async def _report_values(
         self,
         device: Device,
@@ -207,25 +275,34 @@ class HaMappingSink(HaStateLedger):
         entity: protocol.HaEntityState,
         received_at: datetime,
     ) -> None:
+        """Trust is checked on every accepted revision, independently of value changes (F21).
+
+        * A trusted value that changed is a new observation (``observed_at`` = HA revision time).
+        * A trusted value that repeats is not a new observation; it restores nothing.
+        * Lost trust (assumed, malformed, no approved profile) is reported as a downgrade
+          without a value and without an observation time. It is reported once per change of
+          reason, so repeated revisions do not spam the realtime stream.
+        * Trust is never restored by a repeated value: only a changed value that passes the
+          checks is new qualified evidence.
+        """
         if mapping.connectivity is not Connectivity.ONLINE:
+            self._downgraded.pop(device.id, None)
             return
         observed = ObservedIdentity(ha_version=self.ha_version)
         untrusted: dict[CapabilityKind, str] = {}
         for kind, value in mapping.values.items():
+            reason, revision = self._trust(device, kind, mapping, observed)
+            if reason is not None:
+                untrusted[kind] = reason
+                continue
             before = (
                 previous.values.get(kind)
                 if previous is not None and previous.connectivity is Connectivity.ONLINE
                 else None
             )
             if before is not None and same_value(before, value):
-                continue  # unchanged: not a new observation of this capability
-            if mapping.assumed:
-                untrusted[kind] = QualityReason.ASSUMED_REPORT.value
-                continue
-            revision = self.profiles.resolve(device, kind, observed)
-            if revision is None:
-                untrusted[kind] = QualityReason.UNTRUSTED_REPORT.value
-                continue
+                continue  # trusted but unchanged: not a new observation of this capability
+            assert revision is not None
             await self._send(
                 StateReport(
                     device_id=device.id,
@@ -238,21 +315,38 @@ class HaMappingSink(HaStateLedger):
                     epoch=self.epoch,
                     profile_revision=revision,
                     fresh=True,
+                    ingress=_ingress_of(entity),
                 )
             )
-        if untrusted:
-            evidence = EvidenceQuality.ASSUMED if mapping.assumed else EvidenceQuality.UNTRUSTED
-            await self._send(
-                StateReport(
-                    device_id=device.id,
-                    source=Source.REPORTED,
-                    observed_at=received_at,
-                    connectivity_at=received_at,
-                    evidence=evidence,
-                    epoch=self.epoch,
-                    unverified=untrusted,
-                )
+        await self._report_downgrades(device, mapping, untrusted, received_at)
+
+    async def _report_downgrades(
+        self,
+        device: Device,
+        mapping: EntityMapping,
+        untrusted: dict[CapabilityKind, str],
+        received_at: datetime,
+    ) -> None:
+        """Emit only the downgrades that are new for this device; the record is replaced by the
+        current set, so a capability that is trusted again (by a changed value) is no longer
+        listed."""
+        last = self._downgraded.get(device.id, {})
+        fresh = {kind: reason for kind, reason in untrusted.items() if last.get(kind) != reason}
+        self._downgraded[device.id] = dict(untrusted)
+        if not fresh:
+            return
+        evidence = EvidenceQuality.ASSUMED if mapping.assumed else EvidenceQuality.UNTRUSTED
+        await self._send(
+            StateReport(
+                device_id=device.id,
+                source=Source.REPORTED,
+                observed_at=received_at,
+                connectivity_at=received_at,
+                evidence=evidence,
+                epoch=self.epoch,
+                unverified=fresh,
             )
+        )
 
     async def _send(self, report: StateReport) -> None:
         self.reports_emitted += 1

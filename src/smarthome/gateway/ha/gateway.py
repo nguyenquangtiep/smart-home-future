@@ -27,9 +27,11 @@ client. One background task (``_run``) owns every connection epoch:
 
 Readiness boundary: READY means the protocol connection is synchronized; DEGRADED means it is
 synchronized but some configured entities or capabilities are unusable (reported by the mapping
-sink). ``commands_enabled`` stays False: the S2-07 mapping prepares service descriptors, but
-safe dispatch, result correlation and outcome-unknown handling belong to S2-08, so the
-supervisor refuses every command for this gateway and ``send`` fails closed even if called.
+sink). S2-08 enables dispatch (``commands_enabled``): ``send`` runs only after a per-capability
+admission check (``admission_block``: trusted, approved profile, unconflicted, online, allowlisted
+service) and opens the verification window at the real transmission boundary
+(``mark_dispatched``). Readiness alone never authorizes a command, and a command is verified only
+by a state that carries its own HA context id (``requires_correlation``).
 Raw HA state is ordered in ``HaStateLedger``; the factory installs ``sink.HaMappingSink``, which
 maps configured entities and reports through this gateway's scoped listeners (``_emit``).
 """
@@ -49,9 +51,11 @@ from typing import Any, Protocol
 from pydantic import SecretStr
 
 from smarthome.core.logging import get_logger
+from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.domain.state import Clock, utc_now
-from smarthome.gateway.base import GatewayError, ReportListener, StateReport
+from smarthome.gateway.base import GatewayError, GatewayOutcomeUnknown, ReportListener, StateReport
+from smarthome.gateway.dispatch import mark_dispatched
 from smarthome.gateway.endpoint import EndpointPolicy, Resolver, ValidatedEndpoint
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.client import (
@@ -63,8 +67,20 @@ from smarthome.gateway.ha.client import (
     open_connection,
     remaining,
 )
-from smarthome.gateway.ha.protocol import HaSnapshot, HaStateChange, ProtocolError, Receipt
-from smarthome.gateway.lifecycle import GatewayFailure, GatewayLifecycle, GatewayState
+from smarthome.gateway.ha.mapping import MappingError
+from smarthome.gateway.ha.protocol import (
+    HaSnapshot,
+    HaStateChange,
+    ProtocolError,
+    Receipt,
+    RequestError,
+)
+from smarthome.gateway.lifecycle import (
+    ACCEPTS_COMMANDS,
+    GatewayFailure,
+    GatewayLifecycle,
+    GatewayState,
+)
 
 logger = get_logger("gateway.ha")
 
@@ -314,7 +330,11 @@ Connector = Callable[[], Awaitable[Any]]
 
 class HomeAssistantGateway:
     name = "home_assistant"
-    commands_enabled = False  # readiness boundary: no safe dispatch before S2-08
+    # Dispatch is possible, but every command is admitted per capability (admission_block):
+    # readiness, a gateway-level flag or a descriptor alone never authorizes one (S2-08).
+    commands_enabled = True
+    # A command is verified only by a state carrying its own HA context id (S2-08 F24).
+    requires_correlation = True
 
     def __init__(
         self,
@@ -383,15 +403,89 @@ class HomeAssistantGateway:
     async def _emit(self, report: StateReport) -> None:
         if self._stopping:
             return  # no late report after stop
+        session = self._session
+        if session is not None and session.failure is not None:
+            return  # F23: a failed epoch cannot report, even if its queue is still draining
         for listener in list(self._listeners):
             await listener(report)
 
+    def _command_gate(self) -> bool:
+        """True only for the synchronized, current, healthy epoch (F23/F24)."""
+        session = self._session
+        return (
+            not self._stopping
+            and session is not None
+            and session.failure is None
+            and not self._syncing
+            and self.lifecycle.state in ACCEPTS_COMMANDS
+        )
+
+    def admission_block(self, device: Device, kind: CapabilityKind) -> str | None:
+        """Why this capability may not be commanded now, or None (S2-08 F24). Synchronous.
+
+        Gateway-level gates (epoch, synchronization) come first; the capability-level
+        qualification (identity, mapping, trust, descriptor, profile) is delegated to the
+        mapping sink, which owns the current mappings.
+        """
+        if not self._command_gate():
+            return "GATEWAY_NOT_SYNCHRONIZED"
+        check = getattr(self.sink, "admission_block", None)
+        if check is None:
+            return "NOT_MAPPED"
+        return check(device, kind)
+
     async def send(
-        self, device: Device, kind: object, value: object, correlation_id: str
+        self, device: Device, kind: CapabilityKind, value: CommandValue, correlation_id: str
     ) -> str | None:
-        # Fail closed: the supervisor already refuses (commands_enabled=False); this is the
-        # second barrier. No HA service is ever called from here in S2-06.
-        raise GatewayError("HA_COMMAND_NOT_MAPPED")
+        """Dispatch one internal command to exactly one configured Home Assistant entity.
+
+        Order (S2-08): admission and mapping validation (no transmission yet), then the single
+        absolute service deadline, then the explicit dispatch boundary immediately before the
+        ``call_service`` frame is written. Only allowlisted (domain, service) pairs are built
+        from the configured descriptor; ``correlation_id`` is not used as an HA context.
+
+        Returns the HA context id of the acknowledgement (never invented). A refusal before the
+        boundary is a ``GatewayError``; once the frame may have left, a missing or broken reply is
+        ``GatewayOutcomeUnknown`` and is never resent.
+        """
+        reason = self.admission_block(device, kind)
+        if reason is not None:
+            raise GatewayError(reason)
+        descriptor = getattr(self.sink, "descriptor", None)
+        cap = device.capability(kind)
+        session = self._session
+        if descriptor is None or cap is None or session is None:
+            raise GatewayError("HA_NOT_READY")
+        service_descriptor = descriptor(device.id, kind)
+        if service_descriptor is None:
+            raise GatewayError("HA_MAPPING_REJECTED")
+        try:
+            call = service_descriptor.call(cap, value)
+        except MappingError as exc:
+            raise GatewayError("HA_MAPPING_REJECTED") from exc
+        if call.entity_id != device.external_ref:
+            raise GatewayError("HA_MAPPING_REJECTED")  # one command, one configured entity
+        deadline = time.monotonic() + self.timeouts.service_s  # F18: one absolute deadline
+        if remaining(deadline) <= 0 or session.registry.outstanding >= session.registry.limit:
+            raise GatewayError("HA_NOT_READY")  # refused before any frame: nothing was sent
+        # Boundary: no await between this line and the frame write inside call_service.
+        mark_dispatched(session.ingress_seq)
+        try:
+            context = await session.call_service(
+                call.domain,
+                call.service,
+                call.entity_id,
+                dict(call.data),
+                timeout=remaining(deadline),
+            )
+        except RequestError as exc:
+            if exc.code == "REQUEST_TIMEOUT":
+                raise GatewayOutcomeUnknown("HA_ACK_TIMEOUT") from None
+            # Home Assistant answered with an error result: the service call was refused.
+            raise GatewayError("HA_SERVICE_REJECTED") from None
+        except (EpochFailure, ProtocolError) as exc:
+            raise GatewayOutcomeUnknown("HA_OUTCOME_UNKNOWN") from exc
+        return context
 
     # ---- ManagedGateway --------------------------------------------------------------------
 
@@ -456,15 +550,18 @@ class HomeAssistantGateway:
             except EpochFailure as exc:
                 failure = exc
             except asyncio.CancelledError:
+                await self._end_epoch()
                 raise
             except Exception as exc:  # defect: treat as a protocol error, never continue
                 logger.error(
                     "HA_EPOCH_DEFECT gateway=%s type=%s", self.gateway_id, type(exc).__name__
                 )
                 failure = EpochFailure(GatewayFailure.PROTOCOL_ERROR)
-            finally:
-                await self._end_epoch()
+            # F23: the lifecycle transition comes BEFORE the epoch cleanup. The supervisor then
+            # invalidates every device of this gateway synchronously; the cleanup awaits
+            # (worker, socket close) cannot leave the old epoch's trust in place meanwhile.
             if self._stopping:
+                await self._end_epoch()
                 return
             assert failure is not None
             self.reconnect.connection_lost()
@@ -482,8 +579,10 @@ class HomeAssistantGateway:
             if failure.fatal:
                 target = S.AUTH_FAILED if failure.failure in FATAL_AUTH else S.FAILED
                 self._move(target, failure.failure)
+                await self._end_epoch()
                 return  # no automatic retry; operator action and restart
             self._move(S.BACKOFF, failure.failure)
+            await self._end_epoch()
 
     async def _epoch(self) -> None:
         self.epoch += 1

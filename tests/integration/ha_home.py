@@ -172,6 +172,7 @@ def entity(
     received: float | None = None,
     **attributes: Any,
 ) -> HaEntityState:
+    stamped = received if received is not None else updated
     return HaEntityState(
         entity_id,
         state,
@@ -181,7 +182,9 @@ def entity(
         f"ctx-{entity_id}-{updated:g}",
         epoch,
         seq,
-        at(received if received is not None else updated),
+        at(stamped),
+        # Real revisions always carry the socket receipt (F22); the fixtures stamp it too.
+        received_mono=float(stamped),
     )
 
 

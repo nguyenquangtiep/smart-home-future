@@ -287,6 +287,6 @@ def test_valid_home_assistant_configuration_builds_an_inactive_gateway_without_c
     built = home_assistant_factory(gateway, [], context)
     assert isinstance(built, HomeAssistantGateway)
     assert built.lifecycle.state is GatewayState.INACTIVE
-    assert built.commands_enabled is False
+    assert built.commands_enabled is True  # S2-08: admission per capability; nothing is started
     assert built._run_task is None and built._session is None  # nothing started, no socket
     assert SENTINEL not in repr(built) and SENTINEL not in str(vars(built))

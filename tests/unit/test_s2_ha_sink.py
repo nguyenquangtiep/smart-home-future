@@ -32,7 +32,7 @@ from smarthome.domain.capabilities import CapabilityKind as K
 from smarthome.domain.evidence import EvidenceQuality as Q
 from smarthome.domain.models import DeviceType
 from smarthome.domain.state import Connectivity, DisplayStatus, Source
-from smarthome.gateway.base import GatewayError, StateReport
+from smarthome.gateway.base import StateReport
 from smarthome.gateway.ha.profiles import (
     MAPPING_VERSION,
     ObservedIdentity,
@@ -496,17 +496,21 @@ def test_public_views_carry_no_raw_ha_metadata() -> None:
 # ---- command boundary -----------------------------------------------------------------------
 
 
-def test_valid_descriptors_do_not_enable_commands() -> None:
+def test_valid_descriptors_need_an_approved_profile_to_admit_a_command() -> None:
     async def body() -> None:
         from smarthome.gateway.ha.gateway import HomeAssistantGateway
 
+        # A valid descriptor is only a prepared mapping (S2-08): without an approved profile the
+        # capability is refused, while a profile approved for it admits it.
+        control, sink, _ = build(ProfileRegistry.empty("test"))
+        await sink.apply_snapshot(snapshot(light("on", 1, 128)))
+        assert sink.descriptor(LIGHT.id, K.ON_OFF) is not None
+        assert sink.admission_block(LIGHT, K.ON_OFF) == "PROFILE_NOT_APPROVED"
+        assert HomeAssistantGateway.commands_enabled is True
         control, sink, _ = build(TRUSTED)
         await sink.apply_snapshot(snapshot(light("on", 1, 128)))
-        assert sink.descriptor(LIGHT.id, K.ON_OFF) is not None  # prepared for S2-08
-        assert HomeAssistantGateway.commands_enabled is False
-        gw = HomeAssistantGateway.__new__(HomeAssistantGateway)
-        with pytest.raises(GatewayError, match="HA_COMMAND_NOT_MAPPED"):
-            await HomeAssistantGateway.send(gw, LIGHT, K.ON_OFF, True, "c-1")
+        assert sink.admission_block(LIGHT, K.ON_OFF) is None
+        assert sink.admission_block(LIGHT, K.BRIGHTNESS) is None
 
     run(body)
 

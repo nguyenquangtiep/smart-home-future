@@ -149,9 +149,10 @@ def test_authenticates_subscribes_before_snapshot_and_becomes_ready() -> None:
             assert set(ledger.entities) == {"light.living", "sensor.temp"}
             light = ledger.entities["light.living"]
             assert light.epoch == 1 and light.received_seq >= 1 and light.state == "on"
-            # Readiness boundary: synchronized protocol, but no command can be sent.
-            assert gw.commands_enabled is False
-            with pytest.raises(GatewayError, match="HA_COMMAND_NOT_MAPPED"):
+            # S2-08: the class allows dispatch, but admission is per capability. Without a
+            # qualified mapping (this ledger has none) a command is refused before any frame.
+            assert gw.commands_enabled is True
+            with pytest.raises(GatewayError, match="NOT_MAPPED"):
                 await gw.send(None, None, None, "c1")  # type: ignore[arg-type]
             assert not any(f["type"] == "call_service" for f in mock.frames)
             assert SENTINEL_TOKEN not in repr(gw.__dict__)
