@@ -166,13 +166,12 @@ def test_verified_success_persists_and_reaches_the_event_hub(ha_stack) -> None:
     def audited_actions() -> list[str]:
         return [r[0] for r in _rows(dsn, audit_sql, (command_id,))]
 
-    # The DISPATCHED audit is written after its save. A fast verification can reach the terminal
-    # status first, so wait for both rows instead of reading the audit at the first terminal state.
-    assert _wait(
-        lambda: (
-            "command.dispatched" in audited_actions() and "command.succeeded" in audited_actions()
-        )
-    ), audited_actions()
+    # When the report verifies the command while the send is still resuming, the DISPATCHED
+    # transition is skipped by design and no command.dispatched audit row is written. The terminal
+    # row is the deterministic contract, so wait for it. Known limit (S2-09): that path does not
+    # record whether a service ACK arrived.
+    assert _wait(lambda: "command.succeeded" in audited_actions()), audited_actions()
+    assert audited_actions().count("command.succeeded") == 1
     updates = [
         e for e in captured if e.type == "command.updated" and e.data.command.id == command_id
     ]
