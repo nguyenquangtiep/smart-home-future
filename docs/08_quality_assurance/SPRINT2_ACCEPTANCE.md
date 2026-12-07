@@ -106,7 +106,7 @@ Các hàng ban đầu là trạng thái tại lúc thiết kế, không đại d
 | AC-08-1/3/4/9 | DTO, finite/UTC/seq, frozen capture, reasons allowlist, lifecycle capture | WS/subprotocol, atomic attach, stale timer, redaction qua transport | PARTIAL |
 | AC-08-2 | Preload memory/PG đúng home, limit+1 phát hiện overflow | Projection snapshot/attach cursor | PARTIAL |
 | AC-09-1/4/5 | Scope gateway/device/home/capability/value, quality mặc định fail-closed | HA mappings, lab, fingerprint/profile qualification | PARTIAL |
-| AC-09-6/8 | Durable gate, trước ACK, invalidation, epoch, deadline kể cả timer trễ, foreign correlation | HA thật, reconnect protocol và vật lý | PARTIAL |
+| AC-09-6/8 | Durable gate, trước ACK, invalidation, epoch, deadline kể cả timer trễ, foreign correlation | HA thật, reconnect protocol và vật lý | Level A đạt (CI `0ccc374`); HA thật, reconnect ngoài môi trường thử và vật lý chờ Mức B và C |
 | M-07-1/M-08/M-09 | Không có phép đo mới | Máy đích, realtime LAN, thiết bị vật lý | PENDING VERIFICATION / PENDING HARDWARE |
 
 Các test điều khiển/RBAC/policy/idempotency/persistence cũ vẫn bắt buộc. Fixture timeout được cấu hình dispatch 0,1 giây để ngân sách tuyệt đối dispatch+verify nằm trong thời gian chờ test cũ; giữ toàn bộ assertion, không nới kỳ vọng an toàn.
