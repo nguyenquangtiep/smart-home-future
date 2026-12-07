@@ -8,6 +8,11 @@
 	auto_https off
 }
 
+https://shf.lab.test {
+	tls /tls/server.crt /tls/server.key
+	reverse_proxy backend:8000
+}
+
 https://ha.lab.test {
 	tls /tls/server.crt /tls/server.key
 	reverse_proxy homeassistant:8123 {

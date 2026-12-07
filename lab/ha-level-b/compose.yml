@@ -1,8 +1,29 @@
 # S2-10 Level B laboratory (opt-in). Demo entities only; never connected to household devices.
 # Start only through scripts/run_lab.sh, which checks the opt-in flag, the digest pins and the
-# directory containment rules. Nothing here publishes a host port: the test runner reaches the
-# proxy over the internal network through the alias ha.lab.test.
+# directory containment rules. Nothing here publishes a host port: every client reaches the
+# services over the internal network through the aliases ha.lab.test and shf.lab.test.
 name: smarthome-ha-level-b
+
+x-backend-env: &backend-env
+  # staging is non-permissive: PostgreSQL, allowed origins, Secure cookies and real login are
+  # required, and dev identity is refused. The lab never uses the permissive local environment.
+  SMARTHOME_ENVIRONMENT: staging
+  SMARTHOME_DATABASE_URL: postgresql://shf:${SMARTHOME_LAB_PG_PASSWORD:-}@postgres:5432/smarthome
+  SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}
+  SMARTHOME_HA_ALLOWED_HOSTS: ha.lab.test:443
+  SMARTHOME_HA_ALLOWED_NETWORKS: 172.31.250.0/24
+  SMARTHOME_HA_CA_FILE: /lab/ca.crt
+  SMARTHOME_HA_PROFILES_FILE: /state/profiles.json
+  SMARTHOME_ALLOWED_ORIGINS: https://shf.lab.test
+  SMARTHOME_DEV_IDENTITY_ENABLED: "false"
+
+x-backend-build: &backend-build
+  # The production Dockerfile is used unchanged. Its FROM python:3.12-slim is replaced at build time
+  # by the digest-pinned image through a named BuildKit context, so the lab image is reproducible.
+  context: ../..
+  dockerfile: Dockerfile
+  additional_contexts:
+    python:3.12-slim: docker-image://${RUNNER_BASE_IMAGE:?run through scripts/run_lab.sh}
 
 services:
   homeassistant:
@@ -16,6 +37,24 @@ services:
     expose: ["8123"]
     restart: "no"
 
+  postgres:
+    image: ${POSTGRES_IMAGE:?run through scripts/run_lab.sh, which sets POSTGRES_IMAGE from images.env}
+    # No volume: the database lives in the container and is discarded with it.
+    environment:
+      POSTGRES_DB: smarthome
+      POSTGRES_USER: shf
+      POSTGRES_PASSWORD: ${SMARTHOME_LAB_PG_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shf -d smarthome"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      lab:
+        ipv4_address: 172.31.250.40
+    expose: ["5432"]
+    restart: "no"
+
   tls-proxy:
     image: ${PROXY_IMAGE:?run through scripts/run_lab.sh, which sets PROXY_IMAGE from images.env}
     volumes:
@@ -24,8 +63,53 @@ services:
     networks:
       lab:
         ipv4_address: 172.31.250.10
-        aliases: ["ha.lab.test"]
+        aliases: ["ha.lab.test", "shf.lab.test"]
     depends_on: [homeassistant]
+    restart: "no"
+
+  # One-shot: apply the database schema, then seed the synthetic home, owner and profile.
+  lab-seed:
+    profiles: ["seed"]
+    user: "${SHF_UID:?run through scripts/run_lab.sh}:${SHF_GID:?run through scripts/run_lab.sh}"
+    build: *backend-build
+    image: smarthome-backend-lab:local
+    working_dir: /repo
+    environment:
+      <<: *backend-env
+      PYTHONDONTWRITEBYTECODE: "1"
+      SMARTHOME_LAB_HA_VERSION: ${HA_VERSION_PINNED:?run through scripts/run_lab.sh}
+      SMARTHOME_LAB_OUT: /out
+      SMARTHOME_LAB_STATE: /state
+    volumes:
+      - ../..:/repo:ro
+      - ${SMARTHOME_LAB_SECRETS_DIR:?run through scripts/run_lab.sh}/tls/ca.crt:/lab/ca.crt:ro
+      - ${SMARTHOME_LAB_SECRETS_DIR:?run through scripts/run_lab.sh}:/out
+      - ${SMARTHOME_LAB_STATE_DIR:?run through scripts/run_lab.sh}:/state
+    networks: [lab]
+    depends_on:
+      postgres: {condition: service_healthy}
+      homeassistant: {condition: service_started}
+    command: ["sh", "-c", "python -m smarthome.persistence upgrade && python /repo/lab/ha-level-b/seed/seed_lab.py"]
+
+  # The Smart Home Future backend, started by run_lab.sh backend after the seed step.
+  backend:
+    user: "${SHF_UID:?run through scripts/run_lab.sh}:${SHF_GID:?run through scripts/run_lab.sh}"
+    build: *backend-build
+    image: smarthome-backend-lab:local
+    environment:
+      <<: *backend-env
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ${SMARTHOME_LAB_SECRETS_DIR:?run through scripts/run_lab.sh}/tls/ca.crt:/lab/ca.crt:ro
+      - ${SMARTHOME_LAB_STATE_DIR:?run through scripts/run_lab.sh}:/state:ro
+    networks:
+      lab:
+        ipv4_address: 172.31.250.30
+    expose: ["8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      tls-proxy: {condition: service_started}
+      homeassistant: {condition: service_started}
     restart: "no"
 
   lab-runner:
@@ -48,6 +132,7 @@ services:
       SMARTHOME_LAB_HA_URL: wss://ha.lab.test/api/websocket
       SMARTHOME_HA_CA_FILE: /lab/ca.crt
       SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}
+      SMARTHOME_LAB_OWNER_PASSWORD: ${SMARTHOME_LAB_OWNER_PASSWORD:-}
     networks: [lab]
     depends_on: [homeassistant, tls-proxy]
     command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "lab/ha-level-b", "-q"]
