@@ -38,6 +38,7 @@ jobs:
           RUNNER_BASE_IMAGE="$RUNNER_BASE_IMAGE_PINNED" HA_VERSION_PINNED="$HA_VERSION" \
           SMARTHOME_LAB_RUNTIME_DIR="$SMARTHOME_LAB_ROOT/runtime" \
           SMARTHOME_LAB_SECRETS_DIR="$SMARTHOME_LAB_ROOT/secrets" \
+          SHF_UID="$(id -u)" SHF_GID="$(id -g)" \
           docker compose -f lab/ha-level-b/compose.yml --profile test --profile bootstrap config >/dev/null
 
       - name: Generate the lab-only CA
