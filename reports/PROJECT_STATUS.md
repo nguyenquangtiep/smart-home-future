@@ -50,6 +50,10 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## S2-09 — PARTIAL (cập nhật 2026-12-07)
+
+Nhánh `feat/s2-09-completion` từ `main` `0680856` (PR #15 đã tích hợp một phần). Đã có trong nhánh: F25, F26, F27 (kiểm thử và đột biến); khôi phục lệnh gián đoạn có đối soát nhất quán và thử lại có giới hạn; nạp lại hồ sơ như một giao dịch có trigger SIGHUP trên POSIX; kiểm thử đầu-cuối PostgreSQL + mock HA; hiệu chỉnh LLD P0-09. **Chưa hoàn tất:** trình duyệt WebSocket thật trong chuỗi đầu-cuối; trigger trên Windows; điều tra nguyên nhân `test_slow_client_is_cut_with_1013`; một số báo cáo tập trung chưa cập nhật. Chi tiết: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md). Level B/C, M-07-1, M-08, M-09 và P0 7/18 **không đổi**. CI của nhánh được ghi trong hồ sơ S2-09 sau khi chạy xong.
+
 ## Lịch sử S2-01
 
 Commit đã được CI kiểm chứng: `002491b0ae3c41f41052a9649fc36bbe151dbbf4`; [CI thành công](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47357996362) với 566 test PostgreSQL, eval7/7, Mermaid61/61 và Docker. [PR #5](https://github.com/nguyenquangtiep/smart-home-future/pull/5) là hồ sơ review/checks và trạng thái tích hợp đúng HEAD cuối. Báo cáo này chốt trước tích hợp; task tiếp theo sau khi checks cuối đạt là S2-02, không cần phê duyệt thường lệ mới.

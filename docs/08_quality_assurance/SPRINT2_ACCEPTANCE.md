@@ -245,3 +245,21 @@ Tên test ở [hồ sơ S2-03](../05_backend/S2-03_WEBSOCKET_SECURITY.md#10-ki�
 | F20 | `new_state: null` là tombstone; thiếu/sai dạng → `INVALID_EVENT`; `NaN`, `±Infinity`, `1e999` → `MALFORMED_JSON`; mapper kiểm số hữu hạn | `test_s2_ha_ledger_findings.py::test_f20_*`, `test_s2_ha_mapping.py::test_sensor_rejects_unsupported_units_and_non_numbers` | RESOLVED — Level A |
 | F2 | Báo cáo có `connectivity_at` riêng không suy ra online (`infer_connectivity=False`); giá trị cũ không ghi đè offline mới hơn; entity offline không ảnh hưởng entity khác; snapshot kết nối lại khôi phục kết nối, giữ `observed_at` cũ | `test_s2_ha_sink.py::test_f2_*` | PARTIAL — phần mapping xong; kết nối lại đầu-cuối với HA thật thuộc S2-09 |
 | F3 | Registry có phiên bản, mặc định không tin, phạm vi test/lab/pilot cô lập; `set_reliability_profiles` vô hiệu hóa thiết bị có hồ sơ đổi/gỡ và phát `device.view` đã hạ tin cậy; báo cáo mang revision cũ không còn được tin | `test_s2_ha_sink.py::test_f3_*`, `test_profile_scopes_do_not_leak_between_environments`, `test_invalid_profiles_file_refuses_startup` | PARTIAL — phần hồ sơ xong; thay hồ sơ khi đang chạy và vòng đời qua kết nối lại thuộc S2-09 |
+
+## Cập nhật S2-09 — 2026-12-07
+
+Nhánh `feat/s2-09-completion` (từ `main` `0680856`). Bằng chứng là **Level A** (giả lập loopback, fixture tổng hợp, PostgreSQL trong CI). Không có bằng chứng HA thật (Level B) hay thiết bị thật (Level C). Hồ sơ chi tiết: [S2-09](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
+
+| Tiêu chí | Trạng thái sau S2-09 | Bằng chứng (test) | Còn thiếu |
+|---|---|---|---|
+| AC-09-2 (vòng đời, backoff) | PARTIAL — A | `test_s2_ha_client.py` (đã có), `test_s2_09_ha_recovery.py::test_failure_publishes_backoff_before_any_other_coroutine_runs` | Chưa kiểm tiết lưu lượng reconnect với HA thật |
+| AC-09-3 (subscribe trước snapshot, bộ đệm) | PARTIAL — A | `test_s2_09_ha_recovery.py`, `test_s2_ha_client.py`; bộ đệm đồng bộ được lọc theo `registry_generation` khi bàn giao | Thứ tự sự kiện của HA thật (Level B) |
+| AC-09-8 (timeout, outcome unknown, không gửi lại) | PARTIAL — A | `test_s2_09_settlement.py`, `test_s2_09_settlement_lifecycle.py` (8 ca, đã đột biến) | Độ trễ mạng thật |
+| AC-09-9 (khởi động lại, INTERRUPTED) | PARTIAL — A | `test_s2_09_recovery.py` (5 ca); đối soát một lần, không gửi lại | Chưa có kiểm thử tiến trình khởi động lại thật; quyết định đối soát không bền qua khởi động lại |
+| AC-09-11 (tài nguyên, degraded) | PARTIAL — A | `test_s2_09_ha_recovery.py`; cảnh báo lưu trữ qua socket thật trong `test_s2_stream_uvicorn.py` | `GATEWAY_OFFLINE`, `COMMAND_UNVERIFIED` chưa được kiểm qua socket thật |
+| AC-08-5 (duplicate, gap, reconnect) | PARTIAL — A | Harness hiện có trong `test_s2_stream_uvicorn.py`; chuỗi đầu-cuối HA chưa có trình duyệt | Trình duyệt WebSocket thật |
+| AC-08-10 (ngắt sạch, quota, task) | PARTIAL — A | Kiểm thử hiện có trong `test_s2_stream_uvicorn.py` và `test_s2_stream_connection.py` | Kiểm thử điều tra Windows `test_slow_client_is_cut_with_1013` chưa kết thúc |
+
+Ghi chú về `test_slow_client_is_cut_with_1013`: chưa tái hiện được lỗi và chưa xác định nguyên nhân gốc. Các unit test backpressure xác định vẫn đạt. Không coi AC-08-10 là đạt hoàn toàn.
+
+Ghi chú về trạng thái: Level B, Level C, M-07-1, M-08, M-09 và P0 (7/18) vẫn **chờ**. Không có tiêu chí nào trong bảng được nâng lên "đạt" hoàn toàn trong S2-09.

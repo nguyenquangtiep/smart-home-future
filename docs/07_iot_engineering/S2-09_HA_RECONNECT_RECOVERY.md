@@ -250,7 +250,8 @@ Lưu ý: một số ca trên chỉ được kiểm gián tiếp (qua simulator h
 4. **Điều tra Windows chưa kết thúc** (mục 12).
 5. **Kiểm thử thời gian có sẵn còn lỗi xác suất.** `test_gateway_correlation_arriving_before_send_returns_is_adopted` lỗi 1 trên 12 lần cả trên `main` lẫn nhánh này. Nguyên nhân khả dĩ: hạn chót xác minh được tính từ boundary, còn bước adopt correlation chạy sau khi `send` trả về. Dưới tải, bước này có thể vượt hạn chót. Chưa được xác nhận bằng đo đạc; chưa sửa để tránh làm yếu khẳng định.
 6. **Mức B và C chưa thực hiện.** Không có kết luận nào về HA thật hoặc thiết bị thật.
-7. **Báo cáo tập trung chưa cập nhật đầy đủ** tại thời điểm viết tài liệu này (xem phần trạng thái ở đầu).
+7. **Phân loại lỗi dịch vụ HA là giả định có điều kiện.** Phản hồi lỗi có cấu trúc từ HA (`HA_SERVICE_REJECTED`) được coi là `FAILED`, vì HA đã trả lời rằng dịch vụ bị từ chối. Điều này chưa được chứng minh bằng HA thật: một dịch vụ có thể thực thi một phần rồi báo lỗi. Timeout ACK, đứt kết nối và lỗi giao thức sau điểm truyền luôn là `GATEWAY_OUTCOME_UNKNOWN`. Cần bằng chứng Level B để xác nhận giả định này.
+8. **Báo cáo tập trung chưa cập nhật đầy đủ** tại thời điểm viết tài liệu này (xem phần trạng thái ở đầu).
 
 ## 15. Câu hỏi và bài tập
 
