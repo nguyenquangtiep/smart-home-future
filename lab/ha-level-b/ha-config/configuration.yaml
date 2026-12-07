@@ -1,5 +1,8 @@
-# Lab-only Home Assistant configuration: the built-in demo integration provides synthetic
-# entities. No real device, no cloud integration, no secret stored here.
+# Lab-only Home Assistant configuration, copied once into the disposable runtime directory.
+# Demo integration only: synthetic entities, no cloud, no discovery of household devices, no secret.
+# Reverse-proxy trust is NOT set here: since HA 2026.8 the HTTP settings live in the UI
+# (Settings > System > Network: "Trust X-Forwarded-For" and "Trusted proxies"); an http: block is
+# ignored after migration. The operator sets it to 172.31.250.10 during onboarding (see S2-10 doc).
 homeassistant:
   name: Smart Home Future Lab
   unit_system: metric

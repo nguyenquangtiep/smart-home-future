@@ -47,30 +47,52 @@ flowchart LR
 
 ## 7. Gói lab tái lập được (Gói B)
 
-| Thành phần | File | Ghi chú |
+**Phiên bản và digest đã xác minh (ngày 2026-12-07).** Nguồn: GitHub API cho bản phát hành stable mới nhất của `home-assistant/core` (`2026.12.0`, phát hành 2026-12-02, không phải prerelease) và header `Docker-Content-Digest` của registry. Các giá trị nằm trong `lab/ha-level-b/images.env`:
+
+| Thành phần | Tham chiếu | Ghi chú |
 |---|---|---|
-| Cổng bật chủ động và kiểm tra | `lab/ha-level-b/scripts/run_lab.sh` | Từ chối nếu thiếu `SMARTHOME_LAB_OPT_IN=1`, tag thay vì digest, hoặc `latest`; báo `BLOCKED` nếu không có Docker |
-| Image pin bằng digest | `lab/ha-level-b/compose.yml`, `HA_IMAGE`, `PROXY_IMAGE` | Không có giá trị mặc định; người vận hành phải chọn digest khi chạy |
-| Mạng cô lập | `networks.lab.internal: true` | Không publish cổng HA ra host |
-| Cấu hình HA demo | `lab/ha-level-b/ha-config/configuration.yaml` | Chỉ integration `demo`, không có secret |
-| CA và TLS lab | `lab/ha-level-b/scripts/gen_lab_ca.sh`, `proxy.Caddyfile` | Khóa lưu ngoài repository |
-| Smoke test opt-in | `lab/ha-level-b/test_ha_level_b_smoke.py` | Nằm ngoài `tests/`, không được pytest mặc định thu thập |
-| Biến môi trường mẫu | `lab/ha-level-b/lab.env.example` | Không chứa giá trị thật |
-| Loại trừ bí mật | `.gitignore`: `.lab-secrets/` | |
+| Home Assistant | `ghcr.io/home-assistant/home-assistant@sha256:c9919da0…f6b6` | HA `2026.12.0` |
+| TLS proxy | `docker.io/library/caddy@sha256:003a9780…36f0` | nhãn `caddy:2-alpine` |
+| Image chạy kiểm thử | `docker.io/library/python@sha256:5b5fe805…6016` | nhãn `python:3.12-slim` |
 
-**Đã kiểm trong phiên:** bốn nhánh từ chối của `run_lab.sh` (không opt-in, tag, `latest`, không có Docker) hoạt động đúng; `pytest` mặc định thu thập 1285 test và không thu thập `lab/`.
+Digest là chỉ mục đa nền tảng; nền tảng cụ thể được chọn khi kéo image. Chưa kéo image lên máy nào, nên chưa có bằng chứng khởi động.
 
-**Cách tái lập (khi có môi trường được ủy quyền):**
+**Topology (đã kiểm bằng `docker compose config`, không cần daemon):**
 
-1. Chọn phiên bản HA stable và lấy digest từ registry; ghi lại vào biên bản.
-2. `export SMARTHOME_LAB_OPT_IN=1 HA_IMAGE=<name@sha256:...> PROXY_IMAGE=<name@sha256:...> SMARTHOME_LAB_SECRETS_DIR=<thư mục ngoài repo> SMARTHOME_LAB_HA_HOST=ha.lab.test`
-3. `sh lab/ha-level-b/scripts/gen_lab_ca.sh`
-4. `sh lab/ha-level-b/scripts/run_lab.sh`
-5. Tạo tài khoản HA không admin và token; `export SMARTHOME_HA_TOKEN=...` (chỉ trong shell).
-6. `SMARTHOME_HA_CA_FILE=<thư mục ngoài repo>/tls/ca.crt SMARTHOME_LAB_HA_URL=wss://ha.lab.test:8443/api/websocket python -m pytest lab/ha-level-b -q`
-7. Dọn dẹp: thu hồi token, `docker compose -f lab/ha-level-b/compose.yml down -v`, xóa thư mục bí mật, unset biến.
+```mermaid
+flowchart LR
+  subgraph lab["lab: internal, 172.31.250.0/24, không có route ra ngoài"]
+    PX["tls-proxy 172.31.250.10<br/>alias ha.lab.test, TLS 443"]
+    HA["homeassistant 172.31.250.20<br/>/config = runtime ngoài repo, đọc-ghi"]
+    RN["lab-runner<br/>repo mount chỉ đọc, CA lab chỉ đọc"]
+    PX -->|HTTP 8123| HA
+    RN -->|WSS ha.lab.test| PX
+  end
+  H["Máy chủ lab<br/>không publish cổng nào"] -. không truy cập .- lab
+```
 
-**Trạng thái:** chưa chạy bước nào trên HA thật. Smoke test đã kiểm là bị bỏ qua khi không opt-in.
+Thay đổi so với bản trước: (1) `/config` của HA nay đọc-ghi trong thư mục runtime dùng một lần, nằm ngoài repository; (2) không còn cổng publish trên host, vì cổng publish trên mạng `internal` chưa được kiểm chứng; kiểm thử chạy trong container `lab-runner` nối vào cùng mạng; (3) subnet cố định `172.31.250.0/24` để chính sách endpoint của backend (`SMARTHOME_HA_ALLOWED_NETWORKS`) có thể liệt kê đúng dải này; (4) alias `ha.lab.test` cung cấp phân giải tên trong mạng, không sửa `hosts` của máy.
+
+**Điểm cần người vận hành làm (không lưu trong repository):**
+
+- Chọn "Trust X-Forwarded-For" và thêm `172.31.250.10` vào "Trusted proxies" trong **Settings > System > Network** của HA. Từ HA 2026.8, cấu hình HTTP nằm trong giao diện; khối `http:` trong YAML bị bỏ qua sau khi migrate (nguồn: trang tích hợp HTTP của Home Assistant). Nếu không làm, HA chặn yêu cầu từ proxy. Đây là bước chưa kiểm chứng trên HA thật.
+- Tạo tài khoản owner ban đầu (bắt buộc của HA) và một tài khoản **không admin** cho kiểm thử; tạo long-lived token cho tài khoản không admin rồi `export SMARTHOME_HA_TOKEN=...` trong shell. Không ghi token vào file.
+- Vì runtime bị xóa sau mỗi lần `purge`, quy trình onboarding phải lặp lại mỗi lần. Chưa có kịch bản tự động hóa onboarding; đây là một blocker.
+
+**Lệnh tái lập (khi có môi trường được ủy quyền):**
+
+1. `export SMARTHOME_LAB_OPT_IN=1 SMARTHOME_LAB_SECRETS_DIR=<thư mục ngoài repo>/secrets SMARTHOME_LAB_RUNTIME_DIR=<thư mục ngoài repo>/ha-runtime`
+2. `sh lab/ha-level-b/scripts/gen_lab_ca.sh`: tạo CA lab và chứng chỉ cho `ha.lab.test`, khóa ở ngoài repo.
+3. `sh lab/ha-level-b/scripts/run_lab.sh up`: kiểm tra opt-in, digest, thư mục ngoài repo và daemon; seed cấu hình demo; khởi động HA và proxy.
+4. Thực hiện onboarding và cấu hình trusted proxy ở mục trên.
+5. `export SMARTHOME_HA_TOKEN=...` rồi `sh lab/ha-level-b/scripts/run_lab.sh test`.
+6. `sh lab/ha-level-b/scripts/run_lab.sh purge`: dừng container, xóa mạng, xóa runtime và TLS.
+
+**Đã kiểm trong phiên này:** `sh -n` cho hai script; `run_lab.sh up` trả `BLOCKED` (exit 3) khi không có daemon; thư mục nằm trong repository bị từ chối (exit 2); `docker compose config` hợp lệ với các digest đã ghim; workflow thủ công `.github/workflows/ha-level-b.yml` parse được YAML và chỉ có trigger `workflow_dispatch`.
+
+**Chưa làm:** chưa khởi động HA, chưa kéo image, chưa chạy `lab-runner`, chưa có kiểm thử backend đầy đủ (REST, ControlService, PostgreSQL, WebSocket) chạy trong lab; `lab/ha-level-b/test_ha_level_b_smoke.py` chỉ là bằng chứng giao thức trực tiếp tới HA, không phải tích hợp Smart Home Future.
+
+**Đánh giá GitHub Actions:** repository hiện là PUBLIC (kiểm bằng `gh repo view`). Workflow được chuẩn bị ở chế độ thủ công, không chạy tự động. Chưa xác minh bảng giá và giới hạn runner của GitHub trên trang chính thức, nên chưa khẳng định chi phí; workflow chưa được dispatch.
 
 ## 8. Ngữ nghĩa snapshot, sự kiện và ACK
 
@@ -137,9 +159,11 @@ Ghi chú: một entity demo hoạt động không chứng minh tương thích v�
 ## 15. Trạng thái và bước tiếp theo
 
 - Gói A: đã thực hiện (mục 10–11).
-- Gói B: mã và script đã có; chưa chạy.
-- Gói C: **BLOCKED** — thiếu (1) Docker daemon đang chạy trên máy được ủy quyền, và (2) một môi trường lab được giao, có đủ tài nguyên và không gắn thiết bị thật. Không dùng máy cá nhân cho việc này và không cài dịch vụ nặng tự động.
-- Bước tiếp theo: giao môi trường lab, chọn phiên bản HA stable, ghi digest, rồi chạy mục 7.
+- Gói B: đã chỉnh lại topology, digest đã ghim và đã kiểm cú pháp; chưa khởi động lab.
+- Gói C: **BLOCKED**. Thiếu: (1) Docker daemon đang chạy trên máy được ủy quyền; (2) quy trình onboarding HA có tự động hóa hoặc người vận hành thực hiện; (3) kiểm chứng trusted proxy trong UI của HA 2026.12.0; (4) kiểm thử backend đầy đủ trong lab chưa được viết.
+- Workflow thủ công `.github/workflows/ha-level-b.yml`: đã chuẩn bị, chưa chạy; bị chặn bởi bước onboarding ở trên.
+- Bằng chứng CI của PR #17 trên `0e85ed3` (run `47799902342`, thành công): PostgreSQL bắt buộc 1287 passed; Evaluation 7/7; Mermaid 104/104; Ruff; Docker thành công.
+- Bước tiếp theo: tự động hóa onboarding trong lab, viết kiểm thử backend đầy đủ, rồi chạy lab trên môi trường được ủy quyền.
 
 ## 16. Câu hỏi học tập và bài tập thực hành
 

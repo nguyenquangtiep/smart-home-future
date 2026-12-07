@@ -1,0 +1,52 @@
+# S2-10 Level B laboratory: MANUAL ONLY. Never triggered by push, pull request or schedule.
+# PREPARED, NOT EXECUTED. Blocker: a fresh Home Assistant container has no non-admin account and
+# token, and nothing persists between runs, so the test step cannot authenticate until an
+# onboarding procedure exists (see docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).
+name: HA Level B lab (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  level-b:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMARTHOME_LAB_OPT_IN: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Create disposable lab directories outside the repository
+        run: |
+          echo "SMARTHOME_LAB_SECRETS_DIR=$RUNNER_TEMP/lab-secrets" >> "$GITHUB_ENV"
+          echo "SMARTHOME_LAB_RUNTIME_DIR=$RUNNER_TEMP/ha-runtime" >> "$GITHUB_ENV"
+
+      - name: Verify compose topology and pinned images
+        run: |
+          . lab/ha-level-b/images.env
+          for ref in "$HA_IMAGE_PINNED" "$PROXY_IMAGE_PINNED" "$RUNNER_BASE_IMAGE_PINNED"; do
+            docker pull "$ref"
+          done
+          HA_IMAGE="$HA_IMAGE_PINNED" PROXY_IMAGE="$PROXY_IMAGE_PINNED" \
+          RUNNER_BASE_IMAGE="$RUNNER_BASE_IMAGE_PINNED" \
+          docker compose -f lab/ha-level-b/compose.yml --profile test config >/dev/null
+
+      - name: Generate lab-only CA outside the repository
+        run: sh lab/ha-level-b/scripts/gen_lab_ca.sh
+
+      - name: Start Home Assistant and TLS proxy
+        run: sh lab/ha-level-b/scripts/run_lab.sh up
+
+      - name: Run Level B tests in the runner container
+        env:
+          SMARTHOME_HA_TOKEN: ${{ secrets.SMARTHOME_LAB_HA_TOKEN }}
+        run: sh lab/ha-level-b/scripts/run_lab.sh test
+
+      - name: Stop and purge the lab (always)
+        if: always()
+        run: sh lab/ha-level-b/scripts/run_lab.sh purge

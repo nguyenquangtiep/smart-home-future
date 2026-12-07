@@ -1,27 +1,57 @@
 # S2-10 Level B laboratory (opt-in). Demo entities only; never connected to household devices.
-# Start only through scripts/run_lab.sh, which validates the pinned image digests and the opt-in flag.
-# The image references have NO default: `latest` or a bare tag cannot start the lab.
+# Start only through scripts/run_lab.sh, which checks the opt-in flag, the digest pins and the
+# directory containment rules. Nothing here publishes a host port: the test runner reaches the
+# proxy over the internal network through the alias ha.lab.test.
 name: smarthome-ha-level-b
 
 services:
   homeassistant:
-    image: ${HA_IMAGE:?set HA_IMAGE to a pinned digest reference, see docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md}
+    image: ${HA_IMAGE:?run through scripts/run_lab.sh, which sets HA_IMAGE from images.env}
     volumes:
-      - ./ha-config:/config:ro # demo configuration only, read-only inside the container
-    networks: [lab]
-    expose: ["8123"] # reachable on the lab network only; no published host port
+      # Disposable writable runtime state (auth, onboarding, databases), outside the repository.
+      - ${SMARTHOME_LAB_RUNTIME_DIR:?set SMARTHOME_LAB_RUNTIME_DIR outside the repository}:/config
+    networks:
+      lab:
+        ipv4_address: 172.31.250.20
+    expose: ["8123"]
     restart: "no"
 
   tls-proxy:
-    image: ${PROXY_IMAGE:?set PROXY_IMAGE to a pinned digest reference of the reverse proxy}
+    image: ${PROXY_IMAGE:?run through scripts/run_lab.sh, which sets PROXY_IMAGE from images.env}
     volumes:
       - ${SMARTHOME_LAB_SECRETS_DIR:?set SMARTHOME_LAB_SECRETS_DIR outside the repository}/tls:/tls:ro
       - ./scripts/proxy.Caddyfile:/etc/caddy/Caddyfile:ro
-    networks: [lab]
-    ports: ["127.0.0.1:8443:443"] # loopback only on the host
+    networks:
+      lab:
+        ipv4_address: 172.31.250.10
+        aliases: ["ha.lab.test"]
     depends_on: [homeassistant]
     restart: "no"
 
+  lab-runner:
+    profiles: ["test"]
+    build:
+      context: ./runner
+      args:
+        BASE_IMAGE: ${RUNNER_BASE_IMAGE:?run through scripts/run_lab.sh}
+    image: smarthome-ha-level-b-runner:local
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
+      - ${SMARTHOME_LAB_SECRETS_DIR:?set SMARTHOME_LAB_SECRETS_DIR outside the repository}/tls/ca.crt:/lab/ca.crt:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      SMARTHOME_LAB_OPT_IN: "1"
+      SMARTHOME_LAB_HA_URL: wss://ha.lab.test/api/websocket
+      SMARTHOME_HA_CA_FILE: /lab/ca.crt
+      SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}
+    networks: [lab]
+    depends_on: [homeassistant, tls-proxy]
+    command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "lab/ha-level-b", "-q"]
+
 networks:
   lab:
-    internal: true # no route to the Internet after the images are present
+    internal: true # no default route; containers here cannot reach the Internet or the host LAN
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24 # fixed, so the backend policy can allowlist exactly this range
