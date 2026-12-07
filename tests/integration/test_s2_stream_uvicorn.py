@@ -48,8 +48,9 @@ STREAM = f"/api/v1/homes/{HOME_ID}/stream"
 class LiveServer:
     """Uvicorn in a thread; ``call`` runs a function on the server's event loop."""
 
-    def __init__(self, **overrides: Any) -> None:
-        self.app = create_app(
+    def __init__(self, app: Any | None = None, **overrides: Any) -> None:
+        # The default app is the development-identity, in-memory stack; S2-09 passes its own.
+        self.app = app or create_app(
             Settings(
                 _env_file=None,
                 environment="test",
