@@ -111,3 +111,7 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **Ghi chú về đồng hồ Windows.** Thời điểm wall-clock có độ phân giải khoảng 16 ms; fixture mô phỏng dịch revision 100 ms để tránh so sánh bằng nhau do độ phân giải. Đây là lựa chọn của test, không thay đổi quy tắc sản phẩm.
 
 Chi tiết và sơ đồ: [hồ sơ S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).
+
+## Cập nhật S2-09 — 2026-12-07 (PARTIAL)
+
+Đã cài đặt: `ProfileReloader` và `install_signal_trigger` (`gateway/ha/reload.py`), nối vào lifespan qua `build_profile_reloader` (`bootstrap.py`); `ControlService.record_operator_event`; `_settle_late`, `_before_boundary`, `_audit_dispatched` (`control/execution.py`); `reconcile_interrupted` và `_schedule_reconcile_retry`. Giới hạn: lịch sử revision không bền; trigger không có trên Windows. Xem [S2-09](../../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).

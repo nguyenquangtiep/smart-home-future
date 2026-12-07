@@ -150,3 +150,12 @@ Chi tiết ở [hồ sơ S2-07](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MA
 - **Security.** Lỗi ra ngoài chỉ có mã cố định; không có token, context hay văn bản lỗi HA trong sự kiện được kiểm thử.
 - **QA.** 64 test S2-08 mới; một mutation (tắt correlation bắt buộc) làm test thất bại; lỗi `test_slow_client_is_cut_with_1013` có sẵn trên `main`.
 - **DevOps.** CI [run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195) trên PR #14: checks và Docker smoke đạt; PostgreSQL bắt buộc 1209 passed.
+
+## Cập nhật S2-09 — 2026-12-07 (PARTIAL)
+
+- **IoT:** vòng đời kết nối, epoch, nạp hồ sơ. Phân loại lỗi HA là giả định có điều kiện, chờ Level B.
+- **Backend:** settlement, đối soát có giới hạn thử lại, kiểm thử đầu-cuối PostgreSQL + mock HA trong CI.
+- **Security:** trigger chỉ đọc tệp đã cấu hình; audit chỉ có mã và số đếm; không có trigger Windows.
+- **QA:** ca S2-08 còn thiếu được ánh xạ; điều tra Windows chưa kết thúc.
+- **DevOps:** CI mang PostgreSQL bắt buộc; chưa có kết quả CI của nhánh tại thời điểm viết.
+Chi tiết: [S2-09](../../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).

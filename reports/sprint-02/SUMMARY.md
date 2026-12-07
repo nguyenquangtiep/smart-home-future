@@ -73,3 +73,7 @@ S2-07 thêm ánh xạ trạng thái Home Assistant: mapper thuần cho tập con
 - **Kiểm chứng.** CI PR #14: 1209 passed, 0 failed trên PostgreSQL bắt buộc; eval 7/7; Mermaid 97/97. Cục bộ: 1035 passed; `test_slow_client_is_cut_with_1013` lỗi trên máy Windows nhưng đạt trên CI.
 - **Chưa đạt.** Level B, Level C, M-07-1, M-08, M-09 và P0 7/18 vẫn chờ. Kiểm thử PostgreSQL bắt buộc và REST→PostgreSQL→HA phải chờ CI.
 - **Hồ sơ chi tiết:** [S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).
+
+## Cập nhật S2-09 — 2026-12-07 (PARTIAL)
+
+S2-09 trên nhánh `feat/s2-09-completion`, từ `main` `0680856`. PR #15 đã tích hợp một phần với `main` `0680856`, CI run `47744852847`, 1232 test. Hoàn thành trong nhánh: F25–F27 (kiểm thử và đột biến), đối soát khởi động lại nhất quán, nạp lại hồ sơ có giao dịch và trigger POSIX, kiểm thử đầu-cuối PostgreSQL + mock HA, hiệu chỉnh LLD P0-09. Chưa xong: trình duyệt WebSocket thật, trigger Windows, điều tra Windows. Chi tiết: [S2-09](../../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).

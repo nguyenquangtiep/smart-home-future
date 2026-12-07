@@ -391,3 +391,7 @@ Trade-off cần nhớ: fail-closed khi HA chưa có client làm ứng dụng kh�
 - Tắt `requires_correlation` tạm thời và quan sát test nào thất bại. Giải thích kết quả theo quy tắc F24.
 
 Lời giải thích cho các câu hỏi nằm trong [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) ở §1 (ACK và xác minh), §6 (context), §8 (kết quả không chắc chắn) và §3 (admission).
+
+## Tài liệu học S2-09 (2026-12-07)
+
+Đọc [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md), mục 15 có câu hỏi và bài tập. Trọng tâm: vì sao gửi xong không có nghĩa thiết bị đã nhận; vì sao hủy sau điểm truyền không được coi là thất bại; vì sao nạp hồ sơ không khôi phục tin cậy; và vì sao phân loại lỗi dịch vụ HA vẫn là giả định có điều kiện.

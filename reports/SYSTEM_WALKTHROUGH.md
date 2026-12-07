@@ -132,3 +132,11 @@ sequenceDiagram
 ## Luồng gửi lệnh và xác minh Home Assistant — S2-08
 
 Đường lệnh vẫn đi qua `ControlService` duy nhất: admission theo capability, lưu `DISPATCHING` bền, admission lần hai, rồi `HomeAssistantGateway.send()`. Gateway kiểm tra admission lần ba, chọn descriptor trong allowlist, gọi `mark_dispatched` ngay trước frame và gửi `call_service` một lần. ACK chỉ đưa lệnh sang `DISPATCHED`. Chỉ báo cáo khớp context của lệnh, đến sau ranh giới gửi và trong deadline, mới đưa lệnh sang `SUCCEEDED`. Chi tiết và sơ đồ tuần tự nằm trong [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) (§2, §6, §8, §10).
+
+## Luồng S2-09: hủy, nạp lại và khôi phục (2026-12-07, PARTIAL)
+
+1. Lệnh HA: REST → `ControlService` → ghi `DISPATCHING` bền → kiểm tra quyền truy cập → điểm truyền có kiểm soát (`_may_transmit`) → frame. Hủy trước điểm truyền thì không có frame.
+2. Lỗi phiên: `HaSession.fail()` đổi vòng đời sang `BACKOFF` ngay; báo cáo của epoch cũ bị loại theo `registry_generation`.
+3. Nạp lại hồ sơ: `ProfileReloader.reload()` kiểm tra toàn bộ, kích hoạt đồng bộ, rồi publish downgrade bất đồng bộ; không khôi phục tin cậy.
+4. Khởi động lại: lệnh dở thành `INTERRUPTED`, đối soát một lần, không gửi lại.
+Chi tiết và sơ đồ: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).

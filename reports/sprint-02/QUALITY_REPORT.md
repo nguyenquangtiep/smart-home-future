@@ -202,3 +202,7 @@ Bằng chứng là **Level A** (fixture tổng hợp, server giả loopback, h�
 **Test mới.** 64 ca: F21 (6), F22 và correlation (10), F23 (5), admission (18), payload và allowlist (16), vòng đời HA giả (9).
 
 **Giới hạn.** Chưa có Level B/C; chưa có kiểm thử WebSocket trình duyệt; chưa có kiểm thử REST→PostgreSQL→HA riêng cho lệnh HA.
+
+## Cập nhật S2-09 — 2026-12-07 (PARTIAL)
+
+Bằng chứng cục bộ (commit `6e95061`): `ruff check` đạt, `ruff format --check` đạt, `pytest` 1078 passed và 176 skipped (ca cần PostgreSQL). Có một lỗi có sẵn xác suất 1/12 lần (`test_gateway_correlation_arriving_before_send_returns_is_adopted`), chưa sửa. Điều tra `test_slow_client_is_cut_with_1013` trên Windows chưa kết thúc. Chưa có kết quả CI của nhánh trong tài liệu này. Chi tiết: [S2-09](../../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
