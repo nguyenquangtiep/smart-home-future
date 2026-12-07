@@ -102,6 +102,18 @@ Ràng buộc đã biết: `core_config` khởi tạo các integration cần Inte
 
 **Chưa thực hiện trong phiên này:** chưa chạy lab nào; chưa có bằng chứng HA thật; kiểm thử backend đầy đủ (REST → ControlService → PostgreSQL → HomeAssistantGateway → WebSocket) chưa được viết.
 
+**Bằng chứng Level B đầu tiên (run `47821993848`, `main`, 2026-12-07):** tất cả các bước xanh, bao gồm bước kiểm thử; `3 passed`. Đây là **bằng chứng giao thức trực tiếp tới HA thật**, chưa phải tích hợp Smart Home Future:
+
+| Kiểm thử | Kết quả |
+|---|---|
+| `test_wss_with_lab_ca_non_admin_token_and_demo_snapshot` | đạt: WSS qua proxy, CA lab, token không admin xác thực, `get_states` có thực thể `light.*` |
+| `test_invalid_token_is_refused` | đạt: token sai nhận `auth_invalid` |
+| `test_certificate_not_trusted_by_the_public_store_is_refused` | đạt: kho tin cậy công cộng từ chối chứng chỉ lab |
+
+Các lỗi đã gặp và đã sửa trước lần này (theo thứ tự): quyền tệp; `timeout` gọi hàm shell; thu hồi phiên owner quá sớm (401); tài khoản không nhóm không đọc được thực thể (`Unauthorized` trong log HA; đã chuyển sang nhóm `system-users`); thực thể demo xuất hiện sau khi nền tảng tải xong (đã thêm chờ có giới hạn).
+
+**Chưa có:** tích hợp Smart Home Future đầy đủ trong lab (REST → ControlService → PostgreSQL → `HomeAssistantGateway` → WebSocket); kiểm chứng ngữ nghĩa ACK/context của `call_service`; các ca đồng bộ, khôi phục, thu hồi, không gửi lại; bảng tương thích 8 domain theo kết quả chạy thật.
+
 ## 8. Ngữ nghĩa snapshot, sự kiện và ACK
 
 Đã đối chiếu với tài liệu chính thức của HA (developers.home-assistant.io, WebSocket API): kết nối tại `/api/websocket`; `subscribe_events` trả `result` rồi gửi `event` cho từng sự kiện khớp; `get_states` trả danh sách trạng thái trong phạm vi quyền của người dùng; mỗi trạng thái và sự kiện có `context`.
