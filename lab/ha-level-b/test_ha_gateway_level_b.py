@@ -21,6 +21,7 @@ from smarthome.domain import capabilities as caps
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import DeviceType
 from smarthome.domain.state import Connectivity
+from smarthome.gateway.base import StateReport
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
 from smarthome.gateway.ha.profiles import ProfileScope
@@ -79,10 +80,6 @@ def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway,
     lab_profile = profile(light, scope=ProfileScope.LAB, ha_version=LAB_HA_VERSION)
     sink = HaMappingSink(conn, [light], profiles=registry(lab_profile))
 
-    async def emit(report: object) -> None:
-        reports.append(report)
-
-    sink.bind(emit)
     gateway = HomeAssistantGateway(
         conn,
         [light],
@@ -95,6 +92,12 @@ def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway,
         sink=sink,
         reconnect=ReconnectPolicy(rng=random.Random(7)),
     )
+
+    # The gateway binds its own emit path to the sink; reports reach listeners only via subscribe().
+    async def collect(report: StateReport) -> None:
+        reports.append(report)
+
+    gateway.subscribe(collect)
     return gateway, light
 
 
