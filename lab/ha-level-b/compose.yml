@@ -18,10 +18,12 @@ x-backend-env: &backend-env
   SMARTHOME_DEV_IDENTITY_ENABLED: "false"
 
 x-backend-build: &backend-build
+  # The production Dockerfile is used unchanged. Its FROM python:3.12-slim is replaced at build time
+  # by the digest-pinned image through a named BuildKit context, so the lab image is reproducible.
   context: ../..
   dockerfile: Dockerfile
-  args:
-    BASE_IMAGE: ${RUNNER_BASE_IMAGE:?run through scripts/run_lab.sh}
+  additional_contexts:
+    python:3.12-slim: docker-image://${RUNNER_BASE_IMAGE:?run through scripts/run_lab.sh}
 
 services:
   homeassistant:
