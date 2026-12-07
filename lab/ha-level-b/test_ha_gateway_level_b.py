@@ -50,8 +50,8 @@ for name, value in (("SMARTHOME_HA_CA_FILE", CA_FILE), ("SMARTHOME_HA_TOKEN", TO
         )
 
 
-async def _discover_demo_light() -> str:
-    """Read the live entity list once, so the device points at a light this HA really exposes."""
+async def _discover_demo_light() -> tuple[str, str]:
+    """Read the live entity list once: a light this HA really exposes, and its current state."""
     from websockets.asyncio.client import connect
 
     context = ssl.create_default_context(cafile=CA_FILE)
@@ -65,7 +65,9 @@ async def _discover_demo_light() -> str:
     finally:
         await connection_ws.close()
     lights = sorted(
-        state["entity_id"] for state in states if state["entity_id"].startswith("light.")
+        (state["entity_id"], state["state"])
+        for state in states
+        if state["entity_id"].startswith("light.")
     )
     assert lights, "no demo light is exposed by the laboratory Home Assistant"
     return lights[0]
@@ -113,7 +115,10 @@ async def _wait_for(predicate, timeout_s: float = 30.0, interval_s: float = 0.5)
 
 
 async def _gateway_flow() -> None:
-    entity_id = await _discover_demo_light()
+    entity_id, current = await _discover_demo_light()
+    # HA fires no state_changed for a same-value command, so command the opposite state.
+    assert current in ("on", "off"), f"demo light has no usable state: {current}"
+    target = current == "off"
     reports: list = []
     gateway, light = _build_gateway(entity_id, reports)
     await gateway.start()
@@ -132,7 +137,7 @@ async def _gateway_flow() -> None:
         assert snapshot, "no ONLINE status report for the demo light after READY"
 
         correlation = f"shf-{uuid.uuid4().hex[:12]}"
-        context_id = await gateway.send(light, CapabilityKind.ON_OFF, False, correlation)
+        context_id = await gateway.send(light, CapabilityKind.ON_OFF, target, correlation)
         assert context_id, "the acknowledgement carried no Home Assistant context id"
 
         verified = await _wait_for(
@@ -140,7 +145,7 @@ async def _gateway_flow() -> None:
                 r
                 for r in reports
                 if r.device_id == light.id
-                and r.values.get(CapabilityKind.ON_OFF) is False
+                and r.values.get(CapabilityKind.ON_OFF) is target
                 and r.correlation_id == context_id
             ]
         )
