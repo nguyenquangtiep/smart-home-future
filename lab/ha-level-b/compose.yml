@@ -44,6 +44,7 @@ services:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       SMARTHOME_LAB_OPT_IN: "1"
+      SMARTHOME_LAB_HA_VERSION: ${HA_VERSION_PINNED:?run through scripts/run_lab.sh}
       SMARTHOME_LAB_HA_URL: wss://ha.lab.test/api/websocket
       SMARTHOME_HA_CA_FILE: /lab/ca.crt
       SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}

@@ -20,14 +20,18 @@ from pydantic import SecretStr
 from smarthome.domain import capabilities as caps
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import DeviceType
+from smarthome.domain.state import Connectivity
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
+from smarthome.gateway.ha.profiles import ProfileScope
 from smarthome.gateway.ha.sink import HaMappingSink
 from smarthome.gateway.lifecycle import GatewayState
 
 OPT_IN = os.environ.get("SMARTHOME_LAB_OPT_IN") == "1"
 CA_FILE = os.environ.get("SMARTHOME_HA_CA_FILE", "")
 TOKEN = os.environ.get("SMARTHOME_HA_TOKEN", "")
+# The lab profile must name the version the lab really runs, or trust is refused on the live HA.
+LAB_HA_VERSION = os.environ.get("SMARTHOME_LAB_HA_VERSION", "2026.12.0")
 LAB_HOST = "ha.lab.test"
 LAB_URL = f"https://{LAB_HOST}"
 LAB_NETWORK = "172.31.250.0/24"
@@ -71,7 +75,9 @@ def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway,
     endpoint = policy.validate_url(LAB_URL)
     conn = connection()
     light = device("dev-lab-light", entity_id, DeviceType.LIGHT, (caps.on_off(),))
-    sink = HaMappingSink(conn, [light], profiles=registry(profile(light)))
+    # Synthetic LAB-scope profile for the real pinned version (not a pilot approval).
+    lab_profile = profile(light, scope=ProfileScope.LAB, ha_version=LAB_HA_VERSION)
+    sink = HaMappingSink(conn, [light], profiles=registry(lab_profile))
 
     async def emit(report: object) -> None:
         reports.append(report)
@@ -112,12 +118,15 @@ async def _gateway_flow() -> None:
         state = await gateway.wait_ready(120)
         assert state is GatewayState.READY, f"gateway did not reach READY: {state}"
 
+        # The snapshot reports connectivity only; values become trusted on an observed change.
         snapshot = await _wait_for(
             lambda: [
-                r for r in reports if r.device_id == light.id and CapabilityKind.ON_OFF in r.values
+                r
+                for r in reports
+                if r.device_id == light.id and r.connectivity is Connectivity.ONLINE
             ]
         )
-        assert snapshot, "no snapshot report for the demo light after READY"
+        assert snapshot, "no ONLINE status report for the demo light after READY"
 
         correlation = f"shf-{uuid.uuid4().hex[:12]}"
         context_id = await gateway.send(light, CapabilityKind.ON_OFF, False, correlation)
