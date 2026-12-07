@@ -47,52 +47,54 @@ flowchart LR
 
 ## 7. Gói lab tái lập được (Gói B)
 
-**Phiên bản và digest đã xác minh (ngày 2026-12-07).** Nguồn: GitHub API cho bản phát hành stable mới nhất của `home-assistant/core` (`2026.12.0`, phát hành 2026-12-02, không phải prerelease) và header `Docker-Content-Digest` của registry. Các giá trị nằm trong `lab/ha-level-b/images.env`:
+**Phiên bản và digest đã ghim (ngày 2026-12-07).** Nguồn: GitHub API cho bản phát hành stable mới nhất `home-assistant/core` (`2026.12.0`, phát hành 2026-12-02, không phải prerelease) và header `Docker-Content-Digest` của registry. Giá trị nằm trong `lab/ha-level-b/images.env`:
 
 | Thành phần | Tham chiếu | Ghi chú |
 |---|---|---|
 | Home Assistant | `ghcr.io/home-assistant/home-assistant@sha256:c9919da0…f6b6` | HA `2026.12.0` |
 | TLS proxy | `docker.io/library/caddy@sha256:003a9780…36f0` | nhãn `caddy:2-alpine` |
-| Image chạy kiểm thử | `docker.io/library/python@sha256:5b5fe805…6016` | nhãn `python:3.12-slim` |
+| Image chạy kiểm thử và bootstrap | `docker.io/library/python@sha256:5b5fe805…6016` | nhãn `python:3.12-slim` |
 
-Digest là chỉ mục đa nền tảng; nền tảng cụ thể được chọn khi kéo image. Chưa kéo image lên máy nào, nên chưa có bằng chứng khởi động.
-
-**Topology (đã kiểm bằng `docker compose config`, không cần daemon):**
+**Topology** (đã kiểm bằng `docker compose config` cho mọi profile): mạng `lab` nội bộ, subnet cố định `172.31.250.0/24`; proxy `172.31.250.10` với alias `ha.lab.test`; HA `172.31.250.20`; container `lab-bootstrap` và `lab-runner` nối cùng mạng. Không publish cổng nào ra host.
 
 ```mermaid
 flowchart LR
-  subgraph lab["lab: internal, 172.31.250.0/24, không có route ra ngoài"]
-    PX["tls-proxy 172.31.250.10<br/>alias ha.lab.test, TLS 443"]
-    HA["homeassistant 172.31.250.20<br/>/config = runtime ngoài repo, đọc-ghi"]
-    RN["lab-runner<br/>repo mount chỉ đọc, CA lab chỉ đọc"]
+  subgraph lab["lab: internal, 172.31.250.0/24"]
+    PX["tls-proxy 172.31.250.10<br/>alias ha.lab.test, TLS 443<br/>không gửi X-Forwarded-*"]
+    HA["homeassistant 172.31.250.20<br/>/config = thư mục runtime một lần"]
+    BS["lab-bootstrap<br/>onboarding + tài khoản không admin"]
+    RN["lab-runner<br/>pytest Level B"]
     PX -->|HTTP 8123| HA
-    RN -->|WSS ha.lab.test| PX
+    BS -->|WSS và HTTPS, CA lab| PX
+    RN -->|WSS, CA lab| PX
   end
-  H["Máy chủ lab<br/>không publish cổng nào"] -. không truy cập .- lab
 ```
 
-Thay đổi so với bản trước: (1) `/config` của HA nay đọc-ghi trong thư mục runtime dùng một lần, nằm ngoài repository; (2) không còn cổng publish trên host, vì cổng publish trên mạng `internal` chưa được kiểm chứng; kiểm thử chạy trong container `lab-runner` nối vào cùng mạng; (3) subnet cố định `172.31.250.0/24` để chính sách endpoint của backend (`SMARTHOME_HA_ALLOWED_NETWORKS`) có thể liệt kê đúng dải này; (4) alias `ha.lab.test` cung cấp phân giải tên trong mạng, không sửa `hosts` của máy.
+**Onboarding tự động (`lab/ha-level-b/bootstrap/bootstrap_ha.py`).** Mọi hình dạng yêu cầu đọc từ mã nguồn HA tag `2026.12.0` (`components/onboarding/views.py`, `components/auth/__init__.py`, `components/auth/login_flow.py`, `components/config/auth.py`, `components/config/auth_provider_homeassistant.py`):
 
-**Điểm cần người vận hành làm (không lưu trong repository):**
+1. Chờ `GET /api/onboarding` trả 200, tối đa 600 s.
+2. Từ chối nếu onboarding đã làm dở (runtime phải mới).
+3. Tạo owner tạm bằng mật khẩu ngẫu nhiên: `POST /api/onboarding/users` với `name`, `username`, `password`, `client_id`, `language`; đổi `auth_code` lấy token qua `POST /auth/token`.
+4. Hoàn tất `core_config`, `analytics`, `integration`; kiểm tra toàn bộ bước đã xong; thu hồi refresh token của owner (`POST /auth/revoke`).
+5. Kiểm tra `version` từ `GET /api/config` bằng đúng `2026.12.0`.
+6. Bằng WebSocket của owner: `config/auth/create` (không `group_ids`, nên không có nhóm admin) rồi `config/auth_provider/homeassistant/create`.
+7. Đăng nhập tài khoản đó qua login flow, đổi lấy token phiên, gọi `auth/current_user` để xác nhận `is_admin=false`.
+8. Tạo long-lived token bằng `auth/long_lived_access_token`; kiểm tra token đọc được `get_states` và bị từ chối `config/auth/list`.
+9. Ghi token vào `secrets/ha-lab-token` (quyền 0600) trong thư mục lab. Mật khẩu và token owner không được in ra và không được ghi.
 
-- Chọn "Trust X-Forwarded-For" và thêm `172.31.250.10` vào "Trusted proxies" trong **Settings > System > Network** của HA. Từ HA 2026.8, cấu hình HTTP nằm trong giao diện; khối `http:` trong YAML bị bỏ qua sau khi migrate (nguồn: trang tích hợp HTTP của Home Assistant). Nếu không làm, HA chặn yêu cầu từ proxy. Đây là bước chưa kiểm chứng trên HA thật.
-- Tạo tài khoản owner ban đầu (bắt buộc của HA) và một tài khoản **không admin** cho kiểm thử; tạo long-lived token cho tài khoản không admin rồi `export SMARTHOME_HA_TOKEN=...` trong shell. Không ghi token vào file.
-- Vì runtime bị xóa sau mỗi lần `purge`, quy trình onboarding phải lặp lại mỗi lần. Chưa có kịch bản tự động hóa onboarding; đây là một blocker.
+Ràng buộc đã biết: `core_config` khởi tạo các integration cần Internet (google_translate, met, radio_browser, shopping_list); mạng lab không có đường ra nên các tác vụ này sẽ lỗi trong log, không ảnh hưởng kiểm thử. Token tạo bởi `lab-bootstrap` không bao giờ là token admin.
 
-**Lệnh tái lập (khi có môi trường được ủy quyền):**
+**Proxy và TLS.** Caddy vẫn xác thực chứng chỉ của lab CA cho `ha.lab.test`; không tắt xác minh ở đâu. Proxy xóa `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `Forwarded` chỉ trong lab để HA không phải cấu hình trusted proxy trong UI. Chính sách này **không được áp dụng cho production**. Chưa xác minh trên HA thật tại thời điểm viết tài liệu; kết quả CI là bằng chứng quyết định.
 
-1. `export SMARTHOME_LAB_OPT_IN=1 SMARTHOME_LAB_SECRETS_DIR=<thư mục ngoài repo>/secrets SMARTHOME_LAB_RUNTIME_DIR=<thư mục ngoài repo>/ha-runtime`
-2. `sh lab/ha-level-b/scripts/gen_lab_ca.sh`: tạo CA lab và chứng chỉ cho `ha.lab.test`, khóa ở ngoài repo.
-3. `sh lab/ha-level-b/scripts/run_lab.sh up`: kiểm tra opt-in, digest, thư mục ngoài repo và daemon; seed cấu hình demo; khởi động HA và proxy.
-4. Thực hiện onboarding và cấu hình trusted proxy ở mục trên.
-5. `export SMARTHOME_HA_TOKEN=...` rồi `sh lab/ha-level-b/scripts/run_lab.sh test`.
-6. `sh lab/ha-level-b/scripts/run_lab.sh purge`: dừng container, xóa mạng, xóa runtime và TLS.
+**Vòng đời và dọn dẹp.** `run_lab.sh` làm việc trong một thư mục gốc duy nhất (`SMARTHOME_LAB_ROOT`) do `mktemp` tạo dưới thư mục tạm của runner, có file đánh dấu `.shf-ha-level-b-lab`. `purge` chỉ xóa khi đường dẫn chuẩn hóa nằm ngoài repository, không phải symlink, có file đánh dấu và tên đúng mẫu. Workflow chạy `down` và `purge` ngay cả khi bước trước lỗi.
 
-**Đã kiểm trong phiên này:** `sh -n` cho hai script; `run_lab.sh up` trả `BLOCKED` (exit 3) khi không có daemon; thư mục nằm trong repository bị từ chối (exit 2); `docker compose config` hợp lệ với các digest đã ghim; workflow thủ công `.github/workflows/ha-level-b.yml` parse được YAML và chỉ có trigger `workflow_dispatch`.
+**Workflow thủ công `.github/workflows/ha-level-b.yml`:** chỉ `workflow_dispatch`; quyền `contents: read`; `timeout-minutes: 40`; không dùng repository secret; không upload artifact. Repository là PUBLIC; theo tài liệu GitHub được dẫn trong yêu cầu, runner tiêu chuẩn cho repository public miễn phí, chưa xác minh lại trên trang bảng giá trong phiên này.
 
-**Chưa làm:** chưa khởi động HA, chưa kéo image, chưa chạy `lab-runner`, chưa có kiểm thử backend đầy đủ (REST, ControlService, PostgreSQL, WebSocket) chạy trong lab; `lab/ha-level-b/test_ha_level_b_smoke.py` chỉ là bằng chứng giao thức trực tiếp tới HA, không phải tích hợp Smart Home Future.
+**Lệnh tái lập (đã có trong workflow):** `SMARTHOME_LAB_ROOT=$(mktemp -d …)`, `gen_lab_ca.sh`, `run_lab.sh up`, `run_lab.sh bootstrap`, `run_lab.sh test`, rồi `run_lab.sh down` và `run_lab.sh purge`.
 
-**Đánh giá GitHub Actions:** repository hiện là PUBLIC (kiểm bằng `gh repo view`). Workflow được chuẩn bị ở chế độ thủ công, không chạy tự động. Chưa xác minh bảng giá và giới hạn runner của GitHub trên trang chính thức, nên chưa khẳng định chi phí; workflow chưa được dispatch.
+**Đã kiểm trong phiên này (không cần daemon):** `sh -n` cho script; `docker compose config` cho mọi profile; các guard từ chối thư mục trong repository và thư mục không tồn tại; ruff và định dạng cho `lab/ha-level-b`; kiểm tra collection mặc định vẫn 1287 test và không chứa test lab.
+
+**Chưa thực hiện trong phiên này:** chưa chạy lab nào; chưa có bằng chứng HA thật; kiểm thử backend đầy đủ (REST → ControlService → PostgreSQL → HomeAssistantGateway → WebSocket) chưa được viết.
 
 ## 8. Ngữ nghĩa snapshot, sự kiện và ACK
 
@@ -159,11 +161,10 @@ Ghi chú: một entity demo hoạt động không chứng minh tương thích v�
 ## 15. Trạng thái và bước tiếp theo
 
 - Gói A: đã thực hiện (mục 10–11).
-- Gói B: đã chỉnh lại topology, digest đã ghim và đã kiểm cú pháp; chưa khởi động lab.
-- Gói C: **BLOCKED**. Thiếu: (1) Docker daemon đang chạy trên máy được ủy quyền; (2) quy trình onboarding HA có tự động hóa hoặc người vận hành thực hiện; (3) kiểm chứng trusted proxy trong UI của HA 2026.12.0; (4) kiểm thử backend đầy đủ trong lab chưa được viết.
-- Workflow thủ công `.github/workflows/ha-level-b.yml`: đã chuẩn bị, chưa chạy; bị chặn bởi bước onboarding ở trên.
-- Bằng chứng CI của PR #17 trên `0e85ed3` (run `47799902342`, thành công): PostgreSQL bắt buộc 1287 passed; Evaluation 7/7; Mermaid 104/104; Ruff; Docker thành công.
-- Bước tiếp theo: tự động hóa onboarding trong lab, viết kiểm thử backend đầy đủ, rồi chạy lab trên môi trường được ủy quyền.
+- Gói B: onboarding tự động, topology, workflow thủ công và dọn dẹp đã được viết và kiểm cú pháp; **chưa chạy trên HA thật** tại thời điểm viết mục này.
+- Gói C: **chưa có bằng chứng Level B**. Chạy workflow thủ công trên runner GitHub tiêu chuẩn là bước tiếp theo, sau khi PR được merge để workflow có mặt trên nhánh mặc định.
+- Còn thiếu: kiểm thử backend đầy đủ trong lab (REST → ControlService → PostgreSQL → HomeAssistantGateway → WebSocket); xác minh thực tế cấu hình proxy không có `X-Forwarded-*`; bảng tương thích 8 domain theo kết quả chạy thật.
+- Level C, M-07-1, M-08, M-09: chờ bằng chứng riêng.
 
 ## 16. Câu hỏi học tập và bài tập thực hành
 

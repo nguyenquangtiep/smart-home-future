@@ -49,6 +49,28 @@ services:
     depends_on: [homeassistant, tls-proxy]
     command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "lab/ha-level-b", "-q"]
 
+  lab-bootstrap:
+    profiles: ["bootstrap"]
+    build:
+      context: ./runner
+      args:
+        BASE_IMAGE: ${RUNNER_BASE_IMAGE:?run through scripts/run_lab.sh}
+    image: smarthome-ha-level-b-runner:local
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
+      - ${SMARTHOME_LAB_SECRETS_DIR:?run through scripts/run_lab.sh}/tls/ca.crt:/lab/ca.crt:ro
+      - ${SMARTHOME_LAB_SECRETS_DIR:?run through scripts/run_lab.sh}:/out
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      SMARTHOME_HA_CA_FILE: /lab/ca.crt
+      SMARTHOME_LAB_HA_BASE: https://ha.lab.test
+      SMARTHOME_LAB_HA_VERSION: ${HA_VERSION_PINNED:?run through scripts/run_lab.sh}
+      SMARTHOME_LAB_BOOTSTRAP_OUT: /out
+    networks: [lab]
+    depends_on: [homeassistant, tls-proxy]
+    command: ["python", "/repo/lab/ha-level-b/bootstrap/bootstrap_ha.py"]
+
 networks:
   lab:
     internal: true # no default route; containers here cannot reach the Internet or the host LAN

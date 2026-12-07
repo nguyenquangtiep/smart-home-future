@@ -1,10 +1,19 @@
 # Lab-only TLS termination in front of Home Assistant. The certificate is issued by the lab CA
-# created by gen_lab_ca.sh; the name must match SMARTHOME_LAB_HA_HOST (ha.lab.test).
+# created by gen_lab_ca.sh; the name must match ha.lab.test, the network alias of this container.
+# The forwarded headers are removed for this laboratory only. Home Assistant 2026.8 and later
+# configure trusted proxies in the UI, and a request with X-Forwarded-For from an unconfigured
+# proxy is refused; removing the headers keeps the peer address as the client. This policy must
+# never be copied to production, where the proxy must forward headers and HA must trust it.
 {
 	auto_https off
 }
 
 https://ha.lab.test {
 	tls /tls/server.crt /tls/server.key
-	reverse_proxy homeassistant:8123
+	reverse_proxy homeassistant:8123 {
+		header_up -X-Forwarded-For
+		header_up -X-Forwarded-Proto
+		header_up -X-Forwarded-Host
+		header_up -Forwarded
+	}
 }
