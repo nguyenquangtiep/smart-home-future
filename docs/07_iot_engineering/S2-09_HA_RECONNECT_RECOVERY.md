@@ -161,7 +161,16 @@ Nguyên tắc: nạp lại **không bao giờ khôi phục tin cậy**. Chỉ m�
 | Đột biến F27 (phát tín hiệu đồng bộ) | Được bắt bởi `test_failure_publishes_backoff_...` |
 | Đột biến F27 (kiểm tra phiên trong worker) | Được bắt bởi `test_worker_resuming_into_a_failed_epoch_...` |
 
-Các con số trên là kết quả cục bộ của phiên này. Chưa có kết quả CI PostgreSQL cho nhánh này; mục này sẽ được cập nhật sau khi PR chạy xong.
+Các con số trên là kết quả cục bộ của phiên này. Kết quả CI của pull request #15 (run `47743788651`, job `checks`, trước khi ghi nhận bằng chứng này):
+
+| Kiểm tra CI | Kết quả |
+|---|---|
+| `pytest` có PostgreSQL bắt buộc | 1232 passed, 0 skipped, 1 cảnh báo (113,73 s) |
+| Đánh giá (eval) | 7/7 |
+| Mermaid (renderer thật) | 101/101 |
+| Docker build và smoke test | Đạt |
+
+Số 0 skipped trong CI cho thấy các kiểm thử cần PostgreSQL đã chạy thật. Môi trường cục bộ có 173 ca bị bỏ qua vì không có PostgreSQL; con số này không dùng làm bằng chứng.
 
 ## 11. Điều tra test chậm trên Windows
 
