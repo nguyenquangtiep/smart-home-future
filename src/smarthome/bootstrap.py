@@ -107,7 +107,9 @@ def build_profile_reloader(
         ]
 
     async def audit(action: str, detail: dict[str, object]) -> None:
-        await control.record_operator_event(home_ids, action, detail)
+        # A failed write must reach ProfileReloader, which reports RELOADED_UNAUDITED.
+        if not await control.record_operator_event(home_ids, action, detail):
+            raise RuntimeError("operator audit write failed")
 
     return ProfileReloader(
         path=settings.ha_profiles_file,

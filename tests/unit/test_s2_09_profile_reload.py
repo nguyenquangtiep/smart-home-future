@@ -472,3 +472,29 @@ def test_closing_the_trigger_drains_a_finishing_reload_and_cancels_a_stuck_one()
         assert not stuck_trigger.running  # cancelled after the drain timeout
 
     run(body)
+
+
+def test_failed_operator_audit_write_is_reported_as_unaudited(tmp_path) -> None:
+    """The production audit callback must propagate a failed write. Before this fix it discarded
+    the boolean, so a reload whose audit write failed was reported as RELOADED."""
+    from types import SimpleNamespace
+
+    from smarthome.bootstrap import build_profile_reloader
+
+    class FailingControl:
+        def set_reliability_profiles(self, approved) -> int:
+            return 0
+
+        async def record_operator_event(self, home_ids, action, detail) -> bool:
+            return False
+
+    async def body() -> None:
+        settings = SimpleNamespace(environment="test", ha_profiles_file=write(tmp_path))
+        supervisor = SimpleNamespace(instances={}, context=SimpleNamespace())
+        configs = [SimpleNamespace(home=SimpleNamespace(id="home-a"), devices=[])]
+        reloader = build_profile_reloader(settings, supervisor, FailingControl(), configs)
+        assert reloader is not None
+        result = await reloader.reload()
+        assert result.code == "RELOADED_UNAUDITED"
+
+    run(body)
