@@ -83,6 +83,7 @@ next start marks it INTERRUPTED. Nothing is resent and no command is sent during
 """
 
 import asyncio
+import contextlib
 import functools
 import json
 import math
@@ -122,7 +123,7 @@ from smarthome.domain.state import (
     utc_now,
 )
 from smarthome.gateway.base import DeviceGateway, GatewayError, GatewayOutcomeUnknown, StateReport
-from smarthome.gateway.dispatch import dispatch_boundary
+from smarthome.gateway.dispatch import dispatch_boundary, transmission_gate
 from smarthome.persistence.base import CommandStore, StaleRecordError, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
 from smarthome.realtime.alerts import make_alert
@@ -701,13 +702,22 @@ class ControlService:
         Each record is reconciled once; a later report never changes the recorded result.
         """
         synced = None if synced_gateways is None else frozenset(synced_gateways)
-        pending, self._interrupted = self._interrupted, []
-        for record in pending:
+        # S2-09 D: a record leaves the backlog only after its durable write succeeded. A storage
+        # failure (or a cancellation) keeps the remaining records queued for the next attempt
+        # instead of dropping them; a retry never repeats an audit or a reason already recorded.
+        while self._interrupted:
+            record = self._interrupted[0]
             code, msg = self._restart_state(record, synced)
-            record.reasons = [*record.reasons, Reason(code=code, message=msg)]
+            if not any(reason.code == code for reason in record.reasons):
+                record.reasons = [*record.reasons, Reason(code=code, message=msg)]
             record.updated_at = self._clock()
             self._capture_command(record)
-            await self.store.save(record)
+            try:
+                await self.store.save(record)
+            except Exception:
+                logger.error("RECONCILE_DEFERRED command=%s", record.id)
+                return  # keep this and the later records queued
+            self._interrupted.pop(0)
             await self._audit(record, "command.reconciled", state=code)
 
     def _restart_state(
@@ -1255,10 +1265,23 @@ class ControlService:
         self._verified[record.id] = asyncio.Event()
         self._capture_command(record)
         self._capture_device(device)
+        cap_generation = self._cap_generations.get(key, 0)
         try:
             # Persist "in flight" BEFORE the side effect: a crash after this point leaves a
             # DISPATCHING row that recovery turns into INTERRUPTED, so it is never resent.
             await self.store.save(record)
+        except asyncio.CancelledError:
+            # Cancelled while the in-flight row was written: no transport task exists yet, so
+            # nothing can have been transmitted. Release the reservation and settle the row.
+            self._release(record)
+            self._verified.pop(record.id, None)
+            with contextlib.suppress(Exception):
+                await self._finish(
+                    record,
+                    CommandStatus.REJECTED,
+                    reasons=[Reason(code="CANCELLED_BEFORE_TRANSMISSION", message=_NOT_SENT)],
+                )
+            raise
         except StaleRecordError:
             # The durable row was decided elsewhere (terminal): never send.
             self._release(record)
@@ -1295,7 +1318,9 @@ class ControlService:
         # The transport call runs as its own tracked task, so a missing acknowledgement never
         # cancels a transmission that may already be on the wire. The late outcome is settled by
         # ``_settle_late``; nothing here ever sends a second time.
-        send = asyncio.ensure_future(self._send_at_boundary(gateway, device, record))
+        send = asyncio.ensure_future(
+            self._send_at_boundary(gateway, device, record, cap_generation)
+        )
         self._track(send)
         gateway_corr: str | None = None
         acknowledged = False
@@ -1308,13 +1333,7 @@ class ControlService:
         except GatewayError as exc:
             if record.status is not CommandStatus.DISPATCHING:
                 return  # a verifying report already arrived: evidence wins
-            self._release(record)
-            self._verified.pop(record.id, None)
-            await self._finish(
-                record,
-                CommandStatus.FAILED,
-                reasons=[Reason(code="GATEWAY_ERROR", message=_gateway_refusal(exc))],
-            )
+            await self._finish_refused(record, exc)
             return
         except GatewayOutcomeUnknown:
             if record.status is not CommandStatus.DISPATCHING:
@@ -1383,19 +1402,22 @@ class ControlService:
         except asyncio.CancelledError:
             return  # shutdown: the store recovers the in-flight row
         except GatewayError as exc:
-            if record.status in IN_FLIGHT:
-                event = self._verified.pop(record.id, None)
-                self._release(record)
-                await self._finish(
-                    record,
-                    CommandStatus.FAILED,
-                    reasons=[Reason(code="GATEWAY_ERROR", message=_gateway_refusal(exc))],
-                )
-                if event is not None:
-                    event.set()
+            if record.status is CommandStatus.DISPATCHING:
+                await self._finish_refused(record, exc)
             return
         except Exception:
-            return  # outcome unknown: only evidence can settle it
+            # Outcome unknown (transport loss, timeout, defect): the transmission may have begun.
+            # The verification window must still open, so the command ends by evidence or its
+            # deadline, never by a stuck DISPATCHING row (S2-09 F26).
+            if record.status is CommandStatus.DISPATCHING:
+                record.reasons = [
+                    Reason(
+                        code="GATEWAY_OUTCOME_UNKNOWN",
+                        message="Mất kết nối khi gửi lệnh; lệnh có thể đã được gửi.",
+                    )
+                ]
+                await self._enter_dispatched(record, device, acknowledged=False)
+            return
         if corr is not None and record.status in IN_FLIGHT:
             record.correlation_id = corr
             await self._adopt_gateway_correlation(record, device, corr)
@@ -1403,6 +1425,22 @@ class ControlService:
             # The caller stopped waiting before the acknowledgement: the transmission is now
             # known to have completed, so the verification window opens here.
             await self._enter_dispatched(record, device, acknowledged=True)
+
+    async def _finish_refused(self, record: CommandRecord, exc: GatewayError) -> None:
+        """A definite refusal before transmission (``HA_TRANSMISSION_REFUSED``) rejects the
+        command; any other gateway refusal is an explicit failure reported by the gateway."""
+        if str(exc) == "HA_TRANSMISSION_REFUSED":
+            await self._finish(
+                record,
+                CommandStatus.REJECTED,
+                reasons=[Reason(code="TRANSMISSION_REFUSED", message=_NOT_SENT)],
+            )
+            return
+        await self._finish(
+            record,
+            CommandStatus.FAILED,
+            reasons=[Reason(code="GATEWAY_ERROR", message=_gateway_refusal(exc))],
+        )
 
     async def _adopt_gateway_correlation(
         self, record: CommandRecord, device: Device, gateway_corr: str
@@ -1425,8 +1463,30 @@ class ControlService:
             if method is not None:
                 await self._succeed(record, value, method)
 
+    def _may_transmit(
+        self, record: CommandRecord, device: Device, gateway: DeviceGateway, cap_generation: int
+    ) -> bool:
+        """Eligibility re-checked at the actual transmission point (S2-09 F25): the command is
+        still DISPATCHING under its own reservation, its capability generation is unchanged
+        (no invalidation since reservation), the service is not closed, and admission still
+        holds (trust, profile, epoch)."""
+        key = (device.id, record.capability)
+        pending = self._pending.get(key)
+        return (
+            not self._closed
+            and record.status is CommandStatus.DISPATCHING
+            and pending is not None
+            and pending.command_id == record.id
+            and self._cap_generations.get(key, 0) == cap_generation
+            and self._admission(device, record.capability, gateway) is None
+        )
+
     async def _send_at_boundary(
-        self, gateway: DeviceGateway, device: Device, record: CommandRecord
+        self,
+        gateway: DeviceGateway,
+        device: Device,
+        record: CommandRecord,
+        cap_generation: int = 0,
     ):
         key = (device.id, record.capability)
 
@@ -1455,9 +1515,13 @@ class ControlService:
 
         start()
         token = dispatch_boundary.set(lambda seq=None: start(True, seq))
+        gate = transmission_gate.set(
+            lambda: self._may_transmit(record, device, gateway, cap_generation)
+        )
         try:
             return await gateway.send(device, record.capability, record.value, record.id)
         finally:
+            transmission_gate.reset(gate)
             dispatch_boundary.reset(token)
 
     async def _succeed(
@@ -1485,14 +1549,9 @@ class ControlService:
         if event is None:
             return
         try:
-            await asyncio.wait_for(
-                event.wait(),
-                max(
-                    0,
-                    (self._pending[(record.device_id, record.capability)].deadline or self._mono())
-                    - self._mono(),
-                ),
-            )
+            pending = self._pending.get((record.device_id, record.capability))
+            deadline = pending.deadline if pending is not None else None
+            await asyncio.wait_for(event.wait(), max(0, (deadline or self._mono()) - self._mono()))
         except TimeoutError:
             self._verified.pop(record.id, None)
             if record.status is CommandStatus.DISPATCHED:
@@ -1625,6 +1684,11 @@ class ControlService:
     ) -> None:
         # Mutate synchronously first so concurrent coroutines see the final status at once.
         self._mark_terminal(record, status, reasons, self._clock())
+        # S2-09 F26: a terminal command never keeps its capability reservation or a waiter.
+        self._release(record)
+        waiter = self._verified.pop(record.id, None)
+        if waiter is not None:
+            waiter.set()
         await self._save_after_side_effect(record)
         await self._audit_terminal(record)
 
@@ -1766,6 +1830,9 @@ def _gateway_refusal(exc: GatewayError) -> str:
 
 
 SAFE_GATEWAY_CODES = frozenset({"HA_NOT_READY", "HA_SERVICE_REJECTED", "HA_MAPPING_REJECTED"})
+
+
+_NOT_SENT = "Lệnh chưa được gửi tới thiết bị."
 
 
 def _busy(device: Device) -> Reason:

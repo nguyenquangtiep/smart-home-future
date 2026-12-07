@@ -55,7 +55,7 @@ from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device, GatewayConnection
 from smarthome.domain.state import Clock, utc_now
 from smarthome.gateway.base import GatewayError, GatewayOutcomeUnknown, ReportListener, StateReport
-from smarthome.gateway.dispatch import mark_dispatched
+from smarthome.gateway.dispatch import mark_dispatched, may_transmit
 from smarthome.gateway.endpoint import EndpointPolicy, Resolver, ValidatedEndpoint
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.client import (
@@ -63,6 +63,7 @@ from smarthome.gateway.ha.client import (
     ConnectOptions,
     EpochFailure,
     HaSession,
+    TransmissionRefused,
     classify_connect_error,
     open_connection,
     remaining,
@@ -94,6 +95,12 @@ STABLE_READY_S = 60.0
 PROTOCOL_ERRORS_BEFORE_FATAL = 3
 
 S = GatewayState
+
+# States in which an open epoch can still fail (S2-09 F27): the epoch's failure moves them to
+# BACKOFF or FAILED at once. Other states are already past or outside the connection stage.
+_EPOCH_OWNED_STATES = frozenset(
+    {S.CONNECTING, S.AUTHENTICATING, S.SUBSCRIBING, S.SNAPSHOTTING, S.READY, S.DEGRADED}
+)
 
 
 @dataclass(frozen=True)
@@ -420,6 +427,20 @@ class HomeAssistantGateway:
             and self.lifecycle.state in ACCEPTS_COMMANDS
         )
 
+    def _transmission_allowed(
+        self, session: HaSession, device: Device, kind: CapabilityKind
+    ) -> bool:
+        """Re-check at the transmission point (S2-09 F25): the same epoch is still current and
+        healthy, the gateway is not shutting down, the capability is still admitted, and the
+        pending command still holds its reservation (installed by ControlService)."""
+        return (
+            self._session is session
+            and session.failure is None
+            and not self._stopping
+            and self.admission_block(device, kind) is None
+            and may_transmit()
+        )
+
     def admission_block(self, device: Device, kind: CapabilityKind) -> str | None:
         """Why this capability may not be commanded now, or None (S2-08 F24). Synchronous.
 
@@ -468,8 +489,14 @@ class HomeAssistantGateway:
         deadline = time.monotonic() + self.timeouts.service_s  # F18: one absolute deadline
         if remaining(deadline) <= 0 or session.registry.outstanding >= session.registry.limit:
             raise GatewayError("HA_NOT_READY")  # refused before any frame: nothing was sent
-        # Boundary: no await between this line and the frame write inside call_service.
-        mark_dispatched(session.ingress_seq)
+
+        def boundary() -> None:
+            # Runs inside the session's send lock, immediately before the frame is written
+            # (S2-09 F25). Re-checks everything that may have changed while this coroutine waited.
+            if not self._transmission_allowed(session, device, kind):
+                raise TransmissionRefused("NOT_ELIGIBLE")
+            mark_dispatched(session.ingress_seq)
+
         try:
             context = await session.call_service(
                 call.domain,
@@ -477,7 +504,10 @@ class HomeAssistantGateway:
                 call.entity_id,
                 dict(call.data),
                 timeout=remaining(deadline),
+                prepare=boundary,
             )
+        except TransmissionRefused:
+            raise GatewayError("HA_TRANSMISSION_REFUSED") from None  # nothing was written
         except RequestError as exc:
             if exc.code == "REQUEST_TIMEOUT":
                 raise GatewayOutcomeUnknown("HA_ACK_TIMEOUT") from None
@@ -533,6 +563,28 @@ class HomeAssistantGateway:
         if not self._stopping:
             self.lifecycle.transition(state, failure)
 
+    def _enter(self, state: GatewayState, failure: GatewayFailure | None = None) -> None:
+        """Idempotent transition: the synchronous epoch failure (``_epoch_failed``) may already
+        have moved the lifecycle to the state the run loop wants (S2-09 F27)."""
+        if self.lifecycle.state is not state:
+            self._move(state, failure)
+
+    def _epoch_failed(self, epoch: int, failure: EpochFailure) -> None:
+        """Synchronous, called by the session the moment it fails (S2-09 F27). The lifecycle
+        transition runs before any other coroutine: supervisors then invalidate this gateway's
+        devices, trust, generations and pending candidates, and the command gate is already closed
+        by the failed session. Only the current epoch may end the gateway's connection."""
+        if self._stopping or epoch != self.epoch:
+            return  # a late callback of an older epoch cannot touch the current one
+        if self.lifecycle.state not in _EPOCH_OWNED_STATES:
+            return
+        target = (
+            (S.AUTH_FAILED if failure.failure in FATAL_AUTH else S.FAILED)
+            if failure.fatal
+            else S.BACKOFF
+        )
+        self._move(target, failure.failure)
+
     async def _run(self) -> None:
         first = True
         while not self._stopping:
@@ -578,10 +630,10 @@ class HomeAssistantGateway:
             )
             if failure.fatal:
                 target = S.AUTH_FAILED if failure.failure in FATAL_AUTH else S.FAILED
-                self._move(target, failure.failure)
+                self._enter(target, failure.failure)
                 await self._end_epoch()
                 return  # no automatic retry; operator action and restart
-            self._move(S.BACKOFF, failure.failure)
+            self._enter(S.BACKOFF, failure.failure)
             await self._end_epoch()
 
     async def _epoch(self) -> None:
@@ -607,6 +659,7 @@ class HomeAssistantGateway:
             ws,
             epoch,
             on_event=self._on_event,
+            on_fail=lambda failure: self._epoch_failed(epoch, failure),
             max_pending=self.limits.max_pending_requests,
             clock=self._clock,
         )
@@ -783,7 +836,15 @@ class HomeAssistantGateway:
                 await self._queue_ready.wait()
             change = self._queue.popleft()
             try:
-                if change.epoch != epoch or self._stopping:
+                # S2-09 F27: a report queued before the epoch failed must not reach the sink
+                # afterwards: the failed epoch's trust was already withdrawn.
+                session = self._session
+                if (
+                    change.epoch != epoch
+                    or self._stopping
+                    or session is None
+                    or session.failure is not None
+                ):
                     self.stale_reports_dropped += 1
                     continue
                 await self.sink.apply_change(change)

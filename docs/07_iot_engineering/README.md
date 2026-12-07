@@ -13,6 +13,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [S2-06_HA_WEBSOCKET_CLIENT.md](S2-06_HA_WEBSOCKET_CLIENT.md) — client giao thức HA, kết nối an toàn, epoch, F14–F16 (S2-06)
 - [S2-07_HA_DEVICE_MAPPING.md](S2-07_HA_DEVICE_MAPPING.md) — ánh xạ 8 domain HA, chất lượng dữ liệu, hồ sơ tin cậy, F17–F20, một phần F2/F3 (S2-07)
 - [S2-08_HA_DISPATCH_VERIFICATION.md](S2-08_HA_DISPATCH_VERIFICATION.md) — gửi lệnh HA qua allowlist 11 tổ hợp, admission theo capability, xác minh bằng context và ingress, F21–F24 (S2-08, Level A)
+- [S2-09_HA_RECONNECT_RECOVERY.md](S2-09_HA_RECONNECT_RECOVERY.md) — điểm truyền thật, hủy lệnh, vô hiệu hóa epoch tức thời (F25–F27), khôi phục lệnh bị gián đoạn, nạp lại hồ sơ tin cậy (S2-09, một phần)
 
 ## Trạng thái và bước tiếp
 
