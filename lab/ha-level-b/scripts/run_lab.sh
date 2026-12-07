@@ -85,6 +85,11 @@ case "$action" in
     ;;
   purge)
     compose --profile test --profile bootstrap down -v --remove-orphans || true
+    # Never delete while any container of this project still exists: bind mounts would be cut under it.
+    if [ -n "$(compose --profile test --profile bootstrap ps -aq 2>/dev/null)" ]; then
+      echo "refused: lab containers still exist; the lab root was NOT deleted" >&2
+      exit 2
+    fi
     [ -f "$root/$marker_name" ] || { echo "refused: no lab marker, nothing deleted" >&2; exit 2; }
     case "$(basename "$root")" in shf-ha-level-b.*) ;; *) echo "refused: unexpected lab root name" >&2; exit 2 ;; esac
     # Home Assistant writes root-owned files; remove them as root from the pinned image, scoped to this root only.
