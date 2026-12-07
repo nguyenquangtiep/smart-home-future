@@ -1,23 +1,32 @@
-"""S2-09 E: operator-controlled profile reload is all-or-nothing and never restores trust.
+"""S2-09 E / F28: profile reload is one serialized, synchronously activated transaction.
 
-The candidate file is validated completely before anything changes. Changed content under an
-unchanged profile revision is refused. Trust withdrawn by a reload is reported on the device view.
-Synthetic test-scope profiles only; no pilot approval is created here.
+Synthetic test-scope profiles only. No pilot approval is created. Trust is withdrawn by a reload and
+is never restored by it.
 """
 
 import asyncio
 import json
+import os
+import signal
+import sys
 from collections.abc import Awaitable, Callable
 
 import pytest
-from ha_home import DEVICES, GW, all_devices, connection, home, members, profile, registry
+from ha_home import DEVICES, all_devices, connection, home, members, profile, registry
 
 from smarthome.control.execution import ControlService
-from smarthome.gateway.ha.profiles import ProfileError, ProfileRegistry
-from smarthome.gateway.ha.reload import ReloadSummary, apply_reload, check_candidate
+from smarthome.domain.capabilities import CapabilityKind as K
+from smarthome.domain.evidence import EvidenceQuality
+from smarthome.gateway.ha.profiles import ProfileRegistry
+from smarthome.gateway.ha.reload import ProfileReloader, install_signal_trigger
 from smarthome.gateway.ha.sink import HaMappingSink
 
 LIGHT = DEVICES["light"]
+GW_ID = connection().id
+
+
+def run(test: Callable[[], Awaitable[None]]) -> None:
+    asyncio.run(asyncio.wait_for(test(), 10))
 
 
 class QuickGateway:
@@ -32,84 +41,242 @@ class QuickGateway:
         return None
 
 
-def run(test: Callable[[], Awaitable[None]]) -> None:
-    asyncio.run(asyncio.wait_for(test(), 10))
+class Audit:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict]] = []
+
+    async def __call__(self, action: str, detail: dict) -> None:
+        self.events.append((action, detail))
 
 
-def write_file(tmp_path, *profiles) -> str:
-    path = tmp_path / "profiles.json"
+def write(tmp_path, *profiles, name: str = "profiles.json") -> str:
+    path = tmp_path / name
     path.write_text(
-        json.dumps({"profiles": [p.model_dump(mode="json") for p in profiles]}),
-        encoding="utf-8",
+        json.dumps({"profiles": [p.model_dump(mode="json") for p in profiles]}), encoding="utf-8"
     )
     return str(path)
 
 
-def test_candidate_with_a_malformed_file_is_refused_and_nothing_changes(tmp_path) -> None:
-    current = registry(profile(LIGHT))
-    path = tmp_path / "profiles.json"
-    path.write_text("{not json", encoding="utf-8")
-    with pytest.raises(ProfileError, match="not valid JSON"):
-        check_candidate(current, str(path), environment="test")
-    assert current.approved(all_devices())  # the active registry is untouched
+def build(tmp_path, initial: ProfileRegistry, *, sinks=None, environment="test"):
+    devices = all_devices()
+    control = ControlService(
+        [home()],
+        members(),
+        devices,
+        {GW_ID: QuickGateway()},
+        reliability_profiles=initial.approved(devices),
+    )
+    sink = HaMappingSink(connection(), devices, profiles=initial)
+    audit = Audit()
+    reloader = ProfileReloader(
+        path=tmp_path / "profiles.json",
+        environment=environment,
+        initial=initial,
+        control=control,
+        devices=devices,
+        sinks=lambda: sinks if sinks is not None else [sink],
+        audit=audit,
+    )
+    return reloader, control, sink, audit
 
 
-def test_candidate_with_an_invalid_field_names_only_the_location(tmp_path) -> None:
-    current = registry(profile(LIGHT))
-    raw = profile(LIGHT).model_dump(mode="json")
-    raw["revision"] = "not-a-number"
-    path = tmp_path / "profiles.json"
-    path.write_text(json.dumps({"profiles": [raw]}), encoding="utf-8")
-    with pytest.raises(ProfileError) as info:
-        check_candidate(current, str(path), environment="test")
-    assert "invalid profile field" in str(info.value)
-    assert "not-a-number" not in str(info.value)  # no file content in the error
-
-
-def test_changed_content_under_an_unchanged_revision_is_refused(tmp_path) -> None:
-    current = registry(profile(LIGHT, revision=1))
-    changed = profile(LIGHT, revision=1, ha_version="2026.12.0")  # same id and revision
-    path = write_file(tmp_path, changed)
-    with pytest.raises(ProfileError, match="content changed without a new revision"):
-        check_candidate(current, path, environment="test")
-
-
-def test_a_new_revision_with_changed_content_is_accepted(tmp_path) -> None:
-    current = registry(profile(LIGHT, revision=1))
-    newer = profile(LIGHT, revision=2, ha_version="2026.12.0")
-    candidate = check_candidate(current, write_file(tmp_path, newer), environment="test")
-    assert isinstance(candidate, ProfileRegistry)
-    assert candidate.profiles[0].revision == 2
-
-
-def test_test_scope_profile_is_refused_in_production(tmp_path) -> None:
-    current = ProfileRegistry.empty("production")
-    path = write_file(tmp_path, profile(LIGHT))
-    with pytest.raises(ProfileError, match="not allowed"):
-        check_candidate(current, path, environment="production")
-
-
-def test_reload_that_removes_a_profile_withdraws_trust_and_never_restores_it() -> None:
+def test_invalid_file_is_refused_and_nothing_changes(tmp_path) -> None:
     async def body() -> None:
-        devices = all_devices()
-        control = ControlService(
-            [home()],
-            members(),
-            devices,
-            {GW: QuickGateway()},
-            reliability_profiles=registry(profile(LIGHT)).approved(devices),
-        )
-        sink = HaMappingSink(connection(), devices, profiles=registry(profile(LIGHT)))
-        assert control.reliability_profiles  # trusted before the reload
+        initial = registry(profile(LIGHT))
+        reloader, control, sink, audit = build(tmp_path, initial)
+        (tmp_path / "profiles.json").write_text("{secret-looking-content", encoding="utf-8")
+        result = await reloader.reload()
+        assert (result.activated, result.code) == (False, "CANDIDATE_INVALID")
+        assert control.reliability_profiles  # unchanged
+        assert sink.profiles is initial
+        assert audit.events == [("profile.reload_rejected", {"reason": "CANDIDATE_INVALID"})]
+        assert "secret" not in json.dumps(audit.events)  # no file content in the audit trail
 
-        summary = await apply_reload(
-            ProfileRegistry.empty("test"), devices, control=control, sinks=[sink]
-        )
-        assert summary == ReloadSummary(profiles=0, approved_capabilities=0)
-        assert control.reliability_profiles == {}  # trust withdrawn at the control
-        assert sink.profiles.profiles == ()  # and at the mapping sink
-        # A reload never adds trust back: an empty candidate stays empty.
-        await apply_reload(ProfileRegistry.empty("test"), devices, control=control, sinks=[sink])
+    run(body)
+
+
+def test_changed_content_under_the_same_revision_is_refused(tmp_path) -> None:
+    async def body() -> None:
+        reloader, control, _sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        write(tmp_path, profile(LIGHT, revision=1, ha_version="2026.12.0"))
+        result = await reloader.reload()
+        assert result.code == "REVISION_CONTENT_CHANGED"
+        assert control.reliability_profiles
+
+    run(body)
+
+
+def test_revision_rollback_is_refused(tmp_path) -> None:
+    async def body() -> None:
+        reloader, _control, _sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=2)))
+        write(tmp_path, profile(LIGHT, revision=1))
+        assert (await reloader.reload()).code == "REVISION_ROLLBACK"
+
+    run(body)
+
+
+def test_removal_then_reintroduction_with_changed_content_is_refused(tmp_path) -> None:
+    async def body() -> None:
+        reloader, control, _sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        write(tmp_path)  # removed
+        assert (await reloader.reload()).activated
         assert control.reliability_profiles == {}
+        # The old revision must not come back under different content: that would reuse the
+        # identity "p-light#1" for a different qualification.
+        write(tmp_path, profile(LIGHT, revision=1, ha_version="2026.12.0"))
+        assert (await reloader.reload()).code == "REVISION_CONTENT_CHANGED"
+        assert control.reliability_profiles == {}
+
+    run(body)
+
+
+def test_removal_and_identical_reintroduction_invalidates_but_does_not_restore_trust(
+    tmp_path,
+) -> None:
+    async def body() -> None:
+        reloader, control, _sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        write(tmp_path)
+        await reloader.reload()
+        write(tmp_path, profile(LIGHT, revision=1))  # identical content comes back
+        result = await reloader.reload()
+        assert result.activated
+        assert control.reliability_profiles  # the identity is approved again
+        # Trust is not restored by the reload: the capability needs new qualified evidence.
+        assert control.state.quality[(LIGHT.id, K.ON_OFF)] is EvidenceQuality.UNTRUSTED
+
+    run(body)
+
+
+def test_concurrent_reloads_are_serialized(tmp_path) -> None:
+    async def body() -> None:
+        gate = asyncio.Event()
+        order: list[str] = []
+        initial = registry(profile(LIGHT, revision=1))
+        reloader, control, sink, _audit = build(tmp_path, initial)
+
+        class SlowSink:
+            def activate_profiles(self, registry_):
+                order.append(
+                    f"activate:{registry_.profiles[0].revision if registry_.profiles else 0}"
+                )
+                return sink.activate_profiles(registry_)
+
+            async def publish(self, reports):
+                order.append("publish-start")
+                await gate.wait()
+                await sink.publish(reports)
+                order.append("publish-end")
+
+        reloader._sinks = lambda: [SlowSink()]
+        write(tmp_path, profile(LIGHT, revision=2))
+        first = asyncio.ensure_future(reloader.reload())
+        await asyncio.sleep(0.01)  # first is parked in publish
+        write(tmp_path, profile(LIGHT, revision=3))
+        second = asyncio.ensure_future(reloader.reload())
+        await asyncio.sleep(0.01)
+        assert order == ["activate:2", "publish-start"]  # second has not started
+        gate.set()
+        assert (await first).activated and (await second).activated
+        assert order == [
+            "activate:2",
+            "publish-start",
+            "publish-end",
+            "activate:3",
+            "publish-start",
+            "publish-end",
+        ]
+
+    run(body)
+
+
+def test_cancellation_during_publish_keeps_withdrawn_trust(tmp_path) -> None:
+    async def body() -> None:
+        gate = asyncio.Event()
+        reloader, control, sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+
+        class BlockingPublish:
+            def activate_profiles(self, registry_):
+                return sink.activate_profiles(registry_)
+
+            async def publish(self, reports):
+                await gate.wait()
+
+        reloader._sinks = lambda: [BlockingPublish()]
+        write(tmp_path)  # remove the only profile
+        task = asyncio.ensure_future(reloader.reload())
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert control.reliability_profiles == {}  # activation completed before the cancel
+        assert sink.profiles.profiles == ()
+        assert reloader.current.profiles == ()
+
+    run(body)
+
+
+def test_queued_changes_of_an_older_generation_are_counted_not_judged(tmp_path) -> None:
+    async def body() -> None:
+        reloader, _control, sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        before = sink.registry_generation
+        write(tmp_path, profile(LIGHT, revision=2))
+        await reloader.reload()
+        assert sink.registry_generation == before + 1
+
+    run(body)
+
+
+def test_production_environment_refuses_test_scope_profiles(tmp_path) -> None:
+    async def body() -> None:
+        reloader, control, _sink, _audit = build(
+            tmp_path, ProfileRegistry.empty("production"), environment="production"
+        )
+        write(tmp_path, profile(LIGHT))
+        assert (await reloader.reload()).code == "CANDIDATE_INVALID"
+        assert control.reliability_profiles == {}
+
+    run(body)
+
+
+def test_audit_details_contain_only_fixed_codes_and_counts(tmp_path) -> None:
+    async def body() -> None:
+        reloader, _control, _sink, audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        write(tmp_path, profile(LIGHT, revision=2))
+        await reloader.reload()
+        serialized = json.dumps(audit.events)
+        assert "p-light" not in serialized  # no profile identifier
+        assert "fingerprint" not in serialized
+        assert audit.events[-1][0] == "profile.reloaded"
+        assert set(audit.events[-1][1]) == {"profiles", "approved_capabilities", "downgrades"}
+
+    run(body)
+
+
+def test_windows_has_no_production_signal_trigger(monkeypatch) -> None:
+    async def body() -> None:
+        monkeypatch.setattr(sys, "platform", "win32")
+        loop = asyncio.get_running_loop()
+        assert install_signal_trigger(loop, reloader=None) is False  # type: ignore[arg-type]
+
+    run(body)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGHUP trigger exists on POSIX only")
+def test_posix_sighup_reloads_the_configured_file_only(tmp_path) -> None:
+    async def body() -> None:
+        reloader, control, _sink, _audit = build(tmp_path, registry(profile(LIGHT, revision=1)))
+        write(tmp_path)  # the configured file now removes the profile
+        loop = asyncio.get_running_loop()
+        assert install_signal_trigger(loop, reloader)
+        try:
+            os.kill(os.getpid(), signal.SIGHUP)
+            for _ in range(200):
+                if reloader.current.profiles == ():
+                    break
+                await asyncio.sleep(0.01)
+            assert reloader.current.profiles == ()
+            assert control.reliability_profiles == {}
+        finally:
+            loop.remove_signal_handler(signal.SIGHUP)
 
     run(body)

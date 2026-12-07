@@ -226,3 +226,44 @@ def test_worker_resuming_into_a_failed_epoch_does_not_apply_queued_reports() -> 
             await gateway.stop()
 
     run(body)
+
+
+def test_reports_queued_before_a_profile_reload_are_dropped_not_judged() -> None:
+    """F28: a change received under the old registry generation is never judged under the new
+    qualification rules. It is dropped and counted, as the epoch-failure case is."""
+
+    async def body() -> None:
+
+        release = asyncio.Event()
+        applied: list[str] = []
+
+        class Slow(HaMappingSink):
+            async def apply_change(self, change) -> None:
+                applied.append(change.entity_id)
+                await release.wait()
+
+        sink = Slow(connection(), all_devices(), profiles=registry(profile(LIGHT)))
+        async with MockHA() as mock:
+            gateway = build_gateway(mock, sink=sink)
+            await gateway.start()
+            await wait_ready(gateway)
+            for i in range(3):
+                stamp = f"2026-12-07T09:02:{i:02d}+00:00"
+                await mock.push(
+                    lambda sub, i=i, stamp=stamp: state_changed(
+                        sub, "light.living", _light(str(i), stamp), stamp
+                    )
+                )
+            for _ in range(200):
+                if applied:
+                    break
+                await asyncio.sleep(0.01)
+            # The registry changes while the worker is blocked in the sink with the first report.
+            sink.activate_profiles(registry(profile(LIGHT, revision=2)))
+            release.set()
+            await asyncio.sleep(0.1)
+            assert applied == ["light.living"]  # only the report already inside the sink
+            assert gateway.stale_reports_dropped >= 2
+            await gateway.stop()
+
+    run(body)

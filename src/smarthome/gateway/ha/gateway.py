@@ -43,7 +43,7 @@ import ssl
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
@@ -704,7 +704,10 @@ class HomeAssistantGateway:
             # Atomic handoff on this loop: every event received since the subscription goes
             # with the snapshot (the ledger orders them by revision); from now on events go to
             # the live queue, which the worker only drains after the snapshot was applied.
-            buffered = tuple(self._sync_buffer)
+            generation = self._registry_generation()
+            kept = tuple(c for c in self._sync_buffer if c.registry_generation == generation)
+            self.stale_reports_dropped += len(self._sync_buffer) - len(kept)
+            buffered = kept
             self._sync_buffer = []
             self._syncing = False
             snapshot = HaSnapshot(
@@ -805,6 +808,9 @@ class HomeAssistantGateway:
 
     # ---- events (called synchronously by the receive loop) ---------------------------------
 
+    def _registry_generation(self) -> int:
+        return int(getattr(self.sink, "registry_generation", 0))
+
     def _on_event(self, message: dict[str, Any], size: int, receipt: Receipt) -> None:
         session = self._session
         if session is None or self._stopping:
@@ -817,6 +823,7 @@ class HomeAssistantGateway:
             received_mono=receipt.mono,
             size=size,
         )
+        change = replace(change, registry_generation=self._registry_generation())
         if self._syncing:
             if len(self._sync_buffer) >= self.limits.report_queue_events:
                 raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW)
@@ -841,6 +848,7 @@ class HomeAssistantGateway:
                 session = self._session
                 if (
                     change.epoch != epoch
+                    or change.registry_generation != self._registry_generation()
                     or self._stopping
                     or session is None
                     or session.failure is not None
