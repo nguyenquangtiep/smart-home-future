@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+import psycopg
 import pytest
 from websockets.asyncio.client import connect
 
@@ -24,6 +25,7 @@ OPT_IN = os.environ.get("SMARTHOME_LAB_OPT_IN") == "1"
 CA_FILE = os.environ.get("SMARTHOME_HA_CA_FILE", "")
 OWNER_PASSWORD = os.environ.get("SMARTHOME_LAB_OWNER_PASSWORD", "")
 HA_TOKEN = os.environ.get("SMARTHOME_HA_TOKEN", "")
+DATABASE_URL = os.environ.get("SMARTHOME_LAB_DATABASE_URL", "")
 ORIGIN = "https://shf.lab.test"
 HOME = "home-lab"
 DEVICE = "dev-lab-light"
@@ -37,6 +39,7 @@ for name, value in (
     ("SMARTHOME_HA_CA_FILE", CA_FILE),
     ("SMARTHOME_LAB_OWNER_PASSWORD", OWNER_PASSWORD),
     ("SMARTHOME_HA_TOKEN", HA_TOKEN),
+    ("SMARTHOME_LAB_DATABASE_URL", DATABASE_URL),
 ):
     if not value:
         raise RuntimeError(
@@ -146,6 +149,13 @@ def test_rest_command_reaches_home_assistant_and_streams_a_verified_outcome() ->
         "GET", f"/api/v1/homes/{HOME}/commands/{result['command_id']}", headers={"Cookie": cookie}
     )
     assert status == 200 and json.loads(raw)["status"] == "succeeded"
+    # The durable record: exactly one row for the command, with the terminal status.
+    with psycopg.connect(DATABASE_URL) as connection:
+        rows = connection.execute(
+            "SELECT status, home_id, device_id FROM commands WHERE id = %s",
+            (result["command_id"],),
+        ).fetchall()
+    assert rows == [("succeeded", HOME, DEVICE)], f"durable command record: {rows}"
     exposed = json.dumps(messages) + raw.decode()
     assert HA_TOKEN not in exposed, "the Home Assistant token leaked into a public message"
     assert cookie.split("=", 1)[1] not in exposed, "the session cookie leaked into a public message"
