@@ -1,0 +1,140 @@
+"""S2-10 Level B: the real HomeAssistantGateway against a pinned Home Assistant over WSS.
+
+Opt-in only (SMARTHOME_LAB_OPT_IN=1). When opted in, a missing prerequisite fails the run instead of
+skipping. The endpoint policy is the production class: the allowlisted host and network, and TLS
+verification with the lab CA. Only one demo light is commanded. MockHA is not used.
+"""
+
+import asyncio
+import json
+import os
+import random
+import ssl
+import time
+import uuid
+
+import pytest
+from ha_home import connection, device, profile, registry
+from pydantic import SecretStr
+
+from smarthome.domain import capabilities as caps
+from smarthome.domain.capabilities import CapabilityKind
+from smarthome.domain.models import DeviceType
+from smarthome.gateway.endpoint import EndpointPolicy
+from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
+from smarthome.gateway.ha.sink import HaMappingSink
+from smarthome.gateway.lifecycle import GatewayState
+
+OPT_IN = os.environ.get("SMARTHOME_LAB_OPT_IN") == "1"
+CA_FILE = os.environ.get("SMARTHOME_HA_CA_FILE", "")
+TOKEN = os.environ.get("SMARTHOME_HA_TOKEN", "")
+LAB_HOST = "ha.lab.test"
+LAB_URL = f"https://{LAB_HOST}"
+LAB_NETWORK = "172.31.250.0/24"
+LAB_WSS = f"wss://{LAB_HOST}/api/websocket"
+TIMEOUTS = HaTimeouts(
+    connect_s=30.0, auth_step_s=15.0, sync_s=60.0, service_s=15.0, heartbeat_s=30.0
+)
+
+if not OPT_IN:
+    pytest.skip("Level B lab not opted in (SMARTHOME_LAB_OPT_IN=1)", allow_module_level=True)
+for name, value in (("SMARTHOME_HA_CA_FILE", CA_FILE), ("SMARTHOME_HA_TOKEN", TOKEN)):
+    if not value:
+        raise RuntimeError(
+            f"Level B lab opted in but {name} is missing: the run must fail, not skip"
+        )
+
+
+async def _discover_demo_light() -> str:
+    """Read the live entity list once, so the device points at a light this HA really exposes."""
+    from websockets.asyncio.client import connect
+
+    context = ssl.create_default_context(cafile=CA_FILE)
+    connection_ws = await connect(LAB_WSS, ssl=context, max_size=2**22, open_timeout=30)
+    try:
+        json.loads(await connection_ws.recv())
+        await connection_ws.send(json.dumps({"type": "auth", "access_token": TOKEN}))
+        assert json.loads(await connection_ws.recv())["type"] == "auth_ok"
+        await connection_ws.send(json.dumps({"id": 1, "type": "get_states"}))
+        states = json.loads(await connection_ws.recv())["result"]
+    finally:
+        await connection_ws.close()
+    lights = sorted(
+        state["entity_id"] for state in states if state["entity_id"].startswith("light.")
+    )
+    assert lights, "no demo light is exposed by the laboratory Home Assistant"
+    return lights[0]
+
+
+def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway, object]:
+    policy = EndpointPolicy([f"{LAB_HOST}:443"], [LAB_NETWORK], ca_file=CA_FILE)
+    endpoint = policy.validate_url(LAB_URL)
+    conn = connection()
+    light = device("dev-lab-light", entity_id, DeviceType.LIGHT, (caps.on_off(),))
+    sink = HaMappingSink(conn, [light], profiles=registry(profile(light)))
+
+    async def emit(report: object) -> None:
+        reports.append(report)
+
+    sink.bind(emit)
+    gateway = HomeAssistantGateway(
+        conn,
+        [light],
+        policy=policy,
+        endpoint=endpoint,
+        token=SecretStr(TOKEN),
+        tls=None,
+        timeouts=TIMEOUTS,
+        sink=sink,
+        reconnect=ReconnectPolicy(rng=random.Random(7)),
+    )
+    return gateway, light
+
+
+async def _wait_for(predicate, timeout_s: float = 30.0, interval_s: float = 0.5) -> list:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        found = predicate()
+        if found:
+            return found
+        if time.monotonic() >= deadline:
+            return []
+        await asyncio.sleep(interval_s)
+
+
+async def _gateway_flow() -> None:
+    entity_id = await _discover_demo_light()
+    reports: list = []
+    gateway, light = _build_gateway(entity_id, reports)
+    await gateway.start()
+    try:
+        state = await gateway.wait_ready(120)
+        assert state is GatewayState.READY, f"gateway did not reach READY: {state}"
+
+        snapshot = await _wait_for(
+            lambda: [
+                r for r in reports if r.device_id == light.id and CapabilityKind.ON_OFF in r.values
+            ]
+        )
+        assert snapshot, "no snapshot report for the demo light after READY"
+
+        correlation = f"shf-{uuid.uuid4().hex[:12]}"
+        context_id = await gateway.send(light, CapabilityKind.ON_OFF, False, correlation)
+        assert context_id, "the acknowledgement carried no Home Assistant context id"
+
+        verified = await _wait_for(
+            lambda: [
+                r
+                for r in reports
+                if r.device_id == light.id
+                and r.values.get(CapabilityKind.ON_OFF) is False
+                and r.correlation_id == context_id
+            ]
+        )
+        assert verified, "no state_changed report correlated with the command's context id"
+    finally:
+        await gateway.stop()
+
+
+def test_gateway_ready_snapshot_and_correlated_state_change() -> None:
+    asyncio.run(asyncio.wait_for(_gateway_flow(), 420))

@@ -74,7 +74,7 @@ case "$action" in
     [ -f "$token_file" ] || { echo "refused: no non-admin token; run 'bootstrap' first" >&2; exit 2; }
     SMARTHOME_HA_TOKEN="$(cat "$token_file")"
     export SMARTHOME_HA_TOKEN
-    compose --profile test run --rm lab-runner
+    compose --profile test run --build --rm lab-runner
     ;;
   down)
     compose --profile test --profile bootstrap down -v --remove-orphans
