@@ -260,3 +260,7 @@ S2-01 đã có code và bộ regression riêng, xem [hồ sơ thực thi](../05_
 S2-02 đã có code và regression riêng, xem [hồ sơ thực thi](../05_backend/S2-02_REALTIME_EVENT_HUB.md). DoD kỹ thuật: không đường enqueue chặn, trần chứng minh bằng test, seq không gap trong stream khỏe, task cleanup bounded. S2-03 nhận `session_key` mờ và quota trong `attach`; S2-04 nhận `Attachment`, vòng gửi `wait/begin_delivery/complete_delivery`, `CLOSE_CODES` và `release()` trong `finally`. S2-07/S2-09 nhận yêu cầu regression F2/F3 tại [ma trận nghiệm thu](../08_quality_assurance/SPRINT2_ACCEPTANCE.md#theo-dõi-finding-f2f3-cho-s2-07s2-09). Mốc 2A còn S2-03/S2-04; không coi S2-02 là nghiệm thu P0-08.
 
 S2-03 đã có code và regression riêng, xem [hồ sơ thực thi](../05_backend/S2-03_WEBSOCKET_SECURITY.md). DoD kỹ thuật đã có bằng chứng tự động: không socket nào qua cổng khi thiếu phiên/Origin/membership (fixture + socket thật), hook sau commit, lease ≤ 30 s với đồng hồ giả, log không token. Phần "đóng ≤ 30 s trên socket thật dưới loop khỏe" cần transport S2-04 và đo S2-11. S2-02 đã tích hợp qua [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) (main `73d672a`, CI main thành công). Bước kế: S2-04.
+
+## Cập nhật S2-09 — 2026-12-07
+
+Trạng thái S2-09: PARTIAL. Xem [S2-09](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md) và [nghiệm thu](../08_quality_assurance/SPRINT2_ACCEPTANCE.md#cập-nhật-s2-09--2026-12-07).

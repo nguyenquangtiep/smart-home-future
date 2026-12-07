@@ -48,8 +48,9 @@ STREAM = f"/api/v1/homes/{HOME_ID}/stream"
 class LiveServer:
     """Uvicorn in a thread; ``call`` runs a function on the server's event loop."""
 
-    def __init__(self, **overrides: Any) -> None:
-        self.app = create_app(
+    def __init__(self, app: Any | None = None, **overrides: Any) -> None:
+        # The default app is the development-identity, in-memory stack; S2-09 passes its own.
+        self.app = app or create_app(
             Settings(
                 _env_file=None,
                 environment="test",
@@ -320,7 +321,9 @@ def test_slow_client_is_cut_with_1013(live):
         async with client(live.url, max_queue=1) as ws:
             await asyncio.to_thread(live.call, flood)
             code, reason = await close_of(ws, timeout=10)
-            assert code == 1013 and reason in {"RESYNC_REQUIRED", "SEND_TIMEOUT"}
+            # The actual close code and reason are part of the failure message (S2-09 diagnostics).
+            allowed = {(1013, "RESYNC_REQUIRED"), (1013, "SEND_TIMEOUT")}
+            assert (code, reason) in allowed, (code, reason)
 
     run(body())
     live.wait(lambda: live.app.state.hub.connection_count == 0)

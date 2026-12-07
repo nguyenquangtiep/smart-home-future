@@ -221,6 +221,7 @@ class ControlService:
         idempotency_ttl_s: float = 86_400.0,
         clock_skew_s: float = 1.0,
         clock: Clock = utc_now,
+        reconcile_retry_base_s: float = 1.0,
         membership: MembershipSource | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         event_sink: EventSink | None = None,
@@ -265,9 +266,15 @@ class ControlService:
         self._active: dict[str, CommandRecord] = {}
         self._pending: dict[tuple[str, CapabilityKind], PendingCommand] = {}
         self._verified: dict[str, asyncio.Event] = {}
+        # Commands whose caller was cancelled before the transmission boundary (S2-09 F25).
+        self._abandoned: set[str] = set()
         self._tasks: set[asyncio.Task[None]] = set()
         self._submit_lock = asyncio.Lock()
         self._interrupted: list[CommandRecord] = []
+        # S2-09 D: one final reconciliation decision per interrupted command, kept across retries.
+        self._reconcile_decisions: dict[str, tuple[str, str]] = {}
+        self._reconcile_lock = asyncio.Lock()
+        self.reconcile_retry_base_s = reconcile_retry_base_s
         # S2-05: None = every configured gateway may dispatch (direct use in unit tests).
         self._gateway_available = gateway_available
         self._accepting = True
@@ -699,15 +706,27 @@ class ControlService:
         record gets STATE_UNKNOWN_AFTER_RESTART. None keeps the historical behaviour (every
         gateway counts as synchronized). The value must be trusted and current: the device view
         status SIMULATED or CONFIRMED (not unknown, untrusted, stale, offline or pending).
-        Each record is reconciled once; a later report never changes the recorded result.
+
+        S2-09 D: the decision of each record is computed once and then kept. A retry after a
+        storage or audit failure writes the same decision, never a second, contradictory one.
+        A record leaves the backlog only after its durable write and its audit both succeeded.
+        A failed attempt is retried by the control service with bounded backoff.
         """
         synced = None if synced_gateways is None else frozenset(synced_gateways)
-        # S2-09 D: a record leaves the backlog only after its durable write succeeded. A storage
-        # failure (or a cancellation) keeps the remaining records queued for the next attempt
-        # instead of dropping them; a retry never repeats an audit or a reason already recorded.
+        async with self._reconcile_lock:  # concurrent attempts run one after another
+            deferred = await self._reconcile_pending(synced)
+        if deferred and not self._closed:
+            self._schedule_reconcile_retry(synced, attempt=1)
+
+    async def _reconcile_pending(self, synced: frozenset[str] | None) -> bool:
+        """Returns True when a record was deferred (storage or audit failure)."""
         while self._interrupted:
             record = self._interrupted[0]
-            code, msg = self._restart_state(record, synced)
+            decision = self._reconcile_decisions.get(record.id)
+            if decision is None:
+                decision = self._restart_state(record, synced)
+                self._reconcile_decisions[record.id] = decision
+            code, msg = decision
             if not any(reason.code == code for reason in record.reasons):
                 record.reasons = [*record.reasons, Reason(code=code, message=msg)]
             record.updated_at = self._clock()
@@ -716,9 +735,32 @@ class ControlService:
                 await self.store.save(record)
             except Exception:
                 logger.error("RECONCILE_DEFERRED command=%s", record.id)
-                return  # keep this and the later records queued
+                return True
+            audited = await self._audit(record, "command.reconciled", state=code)
+            if not audited:
+                logger.error("RECONCILE_AUDIT_DEFERRED command=%s", record.id)
+                return True
             self._interrupted.pop(0)
-            await self._audit(record, "command.reconciled", state=code)
+            self._reconcile_decisions.pop(record.id, None)
+        return False
+
+    def _schedule_reconcile_retry(self, synced: frozenset[str] | None, attempt: int) -> None:
+        if attempt > MAX_RECONCILE_ATTEMPTS:
+            logger.error("RECONCILE_GAVE_UP remaining=%d", len(self._interrupted))
+            return
+        delay = min(30.0, self.reconcile_retry_base_s * (2 ** (attempt - 1)))
+
+        async def retry() -> None:
+            await asyncio.sleep(delay)
+            if self._closed:
+                return
+            async with self._reconcile_lock:
+                deferred = await self._reconcile_pending(synced)
+            if deferred:
+                self._schedule_reconcile_retry(synced, attempt + 1)
+
+        task = asyncio.ensure_future(retry())
+        self._track(task)
 
     def _restart_state(
         self, record: CommandRecord, synced: frozenset[str] | None
@@ -1328,6 +1370,10 @@ class ControlService:
             gateway_corr = await asyncio.wait_for(asyncio.shield(send), self.dispatch_timeout_s)
             acknowledged = True
         except asyncio.CancelledError:
+            # The send task is shielded and may still wait before its boundary (send lock). Mark
+            # the command abandoned so the transmission gate refuses it; after the boundary the
+            # gate is not consulted again and the outcome is settled as unknown.
+            self._abandoned.add(record.id)
             self._track(asyncio.ensure_future(self._settle_late(record, device, send)))
             raise
         except GatewayError as exc:
@@ -1358,24 +1404,68 @@ class ControlService:
             ]
             self._track(asyncio.ensure_future(self._settle_late(record, device, send)))
 
+        except Exception as exc:
+            # A defect or an unexpected transport error escaped the send task (S2-09 F26). It
+            # must neither leave DISPATCHING with a held reservation nor escape to the caller
+            # without settlement. Before the boundary it is a definite non-transmission; after it,
+            # the outcome is unknown and only evidence or the deadline can close the command.
+            if record.status is not CommandStatus.DISPATCHING:
+                return
+            if self._before_boundary(record, device):
+                await self._finish(
+                    record,
+                    CommandStatus.FAILED,
+                    reasons=[
+                        Reason(
+                            code="GATEWAY_ERROR_BEFORE_TRANSMISSION",
+                            message="Gateway lỗi trước khi gửi; lệnh chưa được gửi.",
+                        )
+                    ],
+                )
+                return
+            logger.error("GATEWAY_SEND_DEFECT command=%s type=%s", record.id, type(exc).__name__)
+            record.reasons = [
+                Reason(
+                    code="GATEWAY_OUTCOME_UNKNOWN",
+                    message="Mất kết nối khi gửi lệnh; lệnh có thể đã được gửi.",
+                )
+            ]
         if gateway_corr is not None:
             record.correlation_id = gateway_corr
             await self._adopt_gateway_correlation(record, device, gateway_corr)
-        if record.status is not CommandStatus.DISPATCHING:  # verified during send
-            return
-        await self._enter_dispatched(record, device, acknowledged=acknowledged)
+        if record.status is CommandStatus.DISPATCHING:
+            await self._enter_dispatched(record, device, acknowledged=acknowledged)
+        elif acknowledged:
+            # Verified while the acknowledgement was pending (S2-09 ACK audit): the acknowledgement
+            # is a separate fact and is recorded once here, without reopening the command.
+            await self._audit_acknowledged(record)
 
     async def _enter_dispatched(
         self, record: CommandRecord, device: Device, *, acknowledged: bool
     ) -> None:
         """DISPATCHING -> DISPATCHED once the transport call has settled (S2-08). Starts the
-        verification wait. Only the store write happens after the transition; never a send."""
+        verification wait. Only the store write happens after the transition; never a send.
+
+        S2-09 F26: the verification timer starts before the first await. If the caller is
+        cancelled during the durable write, the timer still closes the reservation, and the audit
+        event is written by a tracked task. The write runs inline, so no extra scheduling point
+        is introduced in the normal path."""
         record.status = CommandStatus.DISPATCHED
         record.dispatched_at = record.updated_at = self._clock()
         self._capture_command(record)
         if record.device_id in self.devices:
             self._capture_device(self.devices[record.device_id])
-        await self._save_after_side_effect(record)
+        timer = asyncio.create_task(self._await_verification(record))
+        self._tasks.add(timer)
+        timer.add_done_callback(self._tasks.discard)
+        try:
+            await self._save_after_side_effect(record)
+        except asyncio.CancelledError:
+            self._track(asyncio.ensure_future(self._audit_dispatched(record, acknowledged)))
+            raise
+        await self._audit_dispatched(record, acknowledged)
+
+    async def _audit_dispatched(self, record: CommandRecord, acknowledged: bool) -> None:
         await self._audit(
             record,
             "command.dispatched",
@@ -1383,9 +1473,19 @@ class ControlService:
             correlation=record.correlation_id is not None,
             reasons=[r.code for r in record.reasons] or None,
         )
-        task = asyncio.create_task(self._await_verification(record))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+
+    async def _audit_acknowledged(self, record: CommandRecord) -> None:
+        """A gateway acknowledgement that arrived when the command was no longer DISPATCHING.
+
+        Written by exactly one path per transmission (the dispatch task or the late settlement),
+        so it is never duplicated. It never changes the status and never implies verification.
+        """
+        await self._audit(
+            record,
+            "command.acknowledged",
+            status=record.status.value,
+            correlation=record.correlation_id is not None,
+        )
 
     async def _settle_late(
         self, record: CommandRecord, device: Device, send: "asyncio.Future[str | None]"
@@ -1406,6 +1506,20 @@ class ControlService:
                 await self._finish_refused(record, exc)
             return
         except Exception:
+            if record.status is CommandStatus.DISPATCHING and self._before_boundary(record, device):
+                # The gateway opens the boundary before any frame is written: an error raised
+                # with no boundary yet is a definite non-transmission (S2-09 F26).
+                await self._finish(
+                    record,
+                    CommandStatus.FAILED,
+                    reasons=[
+                        Reason(
+                            code="GATEWAY_ERROR_BEFORE_TRANSMISSION",
+                            message="Gateway lỗi trước khi gửi; lệnh chưa được gửi.",
+                        )
+                    ],
+                )
+                return
             # Outcome unknown (transport loss, timeout, defect): the transmission may have begun.
             # The verification window must still open, so the command ends by evidence or its
             # deadline, never by a stuck DISPATCHING row (S2-09 F26).
@@ -1425,6 +1539,20 @@ class ControlService:
             # The caller stopped waiting before the acknowledgement: the transmission is now
             # known to have completed, so the verification window opens here.
             await self._enter_dispatched(record, device, acknowledged=True)
+        else:
+            # Acknowledged after the command had settled (timed out, verified, or refused by
+            # evidence). The late fact is recorded once; the terminal status is never changed.
+            await self._audit_acknowledged(record)
+
+    def _before_boundary(self, record: CommandRecord, device: Device) -> bool:
+        """True only for a correlation-requiring gateway whose explicit boundary never opened."""
+        pending = self._pending.get((device.id, record.capability))
+        return (
+            self._requires_correlation(device.gateway)
+            and pending is not None
+            and pending.command_id == record.id
+            and not pending.explicit_boundary
+        )
 
     async def _finish_refused(self, record: CommandRecord, exc: GatewayError) -> None:
         """A definite refusal before transmission (``HA_TRANSMISSION_REFUSED``) rejects the
@@ -1474,6 +1602,7 @@ class ControlService:
         pending = self._pending.get(key)
         return (
             not self._closed
+            and record.id not in self._abandoned
             and record.status is CommandStatus.DISPATCHING
             and pending is not None
             and pending.command_id == record.id
@@ -1686,6 +1815,7 @@ class ControlService:
         self._mark_terminal(record, status, reasons, self._clock())
         # S2-09 F26: a terminal command never keeps its capability reservation or a waiter.
         self._release(record)
+        self._abandoned.discard(record.id)
         waiter = self._verified.pop(record.id, None)
         if waiter is not None:
             waiter.set()
@@ -1745,9 +1875,9 @@ class ControlService:
             return
         self._unsaved[record.id] = record
 
-    async def _audit(self, record: CommandRecord, action: str, **detail: object) -> None:
+    async def _audit(self, record: CommandRecord, action: str, **detail: object) -> bool:
         actor_id = detail.pop("actor_id", record.actor_id)
-        await self._append_audit(
+        return await self._append_audit(
             AuditEventIn(
                 at=self._clock(),
                 home_id=record.home_id,
@@ -1760,7 +1890,30 @@ class ControlService:
             )
         )
 
-    async def _append_audit(self, event: AuditEventIn) -> None:
+    async def record_operator_event(
+        self, home_ids: Iterable[str], action: str, detail: dict[str, object]
+    ) -> bool:
+        """Sanitized process-level event (for example a profile reload), written once per home.
+        ``detail`` carries fixed codes and counts only; never file content or credentials."""
+        ok = True
+        at = self._clock()
+        for home_id in home_ids:
+            ok = (
+                await self._append_audit(
+                    AuditEventIn(
+                        at=at,
+                        home_id=home_id,
+                        actor_id="operator-process",
+                        origin="operator",
+                        action=action,
+                        detail=detail,
+                    )
+                )
+                and ok
+            )
+        return ok
+
+    async def _append_audit(self, event: AuditEventIn) -> bool:
         try:
             await self.store.append_audit(event)
         except Exception:
@@ -1768,6 +1921,8 @@ class ControlService:
             logger.exception(
                 "AUDIT WRITE FAILED action=%s command=%s", event.action, event.command_id
             )
+            return False
+        return True
 
     async def _audit_raw(
         self,
@@ -1832,6 +1987,7 @@ def _gateway_refusal(exc: GatewayError) -> str:
 SAFE_GATEWAY_CODES = frozenset({"HA_NOT_READY", "HA_SERVICE_REJECTED", "HA_MAPPING_REJECTED"})
 
 
+MAX_RECONCILE_ATTEMPTS = 6
 _NOT_SENT = "Lệnh chưa được gửi tới thiết bị."
 
 

@@ -10,7 +10,7 @@
 | Đang làm | [PR #14](https://github.com/nguyenquangtiep/smart-home-future/pull/14): CI đạt ([run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195), 1209 passed, PostgreSQL bắt buộc); chờ tích hợp vào `main` |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
 | Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08-6/8 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
-| Tiếp theo | S2-09: kết nối lại và khôi phục đầy đủ, reload hồ sơ theo runtime, kiểm chứng REST→PostgreSQL→HA trong CI, WebSocket trình duyệt thật; S2-11 đo M-08 |
+| Tiếp theo | Merge PR #16 khi CI của HEAD cuối xanh; S2-11: điều tra tải slow-client và đo M-08; Mức B và C là bước sau |
 | Chưa làm | Thử HA Level B và Level C; hồ sơ pilot và xác nhận chủ sở hữu thật; UI/3D; AI nâng cao; phần còn lại 2B–2D |
 | Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; test `test_slow_client_is_cut_with_1013` lỗi có sẵn trên máy cục bộ; attribute integration thật có thể khác fixture |
 | Giới hạn | S2-08 chỉ có bằng chứng Level A (HA giả trên loopback, hồ sơ phạm vi test; CI 1209 passed trên PostgreSQL). Hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
@@ -49,6 +49,10 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 ## Lịch sử S2-02
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
+
+## S2-09 — Level A hoàn tất (cập nhật 2026-12-07)
+
+Trạng thái: **Level A hoàn tất** trên HEAD `0ccc374` (PR #16, chờ merge), ngày 2026-12-07. CI bắt buộc run `47795008088`: thành công, 1283 passed, 0 skipped, Evaluation 7/7, Mermaid 103/103, Docker smoke đạt. Các commit chính trong phiên: `b43c982`, `9d028e3`, `de8d0ac`, `89b7768`, `1e03928`, `62654cb`, `4ed03b3`, `ea17e9b` (audit nạp lại và đa gateway), `0ccc374` (sửa fixture cách ly nhà). Hai run trước đó thất bại: lỗi xác thực payload (đã sửa) và fixture cách ly nhà (đã sửa); các run này không dùng làm bằng chứng cho HEAD. Giới hạn không chặn: không có trình duyệt thật (client WebSocket mạng là phạm vi Backend); không có trigger nạp lại trên Windows; lịch sử revision chỉ trong tiến trình; nguyên nhân slow-client 1013 trên Windows chưa xác định, chuyển S2-11; phân loại lỗi HA cần Mức B; Mức B, Mức C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18. Bước tiếp theo: merge PR #16 khi CI của HEAD cuối xanh; sau merge kiểm tra CI của main; S2-11 nhận điều tra tải slow-client và đo M-08; Mức B và C là bước sau, không thuộc S2-09.
 
 ## Lịch sử S2-01
 

@@ -6,6 +6,7 @@ transmissions, the verification outcome and the realtime/public exposure of the 
 """
 
 import asyncio
+import contextlib
 import json
 import random
 from collections.abc import Awaitable, Callable
@@ -231,6 +232,79 @@ def test_service_rejection_is_a_definite_failure_with_a_fixed_code() -> None:
             public = "".join(e.data.model_dump_json() for e in events.events)
             assert "sk-leak-check" not in public and SENTINEL_TOKEN not in public
             assert len(service_calls(mock)) == 1  # refused once, never retried
+            await gateway.stop()
+
+    run(body)
+
+
+def test_error_result_after_possible_partial_execution_is_an_unknown_outcome() -> None:
+    """S2-09 classification: only error codes raised before the service handler runs are a
+    proven refusal. ``home_assistant_error`` can follow a partial execution, so the command is an
+    unknown outcome. It ends by evidence or the deadline (TIMED_OUT), never FAILED, and is not
+    resent. The raw HA detail never reaches the public stream."""
+
+    async def body() -> None:
+        async with MockHA() as mock:
+            gateway, control, events = build(mock)
+            await gateway.start()
+            await wait_ready(gateway)
+
+            async def partial_failure(mock_: MockHA, ws, message) -> None:
+                await ws.send(
+                    json.dumps(
+                        {
+                            "id": message["id"],
+                            "type": "result",
+                            "success": False,
+                            "error": {
+                                "code": "home_assistant_error",
+                                "message": "raw HA detail sk-leak-check",
+                            },
+                        }
+                    )
+                )
+
+            mock.on["call_service"] = partial_failure
+            record = await control.submit(OWNER, OFF)
+            final = await wait_terminal(control, record)
+            codes = [r.code for r in final.reasons]
+            assert final.status is CommandStatus.TIMED_OUT
+            assert "GATEWAY_OUTCOME_UNKNOWN" in codes and "NOT_VERIFIED" in codes
+            assert "GATEWAY_ERROR" not in codes
+            public = "".join(e.data.model_dump_json() for e in events.events)
+            assert "sk-leak-check" not in public
+            assert len(service_calls(mock)) == 1  # never resent
+            await gateway.stop()
+
+    run(body)
+
+
+def test_caller_cancelled_after_transmission_never_resends_and_settles_by_its_deadline() -> None:
+    """S2-09 cancellation after the boundary: the frame may already be on the wire. Cancelling the
+    caller must neither resend the command nor declare a failure. The command settles by its own
+    deadline (TIMED_OUT, NOT_VERIFIED), with exactly one service call."""
+
+    async def body() -> None:
+        async with MockHA() as mock:  # the mock receives the frame and never acknowledges it
+            gateway, control, _events = build(mock, dispatch_s=0.3, verify_s=0.3)
+            await gateway.start()
+            await wait_ready(gateway)
+            caller = asyncio.ensure_future(control.submit(OWNER, OFF))
+            for _ in range(300):
+                if service_calls(mock):
+                    break
+                await asyncio.sleep(0.01)
+            assert len(service_calls(mock)) == 1  # the frame has crossed the boundary
+            caller.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await caller
+            (summary,) = control.active_command_summaries(HOME)
+            final = await control.wait_until_terminal(summary.id, 5.0)
+            assert final.status is CommandStatus.TIMED_OUT
+            assert "NOT_VERIFIED" in [r.code for r in final.reasons]
+            assert "TRANSMISSION_REFUSED" not in [r.code for r in final.reasons]
+            await asyncio.sleep(0.5)  # no late resend after the settlement
+            assert len(service_calls(mock)) == 1
             await gateway.stop()
 
     run(body)

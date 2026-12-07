@@ -306,3 +306,123 @@ def test_foreign_context_with_the_right_value_does_not_verify_the_command() -> N
         assert final.correlation_id == "ctx-1"  # the foreign context never replaces ours
 
     run(body)
+
+
+# ---- S2-09 ACK audit: a gateway acknowledgement is recorded independently of status ----
+
+
+async def audit_of(control, command_id: str) -> list:
+    events = await control.store.list_audit(HOME, limit=200)
+    return sorted((e for e in events if e.command_id == command_id), key=lambda e: e.seq)
+
+
+class LateAckGateway(FakeHaGateway):
+    """Emits its reports before the ACK, then acknowledges only after ``ack_delay_s``."""
+
+    def __init__(self, ack: str, before_ack: list, ack_delay_s: float) -> None:
+        super().__init__(ack=ack, before_ack=before_ack)
+        self.ack_delay_s = ack_delay_s
+
+    async def send(self, device, kind, value, correlation_id):
+        mark_dispatched(self.ingress_seq)
+        self.sent.append((device.id, kind, value))
+        for report in self.before_ack:
+            await self.emit(report)
+        await asyncio.sleep(self.ack_delay_s)
+        return self.ack
+
+
+def test_ack_before_any_report_is_recorded_once_as_dispatched_with_the_flag() -> None:
+    """ACK first, verification later: the DISPATCHED audit carries the acknowledgement."""
+
+    async def body() -> None:
+        control, gateway, clock = build(FakeHaGateway(ack="ctx-1"))
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        assert record.status is CommandStatus.DISPATCHED
+        events = await audit_of(control, record.id)
+        dispatched = [e for e in events if e.action == "command.dispatched"]
+        assert len(dispatched) == 1
+        assert dispatched[0].detail["acknowledged"] is True
+        assert [e for e in events if e.action == "command.acknowledged"] == []
+        assert len(gateway.sent) == 1
+
+    run(body)
+
+
+def test_report_before_ack_verifies_and_the_ack_is_audited_once_without_a_dispatched_row() -> None:
+    """Verified while the ACK was pending. Before S2-09 the acknowledgement was not recorded at
+    all on this path, because the command was no longer DISPATCHING when the send returned. Now
+    ``command.acknowledged`` records it once, and the terminal status is never reopened."""
+
+    async def body() -> None:
+        early = [on_report(ingress=stamp(mono=10.01, seq=7), correlation="ctx-1")]
+        control, _, clock = build(FakeHaGateway(ack="ctx-1", before_ack=early))
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        assert record.status is CommandStatus.SUCCEEDED
+        events = await audit_of(control, record.id)
+        actions = [e.action for e in events]
+        assert actions.count("command.acknowledged") == 1
+        assert "command.dispatched" not in actions
+        assert actions.count("command.succeeded") == 1
+        ack = next(e for e in events if e.action == "command.acknowledged")
+        assert ack.detail == {"status": "succeeded", "correlation": True}
+        assert record.status is CommandStatus.SUCCEEDED
+
+    run(body)
+
+
+def test_late_ack_with_an_early_report_is_adopted_and_audited_as_acknowledged() -> None:
+    """The dispatch deadline passed, so the command entered DISPATCHED with no ACK on record. The
+    report arrived before the ACK; the late ACK adopts its context and verifies the command. The
+    late fact is a separate ``command.acknowledged`` row. The earlier DISPATCHED row keeps
+    ``acknowledged=False``, because that was true when it was written."""
+
+    async def body() -> None:
+        early = [on_report(ingress=stamp(mono=10.01, seq=7), correlation="ctx-late")]
+        control, gateway, clock = build(LateAckGateway("ctx-late", early, ack_delay_s=0.2))
+        control.verify_timeout_s = 1.0  # keep the window open past the 0.2 s late ACK
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        assert record.status is CommandStatus.DISPATCHED
+        await asyncio.sleep(0.5)
+        assert record.status is CommandStatus.SUCCEEDED
+        events = await audit_of(control, record.id)
+        actions = [e.action for e in events]
+        dispatched = [e for e in events if e.action == "command.dispatched"]
+        assert len(dispatched) == 1 and dispatched[0].detail["acknowledged"] is False
+        assert actions.count("command.acknowledged") == 1
+        assert actions.count("command.succeeded") == 1
+        assert len(gateway.sent) == 1
+
+    run(body)
+
+
+def test_ack_arriving_after_the_timeout_is_audited_without_reopening_the_command() -> None:
+    """The verification window closed with no evidence (TIMED_OUT). The ACK that arrives later is
+    recorded as a fact, and the terminal status and its reasons stay as they were."""
+
+    async def body() -> None:
+        control, gateway, clock = build(LateAckGateway("ctx-silent", [], ack_delay_s=0.2))
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        assert record.status is CommandStatus.DISPATCHED
+        await asyncio.sleep(0.5)
+        assert record.status is CommandStatus.TIMED_OUT
+        events = await audit_of(control, record.id)
+        actions = [e.action for e in events]
+        dispatched = [e for e in events if e.action == "command.dispatched"]
+        assert len(dispatched) == 1 and dispatched[0].detail["acknowledged"] is False
+        acknowledged = [e for e in events if e.action == "command.acknowledged"]
+        assert len(acknowledged) == 1
+        assert acknowledged[0].detail == {"status": "timed_out", "correlation": False}
+        assert actions.count("command.timed_out") == 1
+        assert record.status is CommandStatus.TIMED_OUT  # never reopened by the late ACK
+        assert len(gateway.sent) == 1
+
+    run(body)

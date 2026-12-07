@@ -97,6 +97,9 @@ class HaMappingSink(HaStateLedger):
         self._downgraded: dict[str, dict[CapabilityKind, str]] = {}
         self.ignored_unknown = 0
         self.reports_emitted = 0
+        # Bumped by every registry activation (S2-09 E); queued changes from an older generation
+        # are not interpreted under the new qualification rules.
+        self.registry_generation = 0
 
     def bind(self, emit: Emit) -> None:
         self._emit = emit
@@ -153,28 +156,34 @@ class HaMappingSink(HaStateLedger):
 
     # ---- HaStateSink ----------------------------------------------------------------------
 
-    async def replace_profiles(self, registry: ProfileRegistry) -> None:
-        """Atomic reload of the qualification registry (S2-09 E).
-
-        The swap happens with no await before it, so the next revision of any entity is judged
-        by the new registry and nothing in between sees a mixed state. Trust is only withdrawn
-        here: a capability that is untrusted under the new registry is reported as a downgrade
-        (with no value and no observation time). Trust is never restored by a reload; only a
-        changed value accepted under the new registry can become evidence again (F21).
-        """
+    def activate_profiles(self, registry: ProfileRegistry) -> list[StateReport]:
+        """Atomic registry activation (S2-09 E). Synchronous: no await before the swap, so no
+        revision is judged by a half-replaced registry. Returns the downgrade reports to publish
+        with ``publish``. Trust is only withdrawn here; a reload never restores trust (F21)."""
         self.profiles = registry
+        self.registry_generation += 1
         now = utc_now()
+        reports: list[StateReport] = []
         for device in list(self.devices_by_entity.values()):
             mapping = self.mappings.get(device.id)
             if mapping is None or mapping.connectivity is not Connectivity.ONLINE:
                 continue
-            untrusted: dict[CapabilityKind, str] = {}
             observed = ObservedIdentity(ha_version=self.ha_version)
+            untrusted: dict[CapabilityKind, str] = {}
             for kind in mapping.values:
                 reason, _ = self._trust(device, kind, mapping, observed)
                 if reason is not None:
                     untrusted[kind] = reason
-            await self._report_downgrades(device, mapping, untrusted, now)
+            report = self._downgrade_report(device, mapping, untrusted, now)
+            if report is not None:
+                reports.append(report)
+        return reports
+
+    async def publish(self, reports: Iterable[StateReport]) -> None:
+        """Asynchronous notification half of a reload. Trust is already withdrawn when this runs,
+        so a cancelled or failed publish leaves no stale trust behind."""
+        for report in reports:
+            await self._send(report)
 
     async def apply_snapshot(self, snapshot: HaSnapshot) -> None:
         self._reset(snapshot)
@@ -350,25 +359,33 @@ class HaMappingSink(HaStateLedger):
         untrusted: dict[CapabilityKind, str],
         received_at: datetime,
     ) -> None:
-        """Emit only the downgrades that are new for this device; the record is replaced by the
-        current set, so a capability that is trusted again (by a changed value) is no longer
-        listed."""
+        report = self._downgrade_report(device, mapping, untrusted, received_at)
+        if report is not None:
+            await self._send(report)
+
+    def _downgrade_report(
+        self,
+        device: Device,
+        mapping: EntityMapping,
+        untrusted: dict[CapabilityKind, str],
+        at: datetime,
+    ) -> StateReport | None:
+        """Only the downgrades that are new for this device; the record is replaced by the
+        current set, so a capability trusted again (by a changed value) is no longer listed."""
         last = self._downgraded.get(device.id, {})
         fresh = {kind: reason for kind, reason in untrusted.items() if last.get(kind) != reason}
         self._downgraded[device.id] = dict(untrusted)
         if not fresh:
-            return
+            return None
         evidence = EvidenceQuality.ASSUMED if mapping.assumed else EvidenceQuality.UNTRUSTED
-        await self._send(
-            StateReport(
-                device_id=device.id,
-                source=Source.REPORTED,
-                observed_at=received_at,
-                connectivity_at=received_at,
-                evidence=evidence,
-                epoch=self.epoch,
-                unverified=fresh,
-            )
+        return StateReport(
+            device_id=device.id,
+            source=Source.REPORTED,
+            observed_at=at,
+            connectivity_at=at,
+            evidence=evidence,
+            epoch=self.epoch,
+            unverified=fresh,
         )
 
     async def _send(self, report: StateReport) -> None:

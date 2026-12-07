@@ -43,7 +43,7 @@ import ssl
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
@@ -93,6 +93,10 @@ RECONNECT_WINDOW_S = 60.0
 RECONNECT_MAX_PER_WINDOW = 6
 STABLE_READY_S = 60.0
 PROTOCOL_ERRORS_BEFORE_FATAL = 3
+# Error results that Home Assistant returns before any service handler runs (S2-09): the
+# command was not executed. Every other error result may follow a partial execution, so it is an
+# unknown outcome, not a proven refusal. Confirmation on a real Home Assistant is Level B work.
+SERVICE_REFUSAL_BEFORE_EXECUTION = frozenset({"invalid_format", "not_found"})
 
 S = GatewayState
 
@@ -511,7 +515,10 @@ class HomeAssistantGateway:
         except RequestError as exc:
             if exc.code == "REQUEST_TIMEOUT":
                 raise GatewayOutcomeUnknown("HA_ACK_TIMEOUT") from None
-            # Home Assistant answered with an error result: the service call was refused.
+            if exc.code not in SERVICE_REFUSAL_BEFORE_EXECUTION:
+                # An error result does not prove that nothing ran: the service may have partly
+                # executed before it failed. Treat it like any ambiguous reply (no resend).
+                raise GatewayOutcomeUnknown("HA_SERVICE_ERROR_UNCERTAIN") from None
             raise GatewayError("HA_SERVICE_REJECTED") from None
         except (EpochFailure, ProtocolError) as exc:
             raise GatewayOutcomeUnknown("HA_OUTCOME_UNKNOWN") from exc
@@ -704,7 +711,10 @@ class HomeAssistantGateway:
             # Atomic handoff on this loop: every event received since the subscription goes
             # with the snapshot (the ledger orders them by revision); from now on events go to
             # the live queue, which the worker only drains after the snapshot was applied.
-            buffered = tuple(self._sync_buffer)
+            generation = self._registry_generation()
+            kept = tuple(c for c in self._sync_buffer if c.registry_generation == generation)
+            self.stale_reports_dropped += len(self._sync_buffer) - len(kept)
+            buffered = kept
             self._sync_buffer = []
             self._syncing = False
             snapshot = HaSnapshot(
@@ -805,6 +815,9 @@ class HomeAssistantGateway:
 
     # ---- events (called synchronously by the receive loop) ---------------------------------
 
+    def _registry_generation(self) -> int:
+        return int(getattr(self.sink, "registry_generation", 0))
+
     def _on_event(self, message: dict[str, Any], size: int, receipt: Receipt) -> None:
         session = self._session
         if session is None or self._stopping:
@@ -817,6 +830,7 @@ class HomeAssistantGateway:
             received_mono=receipt.mono,
             size=size,
         )
+        change = replace(change, registry_generation=self._registry_generation())
         if self._syncing:
             if len(self._sync_buffer) >= self.limits.report_queue_events:
                 raise EpochFailure(GatewayFailure.BUFFER_OVERFLOW)
@@ -841,6 +855,7 @@ class HomeAssistantGateway:
                 session = self._session
                 if (
                     change.epoch != epoch
+                    or change.registry_generation != self._registry_generation()
                     or self._stopping
                     or session is None
                     or session.failure is not None

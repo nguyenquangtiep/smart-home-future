@@ -20,6 +20,7 @@ from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
 from smarthome.bootstrap import (
     build_control,
+    build_profile_reloader,
     build_realtime,
     build_supervisor,
     hydrate_realtime,
@@ -29,6 +30,7 @@ from smarthome.bootstrap import (
 )
 from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
+from smarthome.gateway.ha.reload import install_signal_trigger
 from smarthome.gateway.lifecycle import GatewayFactory
 from smarthome.persistence.base import CommandStore
 from smarthome.realtime.hub import EventHub
@@ -111,6 +113,15 @@ def create_app(
             await start_gateways(supervisor, control)
             realtime.start()
             app.state.realtime = realtime
+            reloader = build_profile_reloader(settings, supervisor, control, configs)
+            if reloader is not None:
+                app.state.profile_reloader = reloader
+                loop = asyncio.get_running_loop()
+                trigger = install_signal_trigger(loop, reloader)
+                if trigger is not None:
+                    # Pushed after control.shutdown, so it runs first on exit: no reload is in
+                    # flight when the control service and the database close.
+                    stack.push_async_callback(trigger.close, 5.0)
             # WebSocket auth reuses the same AuthService and MembershipSource (S2-03).
             app.state.ws_auth.bind(app.state.auth, control.membership)
             stack.push_async_callback(app.state.streams.drain, 5.0)

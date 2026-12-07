@@ -218,6 +218,9 @@ class HaStateChange:
     received_at: datetime
     size: int = 0
     received_mono: float | None = None
+    # Profile registry generation at receipt (S2-09 E): an older generation is never judged
+    # under the current qualification rules.
+    registry_generation: int = 0
 
 
 @dataclass(frozen=True)

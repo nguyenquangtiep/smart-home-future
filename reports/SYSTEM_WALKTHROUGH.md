@@ -132,3 +132,7 @@ sequenceDiagram
 ## Luồng gửi lệnh và xác minh Home Assistant — S2-08
 
 Đường lệnh vẫn đi qua `ControlService` duy nhất: admission theo capability, lưu `DISPATCHING` bền, admission lần hai, rồi `HomeAssistantGateway.send()`. Gateway kiểm tra admission lần ba, chọn descriptor trong allowlist, gọi `mark_dispatched` ngay trước frame và gửi `call_service` một lần. ACK chỉ đưa lệnh sang `DISPATCHED`. Chỉ báo cáo khớp context của lệnh, đến sau ranh giới gửi và trong deadline, mới đưa lệnh sang `SUCCEEDED`. Chi tiết và sơ đồ tuần tự nằm trong [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) (§2, §6, §8, §10).
+
+## Luồng S2-09: hủy, nạp lại và khôi phục (2026-12-07, Level A)
+
+Luồng chính: REST (cookie phiên và CSRF) → `ControlService` → bản ghi DISPATCHING trong PostgreSQL → frame dịch vụ tới HA đúng một lần → ACK và báo cáo trạng thái → xác minh bằng correlation → bản ghi terminal → Event Hub → client WebSocket. Chi tiết và sơ đồ: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md). Giới hạn không chặn: không có trình duyệt thật (client WebSocket mạng là phạm vi Backend); không có trigger nạp lại trên Windows; lịch sử revision chỉ trong tiến trình; nguyên nhân slow-client 1013 trên Windows chưa xác định, chuyển S2-11; phân loại lỗi HA cần Mức B; Mức B, Mức C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18.

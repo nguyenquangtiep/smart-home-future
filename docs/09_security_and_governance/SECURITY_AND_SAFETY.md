@@ -103,7 +103,7 @@ mọi kế hoạch qua validate + policy, nên văn bản bị chèn không tạ
 |---|---|---|---|---|
 | ⛔ **Critical** | Không còn mục Critical mở sau Sprint 1; **không** nối thiết bị thật hay triển khai ra ngoài máy dev trước P0-17 | | | |
 | 🔴 **High** | Argon2id chưa đo trên máy đích (M-07-1); chưa có TLS (cần reverse proxy, P0-17) | Cấu hình ghi lúc chạy chưa có (chỉ khi app dừng, P0-13) | Chưa có adapter Home Assistant, chưa kiểm thiết bị thật (P0-09) | |
-| 🟠 **Medium** | Rate limit chỉ có cho đăng nhập (chưa cho API khác); chưa tách role DB cho audit | Audit có thể thiếu khi DB gián đoạn (chỉ log) | `state_match` phụ thuộc đồng hồ gateway; HA `assumed_state` | |
+| 🟠 **Medium** | Rate limit chỉ có cho đăng nhập (chưa cho API khác); chưa tách role DB cho audit | Audit có thể thiếu khi DB gián đoạn (chỉ log) | `state_match` phụ thuộc đồng hồ gateway (không áp dụng cho HA từ S2-09, vì HA luôn yêu cầu correlation); HA `assumed_state` | |
 | 🟡 **Low** | | | | Lệnh chờ xác nhận hết hạn nằm trong bộ nhớ tới khi được truy cập |
 
 *Hình 2. Ma trận rủi ro theo mức độ và khu vực (đánh giá định tính, không phải số đo). Chi tiết từng rủi ro ở bảng dưới.*
@@ -113,7 +113,7 @@ mọi kế hoạch qua validate + policy, nên văn bản bị chèn không tạ
 | Đăng nhập thật đã có nhưng chưa chạy trên máy đích, chưa có TLS | Cao | Compose dev chỉ bind `127.0.0.1`; không triển khai trước P0-17; đo Argon2id (M-07-1) |
 | Không đặt `SMARTHOME_DATABASE_URL` thì lệnh và audit ở bộ nhớ | Trung bình | Production từ chối khởi động khi thiếu DB |
 | Ghi audit thất bại (DB lỗi) chỉ được log, không chặn điều khiển: có thể thiếu dòng audit trong lúc DB gián đoạn | Trung bình | Cảnh báo/giám sát ở P0-16 |
-| Xác minh `state_match` (không correlation) dựa vào đồng hồ gateway trong ngưỡng 1 s | Trung bình | Ưu tiên correlation (HA `context.id`) ở P0-09 |
+| Xác minh `state_match` (không correlation) dựa vào đồng hồ gateway trong ngưỡng 1 s; chỉ còn cho gateway không yêu cầu correlation | Trung bình | HA dùng correlation `context.id` bắt buộc (S2-09, LLD P0-09); không có state-match cho HA |
 | Rate limit chỉ cho đăng nhập (5/email, 30/IP, nguyên tử dưới tải đồng thời: F2) | Trung bình | API khác: P0-16 |
 | Nhiều đăng nhập khác email/IP cùng lúc làm cạn RAM/CPU (Argon2id ~64 MiB mỗi phép) | Trung bình → Thấp | **Đã giới hạn** (R3): tối đa 2 phép cùng lúc, hàng đợi 16, chờ 5 s, vượt thì `503 AUTH_BUSY`; cấu hình qua `SMARTHOME_ARGON2_*`. Dưới tấn công cực lớn người dùng thật có thể phải thử lại. Capacity theo worker thread nên hủy request không nhả chỗ sớm (R4); request đăng nhập bị hủy vẫn tính là một lần sai và được ghi `login_cancelled` |
 | HA optimistic/assumed hoặc nguồn chưa kiểm có thể làm xác minh sai khi triển khai adapter | Cao | Đề xuất quality fail-closed và cùng predicate verify/adopt ở [LLD P0-09](../03_architecture/lld/P0-09_HOME_ASSISTANT.md), AC-09-5/6; chưa triển khai, chưa nối thiết bị thật |
