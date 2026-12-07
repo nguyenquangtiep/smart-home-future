@@ -73,6 +73,60 @@ async def _discover_demo_light() -> tuple[str, str]:
     return lights[0]
 
 
+async def _command_probe() -> dict[str, str]:
+    """Send each command the gateway uses, as the non-admin account, and record its reply type.
+
+    HA's log line for a refused message does not name the request, so the refused command is
+    identified here by its reply. Permissions are read, never changed.
+    """
+    from websockets.asyncio.client import connect
+
+    context = ssl.create_default_context(cafile=CA_FILE)
+    socket = await connect(LAB_WSS, ssl=context, max_size=2**22, open_timeout=30)
+    replies: dict[str, str] = {}
+    try:
+        json.loads(await socket.recv())
+        await socket.send(json.dumps({"type": "auth", "access_token": TOKEN}))
+        assert json.loads(await socket.recv())["type"] == "auth_ok"
+        commands = {
+            "get_config": {"type": "get_config"},
+            "ping": {"type": "ping"},
+            "get_states": {"type": "get_states"},
+            "subscribe_state_changed": {"type": "subscribe_events", "event_type": "state_changed"},
+        }
+        for number, (name, body) in enumerate(commands.items(), start=1):
+            await socket.send(json.dumps({"id": number, **body}))
+            while True:
+                reply = json.loads(await socket.recv())
+                if reply.get("id") == number or reply.get("type") == "pong":
+                    break
+            replies[name] = (
+                reply["type"]
+                if reply.get("type") == "pong"
+                else (
+                    "result-success" if reply.get("success") else f"error:{reply['error']['code']}"
+                )
+            )
+    finally:
+        await socket.close()
+    return replies
+
+
+def test_non_admin_command_replies_identify_the_refused_command() -> None:
+    """The gateway's commands must succeed for the non-admin account. The refused one is named."""
+    replies = asyncio.run(asyncio.wait_for(_command_probe(), 120))
+    expected = {
+        "get_config": "result-success",
+        "ping": "pong",
+        "get_states": "result-success",
+        "subscribe_state_changed": "result-success",
+    }
+    refused = {name: reply for name, reply in replies.items() if reply != expected[name]}
+    assert not refused, (
+        f"non-admin command replies differ from the gateway's expectation: {refused}"
+    )
+
+
 def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway, object]:
     policy = EndpointPolicy([f"{LAB_HOST}:443"], [LAB_NETWORK], ca_file=CA_FILE)
     endpoint = policy.validate_url(LAB_URL)
