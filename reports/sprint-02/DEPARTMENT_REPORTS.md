@@ -139,3 +139,14 @@ Chi tiết ở [hồ sơ S2-06](../../docs/07_iot_engineering/S2-06_HA_WEBSOCKET
 | PM | Báo cáo tổng hợp, trạng thái S2-06 đã merge, tách commit sửa lỗi/mapping/tài liệu | Báo cáo này | — |
 
 Chi tiết ở [hồ sơ S2-07](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md); số chạy thật ở [QA](QUALITY_REPORT.md).
+
+## Báo cáo bộ phận — S2-08 và F21–F24 (2026-12-07)
+
+- **Quản lý dự án.** Nhánh `feat/s2-08-ha-dispatch-verification`; commit code `e24320d`; trạng thái cập nhật trong [PROJECT_STATUS](../PROJECT_STATUS.md). P0 vẫn 7/18. Không gộp các finding vào một báo cáo thủ công; mỗi finding có test tái hiện riêng.
+- **Product/BA.** Hành vi người dùng: lệnh HA chỉ hiển thị "thành công" khi có bằng chứng; ACK hiển thị "đã gửi". Yêu cầu AC-09-6/7/8 và AC-08-4/11 cập nhật sang PARTIAL với bằng chứng Level A.
+- **Architecture.** Ranh giới gửi `mark_dispatched`, metadata nhận `IngressStamp` và admission theo capability được ghi trong [hồ sơ S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) và [quyết định S208-T1…T8](../DECISION_REGISTER.md).
+- **Backend.** `ControlService` là đường lệnh duy nhất; gửi được bảo vệ khi người gọi bị hủy; không có gửi lại.
+- **IoT.** Allowlist 11 tổ hợp; hồ sơ tin cậy test phạm vi test; khóa yêu cầu PIN bị chặn; chưa có HA thật.
+- **Security.** Lỗi ra ngoài chỉ có mã cố định; không có token, context hay văn bản lỗi HA trong sự kiện được kiểm thử.
+- **QA.** 64 test S2-08 mới; một mutation (tắt correlation bắt buộc) làm test thất bại; lỗi `test_slow_client_is_cut_with_1013` có sẵn trên `main`.
+- **DevOps.** CI PostgreSQL chưa chạy cho nhánh này tại thời điểm viết báo cáo; ghi kết quả khi có.

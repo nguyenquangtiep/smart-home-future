@@ -1,25 +1,32 @@
 # Trạng thái dự án
 
-> **2026-12-06 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `3b210b380ed5201139841f04e4b2f596d79c3908` ([PR #12](https://github.com/nguyenquangtiep/smart-home-future/pull/12) đã merge S2-06 và F14–F16; [CI main 47658846898](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47658846898) thành công với 1006 test PostgreSQL, eval 7/7, Mermaid 89/89, Docker). S2-01…S2-06 đã tích hợp. Task hiện hành: S2-07 và F17–F20 trên nhánh `feat/s2-07-ha-capability-mapping` (Sprint 2B).
+> **2026-12-07 — báo cáo thủ công, không phải monitoring trực tiếp.** Baseline main `cf38034` ([PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13) đã merge S2-07; [CI main 47668221690](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47668221690) thành công với 1143 test PostgreSQL, eval 7/7, Mermaid 95/95). S2-01…S2-07 đã tích hợp. Task hiện hành: S2-08 trên nhánh `feat/s2-08-ha-dispatch-verification` (Sprint 2B).
 
 | Mục | Hiện trạng |
 |---|---|
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
-| Giai đoạn SDLC | Triển khai Sprint 2B, task S2-07; S2-06 đã merge ([PR #12](https://github.com/nguyenquangtiep/smart-home-future/pull/12)) |
-| Hoàn tất trong code nhánh | Ánh xạ HA `gateway/ha/mapping.py` (8 domain, tập con an toàn; capability hiệu lực = cấu hình ∩ entity ∩ mapper; kiểm kiểu, số hữu hạn, không kẹp; °F→°C, kW→W, độ sáng→%); hồ sơ tin cậy `profiles.py` (mặc định không tin, `assumed_state` chặn, phạm vi test/lab/pilot theo môi trường); `HaMappingSink` (snapshot không tạo quan sát, chỉ báo giá trị thay đổi, `DEGRADED` theo entity); F17 (watermark xóa, sổ ghi có trần), F18 (deadline tuyệt đối), F19 (receipt lúc nhận), F20 (null khác thiếu); phần mapping của F2/F3; `commands_enabled=False` |
-| Đang làm | Tích hợp S2-07 sau khi CI đạt |
+| Giai đoạn SDLC | Triển khai Sprint 2B, task S2-08 (gửi lệnh HA và xác minh bằng bằng chứng); S2-07 đã merge ([PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13)) |
+| Hoàn tất trong code nhánh | Commit `e24320d`: F21 (tin cậy được đánh giá lại trên mọi revision; mất tin cậy hạ cấp ngay, không làm mới thời gian quan sát), F22 (`IngressStamp` đi từ socket tới xác minh; ranh giới `mark_dispatched`; báo cáo trước dispatch hoặc quá deadline bị loại), F23 (xung đột revision fail-closed; gateway offline vô hiệu hóa ứng viên và thế hệ), F24 (admission theo capability ở 3 điểm; HA yêu cầu correlation khớp); `HomeAssistantGateway.send()` với 11 tổ hợp service đã duyệt, không resend, không `service_data` tùy ý; `commands_enabled=True` nhưng mọi lệnh qua admission theo capability |
+| Đang làm | Đóng gói nhánh: commit tài liệu, PR tới `main`, chờ CI (PostgreSQL bắt buộc) |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
 | Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08-6/8 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
-| Tiếp theo | S2-08 dispatch HA theo descriptor + hồ sơ; S2-09 kết nối lại đầu-cuối và phần còn lại F2/F3; S2-11 đo M-08 |
-| Chưa làm | Gửi lệnh HA, thử B/C, UI/3D, AI nâng cao, phần còn lại 2B–2D |
-| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; attribute integration thật có thể khác fixture |
-| Giới hạn | AC-09-1/3/4/5/6 chỉ có bằng chứng Level A (fixture tổng hợp, server HA giả loopback, hồ sơ phạm vi test); sau khởi động lại giá trị HA hiển thị `unknown` tới khi thiết bị báo thay đổi; hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
+| Tiếp theo | S2-09: kết nối lại và khôi phục đầy đủ, reload hồ sơ theo runtime, kiểm chứng REST→PostgreSQL→HA trong CI, WebSocket trình duyệt thật; S2-11 đo M-08 |
+| Chưa làm | Thử HA Level B và Level C; hồ sơ pilot và xác nhận chủ sở hữu thật; UI/3D; AI nâng cao; phần còn lại 2B–2D |
+| Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; test `test_slow_client_is_cut_with_1013` lỗi có sẵn trên máy cục bộ; attribute integration thật có thể khác fixture |
+| Giới hạn | S2-08 chỉ có bằng chứng Level A (HA giả trên loopback, hồ sơ phạm vi test, 1035 passed cục bộ, PostgreSQL chưa chạy cục bộ). Hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
 | Quyết định | Không có gate duyệt thường lệ mới; hồ sơ tin cậy pilot và an toàn vật lý giữ quyền chủ dự án |
-| Bằng chứng | [Hồ sơ S2-07 và F17–F20](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
+| Bằng chứng | [Hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md), [Hồ sơ S2-07 và F17–F20](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
 
 Kết quả chạy thật của nhánh ghi ở [QUALITY_REPORT](sprint-02/QUALITY_REPORT.md); CI và trạng thái tích hợp cuối ghi ở PR, không dùng CI baseline thay check mới.
 
+## Lịch sử S2-08
+
+- **Hiệu chỉnh trạng thái S2-07 (2026-12-07):** S2-07 đã tích hợp vào `main` qua [PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13), commit `cf38034`. CI `main` [47668221690](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47668221690) thành công với 1143 test PostgreSQL (báo cáo trước đó ghi 1006 cho baseline PR #12). Bản ghi S2-07 cũ vẫn giữ nguyên làm lịch sử.
+- **Bắt đầu S2-08 (2026-12-07):** nhánh `feat/s2-08-ha-dispatch-verification`. Sửa F21–F24 và gửi lệnh HA đã có commit `e24320d` (gộp một commit; lý do ghi trong hồ sơ S2-08 §16).
+- **Chưa đạt:** Level B/C, M-07-1, M-08-1/2/3, M-09 và P0 7/18 giữ nguyên.
+
 ## Lịch sử S2-07
+
 
 Nhánh `feat/s2-07-ha-capability-mapping` tách commit sửa F17–F20 (`c9310c4`, protocol/client/ledger) khỏi commit mapping (`24ec36c`) và commit tài liệu; trạng thái tích hợp ghi ở PR.
 

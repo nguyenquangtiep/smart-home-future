@@ -108,3 +108,18 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S207-T9 | IoT | Fingerprint yêu cầu firmware/integration mà không quan sát được thì không khớp | Fail-closed; hiện chưa quan sát được hai trường này |
 
 Đây là quyết định kỹ thuật trong scope D1–D7, ADR 0003/0006/0009, không phải phê duyệt con người mới. Duyệt hồ sơ tin cậy pilot vẫn cần chủ dự án và kiểm định vật lý. [Hồ sơ triển khai](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).
+
+## Quyết định kỹ thuật F21–F24 và S2-08 — 2026-12-07
+
+| ID | Bộ phận | Quyết định | Lý do và đánh đổi |
+|---|---|---|---|
+| S208-T1 | Backend | HA yêu cầu correlation khớp để xác minh (`requires_correlation`); quy tắc "khớp giá trị không cần correlation" của simulator không áp dụng cho HA | Trạng thái HA có thể do tác nhân khác gây ra; bằng chứng nhân quả phải đến từ context của chính lệnh. Simulator giữ nguyên hành vi |
+| S208-T2 | Backend | Cửa sổ xác minh mở tại ranh giới `mark_dispatched`, đặt ngay trước frame, không ở đầu `send` | Thời gian chờ kết nối không được tính là thời gian có thể đã gửi; báo cáo nhận trước ranh giới bị loại dù xử lý sau |
+| S208-T3 | Backend/IoT | Mọi kết quả không chắc chắn sau khi có thể đã gửi (đứt socket, timeout ACK) đi qua `GatewayOutcomeUnknown` và kết thúc `TIMED_OUT` nếu không có bằng chứng; không gửi lại | Không suy ra "thiết bị không đổi" từ lỗi mơ hồ; gửi lại một lệnh thiết bị có thể tạo tác dụng hai lần |
+| S208-T4 | IoT/Security | Allowlist 11 tổ hợp service cố định; không `service_data` tùy ý, không wildcard/group/area/script/toggle, một entity mỗi lệnh | Giảm bề mặt tấn công và sai mục tiêu; mở rộng cần sửa allowlist và có test payload |
+| S208-T5 | Backend | Admission theo capability ở ba điểm: trước đặt chỗ, sau ghi bền, và ngay trước frame | Trạng thái có thể đổi trong lúc chờ lưu; capability không được thừa hưởng quyền từ capability khác |
+| S208-T6 | Backend | Gửi được bảo vệ (`shield`) và hoàn tất nền khi người gọi bị hủy; ACK trễ được adopt, từ chối rõ ràng trễ thành `FAILED`, không gửi lại | Hủy caller không được làm mất trạng thái thật của thiết bị; vẫn không tạo gửi thứ hai |
+| S208-T7 | Security | Lỗi ra ngoài chỉ có mã cố định (`GATEWAY_ERROR`, `GATEWAY_OUTCOME_UNKNOWN`, `GATEWAY_ACK_TIMEOUT`); văn bản thô của HA bị bỏ | Token, context và metadata riêng không được rò vào API hay sự kiện realtime |
+| S208-T8 | Process | Gộp code S2-08 (F21–F24 và dispatch) vào một commit `e24320d` thay vì tách theo finding | `sink.py`, `execution.py` và `gateway.py` đan xen các thay đổi; tách bằng cách sửa từng hunk có rủi ro làm sai nội dung. Lịch sử ghi rõ phạm vi trong thông điệp commit |
+
+Đây là quyết định kỹ thuật trong phạm vi S2-08. Không có phê duyệt con người mới. Hồ sơ tin cậy pilot, thử Level B/C và mọi lệnh vật lý vẫn cần chủ dự án và quy trình kiểm định an toàn. [Hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).

@@ -374,3 +374,20 @@ Trade-off cần nhớ: fail-closed khi HA chưa có client làm ứng dụng kh�
 3. Viết test climate °F với `target_temp_step: 1`; giải thích vì sao descriptor bị chặn còn giá trị vẫn đọc được.
 4. Viết một file hồ sơ `lab` đã duyệt, nạp với `environment="local"` rồi `"production"`; ghi lại thông báo lỗi.
 5. Trong `test_s2_ha_mapping_e2e.py`, đẩy một `state_changed` với `brightness: 999` và kiểm `on_off` vẫn `confirmed` còn `brightness` là `INVALID_REPORT`.
+
+## 15. Bổ sung S2-08: gửi lệnh và bằng chứng
+
+**Câu hỏi tự kiểm tra**
+
+1. Vì sao "HA đã chấp nhận service" và "thiết bị đã đổi" là hai mệnh đề khác nhau? Cho một ví dụ về một ACK đúng nhưng thiết bị không đổi.
+2. Hệ thống nên làm gì khi socket đứt ngay sau khi frame gửi đi nhưng trước khi nhận ACK? Vì sao không được coi đó là `FAILED`?
+3. Vì sao một báo cáo "đèn đã tắt" không có context của lệnh không thể đánh dấu lệnh là thành công trên HA?
+4. Hãy liệt kê ba điểm kiểm tra admission và giải thích vì sao phải kiểm tra lại sau khi ghi bền.
+
+**Bài tập**
+
+- Viết một ca kiểm thử mới cho trường hợp `assumed_state` chuyển `true → false` mà giá trị không đổi. Kỳ vọng: tin cậy không được khôi phục nếu không có bằng chứng mới đạt chuẩn.
+- Thêm một capability `fan` có service `turn_on` với tham số `percentage`. Liệt kê mọi file phải sửa và giải thích vì sao phải thêm test payload và cập nhật allowlist.
+- Tắt `requires_correlation` tạm thời và quan sát test nào thất bại. Giải thích kết quả theo quy tắc F24.
+
+Lời giải thích cho các câu hỏi nằm trong [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) ở §1 (ACK và xác minh), §6 (context), §8 (kết quả không chắc chắn) và §3 (admission).

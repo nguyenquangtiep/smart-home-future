@@ -93,3 +93,21 @@ Các file chính: domain/evidence.py và state.py; gateway/base.py, dispatch.py,
 **File:** mới `gateway/ha/mapping.py`, `profiles.py`, `sink.py`; sửa `gateway/ha/gateway.py`, `protocol.py`, `client.py` (F17–F20, commit `c9310c4`), `gateway/base.py`, `domain/state.py`, `control/execution.py`, `gateway/factory.py`, `gateway/lifecycle.py`, `bootstrap.py`, `core/config.py`, `.env.example`; test mới `tests/unit/test_s2_ha_mapping.py`, `test_s2_ha_sink.py`, `test_s2_ha_ledger_findings.py`, `tests/integration/test_s2_ha_mapping_e2e.py`, `ha_home.py`; cập nhật `test_s2_ha_client.py`, `test_s2_ha_protocol.py`, `ha_mock.py` (thêm `get_config`, kỳ vọng frame cũ đã lỗi thời).
 
 **Test:** 87 ca mapping, 26 ca sink/ControlService, 5 ca socket loopback, 17 ca F17–F20. **Kết quả:** [QUALITY_REPORT](QUALITY_REPORT.md). **Giới hạn:** chưa gửi lệnh, chưa có Level B/C, giá trị `unknown` sau khởi động tới khi thiết bị báo thay đổi. **Tiếp theo:** S2-08. [Hồ sơ](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).
+
+## F21–F24 và S2-08 — gửi lệnh HA và xác minh bằng bằng chứng đã có code (2026-12-07)
+
+**File chính đã đổi.**
+
+- `src/smarthome/gateway/base.py`: `IngressStamp`, `StateReport.ingress`.
+- `src/smarthome/gateway/dispatch.py`: `mark_dispatched(ingress_seq)` gọi callback ranh giới.
+- `src/smarthome/gateway/ha/client.py`: `HaSession.ingress_seq`.
+- `src/smarthome/gateway/ha/sink.py`: `_trust`, `_report_values`, `_conflict_mapping`, `admission_block`.
+- `src/smarthome/gateway/ha/gateway.py`: `send`, `admission_block`, `_command_gate`, `_emit` bỏ báo cáo sau khi phiên lỗi.
+- `src/smarthome/control/execution.py`: `_dispatch`, `_enter_dispatched`, `_settle_late`, `_verification`, `_admission`, `_bump_capability`, `_requires_correlation`.
+- `src/smarthome/domain/state.py`: `PendingCommand.capability_generation`, `ingress_baseline`.
+
+**Lỗi đã sửa trong quá trình làm.** Revision hồ sơ của lệnh đang chờ lấy từ báo cáo cuối cùng nên thiết bị chưa có giá trị tin cậy không bao giờ xác minh được; nay lấy từ registry tại ranh giới. Xung đột kiểm tra online trước nên báo sai `ENTITY_NOT_ONLINE`; nay kiểm tra xung đột trước. Hủy người gọi sau khi gửi làm lệnh kẹt ở `DISPATCHING`; nay `_settle_late` chuyển sang `DISPATCHED` và mở xác minh.
+
+**Ghi chú về đồng hồ Windows.** Thời điểm wall-clock có độ phân giải khoảng 16 ms; fixture mô phỏng dịch revision 100 ms để tránh so sánh bằng nhau do độ phân giải. Đây là lựa chọn của test, không thay đổi quy tắc sản phẩm.
+
+Chi tiết và sơ đồ: [hồ sơ S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).
