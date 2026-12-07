@@ -35,7 +35,7 @@ from smarthome.core.logging import get_logger
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, GatewayConnection
-from smarthome.domain.state import Connectivity, Source
+from smarthome.domain.state import Connectivity, Source, utc_now
 from smarthome.gateway.base import IngressStamp, StateReport
 from smarthome.gateway.ha import protocol
 from smarthome.gateway.ha.gateway import HaStateLedger, LedgerOutcome
@@ -152,6 +152,29 @@ class HaMappingSink(HaStateLedger):
         return None
 
     # ---- HaStateSink ----------------------------------------------------------------------
+
+    async def replace_profiles(self, registry: ProfileRegistry) -> None:
+        """Atomic reload of the qualification registry (S2-09 E).
+
+        The swap happens with no await before it, so the next revision of any entity is judged
+        by the new registry and nothing in between sees a mixed state. Trust is only withdrawn
+        here: a capability that is untrusted under the new registry is reported as a downgrade
+        (with no value and no observation time). Trust is never restored by a reload; only a
+        changed value accepted under the new registry can become evidence again (F21).
+        """
+        self.profiles = registry
+        now = utc_now()
+        for device in list(self.devices_by_entity.values()):
+            mapping = self.mappings.get(device.id)
+            if mapping is None or mapping.connectivity is not Connectivity.ONLINE:
+                continue
+            untrusted: dict[CapabilityKind, str] = {}
+            observed = ObservedIdentity(ha_version=self.ha_version)
+            for kind in mapping.values:
+                reason, _ = self._trust(device, kind, mapping, observed)
+                if reason is not None:
+                    untrusted[kind] = reason
+            await self._report_downgrades(device, mapping, untrusted, now)
 
     async def apply_snapshot(self, snapshot: HaSnapshot) -> None:
         self._reset(snapshot)
