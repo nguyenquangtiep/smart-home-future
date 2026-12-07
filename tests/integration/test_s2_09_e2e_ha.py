@@ -511,7 +511,7 @@ def _alerts(messages: list[dict[str, Any]], code: str) -> list[dict[str, Any]]:
     found = []
     for message in messages:
         if message["type"] == "safety.alert":
-            SafetyEvent.model_validate(message)
+            SafetyEvent.model_validate_json(json.dumps(message))  # the public v1 contract
             if message["data"]["alert"]["code"] == code:
                 found.append(message["data"]["alert"])
     return found
