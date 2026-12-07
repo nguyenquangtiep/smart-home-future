@@ -69,12 +69,14 @@ def two_homes(pg_dsn: str, tmp_path) -> Iterator[tuple[Any, int]]:
     seed(pg_dsn)
     with connect(pg_dsn) as conn:
         conn.execute("UPDATE devices SET external_ref = %s WHERE id = %s", (ENTITY, LIGHT_ID))
-    add_second_home(pg_dsn)
-    stack = Stack(pg_dsn, settings_for(pg_dsn), FakeClock())
-    stack.create_user(OWNER_EMAIL, OWNER_PASSWORD, "owner")
-    stack.create_user(B_EMAIL, B_PASSWORD, "owner", home_id=HOME_B)
     with mock_ha_thread() as mock:
+        # Order matters: _make_home_assistant rewrites every stored gateway, so the simulated
+        # second home is added only afterwards and keeps its simulator gateway.
         _make_home_assistant(pg_dsn, f"http://127.0.0.1:{mock.port}", "SMARTHOME_HA_TOKEN")
+        add_second_home(pg_dsn)
+        stack = Stack(pg_dsn, settings_for(pg_dsn), FakeClock())
+        stack.create_user(OWNER_EMAIL, OWNER_PASSWORD, "owner")
+        stack.create_user(B_EMAIL, B_PASSWORD, "owner", home_id=HOME_B)
         settings = settings_for(
             pg_dsn,
             ha_token=SENTINEL,
