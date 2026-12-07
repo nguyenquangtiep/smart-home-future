@@ -96,7 +96,7 @@ def _new_secret(prefix: str) -> str:
     return f"{prefix}-{secrets.token_hex(4)}"
 
 
-def onboard_owner() -> str:
+def onboard_owner() -> tuple[str, str]:
     status, steps = _http("GET", "/api/onboarding")
     _expect(status, 200, "onboarding status")
     if any(step.get("done") for step in steps or []):
@@ -144,8 +144,7 @@ def onboard_owner() -> str:
     _expect(status, 200, "onboarding status after steps")
     if not all(step.get("done") for step in steps or []):
         raise LabError("onboarding finished with a step still open")
-    _http("POST", "/auth/revoke", form={"token": tokens["refresh_token"], "action": "revoke"})
-    return owner_token
+    return owner_token, tokens["refresh_token"]
 
 
 async def _ws_session(token: str):
@@ -281,7 +280,7 @@ def write_token(token: str) -> None:
 def main() -> int:
     try:
         wait_until_ready()
-        owner_token = onboard_owner()
+        owner_token, owner_refresh = onboard_owner()
         status, config = _http("GET", "/api/config", token=owner_token)
         _expect(status, 200, "version check")
         if config.get("version") != EXPECTED_VERSION:
@@ -292,6 +291,8 @@ def main() -> int:
         session_token = login_non_admin(username, password)
         long_lived = asyncio.run(mint_and_verify_long_lived(session_token, user_id))
         write_token(long_lived)
+        # Revoke the temporary owner session only after every owner call is finished.
+        _http("POST", "/auth/revoke", form={"token": owner_refresh, "action": "revoke"})
     except (LabError, KeyError, TypeError) as exc:
         print(json.dumps({"bootstrap": "failed", "reason": str(exc)}), file=sys.stderr)
         return 1
