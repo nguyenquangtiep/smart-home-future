@@ -90,7 +90,9 @@ Ràng buộc đã biết: `core_config` khởi tạo các integration cần Inte
 
 **Workflow thủ công `.github/workflows/ha-level-b.yml`:** chỉ `workflow_dispatch`; quyền `contents: read`; `timeout-minutes: 40`; không dùng repository secret; không upload artifact. Repository là PUBLIC; theo tài liệu GitHub được dẫn trong yêu cầu, runner tiêu chuẩn cho repository public miễn phí, chưa xác minh lại trên trang bảng giá trong phiên này.
 
-**Lệnh tái lập (đã có trong workflow):** `SMARTHOME_LAB_ROOT=$(mktemp -d …)`, `gen_lab_ca.sh`, `run_lab.sh up`, `run_lab.sh bootstrap`, `run_lab.sh test`, rồi `run_lab.sh down` và `run_lab.sh purge`.
+**Lệnh tái lập (đã có trong workflow):** `SMARTHOME_LAB_ROOT=$(mktemp -d …)`, `run_lab.sh init`, `gen_lab_ca.sh`, `run_lab.sh up`, `run_lab.sh bootstrap`, `run_lab.sh test`, rồi `run_lab.sh down` và `run_lab.sh purge`.
+
+**Lần chạy thủ công đầu tiên (run `47810451673`, trên `main` `0ff351f`): thất bại, không có kiểm thử Level B nào chạy.** Nguyên nhân đã xác minh từ log: bước tạo CA ghi `secrets/` vào thư mục gốc trước bước `up`; `up` từ chối vì thư mục không rỗng và không có file đánh dấu (exit 2). Lỗi thứ hai: `compose` được truyền như một chuỗi không đặt trong dấu nháy, nên đường dẫn có khoảng trắng bị tách; lỗi này chỉ lộ ra khi đường dẫn có khoảng trắng, nên CI không bắt được. Bước dọn dẹp cũng thất bại đúng như thiết kế, vì không có file đánh dấu. Sửa: thêm `run_lab.sh init` chạy ngay sau `mktemp`; truyền lệnh compose qua hàm có dấu nháy. Đây là lỗi của quy trình chạy, không phải của HA; bằng chứng HA thật vẫn chưa có.
 
 **Đã kiểm trong phiên này (không cần daemon):** `sh -n` cho script; `docker compose config` cho mọi profile; các guard từ chối thư mục trong repository và thư mục không tồn tại; ruff và định dạng cho `lab/ha-level-b`; kiểm tra collection mặc định vẫn 1287 test và không chứa test lab.
 

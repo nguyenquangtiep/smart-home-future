@@ -26,6 +26,7 @@ jobs:
         run: |
           root=$(mktemp -d "$RUNNER_TEMP/shf-ha-level-b.XXXXXX")
           echo "SMARTHOME_LAB_ROOT=$root" >> "$GITHUB_ENV"
+          SMARTHOME_LAB_ROOT="$root" SMARTHOME_LAB_OPT_IN=1 sh lab/ha-level-b/scripts/run_lab.sh init
 
       - name: Verify the pinned images resolve and the topology validates
         run: |
