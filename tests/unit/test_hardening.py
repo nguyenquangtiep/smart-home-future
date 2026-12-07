@@ -165,9 +165,25 @@ class EarlyReportGateway(SimulatorGateway):
         return gateway_id
 
 
+class StrictlyIncreasingClock:
+    """Each reading is one millisecond after the previous one, so no two reports share an
+    observed time. On Windows, ``datetime.now()`` can repeat a value within one clock tick. Two
+    reports for the same capability with an equal observed time are treated as duplicates and
+    invalidate the device (the conservative production rule), which is not what this test checks.
+    """
+
+    def __init__(self) -> None:
+        self._now = utc_now()
+
+    def __call__(self) -> datetime:
+        self._now += timedelta(milliseconds=1)
+        return self._now
+
+
 def test_gateway_correlation_arriving_before_send_returns_is_adopted() -> None:
     async def body() -> None:
-        control, _ = await _setup(EarlyReportGateway(latency_s=0.02))
+        clock = StrictlyIncreasingClock()
+        control, _ = await _setup(EarlyReportGateway(latency_s=0.02, clock=clock), clock=clock)
         record = await control.submit(MEMBER, LIGHT_ON)
         assert record.status is CommandStatus.SUCCEEDED
         assert record.verification is Verification.CORRELATED
