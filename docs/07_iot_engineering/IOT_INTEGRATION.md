@@ -142,3 +142,7 @@ Với người làm IoT: `READY` của gateway HA chỉ là sẵn sàng giao th�
 Với người làm IoT: `READY`/`DEGRADED` của gateway HA giờ phản ánh cả entity đã cấu hình (thiếu/unavailable → `DEGRADED`). Có mapper không có nghĩa là model cụ thể tương thích; tương thích của một model chỉ có qua hồ sơ tin cậy đã duyệt và Level B/C.
 
 [Hồ sơ ánh xạ, ma trận 8 domain, sơ đồ, test và bàn giao](S2-07_HA_DEVICE_MAPPING.md). Bằng chứng Level A không thay Level B/C.
+
+## Cập nhật S2-10: ma trận tương thích 8 domain
+
+Ma trận tám domain (mapping đã cài, mock, HA lab, vật lý) nằm trong [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md) mục 12. HA lab chưa có bằng chứng cho domain nào; lệnh khóa/mở không chạy trong lab.

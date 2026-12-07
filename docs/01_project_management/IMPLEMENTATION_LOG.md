@@ -299,3 +299,7 @@ Nhật ký thực thi: baseline `2e7da04d14b1560f3691706b351b9705772a86ba`; nhá
 ## Nhật ký S2-09 — 2026-12-07
 
 Nhánh `feat/s2-09-completion`: F25–F27, đối soát, nạp hồ sơ có trigger POSIX, E2E PostgreSQL + mock HA, hiệu chỉnh LLD P0-09, phân loại lỗi HA ghi là giả định. Chưa có trình duyệt WebSocket thật. Chi tiết: [S2-09](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
+
+## S2-10 (2026-12-07)
+
+Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha-lab` từ `main` `56607f2`. Gói A (củng cố Level A, ca quyền người phê duyệt trong HA) đã thực hiện. Gói B (lab Level B tái lập được) có mã và script, chưa chạy. Gói C (Level B trên HA thật) **BLOCKED**: Docker daemon không chạy trên máy hiện tại và chưa có môi trường lab được ủy quyền. Level C chờ phần cứng. P0 giữ 7/18. Chi tiết: [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md). Nhật ký: thêm ca quyền người phê duyệt trong HA; thêm gói lab; kiểm tra bốn nhánh từ chối của `run_lab.sh`; xác minh tài liệu chính thức HA cho `subscribe_events` và `get_states`, chưa xác minh kết quả `call_service`.

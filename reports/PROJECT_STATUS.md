@@ -10,7 +10,7 @@
 | Đang làm | [PR #14](https://github.com/nguyenquangtiep/smart-home-future/pull/14): CI đạt ([run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195), 1209 passed, PostgreSQL bắt buộc); chờ tích hợp vào `main` |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
 | Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08-6/8 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
-| Tiếp theo | Merge PR #16 khi CI của HEAD cuối xanh; S2-11: điều tra tải slow-client và đo M-08; Mức B và C là bước sau |
+| Tiếp theo | S2-10: giao môi trường lab Level B được ủy quyền để chạy gói lab; S2-11: điều tra tải slow-client và đo M-08 |
 | Chưa làm | Thử HA Level B và Level C; hồ sơ pilot và xác nhận chủ sở hữu thật; UI/3D; AI nâng cao; phần còn lại 2B–2D |
 | Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; test `test_slow_client_is_cut_with_1013` lỗi có sẵn trên máy cục bộ; attribute integration thật có thể khác fixture |
 | Giới hạn | S2-08 chỉ có bằng chứng Level A (HA giả trên loopback, hồ sơ phạm vi test; CI 1209 passed trên PostgreSQL). Hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
@@ -63,3 +63,7 @@ Giám đốc có thể đọc [hồ sơ code](../docs/05_backend/S2-01_EVIDENCE_
 **Sau tích hợp PR #5:** main `d1171379997cb2d6361c7a524d818ff8f9109891`, nội dung khớp HEAD0e65d51 đã kiểm. Rà soát tiếp phát hiện hook capture chưa phủ mọi thiết bị khi epoch gateway đổi; đã bổ sung capture trong `_invalidate` và regression, nhóm kiểm liên quan đạt234 ca. Bản bổ sung vẫn thuộc S2-01, không triển khai hub; cần full PostgreSQL/CI trên bản sửa trước tích hợp. Tiến độ P0 và phép đo giữ nguyên.
 
 **Chốt bản sửa capture:** commit `50c9606c7160c1cf47bfd916c72ac108dcafdbdf` đã đạt **567 test PostgreSQL**, eval7/7, Mermaid61/61 và Docker trên [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47361336836). [PR #6](https://github.com/nguyenquangtiep/smart-home-future/pull/6) ghi checks và trạng thái tích hợp bản hoàn thiện S2-01. S2-01 hoàn tất về code và bằng chứng tự động; bước kế là S2-02 sau required checks của commit báo cáo cuối. HA B/C và mọi benchmark vẫn pending.
+
+## S2-10 — PARTIAL (cập nhật 2026-12-07)
+
+Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha-lab` từ `main` `56607f2`. Gói A (củng cố Level A, ca quyền người phê duyệt trong HA) đã thực hiện. Gói B (lab Level B tái lập được) có mã và script, chưa chạy. Gói C (Level B trên HA thật) **BLOCKED**: Docker daemon không chạy trên máy hiện tại và chưa có môi trường lab được ủy quyền. Level C chờ phần cứng. P0 giữ 7/18. Chi tiết: [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).

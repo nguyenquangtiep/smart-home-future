@@ -163,3 +163,7 @@ Vận hành: mạng phải cho backend tới đúng `host:port` trong `SMARTHOME
 | `production` | chỉ pilot |
 
 File sai dạng, hồ sơ trùng, hồ sơ `approved` thiếu người/ngày duyệt, hồ sơ `pilot` thiếu `qualification_ref`, hoặc phạm vi không được phép đều làm ứng dụng **từ chối khởi động**. Đổi file cần khởi động lại có kiểm soát. File này không chứa bí mật nhưng là dữ liệu kiểm soát an toàn: chỉ người vận hành được sửa, và mỗi thay đổi phải tăng `revision`. Không có migration database mới.
+
+## Cập nhật S2-10: gói lab Level B
+
+Lab được khởi động chỉ bằng `lab/ha-level-b/scripts/run_lab.sh` sau khi bật cổng opt-in và truyền digest. Không đặt `latest` làm định danh. Mục tái lập và dọn dẹp: [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md) mục 7. Không có triển khai sản xuất trong S2-10.

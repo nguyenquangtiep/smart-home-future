@@ -206,3 +206,7 @@ Rủi ro còn lại: quyền tài khoản HA không phải admin, thu hồi toke
 Rủi ro còn lại: chưa kiểm attribute của integration thật (Level B); lệch đồng hồ HA và backend có thể làm mất vài thay đổi đầu sau kết nối lại; phân loại an toàn vẫn lấy từ cấu hình, không bao giờ từ domain HA.
 
 [Hồ sơ ánh xạ, ma trận 8 domain, sơ đồ, test và bàn giao](../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md). Bằng chứng Level A không thay Level B/C.
+
+## Cập nhật S2-10: ràng buộc an toàn của lab Level B
+
+Lab chỉ dùng entity demo, không nối thiết bị gia đình, không chạy thao tác vật lý (khóa, sưởi, motor, công suất cao). Token ở biến môi trường, không trong repository; khóa CA lưu ngoài repository và thư mục `.lab-secrets/` bị loại trừ. Cổng `SMARTHOME_LAB_OPT_IN=1` và digest bắt buộc. Không có hồ sơ pilot hay phê duyệt tin cậy nào được tạo.
