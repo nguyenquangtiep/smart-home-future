@@ -1870,6 +1870,29 @@ class ControlService:
             )
         )
 
+    async def record_operator_event(
+        self, home_ids: Iterable[str], action: str, detail: dict[str, object]
+    ) -> bool:
+        """Sanitized process-level event (for example a profile reload), written once per home.
+        ``detail`` carries fixed codes and counts only; never file content or credentials."""
+        ok = True
+        at = self._clock()
+        for home_id in home_ids:
+            ok = (
+                await self._append_audit(
+                    AuditEventIn(
+                        at=at,
+                        home_id=home_id,
+                        actor_id="operator-process",
+                        origin="operator",
+                        action=action,
+                        detail=detail,
+                    )
+                )
+                and ok
+            )
+        return ok
+
     async def _append_audit(self, event: AuditEventIn) -> bool:
         try:
             await self.store.append_audit(event)

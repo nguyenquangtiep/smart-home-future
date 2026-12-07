@@ -25,6 +25,7 @@ codes and counts only.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import signal
@@ -212,10 +213,17 @@ def install_signal_trigger(
         tasks.add(task)
         task.add_done_callback(tasks.discard)
 
-    loop.add_signal_handler(signal.SIGHUP, on_signal)
+    try:
+        loop.add_signal_handler(signal.SIGHUP, on_signal)
+    except (ValueError, RuntimeError, NotImplementedError):
+        # Signal handlers exist only on the main thread; an embedded loop (for example a test
+        # client portal) runs without the trigger. The startup must not fail for that reason.
+        logger.info("PROFILE_RELOAD_TRIGGER not installed on this loop")
+        return False
     return True
 
 
 def remove_signal_trigger(loop: asyncio.AbstractEventLoop) -> None:
     if sys.platform != "win32" and hasattr(signal, "SIGHUP"):
-        loop.remove_signal_handler(signal.SIGHUP)
+        with contextlib.suppress(ValueError, RuntimeError, NotImplementedError):
+            loop.remove_signal_handler(signal.SIGHUP)

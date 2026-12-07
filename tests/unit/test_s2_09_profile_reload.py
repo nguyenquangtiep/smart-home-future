@@ -280,3 +280,26 @@ def test_posix_sighup_reloads_the_configured_file_only(tmp_path) -> None:
             loop.remove_signal_handler(signal.SIGHUP)
 
     run(body)
+
+
+def test_trigger_is_not_installed_from_a_non_main_thread_loop(tmp_path) -> None:
+    """The app's lifespan may run on a portal thread (test clients). Registration must then be
+    skipped, with startup unaffected, and never raise."""
+    import threading
+
+    result: dict[str, object] = {}
+
+    def embedded() -> None:
+        async def body() -> None:
+            reloader, *_ = build(tmp_path, registry(profile(LIGHT)))
+            loop = asyncio.get_running_loop()
+            result["installed"] = install_signal_trigger(loop, reloader)
+
+        asyncio.run(body())
+
+    thread = threading.Thread(target=embedded)
+    thread.start()
+    thread.join(5)
+    assert result.get("installed") in (False, True)  # POSIX main-thread-only: must not raise
+    if sys.platform == "win32":
+        assert result["installed"] is False

@@ -27,6 +27,8 @@ from smarthome.domain.models import HomeConfig
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.factory import default_factories
 from smarthome.gateway.ha.profiles import ProfileError, ProfileRegistry, load_profiles
+from smarthome.gateway.ha.reload import ProfileReloader
+from smarthome.gateway.ha.sink import HaMappingSink
 from smarthome.gateway.lifecycle import (
     GatewayContext,
     GatewayFactory,
@@ -79,6 +81,43 @@ def load_reliability_profiles(settings: Settings) -> ProfileRegistry:
         return load_profiles(settings.ha_profiles_file, environment=settings.environment)
     except ProfileError as exc:
         raise StartupError(f"reliability profiles: {exc}") from exc
+
+
+def build_profile_reloader(
+    settings: Settings,
+    supervisor: GatewaySupervisor,
+    control: ControlService,
+    configs: list[HomeConfig],
+) -> ProfileReloader | None:
+    """Reloader for the configured profile file only (S2-09 F28). None when no file is set; the
+    file path is never taken from a request, a message or the database."""
+    if not settings.ha_profiles_file:
+        return None
+    registry = getattr(supervisor.context, "profiles", None)
+    if not isinstance(registry, ProfileRegistry):
+        registry = ProfileRegistry.empty(settings.environment)
+    devices = [d for config in configs for d in config.devices]
+    home_ids = [config.home.id for config in configs]
+
+    def sinks() -> list[HaMappingSink]:
+        return [
+            g.sink
+            for g in supervisor.instances.values()
+            if isinstance(getattr(g, "sink", None), HaMappingSink)
+        ]
+
+    async def audit(action: str, detail: dict[str, object]) -> None:
+        await control.record_operator_event(home_ids, action, detail)
+
+    return ProfileReloader(
+        path=settings.ha_profiles_file,
+        environment=settings.environment,
+        initial=registry,
+        control=control,
+        devices=devices,
+        sinks=sinks,
+        audit=audit,
+    )
 
 
 def _approved_profiles(
