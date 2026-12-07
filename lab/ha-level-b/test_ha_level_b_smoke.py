@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 import ssl
+import time
 
 import pytest
 
@@ -70,10 +71,25 @@ async def _system_trust_store_connect() -> None:
     await connection.close()
 
 
+def _wait_for_demo_lights(timeout_s: float = 120.0, interval_s: float = 5.0) -> list[dict]:
+    """Bounded wait: demo entities appear after the platforms finish loading."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        states = asyncio.run(asyncio.wait_for(_authenticated_states(), 60))
+        if any(state["entity_id"].startswith("light.") for state in states):
+            return states
+        if time.monotonic() >= deadline:
+            return states
+        time.sleep(interval_s)
+
+
 def test_wss_with_lab_ca_non_admin_token_and_demo_snapshot() -> None:
-    states = asyncio.run(asyncio.wait_for(_authenticated_states(), 60))
+    states = _wait_for_demo_lights()
     lights = [state["entity_id"] for state in states if state["entity_id"].startswith("light.")]
-    assert lights, "the demo integration should expose at least one light entity"
+    domains = sorted({state["entity_id"].split(".", 1)[0] for state in states})
+    assert lights, (
+        f"no light entity after the bounded wait; {len(states)} states, domains: {domains}"
+    )
 
 
 def test_invalid_token_is_refused() -> None:

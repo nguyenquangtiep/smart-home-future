@@ -58,6 +58,11 @@ jobs:
         timeout-minutes: 10
         run: sh lab/ha-level-b/scripts/run_lab.sh test
 
+      - name: Diagnostics on failure (filtered Home Assistant log lines)
+        if: failure()
+        timeout-minutes: 5
+        run: sh lab/ha-level-b/scripts/run_lab.sh logs
+
       - name: Stop and purge the lab (always)
         if: always() && env.SMARTHOME_LAB_ROOT != ''
         run: |
