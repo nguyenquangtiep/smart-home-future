@@ -276,3 +276,33 @@ def test_caller_cancelled_after_transmission_still_settles_without_resend() -> N
         assert len(gateway.sent) == 1  # never resent
 
     run(body)
+
+
+def test_matching_value_without_correlation_is_never_success_on_home_assistant() -> None:
+    """requires_correlation: the state-match fallback of the generic predicate is closed (F24)."""
+
+    async def body() -> None:
+        uncorrelated = [on_report(ingress=stamp(mono=10.01, seq=7), correlation=None)]
+        control, _, clock = build(FakeHaGateway(ack="ctx-1", before_ack=uncorrelated))
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        final = await control.wait_until_terminal(record.id, 1.0)
+        assert final.status is CommandStatus.TIMED_OUT
+        assert final.verification is None
+
+    run(body)
+
+
+def test_foreign_context_with_the_right_value_does_not_verify_the_command() -> None:
+    async def body() -> None:
+        foreign = [on_report(ingress=stamp(mono=10.01, seq=7), correlation="ctx-foreign")]
+        control, _, clock = build(FakeHaGateway(ack="ctx-1", before_ack=foreign))
+        await epoch_ready(control)
+        clock.now = 10.0
+        record = await control.submit(OWNER, ON)
+        final = await control.wait_until_terminal(record.id, 1.0)
+        assert final.status is CommandStatus.TIMED_OUT
+        assert final.correlation_id == "ctx-1"  # the foreign context never replaces ours
+
+    run(body)
