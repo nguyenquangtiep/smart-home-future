@@ -7,7 +7,7 @@
 > - **Bằng chứng.** Báo cáo chỉ được tính khi có ingress stamp (epoch, seq, thời điểm monotonic) mới hơn mốc gửi, nằm trong deadline tuyệt đối, và có context khớp.
 > - **F21–F24 đã tái hiện bằng test tất định và đã sửa** (xem §11). Commit code: `e24320d`.
 > - **Chưa có:** bằng chứng Level B (HA thật), Level C (pilot), M-07-1, M-08-1/2/3, M-09 vẫn chờ. P0 vẫn **7/18**. Mọi bằng chứng S2-08 là **Level A**: fixture tổng hợp và server HA giả trên loopback.
-> - **Chưa chạy được ở máy này:** PostgreSQL bắt buộc. Kiểm tra PostgreSQL phải lấy từ CI (xem §14).
+> - **CI PR #14 ([run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195)):** 1209 passed, 0 failed, PostgreSQL bắt buộc; eval 7/7; ruff đạt; Mermaid 97/97 render; Docker smoke đạt (xem §14).
 
 ## Mục lục
 
@@ -272,21 +272,24 @@ Báo cáo sau đó: `state = "off"`, `context.id = "ctx-dispatch-1"`, ingress `s
 
 ## 14. Kiểm thử và kết quả
 
-**Kết quả cục bộ đã chạy (2026-12-07, Windows, Python 3.12):**
+**CI của PR #14 ([run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195), 2026-12-07):**
 
-- Suite đầy đủ: **1035 passed, 173 skipped, 1 failed**. 173 skip do không cấu hình PostgreSQL cục bộ (`SMARTHOME_TEST_DATABASE_URL`).
-- Lỗi duy nhất: `tests/integration/test_s2_stream_uvicorn.py::test_slow_client_is_cut_with_1013`. Test này **cũng thất bại trên `main` không đổi** trên máy này (3/3 lần chạy riêng, đã kiểm bằng worktree của `main`), nên là lỗi có sẵn phụ thuộc thời gian/môi trường, không do S2-08. Trước đó nó chỉ thất bại 1 trên 2 lần.
-- `ruff check .`: đạt. `ruff format --check .`: đạt (232 file).
-- `python eval/scripts/run_eval.py`: **7/7**.
-- `tests/unit/test_docs.py`: **175 passed**, gồm kiểm tra link, neo và khối Mermaid (không rỗng, có kiểu) của mọi tài liệu, kể cả file này. Kiểm tra Mermaid chỉ xác nhận cấu trúc khối, chưa render bằng trình duyệt.
+- `pytest` với `SMARTHOME_REQUIRE_POSTGRES=1` trên PostgreSQL 16: **1209 passed, 1 warning, 0 failed, 0 skipped**.
+- `ruff check` và `ruff format --check`: đạt.
+- `run_eval.py`: 7/7.
+- Kiểm tra tài liệu và Mermaid: **97/97 khối render thành SVG**; link và neo đạt.
+- Docker smoke: đạt.
+
+**Kiểm tra cục bộ trước khi đẩy (Windows, Python 3.12):**
+
+- Suite đầy đủ: 1035 passed, 173 skipped (không có PostgreSQL cục bộ), 1 failed. Lỗi `test_slow_client_is_cut_with_1013` cũng thất bại trên `main` không đổi trên máy này (3/3 lần, đã kiểm bằng worktree của `main`), nhưng **đạt trên CI**; đây là lỗi phụ thuộc môi trường cục bộ, không do S2-08.
+- `tests/unit/test_docs.py`: 175 passed.
 - Mutation: tắt yêu cầu correlation của HA (`_requires_correlation` trả `False`) làm `test_matching_value_without_correlation_is_never_success_on_home_assistant` thất bại; mã nguồn được khôi phục sau đó.
-- Cảnh báo (1) trong suite không nằm trong test S2-08.
 
-**Chưa thực hiện cục bộ:**
+**Chưa có kiểm thử cho:**
 
-- PostgreSQL bắt buộc (`SMARTHOME_REQUIRE_POSTGRES=1`): phải lấy kết quả từ CI.
-- Đường REST → `ControlService` → PostgreSQL → HA giả: chưa có test cục bộ.
-- Kiểm thử browser WebSocket thật: chưa có.
+- Đường REST → `ControlService` → PostgreSQL → HA giả cho lệnh HA: bộ PostgreSQL trong CI chạy các test hiện có, chưa có ca riêng cho lệnh HA.
+- Kiểm thử browser WebSocket thật với lệnh HA.
 
 **Test mới trong S2-08 (tổng 64):**
 
@@ -317,10 +320,10 @@ Chuỗi ví dụ trong `execution.py`: `_dispatch` → `_admission` → đặt c
 
 - Chưa có HA thật. Các mapping và allowlist chỉ được chứng minh với server giả trên loopback và fixture tổng hợp.
 - Chưa có kiểm thử browser WebSocket thật; realtime mới được kiểm tra ở mức payload và sự kiện.
-- Chưa có đường REST → PostgreSQL → HA cục bộ; cần CI.
+- Chưa có kiểm thử đường REST → PostgreSQL → HA riêng cho lệnh HA.
 - Chưa kiểm tra kết nối lại toàn diện, khởi động lại và reload hồ sơ (S2-09).
 - Chưa có hồ sơ pilot và xác nhận chủ sở hữu thật. Không có lệnh vật lý nào được bật.
-- Test `test_slow_client_is_cut_with_1013` thất bại có sẵn trên máy này; chưa điều tra nguyên nhân gốc.
+- Test `test_slow_client_is_cut_with_1013` thất bại trên máy Windows cục bộ nhưng đạt trên CI; chưa điều tra nguyên nhân môi trường.
 - Commit code gộp F21–F24 và dispatch vào một commit (`e24320d`) vì `sink.py`, `execution.py` và `gateway.py` đan xen các thay đổi; không tách được an toàn bằng cách chỉnh sửa từng hunk. Lịch sử vẫn có các mô tả F21–F24 trong thông điệp commit.
 
 ## 17. Câu hỏi tự kiểm tra và bài tập
@@ -337,9 +340,9 @@ Chuỗi ví dụ trong `execution.py`: `_dispatch` → `_admission` → đặt c
 S2-09 nhận các việc sau:
 
 - kết nối lại toàn diện, khởi động lại và reload hồ sơ theo thời gian chạy;
-- kiểm chứng đường REST → PostgreSQL → HA trong CI và, nếu có, trên HA Level B;
+- bổ sung kiểm thử đường REST → PostgreSQL → HA riêng cho lệnh HA, và chạy trên HA Level B;
 - kiểm thử browser WebSocket thật;
-- điều tra test `test_slow_client_is_cut_with_1013` (lỗi có sẵn trên main trên máy này);
+- điều tra vì sao `test_slow_client_is_cut_with_1013` thất bại trên máy Windows cục bộ nhưng đạt trên CI;
 - rà soát các đặc tả khác còn mô tả fallback yếu hơn cho HA.
 
 Trạng thái cần giữ: Level B và C chờ; M-07-1, M-08-1/2/3, M-09 chờ; P0 **7/18**.

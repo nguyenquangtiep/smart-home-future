@@ -7,13 +7,13 @@
 | Mục tiêu | Nhà thông minh theo bằng chứng, local-first, tài nguyên học kỹ thuật |
 | Giai đoạn SDLC | Triển khai Sprint 2B, task S2-08 (gửi lệnh HA và xác minh bằng bằng chứng); S2-07 đã merge ([PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13)) |
 | Hoàn tất trong code nhánh | Commit `e24320d`: F21 (tin cậy được đánh giá lại trên mọi revision; mất tin cậy hạ cấp ngay, không làm mới thời gian quan sát), F22 (`IngressStamp` đi từ socket tới xác minh; ranh giới `mark_dispatched`; báo cáo trước dispatch hoặc quá deadline bị loại), F23 (xung đột revision fail-closed; gateway offline vô hiệu hóa ứng viên và thế hệ), F24 (admission theo capability ở 3 điểm; HA yêu cầu correlation khớp); `HomeAssistantGateway.send()` với 11 tổ hợp service đã duyệt, không resend, không `service_data` tùy ý; `commands_enabled=True` nhưng mọi lệnh qua admission theo capability |
-| Đang làm | Đóng gói nhánh: commit tài liệu, PR tới `main`, chờ CI (PostgreSQL bắt buộc) |
+| Đang làm | [PR #14](https://github.com/nguyenquangtiep/smart-home-future/pull/14): CI đạt ([run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195), 1209 passed, PostgreSQL bắt buộc); chờ tích hợp vào `main` |
 | Tiến độ | P0 **7/18**; không đánh dấu P0-08/09 hoàn tất |
 | Mốc Sprint 2A | Mã đủ S2-01…S2-04; AC-08-6/8 PARTIAL chờ đo dưới tải (S2-11) — chưa nghiệm thu đầy đủ |
 | Tiếp theo | S2-09: kết nối lại và khôi phục đầy đủ, reload hồ sơ theo runtime, kiểm chứng REST→PostgreSQL→HA trong CI, WebSocket trình duyệt thật; S2-11 đo M-08 |
 | Chưa làm | Thử HA Level B và Level C; hồ sơ pilot và xác nhận chủ sở hữu thật; UI/3D; AI nâng cao; phần còn lại 2B–2D |
 | Rủi ro | M-07-1 máy đích, M-08 realtime LAN, M-09 phần cứng, HA Level B/C đều pending; test `test_slow_client_is_cut_with_1013` lỗi có sẵn trên máy cục bộ; attribute integration thật có thể khác fixture |
-| Giới hạn | S2-08 chỉ có bằng chứng Level A (HA giả trên loopback, hồ sơ phạm vi test, 1035 passed cục bộ, PostgreSQL chưa chạy cục bộ). Hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
+| Giới hạn | S2-08 chỉ có bằng chứng Level A (HA giả trên loopback, hồ sơ phạm vi test; CI 1209 passed trên PostgreSQL). Hồ sơ nạp lúc khởi động; firmware/integration chưa quan sát được; lệch đồng hồ HA–backend có thể mất vài thay đổi đầu sau kết nối lại |
 | Quyết định | Không có gate duyệt thường lệ mới; hồ sơ tin cậy pilot và an toàn vật lý giữ quyền chủ dự án |
 | Bằng chứng | [Hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md), [Hồ sơ S2-07 và F17–F20](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md), [QA](sprint-02/QUALITY_REPORT.md), [thực thi](sprint-02/IMPLEMENTATION_REPORT.md), [nghiệm thu](../docs/08_quality_assurance/SPRINT2_ACCEPTANCE.md) |
 

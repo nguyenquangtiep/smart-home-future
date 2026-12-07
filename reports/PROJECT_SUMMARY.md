@@ -44,5 +44,5 @@ S2-07 biến trạng thái thô của Home Assistant thành quan sát thiết b�
 
 - Gửi lệnh HA có kiểm soát: `HomeAssistantGateway.send()` chỉ phát một trong 11 tổ hợp service đã duyệt tới đúng một entity, không gửi lại; lệnh chỉ `SUCCEEDED` khi có báo cáo khớp context của chính lệnh, đến sau ranh giới gửi và trong deadline.
 - Sửa F21–F24 trước khi bật dispatch: tin cậy được đánh giá lại trên mọi revision; báo cáo có metadata nhận đầu cuối; xung đột và mất kết nối vô hiệu hóa ngay; admission theo capability.
-- Bằng chứng: 64 test S2-08 mới; cục bộ 1035 passed, 173 skipped (PostgreSQL), 1 lỗi có sẵn trên `main`; eval 7/7; kiểm tra tài liệu 175 passed.
+- Bằng chứng: 64 test S2-08 mới; CI [PR #14](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195) đạt 1209 passed trên PostgreSQL, eval 7/7, Mermaid 97/97; cục bộ 1035 passed và 1 lỗi có sẵn trên Windows không đổi trên `main`.
 - Chưa có: HA thật (Level B), hồ sơ pilot (Level C), PostgreSQL trong CI cho nhánh này, WebSocket trình duyệt thật. Xem [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).

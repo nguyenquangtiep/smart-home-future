@@ -70,6 +70,6 @@ S2-07 thêm ánh xạ trạng thái Home Assistant: mapper thuần cho tập con
 
 - **Mục tiêu.** Nối gateway HA với đường lệnh duy nhất, sửa F21–F24 trước khi bật dispatch, và chứng minh vòng đời lệnh bằng server HA giả trên loopback.
 - **Đã làm (commit `e24320d`).** F21 (tin cậy theo từng revision), F22 (metadata nhận đầu cuối và ranh giới gửi), F23 (xung đột và vô hiệu hóa epoch), F24 (admission theo capability và correlation bắt buộc), `send()` với 11 tổ hợp service đã duyệt, báo cáo trước ACK, ACK trễ, không gửi lại.
-- **Kiểm chứng cục bộ.** 1035 passed, 173 skipped (PostgreSQL không có), 1 lỗi có sẵn trên `main` (`test_slow_client_is_cut_with_1013`). Eval 7/7. Kiểm tra tài liệu 175 passed.
+- **Kiểm chứng.** CI PR #14: 1209 passed, 0 failed trên PostgreSQL bắt buộc; eval 7/7; Mermaid 97/97. Cục bộ: 1035 passed; `test_slow_client_is_cut_with_1013` lỗi trên máy Windows nhưng đạt trên CI.
 - **Chưa đạt.** Level B, Level C, M-07-1, M-08, M-09 và P0 7/18 vẫn chờ. Kiểm thử PostgreSQL bắt buộc và REST→PostgreSQL→HA phải chờ CI.
 - **Hồ sơ chi tiết:** [S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).

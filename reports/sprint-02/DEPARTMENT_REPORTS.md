@@ -149,4 +149,4 @@ Chi tiết ở [hồ sơ S2-07](../../docs/07_iot_engineering/S2-07_HA_DEVICE_MA
 - **IoT.** Allowlist 11 tổ hợp; hồ sơ tin cậy test phạm vi test; khóa yêu cầu PIN bị chặn; chưa có HA thật.
 - **Security.** Lỗi ra ngoài chỉ có mã cố định; không có token, context hay văn bản lỗi HA trong sự kiện được kiểm thử.
 - **QA.** 64 test S2-08 mới; một mutation (tắt correlation bắt buộc) làm test thất bại; lỗi `test_slow_client_is_cut_with_1013` có sẵn trên `main`.
-- **DevOps.** CI PostgreSQL chưa chạy cho nhánh này tại thời điểm viết báo cáo; ghi kết quả khi có.
+- **DevOps.** CI [run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195) trên PR #14: checks và Docker smoke đạt; PostgreSQL bắt buộc 1209 passed.
