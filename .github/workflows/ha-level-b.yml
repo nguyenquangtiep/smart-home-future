@@ -31,28 +31,36 @@ jobs:
       - name: Verify the pinned images resolve and the topology validates
         run: |
           . lab/ha-level-b/images.env
-          for ref in "$HA_IMAGE_PINNED" "$PROXY_IMAGE_PINNED" "$RUNNER_BASE_IMAGE_PINNED"; do
+          for ref in "$HA_IMAGE_PINNED" "$PROXY_IMAGE_PINNED" "$RUNNER_BASE_IMAGE_PINNED" "$POSTGRES_IMAGE_PINNED"; do
             docker pull --quiet "$ref"
           done
           HA_IMAGE="$HA_IMAGE_PINNED" PROXY_IMAGE="$PROXY_IMAGE_PINNED" \
-          RUNNER_BASE_IMAGE="$RUNNER_BASE_IMAGE_PINNED" HA_VERSION_PINNED="$HA_VERSION" \
+          RUNNER_BASE_IMAGE="$RUNNER_BASE_IMAGE_PINNED" POSTGRES_IMAGE="$POSTGRES_IMAGE_PINNED"           HA_VERSION_PINNED="$HA_VERSION" SMARTHOME_LAB_STATE_DIR="$SMARTHOME_LAB_ROOT/state" \
           SMARTHOME_LAB_RUNTIME_DIR="$SMARTHOME_LAB_ROOT/runtime" \
           SMARTHOME_LAB_SECRETS_DIR="$SMARTHOME_LAB_ROOT/secrets" \
           SHF_UID="$(id -u)" SHF_GID="$(id -g)" \
-          docker compose -f lab/ha-level-b/compose.yml --profile test --profile bootstrap config >/dev/null
+          docker compose -f lab/ha-level-b/compose.yml --profile test --profile bootstrap --profile seed config >/dev/null
 
       - name: Generate the lab-only CA
         run: |
           mkdir -p "$SMARTHOME_LAB_ROOT/secrets"
           SMARTHOME_LAB_SECRETS_DIR="$SMARTHOME_LAB_ROOT/secrets" sh lab/ha-level-b/scripts/gen_lab_ca.sh
 
-      - name: Start Home Assistant and the TLS proxy
+      - name: Start PostgreSQL, Home Assistant and the TLS proxy
         timeout-minutes: 15
         run: sh lab/ha-level-b/scripts/run_lab.sh up
 
       - name: Bootstrap laboratory accounts through onboarding
         timeout-minutes: 15
         run: sh lab/ha-level-b/scripts/run_lab.sh bootstrap
+
+      - name: Seed the synthetic home, the owner account and the LAB profile
+        timeout-minutes: 10
+        run: sh lab/ha-level-b/scripts/run_lab.sh seed
+
+      - name: Start the Smart Home Future backend and wait until healthy
+        timeout-minutes: 10
+        run: sh lab/ha-level-b/scripts/run_lab.sh backend
 
       - name: Run the Level B tests
         timeout-minutes: 10
