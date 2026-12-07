@@ -46,12 +46,15 @@ jobs:
           SMARTHOME_LAB_SECRETS_DIR="$SMARTHOME_LAB_ROOT/secrets" sh lab/ha-level-b/scripts/gen_lab_ca.sh
 
       - name: Start Home Assistant and the TLS proxy
+        timeout-minutes: 15
         run: sh lab/ha-level-b/scripts/run_lab.sh up
 
       - name: Bootstrap laboratory accounts through onboarding
+        timeout-minutes: 15
         run: sh lab/ha-level-b/scripts/run_lab.sh bootstrap
 
       - name: Run the Level B tests
+        timeout-minutes: 10
         run: sh lab/ha-level-b/scripts/run_lab.sh test
 
       - name: Stop and purge the lab (always)

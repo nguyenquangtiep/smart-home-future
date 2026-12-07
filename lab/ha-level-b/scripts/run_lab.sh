@@ -60,12 +60,12 @@ case "$action" in
     [ -f "$root/$marker_name" ] || { echo "refused: run 'init' on a fresh lab root first" >&2; exit 2; }
     mkdir -p "$SMARTHOME_LAB_RUNTIME_DIR" "$SMARTHOME_LAB_SECRETS_DIR"
     [ -f "$SMARTHOME_LAB_RUNTIME_DIR/configuration.yaml" ] || cp "$here/ha-config/configuration.yaml" "$SMARTHOME_LAB_RUNTIME_DIR/"
-    timeout 900 compose up -d homeassistant tls-proxy
+    compose up -d homeassistant tls-proxy
     echo "lab up: Home Assistant $HA_VERSION_PINNED on the internal network; no host port is published."
     ;;
   bootstrap)
     [ -f "$root/$marker_name" ] || { echo "refused: run 'up' first" >&2; exit 2; }
-    timeout 900 compose --profile bootstrap run --rm lab-bootstrap
+    compose --profile bootstrap run --rm lab-bootstrap
     ;;
   test)
     [ -f "$root/$marker_name" ] || { echo "refused: no lab marker" >&2; exit 2; }
@@ -73,7 +73,7 @@ case "$action" in
     [ -f "$token_file" ] || { echo "refused: no non-admin token; run 'bootstrap' first" >&2; exit 2; }
     SMARTHOME_HA_TOKEN="$(cat "$token_file")"
     export SMARTHOME_HA_TOKEN
-    timeout 900 compose --profile test run --rm lab-runner
+    compose --profile test run --rm lab-runner
     ;;
   down)
     compose --profile test --profile bootstrap down -v --remove-orphans
