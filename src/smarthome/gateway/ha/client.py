@@ -209,6 +209,13 @@ def remaining(deadline: float) -> float:
     return max(0.0, deadline - time.monotonic())
 
 
+class TransmissionRefused(Exception):
+    """Raised by the transmission boundary before any frame is written (S2-09 F25).
+
+    A refusal here is definite: nothing reached the socket, so the caller may finish the command
+    as rejected. It is never an outcome-unknown error."""
+
+
 class HaSession:
     """One authenticated connection epoch. Created per connection, never reused."""
 
@@ -218,6 +225,7 @@ class HaSession:
         epoch: int,
         *,
         on_event: EventHandler,
+        on_fail: Callable[[EpochFailure], None] | None = None,
         max_pending: int = protocol.MAX_PENDING_REQUESTS,
         clock: Callable[[], datetime] = utc_now,
         monotonic: Callable[[], float] = time.monotonic,
@@ -225,6 +233,10 @@ class HaSession:
         self.ws = ws
         self.epoch = epoch
         self.registry = RequestRegistry(epoch, max_pending)
+        self._on_fail = on_fail
+        # Serializes frame writes of this epoch: the transmission boundary runs inside the lock,
+        # immediately before ``ws.send``, so a gate can never open for a write that waits here.
+        self._send_lock = asyncio.Lock()
         self.subscription_id: int | None = None
         self.ha_version: str | None = None
         self._on_event = on_event
@@ -319,13 +331,29 @@ class HaSession:
             self.fail(EpochFailure(GatewayFailure.PROTOCOL_ERROR))
 
     def fail(self, failure: EpochFailure) -> None:
-        """End the epoch: first failure wins, pending requests fail, waiters wake."""
-        if self.failure is None:
-            self.failure = failure
-        self.registry.fail_all(self.failure)
+        """End the epoch: first failure wins. The failure is published synchronously (S2-09 F27):
+        the owner's callback invalidates the epoch before any other coroutine can run, and only
+        then are pending requests failed and waiters woken."""
+        if self.failure is not None:
+            self.failed.set()
+            return
+        self.failure = failure
+        if self._on_fail is not None:
+            self._on_fail(failure)
+        self.registry.fail_all(failure)
         self.failed.set()
 
     # -- requests --
+
+    async def _transmit(self, frame: str, prepare: Callable[[], None] | None) -> None:
+        """The controlled transmission path. Lock acquisition is the only await before the gate;
+        the gate (``prepare``) and the frame write follow without an await in between."""
+        async with self._send_lock:
+            if self.failure is not None:
+                raise TransmissionRefused("SESSION_FAILED")
+            if prepare is not None:
+                prepare()  # may raise TransmissionRefused; opens the verification gate
+            await self.ws.send(frame)
 
     async def request(
         self,
@@ -334,6 +362,7 @@ class HaSession:
         expect: str,
         timeout: float | None = None,
         deadline: float | None = None,
+        prepare: Callable[[], None] | None = None,
     ) -> Reply | None:
         """Send one command; only the receive loop reads its reply. Raises RequestError
         (``REQUEST_TIMEOUT``, allowlisted HA code, ``REGISTRY_FULL``) or EpochFailure.
@@ -350,9 +379,12 @@ class HaSession:
         request_id, future = self.registry.open(expect)
         try:
             await asyncio.wait_for(
-                self.ws.send(json.dumps({**payload, "id": request_id})), remaining(deadline)
+                self._transmit(json.dumps({**payload, "id": request_id}), prepare),
+                remaining(deadline),
             )
             reply = await asyncio.wait_for(future, remaining(deadline))
+        except TransmissionRefused:
+            raise  # refused before the frame: definite, never an unknown outcome
         except TimeoutError:
             raise RequestError("REQUEST_TIMEOUT") from None
         except ConnectionClosed:
@@ -446,10 +478,12 @@ class HaSession:
         entity_id: str,
         service_data: dict[str, Any],
         timeout: float,
+        *,
+        prepare: Callable[[], None] | None = None,
     ) -> str | None:
-        """Low-level ``call_service`` mechanics (tested against mock servers only). Returns the
-        result context id. An ACK is *not* verification; nothing calls this from
-        ``DeviceGateway.send`` until the S2-07 mappings and S2-08 dispatch exist."""
+        """Send one ``call_service`` frame. ``prepare`` is the transmission gate: it runs inside
+        the send lock immediately before the frame is written, and may raise TransmissionRefused.
+        Returns the result context id. An ACK is *not* verification (S2-08)."""
         reply = await self.request(
             {
                 "type": "call_service",
@@ -460,6 +494,7 @@ class HaSession:
             },
             expect="result",
             timeout=timeout,
+            prepare=prepare,
         )
         assert reply is not None
         result = protocol.result_payload(reply.message)

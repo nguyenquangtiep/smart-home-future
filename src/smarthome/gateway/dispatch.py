@@ -19,3 +19,18 @@ def mark_dispatched(ingress_seq: int | None = None) -> None:
     callback = dispatch_boundary.get()
     if callback is not None:
         callback(ingress_seq)
+
+
+transmission_gate: ContextVar[Callable[[], bool] | None] = ContextVar(
+    "transmission_gate", default=None
+)
+
+
+def may_transmit() -> bool:
+    """Eligibility of the pending command at the actual transmission point (S2-09 F25).
+
+    ControlService installs a predicate that re-checks the command, its reservation, its
+    capability generation and admission. Without an installed gate (simulator, direct adapter
+    use) transmission is not restricted here; the adapter's own gates still apply."""
+    gate = transmission_gate.get()
+    return True if gate is None else bool(gate())
