@@ -15,6 +15,8 @@ x-backend-env: &backend-env
   SMARTHOME_HA_CA_FILE: /lab/ca.crt
   SMARTHOME_HA_PROFILES_FILE: /state/profiles.json
   SMARTHOME_ALLOWED_ORIGINS: https://shf.lab.test
+  # Only the lab TLS proxy may supply X-Forwarded-Proto; the backend then sees wss, as in production.
+  SMARTHOME_TRUSTED_PROXY_IPS: 172.31.250.10
   SMARTHOME_DEV_IDENTITY_ENABLED: "false"
 
 x-backend-build: &backend-build
