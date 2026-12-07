@@ -100,8 +100,13 @@ def _wait(predicate, seconds: float = 8.0) -> bool:
 
 
 def _rows(dsn: str, sql: str, params: tuple) -> list[tuple]:
+    # The connection may use a dict row factory; normalize to tuples so assertions compare values
+    # by position and do not depend on the driver's row type.
     with connect(dsn) as conn:
-        return conn.execute(sql, params).fetchall()
+        return [
+            tuple(row.values()) if isinstance(row, dict) else tuple(row)
+            for row in conn.execute(sql, params).fetchall()
+        ]
 
 
 def test_verified_success_persists_and_reaches_the_event_hub(ha_stack) -> None:
