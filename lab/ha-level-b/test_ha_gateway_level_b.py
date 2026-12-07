@@ -83,7 +83,7 @@ def _build_gateway(entity_id: str, reports: list) -> tuple[HomeAssistantGateway,
         policy=policy,
         endpoint=endpoint,
         token=SecretStr(TOKEN),
-        # Same as the production factory (gateway/factory.py): a TLS endpoint gets the verifying context.
+        # Same as the production factory (gateway/factory.py) for a TLS endpoint.
         tls=policy.tls_context(),
         timeouts=TIMEOUTS,
         sink=sink,
