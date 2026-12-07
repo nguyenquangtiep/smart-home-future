@@ -47,7 +47,9 @@ GATEWAY_ID = "ha-lab"
 DEVICE_ID = "dev-lab-light"
 OWNER_ID = "user-lab-owner"
 OWNER_EMAIL = f"{OWNER_ID}@demo.invalid"  # reserved ".invalid" domain; not a real mailbox
-HA_URL = "wss://ha.lab.test/api/websocket"
+# The gateway record stores the HTTP base URL; the adapter derives the WebSocket path itself.
+HA_BASE_URL = "https://ha.lab.test"
+HA_WEBSOCKET_URL = "wss://ha.lab.test/api/websocket"
 PASSWORD_FILE = "lab-owner-password"
 PROFILE_FILE = "profiles.json"
 
@@ -62,7 +64,7 @@ def required(name: str) -> str:
 async def discover_demo_light(token: str, ca_file: str) -> str:
     """The first demo light this Home Assistant exposes. Only entity ids are read, never secrets."""
     socket = await connect(
-        HA_URL, ssl=ssl.create_default_context(cafile=ca_file), max_size=2**22, open_timeout=30
+        HA_WEBSOCKET_URL, ssl=ssl.create_default_context(cafile=ca_file), max_size=2**22, open_timeout=30
     )
     try:
         json.loads(await socket.recv())
@@ -93,7 +95,7 @@ def build_config(entity_id: str) -> HomeConfig:
         home_id=HOME_ID,
         kind="home_assistant",
         name="Home Assistant phòng thí nghiệm",
-        url=HA_URL,
+        url=HA_BASE_URL,
         secret_ref="SMARTHOME_HA_TOKEN",
     )
     device = Device(
