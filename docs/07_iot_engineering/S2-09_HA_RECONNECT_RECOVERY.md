@@ -2,7 +2,7 @@
 
 > **Trạng thái: PARTIAL (một phần).** Tính đến commit `6e95061` trên nhánh `feat/s2-09-completion`:
 > - Đã triển khai và kiểm thử ở mức Level A (giả lập cục bộ, không có thiết bị thật): F25, F26, F27, khôi phục lệnh bị gián đoạn, nạp lại hồ sơ tin cậy có giao dịch và có trigger cho POSIX, và kiểm thử đầu-cuối PostgreSQL + mock HA.
-> - Chưa hoàn tất: kiểm thử đầu-cuối có trình duyệt WebSocket thật; trigger nạp lại trên Windows; điều tra nguyên nhân gốc của `test_slow_client_is_cut_with_1013` trên Windows; bằng chứng CI của nhánh này tại thời điểm viết (xem mục 11).
+> - Chưa hoàn tất: kiểm thử đầu-cuối có trình duyệt WebSocket thật; trigger nạp lại trên Windows; điều tra nguyên nhân gốc của `test_slow_client_is_cut_with_1013` trên Windows; CI của commit `14e0e56` đã xanh (xem mục 11); các ca đầu-cuối có trình duyệt thật vẫn chưa có.
 > - Mức B và C (phòng lab HA thật, hồ sơ pilot có xác nhận thật), M-07-1, M-08, M-09 và P0 (7/18) **vẫn chờ**.
 >
 > Tài liệu này thay thế bản PARTIAL trước đó (PR #15). Lịch sử của PR #15 vẫn được giữ trong git.
@@ -32,7 +32,7 @@ Trạng thái: **Hoàn tất** = có mã, có kiểm thử đã chạy, có bằ
 | F28 nạp lại có giao dịch | Hoàn tất ở tầng thư viện; trigger POSIX | `gateway/ha/reload.py` (`ProfileReloader`, `RevisionHistory`, `install_signal_trigger`), `gateway/ha/sink.py` (`activate_profiles`, `publish`) | `tests/unit/test_s2_09_profile_reload.py` (13 ca, 1 ca chỉ chạy trên POSIX) | Đột biến: tắt kiểm tra rollback và kiểm tra nội dung đổi dưới cùng revision: test thất bại | Chưa có trigger trên Windows; SIGHUP chỉ được kiểm trên Linux CI |
 | F28 generation của báo cáo đang chờ | Hoàn tất (Level A) | `gateway/ha/protocol.py` (`HaStateChange.registry_generation`), `gateway/ha/gateway.py` (`_registry_generation`, `_on_event`) | `test_reports_queued_before_a_profile_reload_are_dropped_not_judged` | Đột biến: tắt kiểm tra generation trong worker: test thất bại | Chưa kiểm thử bằng báo cáo HA thật |
 | Khôi phục lệnh bị gián đoạn (D) | Hoàn tất (Level A) | `control/execution.py` (`reconcile_interrupted`, `_reconcile_pending`, `_schedule_reconcile_retry`) | `tests/unit/test_s2_09_recovery.py` (5 ca) | Đột biến: tắt cache quyết định, bỏ kiểm tra audit: test thất bại | Chưa có kiểm thử khởi động lại tiến trình thật |
-| Kiểm thử đầu-cuối PostgreSQL + mock HA | Một phần | `tests/integration/test_s2_09_e2e_ha.py` | 2 ca (thành công; hết hạn do thiếu bằng chứng) | Chạy trong CI có PostgreSQL (chưa có kết quả tại thời điểm viết) | Không có trình duyệt WebSocket trong chuỗi này |
+| Kiểm thử đầu-cuối PostgreSQL + mock HA | Một phần | `tests/integration/test_s2_09_e2e_ha.py` | 2 ca (xác minh thành công; bằng chứng không đủ → `timed_out`) | Đạt trong CI PostgreSQL bắt buộc, run `47752411354` | Không có trình duyệt WebSocket trong chuỗi này |
 | Trình duyệt WebSocket và cảnh báo realtime | Một phần | `tests/integration/test_s2_stream_uvicorn.py` (cảnh báo lưu trữ qua socket thật), `tests/unit/test_s2_gateway_lifecycle.py` (`GATEWAY_OFFLINE`), `tests/unit/test_s2_foundation_followups.py` (cảnh báo bền) | Các test trên | Có sẵn từ các sprint trước | `GATEWAY_OFFLINE` và `COMMAND_UNVERIFIED` chưa được kiểm qua socket thật |
 | Ca S2-08 còn thiếu | Một phần | Xem mục 7 | Xem mục 7 | Xem mục 7 | Một số ca đã có test từ trước, một số chỉ kiểm gián tiếp |
 | Điều tra `test_slow_client_is_cut_with_1013` | Chưa giải quyết | `tests/integration/test_s2_stream_uvicorn.py`, `tests/unit/test_s2_realtime_hub.py`, `tests/unit/test_s2_stream_connection.py` | Các unit test backpressure đã có | Lần chạy cục bộ gần nhất: đạt | Chưa tái hiện được lỗi; chưa xác định nguyên nhân gốc |
@@ -209,7 +209,7 @@ Chuỗi kiểm chứng đột biến (tắt từng cơ chế rồi chạy lại 
 | Kiểm tra nội dung đổi dưới cùng revision | `test_removal_then_reintroduction_with_changed_content_is_refused` |
 | Loại báo cáo của generation cũ | `test_reports_queued_before_a_profile_reload_are_dropped_not_judged` |
 
-**CI:** chưa có kết quả trong tài liệu này tại thời điểm viết. Khi CI của PR hoàn tất, mục này sẽ được cập nhật với số run, số test và kết quả PostgreSQL bắt buộc. Không được ghi số liệu CI trước khi đã xem kết quả thật.
+**CI đã xác minh (commit `14e0e56`, run `47752411354`, workflow CI):** job `checks` và `docker` đều thành công. Bước test: **1254 passed**, 1 cảnh báo, không có ca nào bị skip (chạy với `SMARTHOME_REQUIRE_POSTGRES=1`, nên các ca PostgreSQL đều chạy). Evaluation: **7/7**. Mermaid: **103/103** khối. Hai lần chạy thất bại trước đó (`47750738422`, `47751762286`, `47751766248`) đã được sửa và được ghi là lịch sử: row-shape của PostgreSQL, thời điểm ghi audit, và một assertion audit chưa đúng với đường báo cáo-trước-ACK.
 
 ## 12. Điều tra `test_slow_client_is_cut_with_1013` trên Windows
 
