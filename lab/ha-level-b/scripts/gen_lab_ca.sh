@@ -23,4 +23,6 @@ printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$SMARTHOME_LAB_HA
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 \
   -extfile server.ext -out server.crt
 rm -f server.csr server.ext
+# Public certificates are readable by the containers that verify them; private keys stay 0600.
+chmod 644 ca.crt server.crt
 echo "lab CA written to $SMARTHOME_LAB_SECRETS_DIR/tls (private keys stay outside the repository)"

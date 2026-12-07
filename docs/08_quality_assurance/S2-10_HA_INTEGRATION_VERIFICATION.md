@@ -94,6 +94,10 @@ Ràng buộc đã biết: `core_config` khởi tạo các integration cần Inte
 
 **Lần chạy thủ công đầu tiên (run `47810451673`, trên `main` `0ff351f`): thất bại, không có kiểm thử Level B nào chạy.** Nguyên nhân đã xác minh từ log: bước tạo CA ghi `secrets/` vào thư mục gốc trước bước `up`; `up` từ chối vì thư mục không rỗng và không có file đánh dấu (exit 2). Lỗi thứ hai: `compose` được truyền như một chuỗi không đặt trong dấu nháy, nên đường dẫn có khoảng trắng bị tách; lỗi này chỉ lộ ra khi đường dẫn có khoảng trắng, nên CI không bắt được. Bước dọn dẹp cũng thất bại đúng như thiết kế, vì không có file đánh dấu. Sửa: thêm `run_lab.sh init` chạy ngay sau `mktemp`; truyền lệnh compose qua hàm có dấu nháy. Đây là lỗi của quy trình chạy, không phải của HA; bằng chứng HA thật vẫn chưa có.
 
+**Lần chạy 47811880492 (sau PR #18):** thất bại ở bước khởi động: `timeout 900 compose` gọi chương trình ngoài tên `timeout`, không thấy hàm shell. Sửa ở PR #19 (bỏ `timeout` bên trong, giới hạn theo từng bước trong workflow).
+
+**Lần chạy 47813095199 (sau PR #19):** HA và TLS proxy khởi động thành công. Thất bại ở onboarding: container bootstrap chạy uid 10001 không đọc được `ca.crt` (quyền 0600 do `umask 077`); purge không xóa được file runtime do HA chạy root tạo ra. Sửa (nhánh `fix/s2-10-lab-permissions`): CA công khai 0644; bootstrap và runner chạy với uid/gid của máy chủ; purge xóa thư mục runtime bằng container root từ image đã ghim, chỉ trong thư mục lab này.
+
 **Đã kiểm trong phiên này (không cần daemon):** `sh -n` cho script; `docker compose config` cho mọi profile; các guard từ chối thư mục trong repository và thư mục không tồn tại; ruff và định dạng cho `lab/ha-level-b`; kiểm tra collection mặc định vẫn 1287 test và không chứa test lab.
 
 **Chưa thực hiện trong phiên này:** chưa chạy lab nào; chưa có bằng chứng HA thật; kiểm thử backend đầy đủ (REST → ControlService → PostgreSQL → HomeAssistantGateway → WebSocket) chưa được viết.

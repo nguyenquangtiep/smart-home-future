@@ -30,6 +30,7 @@ services:
 
   lab-runner:
     profiles: ["test"]
+    user: "${SHF_UID:?run through scripts/run_lab.sh}:${SHF_GID:?run through scripts/run_lab.sh}"
     build:
       context: ./runner
       args:
@@ -51,6 +52,9 @@ services:
 
   lab-bootstrap:
     profiles: ["bootstrap"]
+    # Runs as the host user so the token file it writes is readable by the test step and removable
+    # by the purge step. The Home Assistant container stays as its image user; purge handles its files.
+    user: "${SHF_UID:?run through scripts/run_lab.sh}:${SHF_GID:?run through scripts/run_lab.sh}"
     build:
       context: ./runner
       args:

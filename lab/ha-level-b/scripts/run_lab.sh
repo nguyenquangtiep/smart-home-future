@@ -39,6 +39,7 @@ for ref in "$HA_IMAGE_PINNED" "$PROXY_IMAGE_PINNED" "$RUNNER_BASE_IMAGE_PINNED";
 done
 export HA_IMAGE="$HA_IMAGE_PINNED" PROXY_IMAGE="$PROXY_IMAGE_PINNED" RUNNER_BASE_IMAGE="$RUNNER_BASE_IMAGE_PINNED"
 export HA_VERSION_PINNED="$HA_VERSION"
+export SHF_UID="$(id -u)" SHF_GID="$(id -g)"
 
 case "$action" in
   init|up|bootstrap|test|down|purge) ;;
@@ -82,6 +83,11 @@ case "$action" in
     compose --profile test --profile bootstrap down -v --remove-orphans || true
     [ -f "$root/$marker_name" ] || { echo "refused: no lab marker, nothing deleted" >&2; exit 2; }
     case "$(basename "$root")" in shf-ha-level-b.*) ;; *) echo "refused: unexpected lab root name" >&2; exit 2 ;; esac
+    # Home Assistant writes root-owned files; remove them as root from the pinned image, scoped to this root only.
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+      docker run --rm --user 0:0 --network none --entrypoint /bin/sh \
+        -v "$root:/lab" "$RUNNER_BASE_IMAGE" -c 'rm -rf /lab/runtime /lab/secrets' || true
+    fi
     rm -rf -- "$root"
     echo "purged the lab root."
     ;;
