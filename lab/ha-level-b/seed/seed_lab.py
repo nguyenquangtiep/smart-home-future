@@ -64,7 +64,10 @@ def required(name: str) -> str:
 async def discover_demo_light(token: str, ca_file: str) -> str:
     """The first demo light this Home Assistant exposes. Only entity ids are read, never secrets."""
     socket = await connect(
-        HA_WEBSOCKET_URL, ssl=ssl.create_default_context(cafile=ca_file), max_size=2**22, open_timeout=30
+        HA_WEBSOCKET_URL,
+        ssl=ssl.create_default_context(cafile=ca_file),
+        max_size=2**22,
+        open_timeout=30,
     )
     try:
         json.loads(await socket.recv())
