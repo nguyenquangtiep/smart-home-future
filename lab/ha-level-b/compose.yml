@@ -135,6 +135,7 @@ services:
       SMARTHOME_HA_CA_FILE: /lab/ca.crt
       SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}
       SMARTHOME_LAB_OWNER_PASSWORD: ${SMARTHOME_LAB_OWNER_PASSWORD:-}
+      SMARTHOME_LAB_DATABASE_URL: postgresql://shf:${SMARTHOME_LAB_PG_PASSWORD:-}@postgres:5432/smarthome
     networks: [lab]
     depends_on: [homeassistant, tls-proxy]
     command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "lab/ha-level-b", "-q"]
