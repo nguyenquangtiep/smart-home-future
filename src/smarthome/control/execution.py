@@ -23,7 +23,21 @@ Verification policy (a report verifies a pending command only if all hold):
    (``Verification.CORRELATED``); a foreign correlation id never verifies;
 4. without correlation, the report must not be observed before the dispatch started
    (minus a small clock-skew allowance) (``Verification.STATE_MATCH``). The timestamp is a
-   staleness filter only, not proof of causation, hence the weaker label.
+   staleness filter only, not proof of causation, hence the weaker label. Gateways that
+   declare ``requires_correlation`` (Home Assistant, S2-08) never verify by rule 4: the
+   correlation must match.
+
+S2-08 additions (Home Assistant dispatch):
+
+* admission before reservation, after the durable write, and again at the transmission
+  boundary (``_admission``; the gateway adds ``admission_block``);
+* the verification window opens at the explicit boundary ``mark_dispatched(ingress_seq)``,
+  which captures the dispatch baseline (epoch, ingress sequence, capability generation and
+  approved profile revision); a report counts only when its ingress stamp is newer than that
+  baseline and inside the absolute deadline;
+* a send that outlives the caller is shielded and settled in the background (``_settle_late``);
+  its late acknowledgement is adopted or, for a definite refusal, finished as FAILED; nothing is
+  ever resent.
 
 TIMED_OUT and INTERRUPTED mean "unverified", not "failed": the device may or may not have changed.
 A gateway that does not acknowledge in time is treated the same way (the command may have been
@@ -107,7 +121,7 @@ from smarthome.domain.state import (
     StateStore,
     utc_now,
 )
-from smarthome.gateway.base import DeviceGateway, GatewayError, StateReport
+from smarthome.gateway.base import DeviceGateway, GatewayError, GatewayOutcomeUnknown, StateReport
 from smarthome.gateway.dispatch import dispatch_boundary
 from smarthome.persistence.base import CommandStore, StaleRecordError, StoreConflictError
 from smarthome.persistence.memory import MemoryCommandStore
@@ -176,10 +190,11 @@ class SubmitResult(BaseModel):
 @dataclass(frozen=True)
 class Candidate:
     report: StateReport
-    receipt: float
+    receipt: float  # ingress monotonic time (F22), or the processing time for simulator reports
     revision: int
     epoch: int
     generation: int
+    capability_generation: int = 0
 
 
 # Generic public quality reasons a gateway may attach to a capability (realtime contract).
@@ -238,6 +253,9 @@ class ControlService:
         self._revision = 0
         self._epochs: dict[str, int] = {}
         self._generations: dict[str, int] = {}
+        # Capability-scoped invalidation generation (F21): bumped whenever the trust of one
+        # capability is lost, so a pending command never reuses evidence across that boundary.
+        self._cap_generations: dict[tuple[str, CapabilityKind], int] = {}
         self._candidates: dict[tuple[str, CapabilityKind], Candidate] = {}
         self._watermarks: dict[tuple[str, CapabilityKind], datetime] = {}
         self._invalidated_at: dict[str, datetime] = {}
@@ -730,6 +748,27 @@ class ControlService:
             )
         return None
 
+    def _admission(
+        self, device: Device, kind: CapabilityKind, gateway: DeviceGateway
+    ) -> Reason | None:
+        """Capability-specific admission (S2-08 F24). Synchronous and side-effect free.
+
+        Gateway readiness alone never authorizes a command: the capability must exist, be
+        writable, and be qualified by the gateway (current mapping, approved profile, no assumed
+        or conflicted state, synchronized epoch). Gateways without a qualification hook (the
+        simulator) keep their behaviour.
+        """
+        cap = device.capability(kind)
+        if cap is None:
+            return _refusal("CAPABILITY_NOT_SUPPORTED")
+        if not cap.writable:
+            return _refusal("CAPABILITY_READ_ONLY")
+        admission_block = getattr(gateway, "admission_block", None)
+        if admission_block is None:
+            return None
+        code = admission_block(device, kind)
+        return None if code is None else _refusal(code)
+
     def close_admission(self) -> None:
         """First shutdown step (synchronous): refuse new commands and approvals."""
         self._accepting = False
@@ -785,7 +824,10 @@ class ControlService:
         for device in self.devices.values():
             if device.gateway == gateway_id and device.home_id == home_id:
                 self.state.apply(device.id, {}, source, now, connectivity=Connectivity.OFFLINE)
-                self._capture_device(device)
+                # F23: the epoch ends now. Trust, generations and pending candidates of every
+                # capability are invalidated before any later report or acknowledgement can use
+                # them; the invalidation also publishes the device view.
+                self._invalidate(device, now)
         if alert:
             self._gateway_offline[gateway_id] = (home_id, now)
             self._capture_gateway_alert(gateway_id, home_id, now, active=True)
@@ -889,6 +931,7 @@ class ControlService:
     def _invalidate(self, device: Device, at) -> None:
         for cap in device.capabilities:
             self.state.quality[(device.id, cap.kind)] = EvidenceQuality.UNTRUSTED
+            self._bump_capability(device.id, cap.kind)
         self._generations[device.id] = self._generations.get(device.id, 0) + 1
         self._invalidated_at[device.id] = max(at, self._invalidated_at.get(device.id, at))
         for key in list(self._candidates):
@@ -896,9 +939,15 @@ class ControlService:
                 del self._candidates[key]
         self._capture_device(device)
 
+    def _bump_capability(self, device_id: str, kind: CapabilityKind) -> None:
+        key = (device_id, kind)
+        self._cap_generations[key] = self._cap_generations.get(key, 0) + 1
+        self._candidates.pop(key, None)
+
     def _apply_unverified(self, device: Device, report: StateReport) -> bool:
-        """Per-capability downgrade (S2-07): mark quality, drop that capability's candidate;
-        the device's other capabilities and their evidence are untouched."""
+        """Per-capability downgrade (S2-07, F21): mark quality, invalidate that capability's
+        candidate and generation; the device's other capabilities are untouched. The observation
+        time is never changed here."""
         changed = False
         for kind, reason in report.unverified.items():
             if device.capability(kind) is None:
@@ -909,7 +958,7 @@ class ControlService:
                 EvidenceQuality.ASSUMED if code == "ASSUMED_REPORT" else EvidenceQuality.UNTRUSTED
             )
             self.state.quality_reasons[key] = code
-            self._candidates.pop(key, None)
+            self._bump_capability(device.id, kind)
             changed = True
         return changed
 
@@ -933,7 +982,6 @@ class ControlService:
         return len(changed_devices)
 
     async def on_report(self, report: StateReport, *, gateway_id: str | None = None) -> None:
-        receipt = self._mono()  # ingress, before any await or state mutation
         if self._closed:
             return  # shutdown: late gateway callbacks never touch state or stores
         device = self.devices.get(report.device_id)
@@ -1037,12 +1085,16 @@ class ControlService:
             self.state.quality_reasons.pop(key, None)
             accepted.update(applied)
             self._profiles[key] = report.profile_revision
+            self._candidates.pop(key, None)
+            if report.source is Source.REPORTED and report.ingress is None:
+                continue  # no socket receipt: this value can never verify a command (F22)
             self._candidates[key] = Candidate(
                 report.model_copy(deep=True),
-                receipt,
+                self._receipt_of(report),
                 self._revision,
                 report.epoch,
                 self._generations.get(device.id, 0),
+                self._cap_generations.get(key, 0),
             )
         self._capture_device(device)
         for kind in accepted:
@@ -1054,6 +1106,13 @@ class ControlService:
                 record = self._active.get(pending.command_id)
                 if method is not None and record is not None:
                     await self._succeed(record, report.values[kind], method)
+
+    def _receipt_of(self, report: StateReport) -> float:
+        """The time a report entered the system. Reported values use the original socket
+        ingress time (F22); processing time is never substituted for it."""
+        if report.ingress is not None:
+            return report.ingress.mono
+        return self._mono()
 
     def _verification(
         self, pending: PendingCommand, cap: Capability, report: StateReport, value: CommandValue
@@ -1075,6 +1134,16 @@ class ControlService:
             and self._mono() < pending.deadline
         ):
             return None
+        if report.source is Source.REPORTED:
+            # Ingress ordering (F22): same connection epoch and a sequence after the boundary.
+            stamp = report.ingress
+            if (
+                stamp is None
+                or pending.ingress_baseline is None
+                or stamp.epoch != pending.epoch
+                or stamp.seq <= pending.ingress_baseline
+            ):
+                return None
         if (
             candidate.revision <= pending.baseline
             or candidate.epoch != pending.epoch
@@ -1086,6 +1155,12 @@ class ControlService:
             or candidate.generation != self._generations.get(device.id, 0)
         ):
             return None
+        cap_key = (device.id, cap.kind)
+        if (
+            candidate.capability_generation != pending.capability_generation
+            or candidate.capability_generation != self._cap_generations.get(cap_key, 0)
+        ):
+            return None  # trust of this capability was lost after dispatch (F21)
         if report.profile_revision != pending.profile_revision:
             return None
         if (
@@ -1115,7 +1190,12 @@ class ControlService:
                 if report.correlation_id in pending.correlation_ids
                 else None
             )
+        if self._requires_correlation(device.gateway):
+            return None  # S2-08: a Home Assistant command needs its own context (F24)
         return Verification.STATE_MATCH
+
+    def _requires_correlation(self, gateway_id: str) -> bool:
+        return bool(getattr(self.gateways.get(gateway_id), "requires_correlation", False))
 
     async def wait_until_terminal(self, command_id: str, timeout_s: float) -> CommandRecord:
         """Test/agent helper: wait for a command to leave its in-flight state."""
@@ -1153,16 +1233,24 @@ class ControlService:
                 ],
             )
             return
+        refusal = self._admission(device, record.capability, gateway)
+        if refusal is not None:
+            # Before the in-flight row: an unqualified capability never reaches the gateway.
+            await self._finish(record, CommandStatus.REJECTED, reasons=[refusal])
+            return
 
         now = self._clock()
         record.status = CommandStatus.DISPATCHING
         record.updated_at = now
-        # Register before sending so a very fast report can still be matched.
+        # Register before sending so a very fast report can still be matched. A gateway that
+        # requires its own correlation (Home Assistant) is never matched by the internal id.
         self._pending[key] = PendingCommand(
             command_id=record.id,
             value=record.value,
             dispatched_at=None,
-            correlation_ids=frozenset({record.id}),
+            correlation_ids=frozenset()
+            if self._requires_correlation(device.gateway)
+            else frozenset({record.id}),
         )
         self._verified[record.id] = asyncio.Event()
         self._capture_command(record)
@@ -1195,12 +1283,28 @@ class ControlService:
             )
             raise StoreUnavailableError(str(exc)) from exc
 
+        # Admission again after the durable write (F24): a trust or epoch change during the write
+        # refuses the command; nothing has been transmitted yet.
+        refusal = self._admission(device, record.capability, gateway)
+        if refusal is not None:
+            self._release(record)
+            self._verified.pop(record.id, None)
+            await self._finish(record, CommandStatus.REJECTED, reasons=[refusal])
+            return
+
+        # The transport call runs as its own tracked task, so a missing acknowledgement never
+        # cancels a transmission that may already be on the wire. The late outcome is settled by
+        # ``_settle_late``; nothing here ever sends a second time.
+        send = asyncio.ensure_future(self._send_at_boundary(gateway, device, record))
+        self._track(send)
         gateway_corr: str | None = None
+        acknowledged = False
         try:
-            gateway_corr = await asyncio.wait_for(
-                self._send_at_boundary(gateway, device, record),
-                self.dispatch_timeout_s,
-            )
+            gateway_corr = await asyncio.wait_for(asyncio.shield(send), self.dispatch_timeout_s)
+            acknowledged = True
+        except asyncio.CancelledError:
+            self._track(asyncio.ensure_future(self._settle_late(record, device, send)))
+            raise
         except GatewayError as exc:
             if record.status is not CommandStatus.DISPATCHING:
                 return  # a verifying report already arrived: evidence wins
@@ -1209,25 +1313,44 @@ class ControlService:
             await self._finish(
                 record,
                 CommandStatus.FAILED,
-                reasons=[Reason(code="GATEWAY_ERROR", message=str(exc) or "Gateway từ chối lệnh.")],
+                reasons=[Reason(code="GATEWAY_ERROR", message=_gateway_refusal(exc))],
             )
             return
+        except GatewayOutcomeUnknown:
+            if record.status is not CommandStatus.DISPATCHING:
+                return
+            # Transmission may have begun and the connection ended: never a proven failure.
+            record.reasons = [
+                Reason(
+                    code="GATEWAY_OUTCOME_UNKNOWN",
+                    message="Mất kết nối khi gửi lệnh; lệnh có thể đã được gửi.",
+                )
+            ]
         except TimeoutError:
             if record.status is not CommandStatus.DISPATCHING:
                 return  # verified while the ack was pending; never overwrite SUCCEEDED
-            # No ack is not proof of non-delivery: keep waiting for a verifying report.
+            # No ack is not proof of non-delivery: keep waiting for a verifying report, and
+            # adopt the acknowledgement if it arrives late.
             record.reasons = [
                 Reason(
                     code="GATEWAY_ACK_TIMEOUT",
                     message="Gateway không xác nhận kịp; lệnh có thể đã được gửi.",
                 )
             ]
+            self._track(asyncio.ensure_future(self._settle_late(record, device, send)))
 
         if gateway_corr is not None:
             record.correlation_id = gateway_corr
             await self._adopt_gateway_correlation(record, device, gateway_corr)
         if record.status is not CommandStatus.DISPATCHING:  # verified during send
             return
+        await self._enter_dispatched(record, device, acknowledged=acknowledged)
+
+    async def _enter_dispatched(
+        self, record: CommandRecord, device: Device, *, acknowledged: bool
+    ) -> None:
+        """DISPATCHING -> DISPATCHED once the transport call has settled (S2-08). Starts the
+        verification wait. Only the store write happens after the transition; never a send."""
         record.status = CommandStatus.DISPATCHED
         record.dispatched_at = record.updated_at = self._clock()
         self._capture_command(record)
@@ -1237,12 +1360,49 @@ class ControlService:
         await self._audit(
             record,
             "command.dispatched",
-            correlation=gateway_corr is not None,
+            acknowledged=acknowledged,
+            correlation=record.correlation_id is not None,
             reasons=[r.code for r in record.reasons] or None,
         )
         task = asyncio.create_task(self._await_verification(record))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    async def _settle_late(
+        self, record: CommandRecord, device: Device, send: "asyncio.Future[str | None]"
+    ) -> None:
+        """Outcome of a transport call that finished after the caller stopped waiting (S2-08).
+
+        A late acknowledgement may adopt its context: only a matching, in-deadline report can then
+        verify. A late definite refusal finishes the command as FAILED while no evidence has
+        arrived. An unknown outcome leaves the command to evidence and the verification deadline.
+        Nothing here sends a device command.
+        """
+        try:
+            corr = await send
+        except asyncio.CancelledError:
+            return  # shutdown: the store recovers the in-flight row
+        except GatewayError as exc:
+            if record.status in IN_FLIGHT:
+                event = self._verified.pop(record.id, None)
+                self._release(record)
+                await self._finish(
+                    record,
+                    CommandStatus.FAILED,
+                    reasons=[Reason(code="GATEWAY_ERROR", message=_gateway_refusal(exc))],
+                )
+                if event is not None:
+                    event.set()
+            return
+        except Exception:
+            return  # outcome unknown: only evidence can settle it
+        if corr is not None and record.status in IN_FLIGHT:
+            record.correlation_id = corr
+            await self._adopt_gateway_correlation(record, device, corr)
+        if record.status is CommandStatus.DISPATCHING:
+            # The caller stopped waiting before the acknowledgement: the transmission is now
+            # known to have completed, so the verification window opens here.
+            await self._enter_dispatched(record, device, acknowledged=True)
 
     async def _adopt_gateway_correlation(
         self, record: CommandRecord, device: Device, gateway_corr: str
@@ -1270,7 +1430,7 @@ class ControlService:
     ):
         key = (device.id, record.capability)
 
-        def start(explicit=False):
+        def start(explicit: bool = False, ingress_seq: int | None = None) -> None:
             pending = self._pending.get(key)
             if pending is None or pending.command_id != record.id or pending.explicit_boundary:
                 return
@@ -1284,13 +1444,17 @@ class ControlService:
                     "baseline": self._revision,
                     "epoch": self._epochs.get(device.gateway, 0),
                     "generation": self._generations.get(device.id, 0),
-                    "profile_revision": self._profiles.get(key),
+                    "capability_generation": self._cap_generations.get(key, 0),
+                    # The approved identity at dispatch, not the last accepted report (S2-08):
+                    # a device without earlier trusted values must still be verifiable.
+                    "profile_revision": self.reliability_profiles.get(key),
+                    "ingress_baseline": ingress_seq,
                     "explicit_boundary": explicit,
                 }
             )
 
         start()
-        token = dispatch_boundary.set(lambda: start(True))
+        token = dispatch_boundary.set(lambda seq=None: start(True, seq))
         try:
             return await gateway.send(device, record.capability, record.value, record.id)
         finally:
@@ -1579,6 +1743,29 @@ def _storage_alert(at: datetime, *, active: bool) -> AlertSummary:
         state="active" if active else "resolved",
         occurred_at=at.astimezone(UTC),
     )
+
+
+ADMISSION_MESSAGES: Mapping[str, str] = {
+    "CAPABILITY_NOT_SUPPORTED": "Thiết bị không hỗ trợ chức năng này; lệnh chưa được gửi.",
+    "CAPABILITY_READ_ONLY": "Chức năng này chỉ đọc; lệnh chưa được gửi.",
+    "PROFILE_NOT_APPROVED": "Thiết bị chưa có hồ sơ độ tin cậy được phê duyệt; lệnh chưa được gửi.",
+    "ASSUMED_STATE": "Thiết bị báo trạng thái giả định; lệnh chưa được gửi.",
+    "STATE_CONFLICTED": "Trạng thái thiết bị mâu thuẫn; lệnh chưa được gửi.",
+    "GATEWAY_NOT_SYNCHRONIZED": "Gateway chưa đồng bộ xong; lệnh chưa được gửi.",
+}
+_ADMISSION_FALLBACK = "Thiết bị chưa đủ điều kiện điều khiển; lệnh chưa được gửi."
+
+
+def _refusal(code: str) -> Reason:
+    return Reason(code=code, message=ADMISSION_MESSAGES.get(code, _ADMISSION_FALLBACK))
+
+
+def _gateway_refusal(exc: GatewayError) -> str:
+    """Fixed, safe text for a gateway refusal. Raw gateway text is never shown."""
+    return str(exc) if str(exc) in SAFE_GATEWAY_CODES else "Gateway từ chối lệnh."
+
+
+SAFE_GATEWAY_CODES = frozenset({"HA_NOT_READY", "HA_SERVICE_REJECTED", "HA_MAPPING_REJECTED"})
 
 
 def _busy(device: Device) -> Reason:

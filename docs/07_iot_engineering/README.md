@@ -12,6 +12,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [S2-05_GATEWAY_LIFECYCLE.md](S2-05_GATEWAY_LIFECYCLE.md) — vòng đời gateway, supervisor, secret, endpoint, F12/F13 (S2-05)
 - [S2-06_HA_WEBSOCKET_CLIENT.md](S2-06_HA_WEBSOCKET_CLIENT.md) — client giao thức HA, kết nối an toàn, epoch, F14–F16 (S2-06)
 - [S2-07_HA_DEVICE_MAPPING.md](S2-07_HA_DEVICE_MAPPING.md) — ánh xạ 8 domain HA, chất lượng dữ liệu, hồ sơ tin cậy, F17–F20, một phần F2/F3 (S2-07)
+- [S2-08_HA_DISPATCH_VERIFICATION.md](S2-08_HA_DISPATCH_VERIFICATION.md) — gửi lệnh HA qua allowlist 11 tổ hợp, admission theo capability, xác minh bằng context và ingress, F21–F24 (S2-08, Level A)
 
 ## Trạng thái và bước tiếp
 

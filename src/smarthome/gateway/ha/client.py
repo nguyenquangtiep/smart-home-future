@@ -241,6 +241,11 @@ class HaSession:
         self._ingress_seq += 1
         return Receipt(self._ingress_seq, self._clock(), self._mono())
 
+    @property
+    def ingress_seq(self) -> int:
+        """The last ingress sequence of this epoch (the baseline of a transmission, F22)."""
+        return self._ingress_seq
+
     # -- authentication (before the receive loop) --
 
     async def _recv_handshake(self, timeout: float) -> dict[str, Any]:

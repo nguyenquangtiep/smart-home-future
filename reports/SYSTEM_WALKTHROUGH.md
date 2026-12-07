@@ -128,3 +128,7 @@ sequenceDiagram
 7. Người vận hành đổi hồ sơ → `set_reliability_profiles` vô hiệu hóa thiết bị liên quan (F3): view mới hiện `unknown`, quyền xác minh lệnh mất.
 
 [Hồ sơ S2-07, ma trận 8 domain và năm sơ đồ](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).
+
+## Luồng gửi lệnh và xác minh Home Assistant — S2-08
+
+Đường lệnh vẫn đi qua `ControlService` duy nhất: admission theo capability, lưu `DISPATCHING` bền, admission lần hai, rồi `HomeAssistantGateway.send()`. Gateway kiểm tra admission lần ba, chọn descriptor trong allowlist, gọi `mark_dispatched` ngay trước frame và gửi `call_service` một lần. ACK chỉ đưa lệnh sang `DISPATCHED`. Chỉ báo cáo khớp context của lệnh, đến sau ranh giới gửi và trong deadline, mới đưa lệnh sang `SUCCEEDED`. Chi tiết và sơ đồ tuần tự nằm trong [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md) (§2, §6, §8, §10).

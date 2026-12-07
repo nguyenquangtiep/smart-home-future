@@ -182,3 +182,23 @@ Lỗi gặp và sửa trong lúc làm:
 3. Bốn kỳ vọng cũ về chuỗi frame và cách đọc `Reply` ở `test_s2_ha_client.py`/`test_s2_ha_protocol.py` được cập nhật vì có thêm request `get_config` (commit `c9310c4`).
 
 Bằng chứng là **Level A** (fixture tổng hợp, server giả loopback, hồ sơ phạm vi test); không có Level B/C. Kết quả CI của PR và main sau merge ghi ở PR.
+
+## Kết quả kiểm thử S2-08 và F21–F24 — 2026-12-07
+
+**Môi trường.** Windows 11, Python 3.12, thư mục tạm `--basetemp` ngoài `%TEMP%` do lỗi quyền có sẵn trên máy. PostgreSQL không cấu hình cục bộ. Dữ liệu tổng hợp, server HA giả trên loopback, không kết nối thiết bị thật.
+
+| Kiểm tra | Kết quả | Ghi chú |
+|---|---|---|
+| Suite đầy đủ (cục bộ) | 1035 passed, 173 skipped, 1 failed | Skip do không có PostgreSQL; lỗi `test_slow_client_is_cut_with_1013` cũng thất bại trên `main` không đổi (3/3) |
+| `ruff check .` | Đạt | Đã sửa các import thừa trong file test mới |
+| `ruff format --check .` | Đạt | 232 file |
+| `run_eval.py` | 7/7 | |
+| `tests/unit/test_docs.py` | 175 passed | Link, neo, khối Mermaid của mọi tài liệu |
+| Mutation: tắt `requires_correlation` | Test `…never_success_on_home_assistant` thất bại | Đã khôi phục mã nguồn |
+| PostgreSQL bắt buộc (CI) | 1209 passed, 0 failed, 0 skipped | [run 47739469195](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195) trên PR #14, PostgreSQL 16 |
+| Mermaid (CI) | 97/97 render | Cùng run |
+| Docker smoke (CI) | Đạt | Cùng run |
+
+**Test mới.** 64 ca: F21 (6), F22 và correlation (10), F23 (5), admission (18), payload và allowlist (16), vòng đời HA giả (9).
+
+**Giới hạn.** Chưa có Level B/C; chưa có kiểm thử WebSocket trình duyệt; chưa có kiểm thử REST→PostgreSQL→HA riêng cho lệnh HA.

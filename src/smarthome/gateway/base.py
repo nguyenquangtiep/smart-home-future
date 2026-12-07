@@ -25,6 +25,19 @@ class GatewayOutcomeUnknown(TimeoutError):
     """Delivery may have occurred; await evidence, never automatically resend."""
 
 
+class IngressStamp(BaseModel):
+    """Internal evidence receipt: when the gateway's socket received the frame behind a report.
+
+    ``mono`` is the original monotonic ingress time (never the mapper's processing time), ``seq``
+    the ingress sequence within one connection ``epoch``. Used only for verification ordering;
+    never part of a public DTO (S2-08 F22).
+    """
+
+    epoch: int
+    seq: int
+    mono: float
+
+
 class StateReport(BaseModel):
     device_id: str
     values: dict[CapabilityKind, CommandValue] = {}
@@ -44,6 +57,8 @@ class StateReport(BaseModel):
     # UNTRUSTED_REPORT, ASSUMED_REPORT) and its verification candidate is dropped, without
     # touching the device's other capabilities (S2-07).
     unverified: dict[CapabilityKind, str] = {}
+    # Internal ingress receipt (S2-08 F22). Required for verification of a REPORTED value.
+    ingress: IngressStamp | None = None
 
 
 ReportListener = Callable[[StateReport], Awaitable[None]]

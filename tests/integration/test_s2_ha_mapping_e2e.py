@@ -134,7 +134,8 @@ def test_live_change_reaches_control_service_as_a_trusted_observation() -> None:
             )
             dumped = json.dumps([e.data.model_dump(mode="json") for e in published])
             assert "supported_color_modes" not in dumped and "ctx-" not in dumped
-            assert gw.commands_enabled is False  # mapping never enables dispatch
+            assert gw.commands_enabled is True  # admission per capability decides (S2-08)
+            assert gw.admission_block(LIGHT, K.ON_OFF) is None  # approved profile, trusted state
             await gw.stop()
 
     run(body)

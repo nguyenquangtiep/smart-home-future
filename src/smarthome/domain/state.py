@@ -90,6 +90,8 @@ class PendingCommand(BaseModel):
     baseline: int = 0
     epoch: int = 0
     generation: int = 0
+    capability_generation: int = 0
+    ingress_baseline: int | None = None  # last ingress sequence before transmission (F22)
     explicit_boundary: bool = False
     profile_revision: str | None = None
 

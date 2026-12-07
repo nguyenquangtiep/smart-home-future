@@ -39,3 +39,10 @@ S2-05 đã tích hợp qua [PR #11](https://github.com/nguyenquangtiep/smart-hom
 S2-06 đã tích hợp qua [PR #12](https://github.com/nguyenquangtiep/smart-home-future/pull/12) (main `3b210b3`, [CI main 47658846898](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47658846898), 1006 test PostgreSQL).
 
 S2-07 biến trạng thái thô của Home Assistant thành quan sát thiết bị có kiểm tra và có nguồn gốc. Mapper thuần ánh xạ tập con an toàn của 8 domain; capability hiệu lực là giao của cấu hình, khả năng thật của entity và mapper. Giá trị chỉ được tin khi có hồ sơ tin cậy đã duyệt khớp danh tính và không có `assumed_state`; mặc định là không tin. Snapshot chỉ khôi phục kết nối, không bịa quan sát mới; chỉ giá trị thay đổi mới được báo. Đã sửa F17–F20 và phần mapping của F2 (kết nối có mốc riêng) và F3 (đổi/gỡ hồ sơ làm mất tin cậy ngay). Gateway HA vẫn không gửi lệnh; bằng chứng là Level A. [Hồ sơ S2-07](../docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md).
+
+## Kết quả mới S2-08 và F21–F24
+
+- Gửi lệnh HA có kiểm soát: `HomeAssistantGateway.send()` chỉ phát một trong 11 tổ hợp service đã duyệt tới đúng một entity, không gửi lại; lệnh chỉ `SUCCEEDED` khi có báo cáo khớp context của chính lệnh, đến sau ranh giới gửi và trong deadline.
+- Sửa F21–F24 trước khi bật dispatch: tin cậy được đánh giá lại trên mọi revision; báo cáo có metadata nhận đầu cuối; xung đột và mất kết nối vô hiệu hóa ngay; admission theo capability.
+- Bằng chứng: 64 test S2-08 mới; CI [PR #14](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47739469195) đạt 1209 passed trên PostgreSQL, eval 7/7, Mermaid 97/97; cục bộ 1035 passed và 1 lỗi có sẵn trên Windows không đổi trên `main`.
+- Chưa có: HA thật (Level B), hồ sơ pilot (Level C), PostgreSQL trong CI cho nhánh này, WebSocket trình duyệt thật. Xem [hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).

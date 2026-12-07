@@ -65,3 +65,11 @@ S2-06 đã merge qua [PR #12](https://github.com/nguyenquangtiep/smart-home-futu
 S2-07 thêm ánh xạ trạng thái Home Assistant: mapper thuần cho tập con an toàn của 8 domain, hồ sơ tin cậy có phiên bản (mặc định không tin), và `HaMappingSink` báo cáo qua listener có phạm vi tới `ControlService`. Snapshot chỉ khôi phục kết nối; chỉ giá trị thay đổi mới được báo, với `observed_at` là revision HA. F17 (watermark xóa, sổ ghi có trần), F18 (deadline tuyệt đối), F19 (receipt lúc nhận), F20 (null khác thiếu) đã sửa; F2 và F3 sửa xong phần mapping, phần kết nối lại đầu-cuối còn cho S2-09.
 
 **Đánh giá:** AC-09-1/3/4/5 và phần tiền đề của AC-09-6 có bằng chứng Level A (PARTIAL — A); gateway HA vẫn không gửi lệnh. AC-08-6/8 PARTIAL; M-07-1, M-08-1/2/3, M-09, HA Level B/C pending. P0 7/18. Tiếp theo: S2-08.
+
+## Kết quả S2-08 và F21–F24 — 2026-12-07
+
+- **Mục tiêu.** Nối gateway HA với đường lệnh duy nhất, sửa F21–F24 trước khi bật dispatch, và chứng minh vòng đời lệnh bằng server HA giả trên loopback.
+- **Đã làm (commit `e24320d`).** F21 (tin cậy theo từng revision), F22 (metadata nhận đầu cuối và ranh giới gửi), F23 (xung đột và vô hiệu hóa epoch), F24 (admission theo capability và correlation bắt buộc), `send()` với 11 tổ hợp service đã duyệt, báo cáo trước ACK, ACK trễ, không gửi lại.
+- **Kiểm chứng.** CI PR #14: 1209 passed, 0 failed trên PostgreSQL bắt buộc; eval 7/7; Mermaid 97/97. Cục bộ: 1035 passed; `test_slow_client_is_cut_with_1013` lỗi trên máy Windows nhưng đạt trên CI.
+- **Chưa đạt.** Level B, Level C, M-07-1, M-08, M-09 và P0 7/18 vẫn chờ. Kiểm thử PostgreSQL bắt buộc và REST→PostgreSQL→HA phải chờ CI.
+- **Hồ sơ chi tiết:** [S2-08](../../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).

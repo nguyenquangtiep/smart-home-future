@@ -16,7 +16,7 @@ from smarthome.domain.capabilities import CapabilityKind as K
 from smarthome.domain.capabilities import Role
 from smarthome.domain.evidence import EvidenceQuality as Q
 from smarthome.domain.state import Connectivity, Source
-from smarthome.gateway.base import StateReport
+from smarthome.gateway.base import IngressStamp, StateReport
 from smarthome.gateway.dispatch import mark_dispatched
 from smarthome.gateway.simulator import SimBehavior, SimulatorGateway
 from smarthome.persistence.base import PreloadOverflowError
@@ -333,6 +333,7 @@ def test_real_adapter_pre_send_wait_is_not_dispatch_and_profile_is_required():
         async def send(self, device, kind, value, correlation_id):
             # Real adapters may await preparation before touching the transport.
             clock.advance()
+            # Pre-boundary frame (sequence 3): it may not verify the command (F22).
             await c.on_report(
                 report(
                     clock,
@@ -341,10 +342,11 @@ def test_real_adapter_pre_send_wait_is_not_dispatch_and_profile_is_required():
                     fresh=True,
                     profile_revision="approved-v1",
                     correlation_id=correlation_id,
+                    ingress=IngressStamp(epoch=0, seq=3, mono=clock.mono()),
                 )
             )
             assert next(iter(c._active.values())).status is CommandStatus.DISPATCHING
-            mark_dispatched()
+            mark_dispatched(5)  # the connection's ingress sequence at transmission
             clock.advance()
             await c.on_report(
                 report(
@@ -354,6 +356,7 @@ def test_real_adapter_pre_send_wait_is_not_dispatch_and_profile_is_required():
                     fresh=True,
                     profile_revision="approved-v1",
                     correlation_id=correlation_id,
+                    ingress=IngressStamp(epoch=0, seq=7, mono=clock.mono()),
                 )
             )
             return correlation_id
