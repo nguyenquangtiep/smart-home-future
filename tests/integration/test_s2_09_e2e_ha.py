@@ -161,13 +161,18 @@ def test_verified_success_persists_and_reaches_the_event_hub(ha_stack) -> None:
     assert len([f for f in mock.frames if f.get("type") == "call_service"]) == 1  # no resend
     rows = _rows(dsn, "SELECT status FROM commands WHERE id = %s", (command_id,))
     assert rows == [("succeeded",)]
-    actions = [
-        r[0]
-        for r in _rows(
-            dsn, "SELECT action FROM audit_events WHERE command_id = %s ORDER BY seq", (command_id,)
+    audit_sql = "SELECT action FROM audit_events WHERE command_id = %s ORDER BY seq"
+
+    def audited_actions() -> list[str]:
+        return [r[0] for r in _rows(dsn, audit_sql, (command_id,))]
+
+    # The DISPATCHED audit is written after its save. A fast verification can reach the terminal
+    # status first, so wait for both rows instead of reading the audit at the first terminal state.
+    assert _wait(
+        lambda: (
+            "command.dispatched" in audited_actions() and "command.succeeded" in audited_actions()
         )
-    ]
-    assert "command.dispatched" in actions and "command.succeeded" in actions
+    ), audited_actions()
     updates = [
         e for e in captured if e.type == "command.updated" and e.data.command.id == command_id
     ]
