@@ -702,13 +702,22 @@ class ControlService:
         Each record is reconciled once; a later report never changes the recorded result.
         """
         synced = None if synced_gateways is None else frozenset(synced_gateways)
-        pending, self._interrupted = self._interrupted, []
-        for record in pending:
+        # S2-09 D: a record leaves the backlog only after its durable write succeeded. A storage
+        # failure (or a cancellation) keeps the remaining records queued for the next attempt
+        # instead of dropping them; a retry never repeats an audit or a reason already recorded.
+        while self._interrupted:
+            record = self._interrupted[0]
             code, msg = self._restart_state(record, synced)
-            record.reasons = [*record.reasons, Reason(code=code, message=msg)]
+            if not any(reason.code == code for reason in record.reasons):
+                record.reasons = [*record.reasons, Reason(code=code, message=msg)]
             record.updated_at = self._clock()
             self._capture_command(record)
-            await self.store.save(record)
+            try:
+                await self.store.save(record)
+            except Exception:
+                logger.error("RECONCILE_DEFERRED command=%s", record.id)
+                return  # keep this and the later records queued
+            self._interrupted.pop(0)
             await self._audit(record, "command.reconciled", state=code)
 
     def _restart_state(
