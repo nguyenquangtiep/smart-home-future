@@ -243,7 +243,7 @@ Mô hình 3D không suy ra trạng thái từ lệnh đã gửi. Nó chỉ vẽ 
 | Xác nhận | Fail-closed: capability `HIGH_POWER`/`SECURITY` cần xác nhận cho mọi giá trị trừ `safe_values`; chủ nhà xác nhận phía server, có hạn, dùng một lần (claim nguyên tử), chạy lại policy | Đã có |
 | Automation | Không được thực hiện thao tác cần xác nhận | Đã có |
 | Chống trùng | `Idempotency-Key` + fingerprint (khác nội dung → 409); một lệnh đang gửi mỗi thiết bị + capability (bộ nhớ và unique index DB) | Đã có |
-| Xác minh | Báo cáo phải được state store chấp nhận (không sai thứ tự), khớp giá trị, và có correlation đúng hoặc không cũ hơn lúc gửi | Đã có |
+| Xác minh | Báo cáo phải được state store chấp nhận (không sai thứ tự), khớp giá trị, và có correlation đúng hoặc (chỉ với gateway không yêu cầu correlation) không cũ hơn lúc gửi. Gateway Home Assistant luôn yêu cầu correlation khớp (S2-09). | Đã có |
 | Khôi phục | Lệnh dở dang khi restart → `interrupted`, không gửi lại; đối soát sau snapshot. Chỉ một backend được dùng một DB (advisory lock), để recovery không đóng nhầm lệnh của tiến trình khác | Đã có |
 | Lỗi lưu trữ | Ghi trước khi gửi phải thành công, nếu không thì không gửi (`503 STORE_UNAVAILABLE`); ghi sau khi gửi là best effort, có log, không làm kẹt thiết bị; store tự kết nối lại ở lần gọi sau | Đã có |
 | Chống bật/tắt liên tục | Cooldown, hysteresis, giới hạn tần suất | P1 (AUTOMATION_ENGINE.md) |

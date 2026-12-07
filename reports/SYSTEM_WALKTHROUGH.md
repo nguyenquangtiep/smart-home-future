@@ -135,8 +135,4 @@ sequenceDiagram
 
 ## Luồng S2-09: hủy, nạp lại và khôi phục (2026-12-07, PARTIAL)
 
-1. Lệnh HA: REST → `ControlService` → ghi `DISPATCHING` bền → kiểm tra quyền truy cập → điểm truyền có kiểm soát (`_may_transmit`) → frame. Hủy trước điểm truyền thì không có frame.
-2. Lỗi phiên: `HaSession.fail()` đổi vòng đời sang `BACKOFF` ngay; báo cáo của epoch cũ bị loại theo `registry_generation`.
-3. Nạp lại hồ sơ: `ProfileReloader.reload()` kiểm tra toàn bộ, kích hoạt đồng bộ, rồi publish downgrade bất đồng bộ; không khôi phục tin cậy.
-4. Khởi động lại: lệnh dở thành `INTERRUPTED`, đối soát một lần, không gửi lại.
-Chi tiết và sơ đồ: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
+Luồng chính: REST (cookie phiên và CSRF) → `ControlService` → bản ghi DISPATCHING trong PostgreSQL → frame dịch vụ tới HA đúng một lần → ACK và báo cáo trạng thái → xác minh bằng correlation → bản ghi terminal → Event Hub → client WebSocket. Chi tiết và sơ đồ: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md). Giới hạn còn lại: chưa có trình duyệt thật (chỉ client WebSocket mạng); không có trigger nạp lại trên Windows; lịch sử revision chỉ tồn tại trong tiến trình; nguyên nhân `test_slow_client_is_cut_with_1013` trên Windows chưa xác định; chưa có ca trực tiếp cho nhiều gateway Home Assistant; phân loại lỗi dịch vụ HA là giả định có điều kiện; Mức B và C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18.

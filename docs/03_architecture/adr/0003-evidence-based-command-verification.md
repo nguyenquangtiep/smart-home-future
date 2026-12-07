@@ -30,3 +30,7 @@ không phải thất bại. `failed` chỉ khi gateway từ chối.
 ## Khi nào xem lại
 
 Khi một giao thức cung cấp xác nhận đồng bộ đáng tin (ví dụ Matter có phản hồi thuộc tính) cho phép rút ngắn chờ.
+
+## Hiệu chỉnh S2-09 (2026-12-07)
+
+Quy tắc chung ở trên ("correlation nếu có; nếu không, state_match") chỉ áp dụng cho gateway **không** yêu cầu correlation. Gateway Home Assistant khai báo `requires_correlation` và không bao giờ được xác minh bằng `state_match`: lệnh chỉ thành công khi có báo cáo mang đúng context HA trả về từ `call_service`. Báo cáo đến trước ACK được giữ làm ứng viên và chỉ xác minh khi ACK cung cấp context khớp. Nguồn chi tiết: `docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md` và LLD P0-09 (đã hiệu chỉnh).
