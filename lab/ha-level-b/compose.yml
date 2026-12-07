@@ -1,0 +1,27 @@
+# S2-10 Level B laboratory (opt-in). Demo entities only; never connected to household devices.
+# Start only through scripts/run_lab.sh, which validates the pinned image digests and the opt-in flag.
+# The image references have NO default: `latest` or a bare tag cannot start the lab.
+name: smarthome-ha-level-b
+
+services:
+  homeassistant:
+    image: ${HA_IMAGE:?set HA_IMAGE to a pinned digest reference, see docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md}
+    volumes:
+      - ./ha-config:/config:ro # demo configuration only, read-only inside the container
+    networks: [lab]
+    expose: ["8123"] # reachable on the lab network only; no published host port
+    restart: "no"
+
+  tls-proxy:
+    image: ${PROXY_IMAGE:?set PROXY_IMAGE to a pinned digest reference of the reverse proxy}
+    volumes:
+      - ${SMARTHOME_LAB_SECRETS_DIR:?set SMARTHOME_LAB_SECRETS_DIR outside the repository}/tls:/tls:ro
+      - ./scripts/proxy.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [lab]
+    ports: ["127.0.0.1:8443:443"] # loopback only on the host
+    depends_on: [homeassistant]
+    restart: "no"
+
+networks:
+  lab:
+    internal: true # no route to the Internet after the images are present

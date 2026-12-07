@@ -1,0 +1,11 @@
+# Lab-only Home Assistant configuration: the built-in demo integration provides synthetic
+# entities. No real device, no cloud integration, no secret stored here.
+homeassistant:
+  name: Smart Home Future Lab
+  unit_system: metric
+  time_zone: UTC
+
+demo:
+
+logger:
+  default: warning
