@@ -365,3 +365,7 @@ flowchart LR
 ```
 
 [Hồ sơ ánh xạ, ma trận 8 domain, sơ đồ, test và bàn giao](../07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md). Bằng chứng Level A không thay Level B/C.
+
+## Cập nhật S2-10: kiến trúc lab Level B
+
+Lab Home Assistant thật nằm trong mạng cô lập, không publish cổng ra host; backend kết nối qua WSS với CA lab và kiểm tên máy chủ. Sơ đồ và giới hạn: [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md) mục 4. Giả định kết quả `call_service` chưa xác minh với HA thật.

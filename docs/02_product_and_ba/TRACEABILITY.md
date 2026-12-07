@@ -133,3 +133,10 @@ Tất cả là hiệu chỉnh thiết kế, chưa được review độc lập/t
 ## Cập nhật S2-09 — 2026-12-07
 
 FR-03/FR-09 (HA): bằng chứng S2-09 là Level A. AC-09-2/3/8/9/11 và AC-08-5/10 là PARTIAL. Chi tiết: [S2-09](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
+
+## Cập nhật S2-10 — 2026-12-07 (PARTIAL)
+
+| Yêu cầu | Tiêu chí | File | Kiểm thử | Trạng thái |
+|---|---|---|---|---|
+| FR-03/09 | AC-09-7 | `control/execution.py`, `gateway/ha/gateway.py` | `tests/integration/test_s2_10_approver_authority_ha.py` | PARTIAL — A |
+| FR-09 | AC-09-12 | `lab/ha-level-b/` | `lab/ha-level-b/test_ha_level_b_smoke.py` (bỏ qua nếu không opt-in) | PARTIAL — A; B BLOCKED; C PENDING HARDWARE |

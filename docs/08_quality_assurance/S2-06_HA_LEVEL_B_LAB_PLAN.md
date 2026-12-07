@@ -64,3 +64,7 @@ Mỗi lần chạy lưu một biên bản trong `reports/` (không lưu file th�
 ## 7. Khi nào được ghi Level B
 
 Chỉ khi một biên bản theo §5 tồn tại cho phép kiểm tương ứng. Trước đó, các tiêu chí AC-09 liên quan giữ trạng thái **PARTIAL — A** trong [SPRINT2_ACCEPTANCE](SPRINT2_ACCEPTANCE.md).
+
+## Cập nhật S2-10 — gói lab tái lập được
+
+Kế hoạch trên nay có gói thực thi trong `lab/ha-level-b/`. Trạng thái: vẫn **chưa chạy**; Level B **BLOCKED** vì thiếu môi trường được ủy quyền và Docker daemon. Chi tiết: [S2-10](S2-10_HA_INTEGRATION_VERIFICATION.md).

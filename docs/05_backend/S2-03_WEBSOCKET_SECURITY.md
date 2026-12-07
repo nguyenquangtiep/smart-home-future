@@ -294,3 +294,7 @@ Kết quả chạy thật được ghi ở [báo cáo QA Sprint 2](../../reports
 ## 13. Bước tiếp theo
 
 S2-04 thêm `api/routes/stream.py` vào `AUTHENTICATED_WS_ROUTES`, cài sender/receiver theo §8 và F7, send timeout 2 s, ping/pong, giới hạn bắt tay, và kiểm mã đóng 4401/1011/1012/1013 trên uvicorn thật. Sau đó S2-11 đo M-08. Liên kết: [LLD P0-08 §5](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md#5-xác-thực-và-phân-quyền-suốt-kết-nối), [ADR 0005](../03_architecture/adr/0005-session-auth-csrf.md), [ADR 0007](../03_architecture/adr/0007-realtime-websocket-per-home.md), [hồ sơ S2-02](S2-02_REALTIME_EVENT_HUB.md), [nghiệm thu Sprint 2](../08_quality_assurance/SPRINT2_ACCEPTANCE.md).
+
+## Cập nhật S2-10: kiểm thử cách ly và phân quyền
+
+Kiểm thử cách ly nhà qua WebSocket thật: `tests/integration/test_s2_09_cross_home_ws.py`. Thu hồi quyền người phê duyệt trong HA: `tests/integration/test_s2_10_approver_authority_ha.py`. Chi tiết: [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md) mục 10–11.

@@ -21,3 +21,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# S2-10 lab secrets: never commit keys, certificates or tokens.
+.lab-secrets/

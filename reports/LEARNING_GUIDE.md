@@ -395,3 +395,7 @@ Lời giải thích cho các câu hỏi nằm trong [hồ sơ S2-08](../docs/07_
 ## Tài liệu học S2-09 (2026-12-07)
 
 Đọc [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md), mục 15 có câu hỏi và bài tập. Trọng tâm: vì sao gửi xong không có nghĩa thiết bị đã nhận; vì sao hủy sau điểm truyền không được coi là thất bại; vì sao nạp hồ sơ không khôi phục tin cậy; và vì sao phân loại lỗi dịch vụ HA vẫn là giả định có điều kiện.
+
+## Tài liệu học S2-10 (2026-12-07)
+
+Đọc [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md): vì sao mock không đủ, Level A/B/C, ngữ nghĩa ACK, phân loại lỗi có điều kiện. Bài tập: (1) chạy `tests/integration/test_s2_10_approver_authority_ha.py` và giải thích vì sao ca đầu phải thất bại nếu cổng quyền bị bỏ; (2) đọc `lab/ha-level-b/scripts/run_lab.sh` và liệt kê các cổng từ chối; (3) khi có lab, chạy kiểm tra token sai và ghi mã lỗi cố định.

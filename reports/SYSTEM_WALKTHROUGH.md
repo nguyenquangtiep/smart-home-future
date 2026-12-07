@@ -136,3 +136,7 @@ sequenceDiagram
 ## Luồng S2-09: hủy, nạp lại và khôi phục (2026-12-07, Level A)
 
 Luồng chính: REST (cookie phiên và CSRF) → `ControlService` → bản ghi DISPATCHING trong PostgreSQL → frame dịch vụ tới HA đúng một lần → ACK và báo cáo trạng thái → xác minh bằng correlation → bản ghi terminal → Event Hub → client WebSocket. Chi tiết và sơ đồ: [S2-09](../docs/07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md). Giới hạn không chặn: không có trình duyệt thật (client WebSocket mạng là phạm vi Backend); không có trigger nạp lại trên Windows; lịch sử revision chỉ trong tiến trình; nguyên nhân slow-client 1013 trên Windows chưa xác định, chuyển S2-11; phân loại lỗi HA cần Mức B; Mức B, Mức C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18.
+
+## Luồng S2-10: kiểm chứng tích hợp và lab Level B (2026-12-07, PARTIAL)
+
+Mức A dùng `MockHA` và PostgreSQL; mức B dùng HA thật qua WSS với CA lab và tài khoản không admin; mức C chờ phần cứng. Sơ đồ lab: mục 4 của [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).

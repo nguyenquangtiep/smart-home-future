@@ -263,3 +263,7 @@ Nhánh `feat/s2-09-completion` (từ `main` `0680856`). Bằng chứng là **Lev
 Ghi chú về `test_slow_client_is_cut_with_1013`: chưa tái hiện được lỗi và chưa xác định nguyên nhân gốc. Các unit test backpressure xác định vẫn đạt. Không coi AC-08-10 là đạt hoàn toàn.
 
 Ghi chú về trạng thái: Level B, Level C, M-07-1, M-08, M-09 và P0 (7/18) vẫn **chờ**. Không có tiêu chí nào trong bảng được nâng lên "đạt" hoàn toàn trong S2-09.
+
+## Cập nhật S2-10 — 2026-12-07 (PARTIAL)
+
+Dòng gốc giữ nguyên lịch sử. Trạng thái hiện tại theo S2-10: AC-08-2, AC-08-7, AC-08-8, AC-08-11 có kiểm thử Level A được liệt kê trong [S2-10](S2-10_HA_INTEGRATION_VERIFICATION.md) mục 10; AC-09-7 thêm ca quyền người phê duyệt trong HA; AC-09-12 **PARTIAL**: A đã củng cố, B **BLOCKED** (không có môi trường), C **PENDING HARDWARE**.
