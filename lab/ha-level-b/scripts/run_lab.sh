@@ -1,8 +1,10 @@
 #!/usr/bin/env sh
 # Opt-in launcher for the S2-10 Level B laboratory.
-#   run_lab.sh up         create/seed the lab root, start Home Assistant and the TLS proxy
+#   run_lab.sh init       mark a fresh, empty lab root as owned by this laboratory (no Docker needed)
+#   run_lab.sh up         seed the runtime, start Home Assistant and the TLS proxy
 #   run_lab.sh bootstrap  create the lab accounts through the onboarding API (fresh runtime only)
 #   run_lab.sh test       run lab/ha-level-b tests in the runner container
+#   run_lab.sh down       stop containers and remove the lab network
 #   run_lab.sh purge      stop everything, then delete the lab root (only if it carries the marker)
 # Every action needs SMARTHOME_LAB_OPT_IN=1 and SMARTHOME_LAB_ROOT, an existing directory that is
 # not inside the repository and is not a symbolic link. Images come only from images.env.
@@ -12,7 +14,10 @@ repo_root=$(cd "$here/../.." && pwd -P)
 digest_re='^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$'
 marker_name=".shf-ha-level-b-lab"
 action="${1:-}"
-compose="docker compose -f $here/compose.yml"
+compose() {
+  # Arguments are quoted so that a repository path containing spaces is passed intact.
+  docker compose -f "$here/compose.yml" "$@"
+}
 
 [ "${SMARTHOME_LAB_OPT_IN:-}" = "1" ] || { echo "refused: set SMARTHOME_LAB_OPT_IN=1 to run the lab" >&2; exit 2; }
 : "${SMARTHOME_LAB_ROOT:?set SMARTHOME_LAB_ROOT to a disposable directory created for this run}"
@@ -22,7 +27,7 @@ case "$root" in
   "$repo_root"|"$repo_root"/*) echo "refused: lab root is inside the repository" >&2; exit 2 ;;
 esac
 case "$root" in
-  /|"$HOME"|"$HOME"/*/.|"") echo "refused: unsafe lab root" >&2; exit 2 ;;
+  /|"$HOME"|"") echo "refused: unsafe lab root" >&2; exit 2 ;;
 esac
 export SMARTHOME_LAB_RUNTIME_DIR="$root/runtime"
 export SMARTHOME_LAB_SECRETS_DIR="$root/secrets"
@@ -36,29 +41,31 @@ export HA_IMAGE="$HA_IMAGE_PINNED" PROXY_IMAGE="$PROXY_IMAGE_PINNED" RUNNER_BASE
 export HA_VERSION_PINNED="$HA_VERSION"
 
 case "$action" in
-  up|bootstrap|test|down|purge) ;;
-  *) echo "usage: run_lab.sh up|bootstrap|test|down|purge" >&2; exit 2 ;;
+  init|up|bootstrap|test|down|purge) ;;
+  *) echo "usage: run_lab.sh init|up|bootstrap|test|down|purge" >&2; exit 2 ;;
 esac
 
-if [ "$action" != "purge" ] && [ "$action" != "down" ]; then
+if [ "$action" = "up" ] || [ "$action" = "bootstrap" ] || [ "$action" = "test" ]; then
   command -v docker >/dev/null 2>&1 || { echo "BLOCKED: docker is not available on this host" >&2; exit 3; }
   docker info >/dev/null 2>&1 || { echo "BLOCKED: docker daemon is not running" >&2; exit 3; }
 fi
 
 case "$action" in
+  init)
+    [ -z "$(ls -A "$root")" ] || { echo "refused: init needs a fresh, empty lab root" >&2; exit 2; }
+    printf 'owner=smarthome-ha-level-b\n' > "$root/$marker_name"
+    echo "lab root initialised."
+    ;;
   up)
-    if [ ! -f "$root/$marker_name" ]; then
-      [ -z "$(ls -A "$root")" ] || { echo "refused: lab root is not empty and has no lab marker" >&2; exit 2; }
-      printf 'owner=smarthome-ha-level-b\n' > "$root/$marker_name"
-    fi
+    [ -f "$root/$marker_name" ] || { echo "refused: run 'init' on a fresh lab root first" >&2; exit 2; }
     mkdir -p "$SMARTHOME_LAB_RUNTIME_DIR" "$SMARTHOME_LAB_SECRETS_DIR"
     [ -f "$SMARTHOME_LAB_RUNTIME_DIR/configuration.yaml" ] || cp "$here/ha-config/configuration.yaml" "$SMARTHOME_LAB_RUNTIME_DIR/"
-    timeout 900 $compose up -d homeassistant tls-proxy
+    timeout 900 compose up -d homeassistant tls-proxy
     echo "lab up: Home Assistant $HA_VERSION_PINNED on the internal network; no host port is published."
     ;;
   bootstrap)
     [ -f "$root/$marker_name" ] || { echo "refused: run 'up' first" >&2; exit 2; }
-    timeout 900 $compose --profile bootstrap run --rm lab-bootstrap
+    timeout 900 compose --profile bootstrap run --rm lab-bootstrap
     ;;
   test)
     [ -f "$root/$marker_name" ] || { echo "refused: no lab marker" >&2; exit 2; }
@@ -66,13 +73,13 @@ case "$action" in
     [ -f "$token_file" ] || { echo "refused: no non-admin token; run 'bootstrap' first" >&2; exit 2; }
     SMARTHOME_HA_TOKEN="$(cat "$token_file")"
     export SMARTHOME_HA_TOKEN
-    timeout 900 $compose --profile test run --rm lab-runner
+    timeout 900 compose --profile test run --rm lab-runner
     ;;
   down)
-    $compose --profile test --profile bootstrap down -v --remove-orphans
+    compose --profile test --profile bootstrap down -v --remove-orphans
     ;;
   purge)
-    $compose --profile test --profile bootstrap down -v --remove-orphans || true
+    compose --profile test --profile bootstrap down -v --remove-orphans || true
     [ -f "$root/$marker_name" ] || { echo "refused: no lab marker, nothing deleted" >&2; exit 2; }
     case "$(basename "$root")" in shf-ha-level-b.*) ;; *) echo "refused: unexpected lab root name" >&2; exit 2 ;; esac
     rm -rf -- "$root"
