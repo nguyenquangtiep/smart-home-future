@@ -1,4 +1,7 @@
-FROM python:3.12-slim
+# The base image is an argument so the laboratory can pin it by digest; the default keeps the
+# normal build unchanged.
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 
 # SMARTHOME_ENVIRONMENT=production is the fail-closed default: outside local/test the app needs
 # PostgreSQL, allowed origins and real login, and refuses to start without them. The development

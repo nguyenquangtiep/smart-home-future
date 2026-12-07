@@ -19,7 +19,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Smart Home Future 
   -keyout ca.key -out ca.crt
 openssl req -newkey rsa:2048 -nodes -subj "/CN=$SMARTHOME_LAB_HA_HOST" \
   -keyout server.key -out server.csr
-printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$SMARTHOME_LAB_HA_HOST" > server.ext
+printf 'subjectAltName=DNS:%s,DNS:shf.lab.test\nextendedKeyUsage=serverAuth\n' "$SMARTHOME_LAB_HA_HOST" > server.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 \
   -extfile server.ext -out server.crt
 rm -f server.csr server.ext
