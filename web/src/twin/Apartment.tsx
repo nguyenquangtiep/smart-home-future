@@ -1,9 +1,10 @@
 import { Suspense, useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { Vector2 } from "three";
+import { Mesh, MeshStandardMaterial, Vector2 } from "three";
+import { useGLTF } from "@react-three/drei";
 import type { DeviceView, HomeSummary } from "../api/types";
 import { deviceVisual, type DeviceVisual } from "./deviceVisual";
-import { CUT_WALL_HEIGHT, DOOR_WIDTH, snapToWall, WALL_HEIGHT, WALL_THICKNESS, wallRuns, type WallRun } from "./layout";
+import { CUT_WALL_HEIGHT, DOOR_WIDTH, runTouchesFootprint, snapToWall, WALL_HEIGHT, WALL_THICKNESS, wallRuns, type WallRun } from "./layout";
 import { PLASTER_URLS, tiledMaps, usePbrMaps, WOOD_FLOOR_URLS } from "./materials";
 import { WATER_HEATER_HEIGHT } from "./anchors";
 import { GltfModel, MODEL } from "./Models";
@@ -163,7 +164,7 @@ function skirtingPiece(run: WallRun, key: string, from: number, to: number): Rea
  * A wall run with its openings cut out. Back walls rise to the full height; every other wall is
  * cut low (see layout.ts), so the top of a cut wall is the top of its pieces.
  */
-function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
+function WallRunMesh({ run, openings, livingRoom }: { run: WallRun; openings: Opening[]; livingRoom: boolean }) {
   const top = run.tall ? WALL_HEIGHT : CUT_WALL_HEIGHT;
   const sorted = [...openings].sort((a, b) => a.from - b.from);
   const pieces: ReactElement[] = [];
@@ -198,7 +199,11 @@ function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
       {skirting}
       {sorted.map((opening, index) =>
         opening.kind === "door" ? (
-          <Door key={`${run.key}-door${index}`} run={run} opening={opening} />
+          livingRoom ? (
+            <LivingRoomDoor key={`${run.key}-door${index}`} run={run} opening={opening} fallback={<Door run={run} opening={opening} />} />
+          ) : (
+            <Door key={`${run.key}-door${index}`} run={run} opening={opening} />
+          )
         ) : (
           <Window key={`${run.key}-win${index}`} run={run} opening={opening} />
         ),
@@ -233,6 +238,46 @@ function Door({ run, opening }: { run: WallRun; opening: Opening }) {
       </WallBox>
     </group>
   );
+}
+
+/**
+ * The living room door from the Blender asset (door_living_room.glb). Materials are matched by name
+ * and take the palette colours, so the asset stays a single neutral file. The head casing is hidden on
+ * cut walls, as the procedural door does. Shown in place of the procedural door while the file loads.
+ */
+function LivingRoomDoor({ run, opening, fallback }: { run: WallRun; opening: Opening; fallback: ReactNode }) {
+  return (
+    <Suspense fallback={fallback}>
+      <LoadedLivingRoomDoor run={run} centre={opening.center} leafColor={opening.leafColor} />
+    </Suspense>
+  );
+}
+
+function LoadedLivingRoomDoor({ run, centre, leafColor }: { run: WallRun; centre: number; leafColor: string }) {
+  const { scene } = useGLTF(MODEL.livingDoor);
+  const copy = useMemo(() => {
+    const clone = scene.clone(true);
+    const materials = new Map<string, MeshStandardMaterial>([
+      ["Leaf", new MeshStandardMaterial({ color: leafColor, roughness: 0.55 })],
+      ["Trim", new MeshStandardMaterial({ color: TRIM_COLOR, roughness: 0.6 })],
+      ["Hardware", new MeshStandardMaterial({ color: "#c8a165", metalness: 0.8, roughness: 0.3 })],
+    ]);
+    clone.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const material = materials.get((mesh.material as MeshStandardMaterial).name);
+      if (material !== undefined) mesh.material = material;
+    });
+    const head = clone.getObjectByName("Casing_Head");
+    if (head !== undefined) head.visible = run.tall;
+    return clone;
+  }, [scene, leafColor, run.tall]);
+  // The asset is authored along +X with its origin at the opening centre. A wall along z turns it by -90 degrees.
+  const at: [number, number, number] = run.along === "x" ? [centre, 0, run.coord] : [run.coord, 0, centre];
+  const rotationY = run.along === "x" ? 0 : -Math.PI / 2;
+  return <primitive object={copy} position={at} rotation={[0, rotationY, 0]} />;
 }
 
 /** A window: sky-blue glass in a white frame with a centre mullion and transom, on a projecting sill. */
@@ -304,6 +349,7 @@ function WoodFloor({ footprint }: { footprint: Footprint }) {
 export function Architecture({ rooms, devices }: Props) {
   const footprints = useMemo(() => rooms.map((r) => r.footprint), [rooms]);
   const runs = useMemo(() => wallRuns(footprints), [footprints]);
+  const livingFootprint = rooms.find((room) => room.name.toLowerCase().includes("khách"))?.footprint;
 
   // Doors: a shared wall gets one in its middle; the entrance door sits where the lock is mounted.
   const doorAt = new Map<string, { center: number; leaf: string }>();
@@ -351,7 +397,12 @@ export function Architecture({ rooms, devices }: Props) {
         <FloorSlab key={`floor-${room.id}`} footprint={room.footprint} />
       ))}
       {runs.map((run) => (
-        <WallRunMesh key={run.key} run={run} openings={openingsFor(run)} />
+        <WallRunMesh
+          key={run.key}
+          run={run}
+          openings={openingsFor(run)}
+          livingRoom={livingFootprint !== undefined && runTouchesFootprint(run, livingFootprint)}
+        />
       ))}
     </>
   );

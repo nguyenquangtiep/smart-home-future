@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { snapToWall, wallRuns, type WallRun } from "./layout";
+import { runTouchesFootprint, snapToWall, wallRuns, type WallRun } from "./layout";
 import type { Footprint } from "./cameraViews";
 
 const HOUSE: Footprint[] = [
@@ -47,3 +47,31 @@ describe("snapToWall", () => {
     expect(mount.coord).toBe(5);
   });
 });
+
+describe("runTouchesFootprint", () => {
+  const living: Footprint = [0, 0, 6, 5];
+  const runAt = (along: "x" | "z", coord: number, start: number, end: number): WallRun => ({
+    key: `${along}:${coord}:${start}:${end}`,
+    along,
+    coord,
+    start,
+    end,
+    shared: false,
+    outer: false,
+    tall: false,
+  });
+
+  it("accepts walls on the living room edges, including a shared partition", () => {
+    expect(runTouchesFootprint(runAt("x", 0, 0, 6), living)).toBe(true);
+    expect(runTouchesFootprint(runAt("z", 6, 0, 5), living)).toBe(true);
+  });
+
+  it("rejects a wall that only touches the room at a corner point", () => {
+    expect(runTouchesFootprint(runAt("x", 0, 6, 10), living)).toBe(false);
+  });
+
+  it("rejects walls that do not lie on the room edge", () => {
+    expect(runTouchesFootprint(runAt("x", 2, 0, 6), living)).toBe(false);
+  });
+});
+

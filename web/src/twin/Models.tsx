@@ -10,6 +10,8 @@ export const MODEL = {
   sofa: `${import.meta.env.BASE_URL}models/apartment/sofa_02.glb`,
   coffeeTable: `${import.meta.env.BASE_URL}models/apartment/modern_coffee_table_01.glb`,
   sideTable: `${import.meta.env.BASE_URL}models/apartment/side_table_01.glb`,
+  /** Living room door leaf, casing and lever handle, built in Blender (web/blender). Original work. */
+  livingDoor: `${import.meta.env.BASE_URL}models/apartment/door_living_room.glb`,
   /** Single GLB (Poly Haven potted_plant_02, CC0): simplified to 25% of vertices, WebP textures at 512 px. */
   plant: `${import.meta.env.BASE_URL}models/apartment/potted_plant_02.glb`,
 } as const;

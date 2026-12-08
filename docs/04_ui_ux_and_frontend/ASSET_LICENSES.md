@@ -49,6 +49,14 @@ Ngày khảo sát: 2026-12-08. Nguồn: danh sách công khai `https://api.polyh
 
 Không có cửa hoặc cửa sổ nhà ở nào trong danh mục Poly Haven. Tìm kiếm web cho cửa và cửa sổ CC0 chỉ ra các tài sản CGTrader và TurboSquid có giấy phép trả phí hoặc tùy chỉnh, hoặc không ghi giấy phép. Các nguồn này không được dùng vì không kiểm được giấy phép CC0 cho từng tài sản.
 
+### Tài sản tự tạo (Blender)
+
+| Tệp trong repo | Tài sản | Nguồn | Giấy phép | Ghi chú |
+|---|---|---|---|---|
+| `models/apartment/door_living_room.glb` (16 KB) | Cửa phòng khách: cánh, khung, tay nắm | Tác phẩm gốc của dự án, dựng bằng Blender 5.3.0 từ `web/blender/build_living_room_door.py` | Thuộc dự án, không có bên thứ ba | Không có texture. Vật liệu được web đổi màu theo bảng màu. Tệp nguồn: `web/blender/source/door_living_room.blend` |
+
+Blender là phần mềm GPL. Mô hình xuất ra không mang giấy phép GPL của Blender, vì không chứa mã hay tài sản của Blender. Chi tiết quy trình nằm trong `BLENDER_ASSET_WORKFLOW.md`.
+
 ## Cách xử lý tệp
 
 **Vật liệu PBR**

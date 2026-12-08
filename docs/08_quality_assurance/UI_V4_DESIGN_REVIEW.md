@@ -98,6 +98,63 @@ Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài ph�
 
 **Chưa làm:** chụp ảnh cận cảnh cửa và cửa sổ trước và sau. Không có thay đổi hình học trong vòng này nên không có cặp so sánh. Ảnh cận cảnh cần camera riêng trong code 3D, sẽ làm khi có thay đổi cụ thể.
 
+## Thí nghiệm Blender cho phòng khách (PoC)
+
+Quy trình: `BLENDER_ASSET_WORKFLOW.md`. Ảnh: `assets/ui-v4/poc/`.
+
+### Chẩn đoán trên đường cơ sở `a8bdca4`
+
+| Vấn đề | Bằng chứng | Ảnh hưởng |
+|---|---|---|
+| Phòng khách không có cửa sổ | Mã `openingsFor` chỉ đặt cửa sổ trên tường sau; tường sau phòng khách bị cửa chính chiếm | Không có cửa sổ để thử nghiệm trong phòng khách |
+| Cửa là hộp phẳng | Cửa thủ tục có cánh, khung, tay nắm một chi tiết | Ít chi tiết, nhưng vẫn đọc được là cửa |
+| Tường cắt như tấm mỏng | Tường cắt 1,35 m, đầu tường lộ rõ | Khung không gian thiếu chiều sâu kiến trúc |
+| Nội thất đơn giản | Sofa, bàn trà, thảm là GLB; bàn phụ và thảm thủ tục | Mức chi tiết không đồng đều giữa các phòng |
+| Ánh sáng đồng đều | Không có bóng tiếp xúc rõ dưới đồ đạc | Thiếu chiều sâu thị giác |
+
+### Thay đổi đã làm
+
+- Cửa phòng khách (cửa chính và cửa thông sang phòng ngủ) dùng GLB Blender thay cho hình học thủ tục.
+- Hình học thủ tục vẫn là phương án dự phòng khi GLB đang tải, và vẫn dùng cho mọi cửa khác.
+- Đầu khung cửa được ẩn trên tường cắt, giống hành vi cũ.
+- Hàm mới `runTouchesFootprint` xác định tường nào thuộc phòng khách, có test.
+- Vị trí thiết bị và điểm neo không đổi. Hotspot khóa cửa vẫn ở cùng vị trí.
+
+### Kết quả so sánh (trình duyệt thật, cùng khung nhìn 1440 px và 390 px)
+
+![Cửa phòng khách: trước và sau](assets/ui-v4/poc/01-cua-phong-khach-truoc-sau.png)
+
+![Desktop 3D sạch: trước và sau](assets/ui-v4/poc/02-desktop-3d-sach-truoc-sau.png)
+
+![Mobile 3D sạch: trước và sau](assets/ui-v4/poc/03-mobile-3d-sach-truoc-sau.png)
+
+**Nhận xét trung thực:** khác biệt thị giác rất nhỏ. Cửa Blender có tay nắm rõ hơn một chút, nhưng cảm nhận tổng thể gần như giống nhau. Cửa thủ tục đã đủ thuyết phục ở độ phân giải này.
+
+### Số đo
+
+| Chỉ số | a8bdca4 | Sau PoC | Ghi chú |
+|---|---|---|---|
+| Tải 3D lần đầu (truyền mạng) | 2.661 KB | 2.678 KB | +17 KB, gồm GLB 16 KB |
+| Chunk 3D (`ModelPage`) | 1.043.428 B (277.181 B nén) | 1.044.680 B (277.520 B nén) | Chưa nén gzip tệp GLB riêng |
+| Số đỉnh cửa | thủ tục | 552 đỉnh khi render | Blender |
+| Heap JS sau khi mở 3D | 15 MB | 18 MB | SwiftShader, một lần đo, chỉ tham khảo |
+| Khung hình/giây | 6 fps | 6 fps | SwiftShader, không đại diện cho máy thật |
+
+### Quyết định
+
+Theo brief: khi thí nghiệm không cho cải thiện thị giác đáng kể, giữ phương án bảo trì tốt hơn và nêu lý do.
+
+**Khuyến nghị kỹ thuật:** giữ hình học thủ tục làm mặc định, không mở rộng Blender sang các phòng khác. GLB tăng độ phức tạp của quy trình (script, tệp nguồn, bước xuất) để đổi lấy khác biệt thị giác rất nhỏ.
+
+**Quyết định cần chủ sản phẩm:** giữ nhánh PoC để đánh giá, hay quay lại hình học thủ tục. Nhánh hiện tại giữ cả hai đường, nên việc quay lại chỉ cần đổi một điều kiện trong `Architecture`.
+
+### Giới hạn
+
+- Không có cửa sổ trong phòng khách, nên không thử được cửa sổ trong phòng khách.
+- Cửa Blender chưa có texture gỗ vân. Nếu thêm, cần UV và tệp texture có giấy phép.
+- Chưa kiểm trên thiết bị thật. FPS chỉ đo bằng SwiftShader.
+- Chưa có ảnh cận cảnh chất lượng cao từ camera riêng. Ảnh so sánh cắt từ bản chụp 2x của cùng khung nhìn.
+
 ## Tối ưu tài sản cây (lần này)
 
 Công cụ `@gltf-transform/cli` 4.5.1, cài cục bộ trong thư mục tạm. Chi tiết từng bước và cấp trung gian nằm trong `ASSET_LICENSES.md`.

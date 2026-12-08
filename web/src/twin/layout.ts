@@ -64,6 +64,18 @@ export function wallRuns(footprints: readonly Footprint[]): WallRun[] {
   });
 }
 
+/** True when a wall run lies on an edge of the footprint with a stretch of positive length in common. */
+export function runTouchesFootprint(run: WallRun, footprint: Footprint): boolean {
+  const [x, z, w, d] = footprint;
+  const overlap = (from: number, to: number, start: number, end: number) => Math.min(to, end) - Math.max(from, start) > 0;
+  if (run.along === "x") {
+    const onEdge = run.coord === z || run.coord === z + d;
+    return onEdge && overlap(x, x + w, run.start, run.end);
+  }
+  const onEdge = run.coord === x || run.coord === x + w;
+  return onEdge && overlap(z, z + d, run.start, run.end);
+}
+
 export interface WallMount {
   along: "x" | "z";
   /** The wall line the mount sits on. */
