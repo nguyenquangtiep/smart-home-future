@@ -7,7 +7,7 @@ import { deviceVisual, type DeviceVisual } from "./deviceVisual";
 import { CUT_WALL_HEIGHT, DOOR_WIDTH, runTouchesFootprint, snapToWall, WALL_HEIGHT, WALL_THICKNESS, wallRuns, type WallRun } from "./layout";
 import { PLASTER_URLS, tiledMaps, usePbrMaps, WOOD_FLOOR_URLS } from "./materials";
 import { WATER_HEATER_HEIGHT } from "./anchors";
-import { GltfModel, MODEL } from "./Models";
+import { BLENDER_DOOR_EXPERIMENT, EXPERIMENT_MODEL, GltfModel, MODEL } from "./Models";
 import type { Footprint } from "./cameraViews";
 
 type Vec3 = [number, number, number];
@@ -254,7 +254,7 @@ function LivingRoomDoor({ run, opening, fallback }: { run: WallRun; opening: Ope
 }
 
 function LoadedLivingRoomDoor({ run, centre, leafColor }: { run: WallRun; centre: number; leafColor: string }) {
-  const { scene } = useGLTF(MODEL.livingDoor);
+  const { scene } = useGLTF(EXPERIMENT_MODEL.livingDoor);
   const copy = useMemo(() => {
     const clone = scene.clone(true);
     const materials = new Map<string, MeshStandardMaterial>([
@@ -349,7 +349,10 @@ function WoodFloor({ footprint }: { footprint: Footprint }) {
 export function Architecture({ rooms, devices }: Props) {
   const footprints = useMemo(() => rooms.map((r) => r.footprint), [rooms]);
   const runs = useMemo(() => wallRuns(footprints), [footprints]);
-  const livingFootprint = rooms.find((room) => room.name.toLowerCase().includes("khách"))?.footprint;
+  // The Blender door is an opt-in experiment: the default render never loads it.
+  const livingFootprint = BLENDER_DOOR_EXPERIMENT
+    ? rooms.find((room) => room.name.toLowerCase().includes("khách"))?.footprint
+    : undefined;
 
   // Doors: a shared wall gets one in its middle; the entrance door sits where the lock is mounted.
   const doorAt = new Map<string, { center: number; leaf: string }>();

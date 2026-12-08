@@ -98,6 +98,73 @@ Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài ph�
 
 **Chưa làm:** chụp ảnh cận cảnh cửa và cửa sổ trước và sau. Không có thay đổi hình học trong vòng này nên không có cặp so sánh. Ảnh cận cảnh cần camera riêng trong code 3D, sẽ làm khi có thay đổi cụ thể.
 
+## Hoàn thiện tổng thể (vòng cuối V4)
+
+### Quyết định kiến trúc
+
+- Hình học thủ tục là **mặc định**. Cửa Blender chỉ hiện khi build với `VITE_EXPERIMENT_BLENDER_DOOR=true`. Chi tiết trong [ADR 0010](../03_architecture/adr/0010-procedural-apartment-default-blender-experiment.md).
+- Bản mặc định không tải GLB thí nghiệm (đo: danh sách tệp tải không có `door_living_room.glb`).
+- Giữ lại toàn bộ: script Blender, tệp `.blend`, GLB thí nghiệm, ảnh so sánh, tài liệu quy trình.
+
+### Chẩn đoán cảnh (ảnh thật, trình duyệt, 1440 px)
+
+| Vấn đề | Quan sát trên ảnh | Có sửa không |
+|---|---|---|
+| Căn nhà chiếm khoảng một phần ba khung | Khung 3D rộng, phần lớn là nền | Không. Lùi camera làm mất hotspot biên; cần thay đổi camera riêng, chưa làm |
+| Nền xanh xám lạnh lệch với giao diện ấm | So sánh trước/sau | **Có:** nền đổi sang `#f3efe8` |
+| Bóng tiếp xúc gần như không thấy | Dưới sofa, giường chỉ có bóng đổ từ đèn hướng | **Có, nhẹ:** thêm `ContactShadows` vẽ một lần (`frames={1}`), độ mờ 0,35 |
+| Tường cắt như tấm mỏng | Đầu tường lộ rõ | Không sửa trong vòng này |
+| Cửa phòng khách | Khác biệt rất nhỏ (xem PoC) | Đã đưa về thủ tục làm mặc định |
+
+Ảnh so sánh: `assets/ui-v4/polish/` (trước là `abafc72`, sau là bản polish).
+
+### Số đo (trình duyệt, lặp 3 lần, SwiftShader)
+
+| Chỉ số | Kết quả 3 lần | Ghi chú |
+|---|---|---|
+| Tải 3D lần đầu | 2.666 KB ở cả 3 lần | So với 2.661 KB (`a8bdca4`) và 2.678 KB (PoC). Chênh do chunk tăng |
+| Chunk `ModelPage` | 1.048.533 B (278.573 B nén) | Tăng 3.8 KB so với PoC do `ContactShadows` |
+| Tải trang dashboard | 297 KB | |
+| Heap JS sau khi mở 3D | 14, 17, 17 MB | Dao động 3 MB, không kết luận hồi quy |
+| FPS | 5, 6, 5 | SwiftShader, **không** đại diện cho phần cứng thật |
+
+### Kiểm tra hồi quy
+
+- Typecheck đạt. Vitest 60/60. Ruff đạt. Test tài liệu 195/195.
+- Chồng chéo nhãn và hotspot (trình duyệt): desktop 0 nhãn đè, 10 hotspot hiển thị; mobile 0 nhãn hiển thị đè, 8 hotspot hiển thị, 2 hotspot thu chấm, 1 nhãn bị ẩn.
+- Ba vai trò (trình duyệt): lịch sử chỉ hiện với chủ nhà và thành viên (xem `roles-history` trước đó).
+- Đăng nhập demo (trình duyệt, route giả lập): 4/4 kiểm tra PASS.
+
+### Chưa làm trong vòng này (có chủ đích hoặc không kịp)
+
+- **Dashboard:** chưa đối chiếu layout chuẩn với trạng thái cảm biến cũ. Lần chụp gần nhất có hai cảm biến "Cũ", chiều cao 1307 px. Chưa có ảnh trạng thái bình thường cùng dữ liệu để so.
+- **Ảnh cận cảnh phòng ngủ và đăng nhập:** chưa chụp lại trong vòng này.
+- **Cận cảnh qua camera riêng:** chưa có. Ảnh cắt từ bản 2x của cùng khung nhìn.
+- **Chụp mobile fullscreen và drawer:** dùng bộ `v4shots.mjs` đã có, chưa chạy lại trên bản cuối.
+
+### Kiểm tra trước khi phát hành (chưa thực hiện)
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Chất lượng kiến trúc 3D | Chờ chủ sản phẩm duyệt. Khác biệt polish nhỏ |
+| Dashboard trạng thái bình thường và cũ | Chưa đo đối chiếu |
+| Mobile (390 px) | Đã có ảnh và chồng chéo đạt. Chưa kiểm trên máy thật |
+| Điều khiển thiết bị (10 thiết bị) | Đã kiểm qua trình duyệt trước đó. Lần này chỉ kiểm chồng chéo |
+| Xác thực và phân quyền | Đăng nhập demo đạt. Chưa kiểm đăng nhập thật trên Render |
+| Hiệu năng | Đo SwiftShader, chưa đo phần cứng thật. Mục tiêu 30 fps chưa kiểm |
+| Tài liệu | Đã cập nhật ADR 0010, giấy phép, quy trình Blender, báo cáo này |
+| CI | Xem commit cuối |
+
+### Kiểm tra sau triển khai (chưa thực hiện, dành cho reviewer trên Render)
+
+- [ ] Đăng nhập thật bằng cả ba vai trò.
+- [ ] WebSocket kết nối qua proxy, badge "Trực tiếp".
+- [ ] `SMARTHOME_ALLOWED_ORIGINS` đúng domain triển khai.
+- [ ] Trạng thái thiết bị cập nhật realtime sau khi bấm nút.
+- [ ] Khách không thấy mục lịch sử và không gọi API lịch sử.
+- [ ] Cờ đăng nhập demo đúng trạng thái đã duyệt.
+- [ ] Không có tệp `models/experiments/` được tải trong trình duyệt (xem Network).
+
 ## Thí nghiệm Blender cho phòng khách (PoC)
 
 Quy trình: `BLENDER_ASSET_WORKFLOW.md`. Ảnh: `assets/ui-v4/poc/`.

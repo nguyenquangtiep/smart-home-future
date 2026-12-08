@@ -10,13 +10,20 @@ export const MODEL = {
   sofa: `${import.meta.env.BASE_URL}models/apartment/sofa_02.glb`,
   coffeeTable: `${import.meta.env.BASE_URL}models/apartment/modern_coffee_table_01.glb`,
   sideTable: `${import.meta.env.BASE_URL}models/apartment/side_table_01.glb`,
-  /** Living room door leaf, casing and lever handle, built in Blender (web/blender). Original work. */
-  livingDoor: `${import.meta.env.BASE_URL}models/apartment/door_living_room.glb`,
   /** Single GLB (Poly Haven potted_plant_02, CC0): simplified to 25% of vertices, WebP textures at 512 px. */
   plant: `${import.meta.env.BASE_URL}models/apartment/potted_plant_02.glb`,
 } as const;
 
 Object.values(MODEL).forEach((url) => useGLTF.preload(url));
+
+/**
+ * Blender proof of concept (web/blender): the living room door. It is not loaded by default. Set
+ * VITE_EXPERIMENT_BLENDER_DOOR=true at build time to render it. The procedural door is the default.
+ */
+export const BLENDER_DOOR_EXPERIMENT = import.meta.env.VITE_EXPERIMENT_BLENDER_DOOR === "true";
+export const EXPERIMENT_MODEL = {
+  livingDoor: `${import.meta.env.BASE_URL}models/experiments/door_living_room.glb`,
+} as const;
 
 interface Props {
   url: string;

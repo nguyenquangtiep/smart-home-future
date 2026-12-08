@@ -1,0 +1,28 @@
+# Script kiểm tra và chụp ảnh (QA)
+
+Các script này chạy trình duyệt Chrome thật qua `playwright-core`. Không nằm trong `package.json`, không thuộc bản build production.
+
+## Cài đặt (một lần, ngoài repo)
+
+```
+mkdir C:\tmp\qa-tools && cd C:\tmp\qa-tools && npm init -y && npm install playwright-core
+```
+
+Chỉnh `NODE_PATH` hoặc sao chép thư mục `web/qa` vào thư mục đó.
+
+## Cách chạy
+
+| Script | Mục đích | Biến môi trường |
+|---|---|---|
+| `poc-shots.mjs` | Chụp 3D sạch, có điểm điều khiển, phòng khách (desktop 2x) và mobile | `BASE_URL`, `OUT_DIR` |
+| `perf2.mjs` | Đo tải trang dashboard và trang 3D, FPS (SwiftShader), heap JS | `BASE_URL` |
+
+Ví dụ: `BASE_URL=http://127.0.0.1:4173/ OUT_DIR=C:\tmp\shots node poc-shots.mjs`
+
+`CHROME_PATH` có thể trỏ tới Chrome khác. Mặc định là đường dẫn Chrome trên Windows.
+
+## Giới hạn
+
+- Phiên đăng nhập là **route giả lập** phía trình duyệt. Dữ liệu và lệnh vẫn đi qua API thật bằng identity phát triển (`X-Dev-User`). Đây không phải đăng nhập thật.
+- FPS đo bằng SwiftShader chỉ là tham khảo, không phải hiệu năng phần cứng thật.
+- Cần API chạy với `SMARTHOME_ALLOWED_ORIGINS` chứa origin của trang đang chụp, nếu không WebSocket bị từ chối.

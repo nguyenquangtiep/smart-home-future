@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
+import { ContactShadows, Html, OrbitControls } from "@react-three/drei";
 import { Vector3 } from "three";
 import { Blinds, Flame, Lightbulb, Lock, Snowflake, Thermometer, Tv, type LucideIcon } from "lucide-react";
 import type { DeviceView, DisplayStatus, HomeSummary } from "../api/types";
@@ -182,7 +182,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
       dpr={[1, 2]}
       gl={{ antialias: true }}
     >
-      <color attach="background" args={["#eef2f7"]} />
+      <color attach="background" args={["#f3efe8"]} />
       <hemisphereLight args={["#ffffff", "#e2e8f0", 1.5]} />
       <directionalLight position={[-6, 6, -4]} intensity={0.5} />
       <directionalLight
@@ -199,6 +199,8 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
         shadow-bias={-0.0005}
       />
 
+      {/* Soft contact shadow under the whole apartment, rendered once (frames={1}) so it adds no per-frame cost. */}
+      <ContactShadows position={[5, 0.004, 2.5]} scale={14} far={4} blur={2.5} opacity={0.35} frames={1} color="#3d3327" />
       <Architecture rooms={home.rooms} devices={devices} />
       <Furniture rooms={home.rooms} />
       <Appliances rooms={home.rooms} devices={devices} anchors={anchors} />

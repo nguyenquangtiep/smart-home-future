@@ -53,7 +53,7 @@ Không có cửa hoặc cửa sổ nhà ở nào trong danh mục Poly Haven. T�
 
 | Tệp trong repo | Tài sản | Nguồn | Giấy phép | Ghi chú |
 |---|---|---|---|---|
-| `models/apartment/door_living_room.glb` (16 KB) | Cửa phòng khách: cánh, khung, tay nắm | Tác phẩm gốc của dự án, dựng bằng Blender 5.3.0 từ `web/blender/build_living_room_door.py` | Thuộc dự án, không có bên thứ ba | Không có texture. Vật liệu được web đổi màu theo bảng màu. Tệp nguồn: `web/blender/source/door_living_room.blend` |
+| `models/experiments/door_living_room.glb` (16 KB) | Cửa phòng khách: cánh, khung, tay nắm | Tác phẩm gốc của dự án, dựng bằng Blender 5.3.0 từ `web/blender/build_living_room_door.py` | Thuộc dự án, không có bên thứ ba | Thí nghiệm, không tải mặc định (cờ `VITE_EXPERIMENT_BLENDER_DOOR`). Không có texture. Tệp nguồn: `web/blender/source/door_living_room.blend` |
 
 Blender là phần mềm GPL. Mô hình xuất ra không mang giấy phép GPL của Blender, vì không chứa mã hay tài sản của Blender. Chi tiết quy trình nằm trong `BLENDER_ASSET_WORKFLOW.md`.
 

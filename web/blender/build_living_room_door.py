@@ -12,7 +12,7 @@ Coordinate convention (Blender is Z-up; the glTF exporter converts to Y-up):
   web/src/twin/Apartment.tsx (DOOR_HEAD 2.1 m).
 
 Outputs:
-- web/public/models/apartment/door_living_room.glb (runtime asset, with no textures)
+- web/public/models/experiments/door_living_room.glb (runtime asset, with no textures)
 - web/blender/source/door_living_room.blend (editable source)
 
 Materials are named Leaf, Trim and Hardware. The Three.js code replaces their colours with the
@@ -26,7 +26,7 @@ from pathlib import Path
 import bpy
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-GLB_OUT = REPO_ROOT / "web" / "public" / "models" / "apartment" / "door_living_room.glb"
+GLB_OUT = REPO_ROOT / "web" / "public" / "models" / "experiments" / "door_living_room.glb"
 BLEND_OUT = REPO_ROOT / "web" / "blender" / "source" / "door_living_room.blend"
 
 DOOR_WIDTH = 0.9

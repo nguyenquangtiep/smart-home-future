@@ -35,7 +35,7 @@ Nguyên tắc:
 flowchart LR
   A[build_living_room_door.py] -->|bpy: dựng hình, gán vật liệu| B[Scene Blender]
   B -->|save_as_mainfile| C[web/blender/source/door_living_room.blend]
-  B -->|export_scene.gltf GLB, Y-up| D[web/public/models/apartment/door_living_room.glb]
+  B -->|export_scene.gltf GLB, Y-up| D[web/public/models/experiments/door_living_room.glb]
   D -->|useGLTF, clone, đổi màu| E[Apartment.tsx: LivingRoomDoor]
   E -->|lỗi tải hoặc đang tải| F[Door: hình học thủ tục]
 ```
