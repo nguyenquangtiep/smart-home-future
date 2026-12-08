@@ -396,3 +396,31 @@ button, input, select { font: inherit; color: inherit; }
 .dialog { background: var(--surface); border-radius: var(--radius-card); padding: var(--space-6); max-width: 420px; width: 100%; border: 1px solid var(--border); display: grid; gap: var(--space-3); }
 .dialog__actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-2); }
 .muted-line { color: var(--text-muted); }
+
+/* Command history (filters, pagination, responsive table) */
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.history-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); align-items: end; }
+.history-field { display: grid; gap: var(--space-1); font-size: 12px; color: var(--text-muted); min-width: 0; }
+.history-field > span { font-weight: 600; }
+.history-field input, .history-field select { min-height: 36px; padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--text); min-width: 0; width: 100%; }
+.history-field--search { grid-column: span 2; }
+.history-field--compact { width: auto; }
+.history-summary { margin: 0; }
+.history-wrap { transition: opacity 0.15s ease; }
+.history-wrap--busy { opacity: 0.55; }
+.history-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-control); background: #fef2f2; border: 1px solid #fecaca; color: var(--danger); font-size: 13px; }
+.history-error p { margin: 0; }
+.history-pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+.history-pager .history-field { margin-right: auto; }
+.history-table code { font-size: 12px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+@media (max-width: 719px) {
+  .history-field--search { grid-column: 1 / -1; }
+  .history-table thead { display: none; }
+  .history-table, .history-table tbody, .history-table tr, .history-table td { display: block; width: 100%; }
+  .history-table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); display: grid; gap: var(--space-1); }
+  .history-table td { display: flex; justify-content: space-between; gap: var(--space-3); padding: 2px 0; border: 0; text-align: right; }
+  .history-table td::before { content: attr(data-label); color: var(--text-muted); font-weight: 600; text-align: left; flex: 0 0 auto; }
+  .history-table td[data-label="Thao tác"] .row-actions { display: flex; gap: var(--space-2); }
+  .history-table .button { min-height: 44px; }
+  .history-pager .button { min-height: 44px; }
+}

@@ -106,6 +106,7 @@ from smarthome.control.commands import (
     request_fingerprint,
 )
 from smarthome.control.events import CapturedEvent, EventSink, NullEventSink
+from smarthome.control.history import CommandHistoryPage, CommandHistoryQuery
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
 from smarthome.control.policy import Actor, CommandRequest, Outcome, Reason
 from smarthome.core.logging import get_logger
@@ -430,6 +431,22 @@ class ControlService:
             raise NotFoundError(f"command {command_id}")
         await self._expire_if_due(record)
         return record
+
+    async def command_history(
+        self, home_id: str, query: CommandHistoryQuery, timezone: str
+    ) -> CommandHistoryPage:
+        """One filtered page of the persisted history. Every row is already written when its
+        transition is acknowledged (store.save is awaited), so the store is the single source."""
+        items, total = await self.store.query_for_home(home_id, query)
+        total_pages = max(1, -(-total // query.page_size))
+        return CommandHistoryPage(
+            items=items,
+            total=total,
+            page=query.page,
+            page_size=query.page_size,
+            total_pages=total_pages,
+            timezone=timezone,
+        )
 
     async def list_commands(self, home_id: str, limit: int) -> list[CommandRecord]:
         """Persisted history of one home. Records still in memory are newer than the stored copy,

@@ -50,6 +50,14 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## Lịch sử lệnh có phân trang — 2026-12-08
+
+- Đã triển khai: endpoint `GET /api/v1/homes/{id}/command-history` (phân trang 10/20/50, tìm kiếm, lọc thiết bị/phòng/trạng thái, khoảng thời gian theo múi giờ nhà, sắp xếp mới/cũ, tổng số). Trang Lịch sử dùng endpoint này, có debounce tìm kiếm, trạng thái tải/lỗi/trống và bố cục thẻ trên điện thoại. Endpoint cũ giữ nguyên.
+- Ngữ nghĩa truy vấn và giới hạn: [COMMAND_HISTORY_QUERY.md](../docs/05_backend/COMMAND_HISTORY_QUERY.md).
+- Kiểm thử: đơn vị và tích hợp HTTP chạy cục bộ; test PostgreSQL chạy trên CI; 16/16 kiểm tra trình duyệt trên dữ liệu mẫu cục bộ (bản bộ nhớ, định danh phát triển, đăng nhập giả lập trong trình duyệt).
+- Ảnh: [docs/08_quality_assurance/assets/command-history/](../docs/08_quality_assurance/assets/command-history/).
+- Chưa làm: kiểm trình duyệt trên PostgreSQL thật; tìm theo nhãn tiếng Việt của thao tác; tải thêm khi cuộn trên điện thoại.
+
 ## Home Assistant Level B — 2026-12-08
 
 Trạng thái: **Level B đã chạy cục bộ** trên Home Assistant **2026.12.0** thật (image ghim digest), nhánh `feat/ha-level-b` từ `origin/main` `e7ad33a` (V4 đã phát hành). Kết quả: **10/10 test Level B đạt** (lab mới, cấu hình đã sửa) sau khi sửa một lỗi phục hồi. Chi tiết và cách chạy lại: [S2-10 mục 18](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md); bằng chứng: [test-results](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/test-results.txt), [lỗi và sửa](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).

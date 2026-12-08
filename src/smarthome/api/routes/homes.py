@@ -1,8 +1,10 @@
 """Home, device and command endpoints. All are scoped to one home and need a member identity."""
 
+from datetime import date
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 
 from smarthome.api.identity import ActorDep, ControlDep
@@ -14,6 +16,14 @@ from smarthome.control.execution import (
     IdempotencyConflictError,
     NotFoundError,
     StoreUnavailableError,
+)
+from smarthome.control.history import (
+    DEFAULT_PAGE_SIZE,
+    CommandHistoryPage,
+    HistoryQueryError,
+    HistoryRange,
+    HistorySort,
+    build_history_query,
 )
 from smarthome.control.policy import Actor, CommandRequest
 from smarthome.domain.capabilities import Role, role_at_least
@@ -82,6 +92,53 @@ async def list_commands(
     it; guests may not. The audit log stays owner-only."""
     _require_household_history(actor)
     return await control.list_commands(actor.home_id, limit)
+
+
+@router.get("/command-history", response_model=CommandHistoryPage)
+async def command_history(
+    request: Request,
+    home_id: str,
+    actor: ActorDep,
+    control: ControlDep,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query()] = DEFAULT_PAGE_SIZE,
+    sort: Annotated[HistorySort, Query()] = HistorySort.NEWEST,
+    q: str | None = None,
+    status_filter: Annotated[CommandStatus | None, Query(alias="status")] = None,
+    device_id: str | None = None,
+    room_id: str | None = None,
+    range_: Annotated[HistoryRange, Query(alias="range")] = HistoryRange.ALL,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+) -> CommandHistoryPage:
+    """Paginated, filtered command history of the home (owners and members). Filtering, sorting
+    and counting run in the database. Timestamps are UTC; calendar ranges use the display timezone
+    configured for the service."""
+    _require_household_history(actor)
+    settings = request.app.state.settings
+    tz = ZoneInfo(settings.display_timezone)
+    try:
+        query = build_history_query(
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            search=q,
+            status=status_filter,
+            device_id=device_id,
+            room_id=room_id,
+            range_=range_,
+            date_from=date_from,
+            date_to=date_to,
+            now=control.now(),
+            tz=tz,
+            devices=control.home_devices(actor.home_id),
+        )
+    except HistoryQueryError as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "INVALID_HISTORY_QUERY", "message": str(exc)},
+        ) from None
+    return await control.command_history(actor.home_id, query, settings.display_timezone)
 
 
 @router.get("/devices", response_model=list[DeviceView])
