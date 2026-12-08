@@ -117,7 +117,7 @@ def test_paginated_history_filters_run_in_postgres(history_stack: Stack) -> None
 
         # A literal percent sign must not act as a wildcard.
         assert history(q="%")["total"] == 0
-        # "_" is literal: "on_off" contains it, but "o_" does not, while a wildcard "o_" would match "on".
+        # "_" is literal: "on_off" contains it, but "o_" is not a substring of it.
         assert history(q="_")["total"] == 3
         assert history(q="o_")["total"] == 0
         assert history(q="n_")["total"] == 3
