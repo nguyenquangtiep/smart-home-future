@@ -24,3 +24,7 @@ Thumbs.db
 
 # S2-10 lab secrets: never commit keys, certificates or tokens.
 .lab-secrets/
+
+# Frontend demo build (web/)
+web/node_modules/
+.playwright-mcp/

@@ -67,7 +67,24 @@ class Settings(BaseSettings):
     # stays untrusted. Test-scope profiles load only in the test environment.
     ha_profiles_file: str | None = None
 
-    @field_validator("database_url", "llm_api_key", "ha_token", mode="before")
+    # Public demonstration (simulated devices only). The static UI is served from this directory on
+    # the same origin as the API; unset in every other deployment. The demo seed is refused unless
+    # the environment is "staging" and SMARTHOME_DEMO_SEED_ENABLED=true (see persistence/seed.py).
+    web_dist_dir: str | None = None
+    demo_seed_enabled: bool = False
+    demo_owner_password: SecretStr | None = None
+    demo_member_password: SecretStr | None = None
+    demo_guest_password: SecretStr | None = None
+
+    @field_validator(
+        "database_url",
+        "llm_api_key",
+        "ha_token",
+        "demo_owner_password",
+        "demo_member_password",
+        "demo_guest_password",
+        mode="before",
+    )
     @classmethod
     def _empty_secret_is_unset(cls, value: object) -> object:
         # "SMARTHOME_DATABASE_URL=" copied from .env.example must mean "not configured", not

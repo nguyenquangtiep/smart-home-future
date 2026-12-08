@@ -4,6 +4,23 @@
 >
 > Nhánh: `feat/s2-10-integration-ha-lab`, từ `main` `56607f2` (PR #16 đã merge; CI main sau merge `47797198795` thành công: 1283 passed, Evaluation 7/7, Mermaid 103/103, Docker đạt).
 
+## 0. Điểm kiểm tra ngày 2026-12-08 (checkpoint)
+
+Trạng thái S2-10 **vẫn là PARTIAL**. Điểm kiểm tra này chỉ ghi lại bằng chứng đã có và phần còn thiếu; không đóng bất kỳ tiêu chí chấp nhận nào.
+
+| Hạng mục | Bằng chứng đã kiểm | Trạng thái |
+|---|---|---|
+| Mã `main` | `b9c72f7005834959b077b920886510a17f267356`, trùng nội dung nhánh `test/s2-10-durable-command-record` (`8346e76`) | Đã kiểm qua GitHub |
+| CI `main` | Run `47857000247`, 2 job đều `success` | Bằng chứng kỹ thuật, không phải phê duyệt |
+| Level B trên HA thật | Run thủ công `47857001807` (`HA Level B lab (manual)`), log có `6 passed` | Đã chạy; chỉ chứng minh giao thức và ca lab đã liệt kê |
+| Tích hợp backend end-to-end | Ca PostgreSQL bền của lệnh trong `test_shf_backend_level_b.py` (commit `8346e76`) | Có bằng chứng trên lab; độ phủ chi tiết xem các mục bên dưới |
+| Gói C (Level B đầy đủ) | Chưa có ma trận ca đầy đủ theo B-06 | **Còn mở** |
+| Đồng bộ, phục hồi, thu hồi, không gửi lại trên HA thật | Chưa đo trên HA thật | **Còn mở** |
+| Xác minh `call_service` và mã lỗi dịch vụ với HA thật (mục 8, 13) | Chưa kiểm | **Còn mở** |
+| Level C, M-07-1, M-08, M-09 | Chưa thực hiện | **Còn mở** (chờ phần cứng và môi trường được ủy quyền) |
+
+Ghi chú: các mục 1–17 bên dưới được viết trước điểm kiểm tra này và giữ nguyên làm lịch sử. Khi có mâu thuẫn, bảng trên lấy từ run GitHub đã kiểm.
+
 ## 1. Tóm tắt điều hành
 
 S2-09 đã chứng minh chuỗi REST → PostgreSQL → mock HA → WebSocket mạng thật ở mức Level A. S2-10 làm ba việc: (A) gom bằng chứng Level A thành một ma trận có thể kiểm tra lại, và bổ sung ca hồi quy còn thiếu về quyền người phê duyệt; (B) chuẩn bị gói lab Home Assistant thật, tái lập được, có cổng bật chủ động; (C) chạy lab trên HA thật nếu có môi trường được ủy quyền. Kết quả: (A) và (B-mã) xong; (C) bị chặn, và báo cáo nêu đúng điều kiện còn thiếu.

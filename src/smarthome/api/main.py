@@ -7,6 +7,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from smarthome import __version__
@@ -193,6 +194,10 @@ def create_app(
     app.include_router(stream.router)
     if settings.permissive:
         app.include_router(simulator.router)
+    if settings.web_dist_dir:
+        # Same origin for the built UI. Mounted after every API router and it serves files only:
+        # an unknown /api path is a 404, never the HTML shell. Static files carry no data.
+        app.mount("/", StaticFiles(directory=settings.web_dist_dir, html=True), name="web")
     return app
 
 

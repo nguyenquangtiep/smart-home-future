@@ -14,3 +14,7 @@ docs
 presentation
 Dockerfile
 docker-compose.yml
+web/node_modules
+web/dist
+.playwright-mcp
+lab

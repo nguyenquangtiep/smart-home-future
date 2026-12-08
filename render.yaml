@@ -1,0 +1,37 @@
+# Render Blueprint for the public demonstration: one free web service (UI + API, same origin)
+# and one free PostgreSQL database reachable only over Render's private network.
+# Secrets are never written here: generateValue creates them in Render at deploy time.
+# Simulated devices only. No household device, dev identity or insecure cookie is configured.
+services:
+  - type: web
+    name: smart-home-future-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SMARTHOME_DATABASE_URL
+        fromDatabase:
+          name: smart-home-future-db
+          property: connectionString
+      - key: SMARTHOME_ALLOWED_ORIGINS
+        value: https://smart-home-future-demo.onrender.com
+      - key: SMARTHOME_COOKIE_SECURE
+        value: "true"
+      - key: SMARTHOME_DEMO_SEED_ENABLED
+        value: "true"
+      - key: SMARTHOME_DEMO_OWNER_PASSWORD
+        generateValue: true
+      - key: SMARTHOME_DEMO_MEMBER_PASSWORD
+        generateValue: true
+      - key: SMARTHOME_DEMO_GUEST_PASSWORD
+        generateValue: true
+      - key: SMARTHOME_LOG_LEVEL
+        value: INFO
+
+databases:
+  - name: smart-home-future-db
+    plan: free
+    databaseName: smarthome
+    user: smarthome

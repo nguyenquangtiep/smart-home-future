@@ -1,0 +1,230 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError, apiFetch, apiRequest } from "../api/client";
+import type { AlertSummary, CapabilityKind, CommandRecord, CommandValue, DeviceView, HomeResponse, HomeSummary, Role } from "../api/types";
+import {
+  applyMessage,
+  connectionLost,
+  connectionOpened,
+  createStreamCache,
+  type StreamCache,
+  type StreamState,
+} from "../realtime/streamCache";
+import { fromRecord, fromSummary, isTerminal, sortedHistory, upsert, type CommandMap, type TrackedCommand } from "./commandTracking";
+
+export const STREAM_SUBPROTOCOL = "smarthome.realtime.v1";
+/** Close code the backend uses when a socket's authorization is revoked (S2-03). */
+const AUTH_REVOKED_CLOSE = 4401;
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 30000;
+const POLL_INTERVAL_MS = 2000;
+const POLL_MAX_ATTEMPTS = 60;
+
+export interface HomeContextValue {
+  home: HomeSummary;
+  role: Role;
+  devices: DeviceView[];
+  alerts: AlertSummary[];
+  connection: StreamState | "loading";
+  connectionReason: string | null;
+  commands: TrackedCommand[];
+  submitCommand: (device: DeviceView, capability: CapabilityKind, value: CommandValue) => Promise<CommandRecord>;
+  confirmCommand: (commandId: string, approve: boolean) => Promise<CommandRecord>;
+}
+
+const HomeContext = createContext<HomeContextValue | null>(null);
+
+interface Props {
+  homeId: string;
+  role: Role;
+  csrfToken: string;
+  onSessionLost: (notice: string) => void;
+  children: ReactNode;
+}
+
+type RestState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; home: HomeSummary; devices: DeviceView[] };
+
+function isCommandRecord(payload: unknown): payload is CommandRecord {
+  return typeof payload === "object" && payload !== null && "id" in payload && "status" in payload && "device_id" in payload;
+}
+
+function reconnectDelay(attempt: number): number {
+  const base = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
+  return base / 2 + Math.random() * (base / 2);
+}
+
+export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children }: Props) {
+  const [rest, setRest] = useState<RestState>({ status: "loading" });
+  const [cache, setCache] = useState<StreamCache>(() => createStreamCache(homeId));
+  const cacheRef = useRef(cache);
+  const [restCommands, setRestCommands] = useState<CommandMap>({});
+  const expireRef = useRef(onSessionLost);
+  expireRef.current = onSessionLost;
+
+  const handleError = useCallback((error: unknown): Error => {
+    if (error instanceof ApiError && error.status === 401) {
+      expireRef.current("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+    }
+    return error instanceof Error ? error : new Error("Lỗi không xác định");
+  }, []);
+
+  // REST gives the first picture and the fallback when realtime is unavailable.
+  const loadHome = useCallback(() => {
+    apiRequest<HomeResponse>(`/api/v1/homes/${homeId}`)
+      .then((response) => setRest({ status: "ready", home: response.home, devices: response.devices }))
+      .catch((error: unknown) => {
+        handleError(error);
+        setRest({ status: "error", message: error instanceof Error ? error.message : "Không tải được nhà." });
+      });
+  }, [homeId, handleError]);
+
+  useEffect(() => {
+    loadHome();
+  }, [loadHome]);
+
+  // Realtime stream: snapshot first, then sequenced events. Reconnects with backoff. A desync
+  // closes the socket so the next connection starts from a fresh snapshot.
+  useEffect(() => {
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+
+    const scheduleReconnect = () => {
+      timer = setTimeout(open, reconnectDelay(attempt));
+      attempt += 1;
+    };
+
+    const open = () => {
+      if (stopped) return;
+      const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const url = `${scheme}//${window.location.host}/api/v1/homes/${homeId}/stream`;
+      socket = new WebSocket(url, [STREAM_SUBPROTOCOL]);
+      cacheRef.current = connectionOpened(cacheRef.current);
+      setCache(cacheRef.current);
+
+      socket.onmessage = (event: MessageEvent<unknown>) => {
+        let message: unknown = null;
+        try {
+          message = JSON.parse(String(event.data));
+        } catch {
+          message = null;
+        }
+        const { cache: next, result } = applyMessage(cacheRef.current, message);
+        cacheRef.current = next;
+        setCache(next);
+        if (result === "snapshot") attempt = 0;
+        if (result === "desync") socket?.close(1000, "desync");
+      };
+
+      socket.onclose = (event: CloseEvent) => {
+        socket = null;
+        cacheRef.current = connectionLost(cacheRef.current);
+        setCache(cacheRef.current);
+        if (stopped) return;
+        if (event.code === AUTH_REVOKED_CLOSE) {
+          expireRef.current("Quyền truy cập nhà đã thay đổi hoặc phiên đã kết thúc.");
+          return;
+        }
+        if (cacheRef.current.state === "incompatible") return;
+        scheduleReconnect();
+      };
+    };
+
+    open();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+      socket?.close(1000, "unmount");
+    };
+  }, [homeId]);
+
+  // Command status from REST: poll only commands that are not yet terminal, with a bound.
+  const mergedCommands = useMemo(() => {
+    let map = restCommands;
+    for (const summary of Object.values(cache.commandUpdates)) {
+      map = upsert(map, fromSummary(summary));
+    }
+    return map;
+  }, [restCommands, cache.commandUpdates]);
+
+  const pollAttempts = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const timer = setInterval(() => {
+      for (const command of Object.values(mergedCommands)) {
+        if (isTerminal(command)) continue;
+        const attempts = pollAttempts.current[command.id] ?? 0;
+        if (attempts >= POLL_MAX_ATTEMPTS) continue;
+        pollAttempts.current[command.id] = attempts + 1;
+        apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${command.id}`)
+          .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+          .catch(handleError);
+      }
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [mergedCommands, homeId, handleError]);
+
+  const submitCommand = useCallback(
+    async (device: DeviceView, capability: CapabilityKind, value: CommandValue): Promise<CommandRecord> => {
+      const { status, payload } = await apiFetch(`/api/v1/homes/${homeId}/commands`, {
+        method: "POST",
+        body: { device_id: device.id, capability, value },
+        csrfToken,
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      });
+      // Policy rejections (403/409/422) still return the command record with its reasons.
+      if (isCommandRecord(payload)) {
+        setRestCommands((map) => upsert(map, fromRecord(payload)));
+        if (status === 202 || (status >= 400 && status < 500)) return payload;
+      }
+      const error = new ApiError(status, "HTTP_ERROR", "Không gửi được lệnh. Hãy thử lại.");
+      handleError(error);
+      throw error;
+    },
+    [homeId, csrfToken, handleError],
+  );
+
+  const confirmCommand = useCallback(
+    async (commandId: string, approve: boolean): Promise<CommandRecord> => {
+      try {
+        const record = await apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}/confirmation`, {
+          method: "POST",
+          body: { approve },
+          csrfToken,
+        });
+        setRestCommands((map) => upsert(map, fromRecord(record)));
+        return record;
+      } catch (error) {
+        throw handleError(error);
+      }
+    },
+    [homeId, csrfToken, handleError],
+  );
+
+  if (rest.status === "loading") return <p className="page-note" role="status">Đang tải nhà…</p>;
+  if (rest.status === "error") return <p className="page-note page-note--error" role="alert">{rest.message}</p>;
+
+  const live = cache.seq !== null;
+  const devices = live ? Object.values(cache.devices) : rest.devices;
+  const alerts = Object.values(cache.alerts);
+  const connection: StreamState | "loading" = cache.state;
+  const value: HomeContextValue = {
+    home: rest.home,
+    role,
+    devices,
+    alerts,
+    connection,
+    connectionReason: cache.reason,
+    commands: sortedHistory(mergedCommands),
+    submitCommand,
+    confirmCommand,
+  };
+
+  return <HomeContext.Provider value={value}>{children}</HomeContext.Provider>;
+}
+
+export function useHome(): HomeContextValue {
+  const value = useContext(HomeContext);
+  if (value === null) throw new Error("useHome must be used inside HomeProvider");
+  return value;
+}
+

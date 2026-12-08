@@ -229,6 +229,18 @@ class PostgresAuthStore:
 
         return await self._pg.run(tx)
 
+    async def set_demo_password(self, user_id: str, password_hash: str, now: datetime) -> None:
+        """Public demo seed only: set the account password from a runtime-generated secret.
+        Existing sessions are left alone; the seed runs at every start and is idempotent."""
+
+        def tx(conn: Conn) -> None:
+            conn.execute(
+                "UPDATE users SET password_hash = %s, password_changed_at = %s WHERE id = %s",
+                (password_hash, now, user_id),
+            )
+
+        await self._pg.run(tx)
+
     async def set_password(self, email: str, password_hash: str, now: datetime) -> str:
         """CLI: set a new password and revoke every session of the user."""
 

@@ -7,6 +7,8 @@ Commands:
   purge                                    delete finished commands and audit past retention
   seed-demo                                create the simulated demo home (local/test only,
                                            the application must be stopped)
+  seed-public-demo                         simulated demo for the public demo (staging only,
+                                           SMARTHOME_DEMO_SEED_ENABLED=true, runtime passwords)
 
 Reads the connection string from SMARTHOME_DATABASE_URL (or .env).
 """
@@ -21,7 +23,7 @@ from smarthome.domain.state import utc_now
 from smarthome.persistence import migrate
 from smarthome.persistence.base import InstanceLockError
 from smarthome.persistence.postgres import PostgresCommandStore, connect
-from smarthome.persistence.seed import SeedRefusedError, seed_demo
+from smarthome.persistence.seed import SeedRefusedError, seed_demo, seed_public_demo
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     down.add_argument("--confirm-data-loss", action="store_true")
     sub.add_parser("purge")
     sub.add_parser("seed-demo")
+    sub.add_parser("seed-public-demo")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -50,6 +53,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "seed-demo":
         return asyncio.run(_seed(settings))
+
+    if args.command == "seed-public-demo":
+        return asyncio.run(_seed_public(settings))
 
     with connect(dsn) as conn:
         if args.command == "status":
@@ -74,6 +80,19 @@ async def _seed(settings: Settings) -> int:
         print("refusing: the application is running; stop it first", file=sys.stderr)
         return 2
     print(f"seed-demo: {outcome}")
+    return 0
+
+
+async def _seed_public(settings: Settings) -> int:
+    try:
+        outcome = await seed_public_demo(settings)
+    except SeedRefusedError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    except InstanceLockError:
+        print("refusing: the application is running; stop it first", file=sys.stderr)
+        return 2
+    print(f"seed-public-demo: {outcome}")
     return 0
 
 

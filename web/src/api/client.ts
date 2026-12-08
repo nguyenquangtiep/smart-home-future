@@ -1,0 +1,68 @@
+// REST client. Same origin only: the browser sends the session cookie itself; JavaScript never
+// reads it. Unsafe methods echo the CSRF token from the session response in x-csrf-token.
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  csrfToken?: string | null;
+  headers?: Record<string, string>;
+}
+
+export interface RawResponse {
+  status: number;
+  payload: unknown;
+}
+
+export function readErrorDetail(payload: unknown): { code: string; message: string } | null {
+  if (typeof payload !== "object" || payload === null || !("detail" in payload)) return null;
+  const detail = payload.detail;
+  if (typeof detail !== "object" || detail === null) return null;
+  const code = "code" in detail && typeof detail.code === "string" ? detail.code : null;
+  const message = "message" in detail && typeof detail.message === "string" ? detail.message : null;
+  return code && message ? { code, message } : null;
+}
+
+/** Sends the request and returns the status and decoded body, whatever the status is. */
+export async function apiFetch(path: string, options: RequestOptions = {}): Promise<RawResponse> {
+  const method = options.method ?? "GET";
+  const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (!SAFE_METHODS.has(method) && options.csrfToken) {
+    headers["x-csrf-token"] = options.csrfToken;
+  }
+  const response = await fetch(path, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  if (response.status === 204) return { status: 204, payload: undefined };
+  const payload: unknown = await response.json().catch(() => null);
+  return { status: response.status, payload };
+}
+
+/** Throws ApiError for any non-2xx status, using the server's error code and message. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { status, payload } = await apiFetch(path, options);
+  if (status >= 200 && status < 300) return payload as T;
+  const detail = readErrorDetail(payload);
+  throw new ApiError(
+    status,
+    detail?.code ?? "HTTP_ERROR",
+    detail?.message ?? "Yêu cầu không thành công. Hãy thử lại.",
+  );
+}
