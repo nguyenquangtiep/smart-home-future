@@ -1,27 +1,17 @@
-import { lazy, Suspense, useState } from "react";
-import { Boxes, History, LayoutDashboard, LogOut, House } from "lucide-react";
+import { useState } from "react";
+import { LogOut } from "lucide-react";
 import { SessionProvider, useSession } from "./auth/SessionContext";
 import { HomeProvider, useHome } from "./home/HomeProvider";
 import { ROLE_LABEL } from "./home/labels";
 import { LoginPage } from "./pages/LoginPage";
-import { OverviewPage } from "./pages/OverviewPage";
+import { HomePage } from "./pages/HomePage";
 import { RoomsPage } from "./pages/RoomsPage";
+import { CommandsPage } from "./pages/CommandsPage";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
-import { CommandsPage } from "./pages/CommandsPage";
+import { AppNav, tabLabel, type Tab } from "./components/AppNav";
 import type { StreamState } from "./realtime/streamCache";
 
-// The 3D page pulls in three.js; load it only when the user opens it.
-const TwinPage = lazy(() => import("./pages/TwinPage").then((module) => ({ default: module.TwinPage })));
-
-type Tab = "overview" | "rooms" | "twin" | "commands";
-
-const TABS: { id: Tab; label: string; icon: typeof House }[] = [
-  { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
-  { id: "rooms", label: "Phòng & thiết bị", icon: House },
-  { id: "twin", label: "Mô hình 3D", icon: Boxes },
-  { id: "commands", label: "Lệnh", icon: History },
-];
 
 const CONNECTION_LABEL: Record<StreamState | "loading", string> = {
   loading: "Đang tải",
@@ -60,7 +50,7 @@ function Root() {
 function Shell({ userName, roleName }: { userName: string; roleName: string }) {
   const { home, connection, connectionReason } = useHome();
   const { logout } = useSession();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("home");
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const doLogout = async () => {
@@ -73,53 +63,47 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
   };
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="topbar__title">
-          <Brand />
-          <span className="topbar__home">{home.name}</span>
-          {home.simulated && <span className="chip">Giả lập</span>}
+    <div className="app">
+      <aside className="sidebar">
+        <Brand />
+        <AppNav tab={tab} onChange={setTab} variant="side" />
+        <div className="sidebar__foot">
+          <span className="chip">Giả lập</span>
+          <p className="small muted">{home.name}</p>
+          <p className="small muted">{userName} · {roleName}</p>
         </div>
-        <div className="topbar__right">
-          <span className={`connection connection--${connection}`} role="status" title={connectionReason ?? undefined}>
-            {CONNECTION_LABEL[connection]}
-          </span>
-          <span className="muted small">
-            {userName} · {roleName}
-          </span>
-          <button type="button" className="button" onClick={() => void doLogout()}>
-            <LogOut size={16} aria-hidden="true" /> Đăng xuất
-          </button>
-        </div>
-      </header>
-      {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
+      </aside>
 
-      <nav className="tabs" aria-label="Điều hướng chính">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className="tab"
-            aria-current={tab === id ? "page" : undefined}
-            onClick={() => setTab(id)}
-          >
-            <Icon size={18} aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <div className="app__main">
+        <header className="topbar">
+          <div className="topbar__title">
+            <span className="topbar__mobile-brand"><Brand /></span>
+            <h1 className="topbar__page">{tabLabel(tab)}</h1>
+          </div>
+          <div className="topbar__right">
+            <span className={`connection connection--${connection}`} role="status" title={connectionReason ?? undefined}>
+              {CONNECTION_LABEL[connection]}
+            </span>
+            <span className="muted small topbar__user">{userName} · {roleName}</span>
+            <button type="button" className="button button--quiet" onClick={() => void doLogout()}>
+              <LogOut size={16} aria-hidden="true" /> <span className="topbar__logout-text">Đăng xuất</span>
+            </button>
+          </div>
+        </header>
+        {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
 
-      <main className="content">
-        <SafetyBanner onOpenCommands={() => setTab("commands")} />
-        {tab === "overview" && <OverviewPage />}
-        {tab === "rooms" && <RoomsPage />}
-        {tab === "twin" && (
-          <Suspense fallback={<p className="page-note" role="status">Đang tải mô hình 3D…</p>}>
-            <TwinPage />
-          </Suspense>
-        )}
-        {tab === "commands" && <CommandsPage />}
-      </main>
+        <main className="content">
+          <SafetyBanner onOpenCommands={() => setTab("commands")} />
+          {/* Kept mounted while hidden: unmounting the 3D canvas breaks React's DOM bookkeeping. */}
+          <div hidden={tab !== "home"}>
+            <HomePage active={tab === "home"} />
+          </div>
+          {tab === "rooms" && <RoomsPage />}
+          {tab === "commands" && <CommandsPage />}
+        </main>
+      </div>
+
+      <AppNav tab={tab} onChange={setTab} variant="bottom" />
     </div>
   );
 }

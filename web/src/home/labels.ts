@@ -67,6 +67,7 @@ export function formatValue(
   if (value === null) return "Chưa có số liệu";
   if (kind === "on_off") return value === true ? "Bật" : value === false ? "Tắt" : String(value);
   if (kind === "occupancy") return value === true ? "Có người" : "Không có người";
+  if (kind === "lock") return value === "locked" ? "Đã khóa" : value === "unlocked" ? "Đang mở khóa" : String(value);
   if (kind === "brightness" || kind === "position" || kind === "humidity") return `${value}%`;
   if (kind === "target_temperature" || kind === "temperature") return `${value}°C`;
   if (kind === "power") return `${value} W`;

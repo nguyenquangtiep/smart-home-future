@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { snapToWall, wallRuns, type WallRun } from "./layout";
+import type { Footprint } from "./cameraViews";
+
+const HOUSE: Footprint[] = [
+  [0, 0, 6, 5],
+  [6, 0, 4, 5],
+];
+
+describe("wallRuns", () => {
+  it("merges the wall shared by two rooms and marks it shared", () => {
+    const runs = wallRuns(HOUSE);
+    const shared = runs.filter((r: WallRun) => r.shared);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]).toMatchObject({ along: "z", coord: 6, start: 0, end: 5 });
+  });
+
+  it("marks only the perimeter walls as outer", () => {
+    const outer = wallRuns(HOUSE).filter((r) => r.outer);
+    expect(outer.every((r) => r.shared === false)).toBe(true);
+    // Four exterior sides of a 10 x 5 house, each drawn once: top, bottom, left, right runs.
+    expect(outer).toHaveLength(6);
+  });
+});
+
+describe("snapToWall", () => {
+  it("mounts an interior appliance on the wall nearest to it", () => {
+    // Air conditioner in the living room, next to the shared wall at x = 6.
+    const mount = snapToWall([5.9, 2.4, 1.0], HOUSE[0]!);
+    expect(mount.along).toBe("z");
+    expect(mount.coord).toBe(6);
+    expect(mount.at).toBe(1.0);
+    expect(mount.inward).toBe(-1);
+  });
+
+  it("mounts a TV on the far wall of the room it stands in", () => {
+    const mount = snapToWall([3, 1.2, 4.9], HOUSE[0]!);
+    expect(mount.along).toBe("x");
+    expect(mount.coord).toBe(5);
+  });
+});
