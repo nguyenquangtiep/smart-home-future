@@ -24,7 +24,7 @@ Lưu ý kiểm chứng: giấy phép CC0 của từng tài sản được xác n
 | `models/apartment/sofa_02.glb` | Sofa 02 | `sofa_02` | Kirill Sannikov | Sofa phòng khách |
 | `models/apartment/modern_coffee_table_01.glb` | Modern Coffee Table 01 | `modern_coffee_table_01` | Amin | Bàn trà phòng khách |
 | `models/apartment/side_table_01.glb` | Side Table 01 | `side_table_01` | James Ray Cock | Bàn phụ phòng khách và phòng ngủ |
-| `models/apartment/potted_plant_02/potted_plant_02_1k.gltf` (+ `.bin`, `textures/`) | Potted Plant 02 | `potted_plant_02` | Theo trang Poly Haven | Cây trong chậu, phòng khách và phòng ngủ |
+| `models/apartment/potted_plant_02.glb` | Potted Plant 02 | `potted_plant_02` | Theo trang Poly Haven | Cây trong chậu, phòng khách và phòng ngủ. Bản đã tối ưu, xem mục Mô hình |
 
 Phiên bản: độ phân giải 1k, lấy qua API công khai của Poly Haven (`api.polyhaven.com`) ngày 2026-12-08.
 
@@ -46,10 +46,30 @@ Phiên bản: 1K JPG, tải ngày 2026-12-08. Cách xử lý ở mục dưới.
 
 **Mô hình**
 1. Tải tệp 1k từ API công khai của Poly Haven.
-2. Đặt vào `web/public/models/apartment/`. Với cây, giữ nguyên định dạng glTF cùng tệp `.bin` và `textures/` vì glTF tham chiếu tệp bên cạnh.
+2. Đặt vào `web/public/models/apartment/`. Sofa, bàn trà và bàn phụ giữ nguyên tệp GLB gốc.
 3. Sofa được gán màu xanh xám phẳng (`#8a9a8c`) và bỏ texture gốc, vì texture gốc quá tối. Đây là chỉnh sửa hiển thị trong mã.
 
-Giới hạn về nén mô hình: tệp `potted_plant_02.bin` còn **1,85 MB**. Việc tối ưu hình học bằng công cụ `gltf-transform` chưa thực hiện, vì quyền cài công cụ bên ngoài bị từ chối trong phiên làm việc này. Đây là việc cần làm tiếp, đã nêu trong mục Việc cần làm.
+**Tối ưu cây (Potted Plant 02)**
+
+Công cụ: `@gltf-transform/cli` **4.5.1** (npm, mã nguồn mở, MIT), cài cục bộ trong thư mục tạm, không cài toàn cục và không thêm vào `package.json` của dự án. Tệp gốc (glTF 2.0 từ Blender, 1k) được giữ ngoài repo để so sánh.
+
+Các bước đã chạy, theo thứ tự:
+1. `simplify --ratio 0.25 --error 0.02`: giảm số đỉnh còn 25%. Lưới gốc có khoảng 209 nghìn đỉnh khi render; cây cao khoảng 0,8 m nên mất chi tiết ít nhìn thấy.
+2. `optimize --compress quantize --texture-compress webp`: lượng tử hóa đỉnh (`KHR_mesh_quantization`) và đổi texture sang WebP. Không dùng nén meshopt hay Draco vì cần bộ giải mã phía trình duyệt.
+3. `resize --width 512 --height 512`: giảm texture từ 1k xuống 512 px.
+
+Kết quả đo (kích thước tệp trên đĩa, chưa nén gzip):
+
+| Thành phần | Trước | Sau |
+|---|---|---|
+| Hình học | `potted_plant_02.bin` 1.852 KB | gộp trong GLB |
+| Mô tả | `potted_plant_02_1k.gltf` 7 KB | gộp trong GLB |
+| Texture | 6 tệp JPG, 776 KB | gộp trong GLB, WebP 512 px |
+| **Tổng** | **2.635 KB (6 tệp + 1 bin + 1 gltf)** | **498 KB (1 tệp GLB)** |
+
+Các cấp trung gian để đối chiếu: sau bước 1 và 2 (texture 1k WebP): 760 KB; sau bước 1 (chỉ đơn giản hóa, chưa nén): 1.336 KB.
+
+Giới hạn: giảm đỉnh và texture 512 px làm lá cây ít chi tiết hơn khi phóng to. Phép so sánh cận cảnh chưa được chụp để đánh giá riêng; trong ảnh toàn cảnh, cây vẫn nhận ra được. Nếu chủ sản phẩm cần chi tiết cao hơn, có thể dùng bản 1k đã nén (760 KB) thay cho bản 512 px.
 
 ## Chỉnh sửa trong ứng dụng
 
@@ -72,7 +92,7 @@ Không có mô hình giường có gối và chăn phù hợp trong kho Poly Hav
 
 - Giấy phép CC0 được xác nhận theo trang chính sách và trang tài sản, không kiểm từng trang tại mọi thời điểm.
 - Giường, tủ TV, rèm và cửa vẫn là hình học dựng bằng mã, chưa dùng mô hình kiến trúc (cửa, cửa sổ, rèm) từ kho tài sản.
-- Tệp cây chưa tối ưu hình học (1,85 MB).
+- Cây đã tối ưu còn 498 KB (từ 2.635 KB). Chưa chụp cận cảnh để đánh giá chi tiết lá sau khi giảm.
 - Tài sản chưa được kiểm trên thiết bị di động thật; chỉ kiểm bằng Chrome headless.
 - Chất lượng thẩm mỹ cần chủ sản phẩm duyệt. Kiểm chức năng không thay thế việc duyệt này.
 

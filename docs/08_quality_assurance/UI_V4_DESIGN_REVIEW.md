@@ -21,8 +21,8 @@ Những gì đã làm, theo bằng chứng trong repo:
 **Chưa đạt, cần nói thẳng:**
 
 - Chưa có mô hình kiến trúc (cửa, cửa sổ, rèm, tường) từ kho tài sản. Tường, cửa, cửa sổ vẫn là hình học dựng bằng mã với vật liệu PBR đơn giản. Đây không phải chất lượng "dollhouse kiến trúc" đầy đủ.
-- Chưa tối ưu hình học cây (`potted_plant_02.bin` 1,85 MB). Việc cài công cụ tối ưu bị từ chối trong phiên này.
-- FPS chưa đo trên phần cứng thông thường. Số đo 3 fps là GPU phần mềm và **không** đại diện cho máy người dùng.
+- Cây đã tối ưu xuống 498 KB (từ 2.635 KB). Chưa chụp cận cảnh để đánh giá chi tiết lá sau khi giảm; xem `ASSET_LICENSES.md`.
+- FPS chưa đo trên phần cứng thông thường. Số đo 3–6 fps là GPU phần mềm và **không** đại diện cho máy người dùng.
 - Chiều cao trang desktop tăng từ 999 px lên 1062 px vì có thêm tiêu đề nhóm phòng. Đây là đánh đổi để tránh lặp tên phòng.
 
 ## Điểm reviewer và thay đổi tương ứng
@@ -74,16 +74,29 @@ Cần chủ sản phẩm xem trực tiếp ảnh và chấm lại. Kiểm chức
 | JS khi mở trang (`index`) | 271 KB (85 KB nén) | 272 KB (84 KB nén) | Kích thước file build |
 | JS 3D (`ModelPage`, tải khi mở tab) | 1.036 KB (278 KB nén) | 1.043 KB (277 KB nén) | Kích thước file build |
 | Dữ liệu tải dashboard | 298 KB | 300 KB | Tổng body phản hồi, Chrome headless |
-| Dữ liệu tải khi mở 3D lần đầu | 2.156 KB | 4.748 KB | Tổng body phản hồi |
-| Thành phần của 4.748 KB | — | JS 3D 1.043 KB; cây (`.bin` 1.852 KB, `.gltf` 7 KB, 6 texture 0,7 MB); sofa, bàn, bàn phụ 3 GLB; sàn và tường PBR 0,66 MB | Liệt kê tệp tải |
+| Dữ liệu tải khi mở 3D lần đầu | 4.748 KB (trước khi tối ưu cây) | 2.661 KB | Tổng body phản hồi |
+| Thành phần tải | Cây 2.635 KB (6 tệp + `.bin` + `.gltf`) | Cây 498 KB (1 GLB); JS 3D 1.043 KB; sofa, bàn, bàn phụ 0,53 MB; sàn và tường PBR 0,66 MB | Liệt kê tệp tải |
 | Bộ nhớ JS heap (sau khi mở 3D) | 14–15 MB | 19 MB | `performance.memory` |
-| Khung hình/giây | 6 fps | 3 fps | Chrome headless, SwiftShader (GPU phần mềm) |
+| Khung hình/giây | 6 fps (lần đo trước) | 3 fps và 6 fps (hai lần đo sau) | Chrome headless, SwiftShader (GPU phần mềm) |
 
 **Về FPS:** 3 fps chỉ phản ánh môi trường GPU phần mềm của máy kiểm. Không dùng con số này để nói về hiệu năng người dùng. Mục tiêu 30 fps **chưa được kiểm chứng** trên phần cứng thông thường hay thiết bị di động thật.
 
-**Về tải trang 3D:** lần mở đầu tiên tải thêm khoảng 4,7 MB. Phần lớn là tệp cây (1,85 MB `.bin` chưa tối ưu) và texture. Đây là điểm cần làm tiếp để giảm.
+**Về tải trang 3D:** lần mở đầu tiên tải khoảng 2,7 MB, giảm từ 4,7 MB sau khi tối ưu cây. Phần còn lại là JS 3D (1,04 MB, nén còn 277 KB), sàn và tường (0,66 MB) và các GLB đồ nội thất.
 
 Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài phần trăm so với công cụ mạng của trình duyệt.
+
+## Tối ưu tài sản cây (lần này)
+
+Công cụ `@gltf-transform/cli` 4.5.1, cài cục bộ trong thư mục tạm. Chi tiết từng bước và cấp trung gian nằm trong `ASSET_LICENSES.md`.
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| Tệp cây trong repo | 6 tệp JPG + `.bin` + `.gltf` (2.635 KB) | 1 tệp `potted_plant_02.glb` (498 KB) |
+| Số đỉnh khi render | 209.418 | khoảng 52.000 (25%) |
+| Texture | 1k JPG | 512 px WebP |
+| Tải trang 3D lần đầu | 4.748 KB | 2.661 KB |
+
+Đánh giá thị giác: cây vẫn nhận ra trong ảnh toàn cảnh. Chưa có ảnh cận cảnh lá để đánh giá riêng.
 
 ## Badge "Mất kết nối trực tiếp" (điều tra)
 
@@ -114,7 +127,7 @@ Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài ph�
 ## Giới hạn (quan trọng)
 
 1. **Thẩm mỹ 3D chưa đạt mục tiêu "kiến trúc".** Tường vẫn là hộp với vật liệu PBR đơn giản. Cửa, cửa sổ, rèm vẫn dựng bằng mã, chưa dùng mô hình kiến trúc từ kho tài sản. Không có Blender trên máy này.
-2. **Tệp cây chưa tối ưu** (1,85 MB). Quyền cài công cụ `gltf-transform` bị từ chối trong phiên, nên không thực hiện. Không dùng công cụ khác để vượt qua quyết định đó.
+2. **Cây giảm còn 25% số đỉnh và texture 512 px.** Lá có thể kém chi tiết khi phóng to; chưa có ảnh cận cảnh để đánh giá.
 3. **FPS và bộ nhớ trên thiết bị thật chưa đo.**
 4. **Căn hộ trên màn hình dọc vẫn nhỏ** ở chế độ thường. Chế độ toàn màn hình giúp hơn, nhưng vẫn cần duyệt.
 5. **Nhãn phòng bị ẩn khi đè hotspot** trên điện thoại. Phòng vẫn chọn được qua thanh lọc và trang Phòng, nhưng người dùng sẽ thấy ít nhãn hơn trong 3D.
@@ -127,7 +140,7 @@ Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài ph�
 ## Việc cần làm tiếp
 
 1. Chủ sản phẩm xem `assets/ui-v4/` (đặc biệt `05b`, `06b`, `12`) và chấm lại theo bốn tiêu chí. Ghi rõ điểm nào vẫn chưa đạt.
-2. Nếu hướng được chấp nhận: tối ưu `potted_plant_02.bin` bằng công cụ được phép cài đặt, rồi đo lại tải trang 3D.
+2. Nếu cần chi tiết lá cao hơn: dùng bản 1k nén (760 KB) thay cho bản 512 px (498 KB).
 3. Thêm mô hình kiến trúc (cửa, cửa sổ, rèm) từ kho CC0 nếu chủ sản phẩm yêu cầu, với giấy phép ghi trong `ASSET_LICENSES.md`.
 4. Đo FPS trên máy thông thường và thiết bị di động thật, rồi mới được nêu con số.
 5. Reviewer kiểm trên Render: đăng nhập ba vai trò, WebSocket qua proxy, `SMARTHOME_ALLOWED_ORIGINS` đúng domain.
