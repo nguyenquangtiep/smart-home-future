@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import TERMINAL, UNFINISHED, CommandRecord, CommandStatus
+from smarthome.control.history import LIKE_ESCAPE, CommandHistoryQuery, HistorySort, escape_like
 from smarthome.core.logging import get_logger
 from smarthome.persistence import migrate
 from smarthome.persistence.base import (
@@ -237,6 +238,26 @@ class PostgresCommandStore:
 
         return await self._run(tx)
 
+    async def query_for_home(
+        self, home_id: str, query: CommandHistoryQuery
+    ) -> tuple[list[CommandRecord], int]:
+        where, params = _history_filter(home_id, query)
+        direction = "DESC" if query.sort is HistorySort.NEWEST else "ASC"
+
+        def tx(conn: psycopg.Connection[dict[str, Any]]) -> tuple[list[CommandRecord], int]:
+            total = conn.execute(
+                f"SELECT count(*) AS n FROM commands WHERE {where}", params
+            ).fetchone()
+            rows = conn.execute(
+                f"SELECT {_COLUMNS} FROM commands WHERE {where}"
+                f" ORDER BY created_at {direction}, id {direction} LIMIT %s OFFSET %s",
+                [*params, query.page_size, query.offset],
+            ).fetchall()
+            assert total is not None
+            return [_record(r) for r in rows], int(total["n"])
+
+        return await self._run(tx)
+
     async def list_unfinished(self) -> list[CommandRecord]:
         def tx(conn: psycopg.Connection[dict[str, Any]]) -> list[CommandRecord]:
             rows = conn.execute(
@@ -344,6 +365,38 @@ def _try_instance_lock(conn: psycopg.Connection[dict[str, Any]]) -> bool:
 def _get(conn: psycopg.Connection[dict[str, Any]], command_id: str) -> CommandRecord | None:
     row = conn.execute(f"SELECT {_COLUMNS} FROM commands WHERE id = %s", (command_id,)).fetchone()
     return _record(row) if row else None
+
+
+def _history_filter(home_id: str, query: CommandHistoryQuery) -> tuple[str, list[object]]:
+    """WHERE clause of the history query. Only constant fragments are concatenated; every user
+    value travels as a bound parameter."""
+    clauses = ["home_id = %s"]
+    params: list[object] = [home_id]
+    if query.status is not None:
+        clauses.append("status = %s")
+        params.append(query.status.value)
+    if query.device_ids is not None:
+        clauses.append("device_id = ANY(%s)" if query.device_ids else "FALSE")
+        if query.device_ids:
+            params.append(sorted(query.device_ids))
+    if query.created_from is not None:
+        clauses.append("created_at >= %s")
+        params.append(query.created_from)
+    if query.created_to is not None:
+        clauses.append("created_at < %s")
+        params.append(query.created_to)
+    if query.search is not None:
+        pattern = f"%{escape_like(query.search)}%"
+        escape = f"ESCAPE '{LIKE_ESCAPE}'"
+        text_match = (
+            f"id ILIKE %s {escape} OR capability ILIKE %s {escape} OR value::text ILIKE %s {escape}"
+        )
+        params.extend([pattern, pattern, pattern])
+        if query.search_device_ids:
+            text_match += " OR device_id = ANY(%s)"
+            params.append(sorted(query.search_device_ids))
+        clauses.append(f"({text_match})")
+    return " AND ".join(clauses), params
 
 
 def _record(row: dict[str, Any]) -> CommandRecord:

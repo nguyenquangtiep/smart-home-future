@@ -107,6 +107,17 @@ export interface CommandRecord {
   verified_value: CommandValue | null;
 }
 
+/** One page of GET /api/v1/homes/{id}/command-history. */
+export interface CommandHistoryPage {
+  items: CommandRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  /** IANA timezone that the calendar filters were interpreted in. */
+  timezone: string;
+}
+
 /** Compact shape carried by realtime command.updated events and snapshots. */
 export interface CommandSummary {
   id: string;

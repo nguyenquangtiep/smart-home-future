@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import CommandRecord, CommandStatus
+from smarthome.control.history import CommandHistoryQuery
 
 
 class StoreConflictError(Exception):
@@ -96,6 +97,12 @@ class CommandStore(Protocol):
 
     async def list_for_home(self, home_id: str, limit: int) -> list[CommandRecord]:
         """Newest first, at most ``limit`` commands of one home (persisted history)."""
+        ...
+
+    async def query_for_home(
+        self, home_id: str, query: CommandHistoryQuery
+    ) -> tuple[list[CommandRecord], int]:
+        """One page of one home's history after filtering, plus the total number of matches."""
         ...
 
     async def preload_active(self, home_id: str, limit: int = 500) -> list[CommandRecord]: ...

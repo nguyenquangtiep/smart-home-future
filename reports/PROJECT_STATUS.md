@@ -50,6 +50,14 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## Lịch sử lệnh có phân trang — 2026-12-08
+
+- Đã triển khai: endpoint `GET /api/v1/homes/{id}/command-history` (phân trang 10/20/50, tìm kiếm, lọc thiết bị/phòng/trạng thái, khoảng thời gian theo múi giờ nhà, sắp xếp mới/cũ, tổng số). Trang Lịch sử dùng endpoint này, có debounce tìm kiếm, trạng thái tải/lỗi/trống và bố cục thẻ trên điện thoại. Endpoint cũ giữ nguyên.
+- Ngữ nghĩa truy vấn và giới hạn: [COMMAND_HISTORY_QUERY.md](../docs/05_backend/COMMAND_HISTORY_QUERY.md).
+- Kiểm thử: đơn vị và tích hợp HTTP chạy cục bộ; test PostgreSQL chạy trên CI; 16/16 kiểm tra trình duyệt trên dữ liệu mẫu cục bộ (bản bộ nhớ, định danh phát triển, đăng nhập giả lập trong trình duyệt).
+- Ảnh: [docs/08_quality_assurance/assets/command-history/](../docs/08_quality_assurance/assets/command-history/).
+- Chưa làm: kiểm trình duyệt trên PostgreSQL thật; tìm theo nhãn tiếng Việt của thao tác; tải thêm khi cuộn trên điện thoại.
+
 ## S2-09 — Level A hoàn tất (cập nhật 2026-12-07)
 
 Trạng thái: **Level A hoàn tất** trên HEAD `0ccc374` (PR #16, chờ merge), ngày 2026-12-07. CI bắt buộc run `47795008088`: thành công, 1283 passed, 0 skipped, Evaluation 7/7, Mermaid 103/103, Docker smoke đạt. Các commit chính trong phiên: `b43c982`, `9d028e3`, `de8d0ac`, `89b7768`, `1e03928`, `62654cb`, `4ed03b3`, `ea17e9b` (audit nạp lại và đa gateway), `0ccc374` (sửa fixture cách ly nhà). Hai run trước đó thất bại: lỗi xác thực payload (đã sửa) và fixture cách ly nhà (đã sửa); các run này không dùng làm bằng chứng cho HEAD. Giới hạn không chặn: không có trình duyệt thật (client WebSocket mạng là phạm vi Backend); không có trigger nạp lại trên Windows; lịch sử revision chỉ trong tiến trình; nguyên nhân slow-client 1013 trên Windows chưa xác định, chuyển S2-11; phân loại lỗi HA cần Mức B; Mức B, Mức C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18. Bước tiếp theo: merge PR #16 khi CI của HEAD cuối xanh; sau merge kiểm tra CI của main; S2-11 nhận điều tra tải slow-client và đo M-08; Mức B và C là bước sau, không thuộc S2-09.

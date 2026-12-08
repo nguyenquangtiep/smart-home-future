@@ -5,6 +5,7 @@ from datetime import datetime
 
 from smarthome.control.audit import AuditEvent, AuditEventIn
 from smarthome.control.commands import IN_FLIGHT, TERMINAL, UNFINISHED, CommandRecord, CommandStatus
+from smarthome.control.history import CommandHistoryQuery, HistorySort, matches, sort_key
 from smarthome.persistence.base import IdempotencyHit, StaleRecordError, StoreConflictError
 
 
@@ -81,6 +82,14 @@ class MemoryCommandStore:
         found = [c for c in self._commands.values() if c.home_id == home_id]
         found.sort(key=lambda c: (c.created_at, c.id), reverse=True)
         return [c.model_copy(deep=True) for c in found[:limit]]
+
+    async def query_for_home(
+        self, home_id: str, query: CommandHistoryQuery
+    ) -> tuple[list[CommandRecord], int]:
+        found = [c for c in self._commands.values() if c.home_id == home_id and matches(c, query)]
+        found.sort(key=sort_key, reverse=query.sort is HistorySort.NEWEST)
+        window = found[query.offset : query.offset + query.page_size]
+        return [c.model_copy(deep=True) for c in window], len(found)
 
     async def list_unfinished(self) -> list[CommandRecord]:
         return [c.model_copy(deep=True) for c in self._commands.values() if c.status in UNFINISHED]

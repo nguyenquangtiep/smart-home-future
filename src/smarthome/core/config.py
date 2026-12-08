@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -82,6 +83,15 @@ class Settings(BaseSettings):
     demo_member_password: SecretStr | None = None
     demo_guest_password: SecretStr | None = None
 
+    @field_validator("display_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown IANA timezone: {value!r}") from exc
+        return value
+
     @field_validator(
         "database_url",
         "llm_api_key",
@@ -101,6 +111,10 @@ class Settings(BaseSettings):
 
     # Development-only identity via the X-Dev-User header. Only allowed in local/test.
     dev_identity_enabled: bool = False
+
+    # IANA timezone of the household. Calendar filters of the command history ("today", a custom
+    # date) are interpreted in it; timestamps are always stored and returned in UTC.
+    display_timezone: str = "Asia/Ho_Chi_Minh"
 
     # Sessions and login (ADR 0005).
     cookie_secure: bool = True

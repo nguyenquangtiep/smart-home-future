@@ -20,6 +20,7 @@ export interface RequestOptions {
   body?: unknown;
   csrfToken?: string | null;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 export interface RawResponse {
@@ -49,6 +50,7 @@ export async function apiFetch(path: string, options: RequestOptions = {}): Prom
     headers,
     credentials: "same-origin",
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   });
   if (response.status === 204) return { status: 204, payload: undefined };
   const payload: unknown = await response.json().catch(() => null);
