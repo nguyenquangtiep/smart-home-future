@@ -46,6 +46,8 @@ function orbitPose(target: [number, number, number], distance: number): CameraPo
 export const FOV_DEGREES = 40;
 /** Below 1 brings the default view closer; the orbit limits in HouseScene keep the view in range. */
 const FIT_TIGHTNESS = 0.7;
+/** Portrait (phone) fit: the whole plan must stay in view, so the default is wider. */
+const PORTRAIT_FIT = 1.25;
 
 /**
  * Distance at which a square of the given size fits the view. On a narrow (portrait) canvas the
@@ -73,6 +75,8 @@ export function poseFor(view: CameraView, bounds: HouseBounds, aspect: number): 
     // Straight down, with a tiny z offset so the camera up-vector stays defined.
     return { target, position: [target[0], target[1] + distanceFor(size, aspect) * 1.1, target[2] + 0.01] };
   }
-  // The apartment fills more of the canvas than the square fit allows; the orbit limits still apply.
-  return orbitPose(target, distanceFor(size, aspect) * FIT_TIGHTNESS);
+  // The apartment is longer than it is wide, so on a portrait canvas it is the width that clips.
+  // Portrait views step back instead of tightening; landscape keeps the tighter default.
+  const tightness = aspect < 1 ? PORTRAIT_FIT : FIT_TIGHTNESS;
+  return orbitPose(target, distanceFor(size, aspect) * tightness);
 }

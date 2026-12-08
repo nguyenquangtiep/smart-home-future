@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { LogOut } from "lucide-react";
 import { SessionProvider, useSession } from "./auth/SessionContext";
 import { HomeProvider, useHome } from "./home/HomeProvider";
 import { ROLE_LABEL } from "./home/labels";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { ModelPage } from "./pages/ModelPage";
+// The 3D page (three.js, React Three Fiber) is downloaded only when the person first opens it.
+const ModelPage = lazy(() => import("./pages/ModelPage").then((module) => ({ default: module.ModelPage })));
 import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
 import { SafetyBanner } from "./components/SafetyBanner";
@@ -61,6 +62,11 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
   const { home, role, connection, connectionReason } = useHome();
   const { logout } = useSession();
   const [tab, setTab] = useState<Tab>("home");
+  const [modelOpened, setModelOpened] = useState(false);
+  const openTab = (next: Tab) => {
+    if (next === "model") setModelOpened(true);
+    setTab(next);
+  };
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const doLogout = async () => {
@@ -76,7 +82,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="app">
       <aside className="sidebar">
         <Brand />
-        <AppNav tab={tab} onChange={setTab} variant="side" showHistory={role !== "guest"} />
+        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} />
         <div className="sidebar__foot">
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
@@ -107,15 +113,19 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
           <SafetyBanner onOpenCommands={() => setTab("commands")} />
           {tab === "home" && <DashboardPage />}
           {/* Kept mounted while hidden: unmounting the 3D canvas breaks React's DOM bookkeeping. */}
-          <div hidden={tab !== "model"}>
-            <ModelPage active={tab === "model"} />
-          </div>
+          {modelOpened && (
+            <div hidden={tab !== "model"}>
+              <Suspense fallback={<p className="page-note" role="status">Đang tải mô hình 3D…</p>}>
+                <ModelPage active={tab === "model"} />
+              </Suspense>
+            </div>
+          )}
           {tab === "rooms" && <RoomsPage />}
           {tab === "commands" && role !== "guest" && <CommandsPage />}
         </main>
       </div>
 
-      <AppNav tab={tab} onChange={setTab} variant="bottom" showHistory={role !== "guest"} />
+      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} />
     </div>
   );
 }

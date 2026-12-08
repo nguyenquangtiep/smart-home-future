@@ -1,5 +1,3 @@
-import { Activity, Cpu, Droplets, ShieldAlert, Thermometer, Users } from "lucide-react";
-import type { ReactNode } from "react";
 import type { CapabilityKind } from "../api/types";
 import { useHome } from "../home/HomeProvider";
 import { isTerminal } from "../home/commandTracking";
@@ -14,31 +12,30 @@ function reading(devices: ReturnType<typeof useHome>["devices"], kind: Capabilit
   return null;
 }
 
+/** One compact line of home facts. Warnings are shown separately, and only when they exist. */
 export function StatusStrip() {
   const { devices, commands, alerts } = useHome();
   const online = devices.filter((d) => d.connectivity === "online").length;
   const active = commands.filter((c) => !isTerminal(c)).length;
+  const facts = [
+    `${online}/${devices.length} thiết bị trực tuyến`,
+    reading(devices, "temperature") !== null ? `Nhiệt độ ${reading(devices, "temperature")}` : null,
+    reading(devices, "humidity") !== null ? `Độ ẩm ${reading(devices, "humidity")}` : null,
+    reading(devices, "occupancy") !== null ? reading(devices, "occupancy") : null,
+    active > 0 ? `${active} lệnh đang xử lý` : null,
+  ].filter((fact): fact is string => fact !== null);
   const openAlerts = alerts.filter((a) => a.state === "active").length;
   return (
-    <section className="status-strip" aria-label="Tình trạng nhà">
-      <Tile icon={<Cpu size={18} aria-hidden="true" />} label="Trực tuyến" value={`${online}/${devices.length}`} />
-      <Tile icon={<Thermometer size={18} aria-hidden="true" />} label="Nhiệt độ" value={reading(devices, "temperature") ?? "—"} />
-      <Tile icon={<Droplets size={18} aria-hidden="true" />} label="Độ ẩm" value={reading(devices, "humidity") ?? "—"} />
-      <Tile icon={<Users size={18} aria-hidden="true" />} label="Hiện diện" value={reading(devices, "occupancy") ?? "—"} />
-      <Tile icon={<Activity size={18} aria-hidden="true" />} label="Lệnh đang xử lý" value={String(active)} />
-      <Tile icon={<ShieldAlert size={18} aria-hidden="true" />} label="Cảnh báo" value={String(openAlerts)} />
+    <section className="summary" aria-label="Tình trạng nhà">
+      <p className="summary__facts">
+        {facts.map((fact, index) => (
+          <span key={fact}>
+            {index > 0 && <span className="summary__sep" aria-hidden="true">·</span>}
+            {fact}
+          </span>
+        ))}
+      </p>
+      {openAlerts > 0 && <span className="summary__alert">{openAlerts} cảnh báo đang mở</span>}
     </section>
-  );
-}
-
-function Tile({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="status-tile">
-      <span className="status-tile__icon">{icon}</span>
-      <span className="status-tile__text">
-        <span className="status-tile__label">{label}</span>
-        <strong className="status-tile__value">{value}</strong>
-      </span>
-    </div>
   );
 }

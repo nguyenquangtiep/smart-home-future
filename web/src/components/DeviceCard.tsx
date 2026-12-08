@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Blinds, Droplets, Flame, Lightbulb, Lock, Snowflake, Star, Thermometer, Tv, Users, Zap, type LucideIcon } from "lucide-react";
 import type { DeviceView } from "../api/types";
 import { ApiError } from "../api/client";
@@ -51,6 +51,11 @@ export function DeviceCard({ device, roomName, selected = false, favorite, onOpe
   const toggle = quickToggleCapability(device, role);
   const on = toggle?.value === true;
   const Icon = deviceIcon(device);
+
+  // The note describes the last command; once the device state changes it is stale, so drop it.
+  useEffect(() => {
+    setNote(null);
+  }, [on]);
 
   const flip = async () => {
     if (toggle === undefined) return;

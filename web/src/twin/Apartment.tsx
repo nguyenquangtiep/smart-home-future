@@ -4,13 +4,17 @@ import type { DeviceView, HomeSummary } from "../api/types";
 
 type RoomView = HomeSummary["rooms"][number];
 import { deviceVisual, type DeviceVisual } from "./deviceVisual";
-import { snapToWall, wallRuns, WALL_HEIGHT, WALL_THICKNESS, DOOR_WIDTH, type WallRun } from "./layout";
+import { snapToWall, wallRuns, WALL_THICKNESS, DOOR_WIDTH, type WallRun } from "./layout";
 import { carpetTexture, woodFloorTexture } from "./textures";
 import { GltfModel, MODEL } from "./Models";
 import type { Footprint } from "./cameraViews";
 
 // Warm off-white plaster, not cold grey: reads as a finished interior under the warm key light.
 const WALL_COLOR = "#f3eee6";
+/** Dollhouse cutaway: walls stop at this height so furniture and floor stay readable. Openings
+ *  are cut at the same height, so no window or door floats above a wall. Device positions are
+ *  unchanged; the backend still decides where every device is. */
+const CUT_HEIGHT = 1.35;
 // Skirting board: a band at the foot of each wall, slightly thicker than the wall so it shows
 // outside both faces without z-fighting. Doors interrupt it.
 const SKIRTING_COLOR = "#e2dacb";
@@ -102,18 +106,18 @@ function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
   let cursor = run.start;
   sorted.forEach((opening, index) => {
     if (opening.from > cursor) {
-      pieces.push(<Slab key={`${run.key}-p${index}`} along={run.along} coord={run.coord} from={cursor} to={opening.from} y0={0} y1={WALL_HEIGHT} color={WALL_COLOR} />);
+      pieces.push(<Slab key={`${run.key}-p${index}`} along={run.along} coord={run.coord} from={cursor} to={opening.from} y0={0} y1={CUT_HEIGHT} color={WALL_COLOR} />);
     }
     if (opening.bottom > 0) {
       pieces.push(<Slab key={`${run.key}-s${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={0} y1={opening.bottom} color={WALL_COLOR} />);
     }
-    if (opening.top < WALL_HEIGHT) {
-      pieces.push(<Slab key={`${run.key}-l${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={opening.top} y1={WALL_HEIGHT} color={WALL_COLOR} />);
+    if (opening.top < CUT_HEIGHT) {
+      pieces.push(<Slab key={`${run.key}-l${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={opening.top} y1={CUT_HEIGHT} color={WALL_COLOR} />);
     }
     cursor = opening.to;
   });
   if (run.end > cursor) {
-    pieces.push(<Slab key={`${run.key}-end`} along={run.along} coord={run.coord} from={cursor} to={run.end} y0={0} y1={WALL_HEIGHT} color={WALL_COLOR} />);
+    pieces.push(<Slab key={`${run.key}-end`} along={run.along} coord={run.coord} from={cursor} to={run.end} y0={0} y1={CUT_HEIGHT} color={WALL_COLOR} />);
   }
   // Skirting runs along the floor, except where a door opening reaches the floor.
   const floorGaps = sorted.filter((opening) => opening.bottom === 0);
@@ -142,10 +146,11 @@ function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
 function Door({ run, opening }: { run: WallRun; opening: Opening }) {
   const width = opening.to - opening.from - 0.04;
   const mid = opening.center;
+  const leafHeight = Math.min(DOOR_HEAD, CUT_HEIGHT) - 0.02;
   const position: [number, number, number] =
-    run.along === "x" ? [mid, DOOR_HEAD / 2, run.coord] : [run.coord, DOOR_HEAD / 2, mid];
+    run.along === "x" ? [mid, leafHeight / 2 + 0.01, run.coord] : [run.coord, leafHeight / 2 + 0.01, mid];
   const size: [number, number, number] =
-    run.along === "x" ? [width, DOOR_HEAD - 0.02, 0.05] : [0.05, DOOR_HEAD - 0.02, width];
+    run.along === "x" ? [width, leafHeight, 0.05] : [0.05, leafHeight, width];
   return (
     <mesh position={position} castShadow>
       <boxGeometry args={size} />
@@ -156,8 +161,9 @@ function Door({ run, opening }: { run: WallRun; opening: Opening }) {
 
 function Window({ run, opening }: { run: WallRun; opening: Opening }) {
   const width = opening.to - opening.from;
-  const height = opening.top - opening.bottom;
-  const y = (opening.top + opening.bottom) / 2;
+  const top = Math.min(opening.top, CUT_HEIGHT);
+  const height = top - opening.bottom;
+  const y = (top + opening.bottom) / 2;
   const glass: [number, number, number] = run.along === "x" ? [width - 0.1, height - 0.1, 0.02] : [0.02, height - 0.1, width - 0.1];
   const glassPos: [number, number, number] =
     run.along === "x" ? [opening.center, y, run.coord] : [run.coord, y, opening.center];

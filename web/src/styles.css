@@ -1,26 +1,29 @@
-/* V3 visual system: restrained light theme, compact controls, one clear type scale.
-   Tokens follow docs/04_ui_ux_and_frontend/VISUAL_DESIGN_STANDARD.md §3.2 where they still apply. */
+/* V4 visual system: premium consumer smart home. Warm off-white, white surfaces, forest-green
+   accent, restrained amber for lights that are on. Tokens are the single source for colour. */
 :root {
-  --bg: #f4f6f8;
+  --bg: #f7f5f0;
   --surface: #ffffff;
-  --surface-2: #f8fafb;
-  --text: #111827;
-  --text-muted: #6b7280;
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-soft: #eef3ff;
+  --surface-2: #faf8f4;
+  --text: #1c1f1b;
+  --text-muted: #6b6f68;
+  --border: #e8e4da;
+  --border-strong: #d7d2c5;
+  --primary: #2f5d46;
+  --primary-hover: #244a37;
+  --primary-soft: #e8efe9;
   --primary-text: #ffffff;
-  --danger: #b91c1c;
-  --warning: #b45309;
-  --confirmed: #15803d;
-  --stale: #4b5563;
-  --radius-card: 12px;
-  --radius-control: 8px;
+  --lamp: #e9a23b;
+  --lamp-soft: #fdf3dc;
+  --lamp-text: #7a4e0c;
+  --danger: #b42318;
+  --warning: #a15c07;
+  --confirmed: #2f7d4f;
+  --stale: #5f625b;
+  --radius-card: 14px;
+  --radius-control: 10px;
   --radius-chip: 999px;
-  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04);
-  --shadow-drawer: 0 12px 40px rgb(17 24 39 / 0.18);
+  --shadow-card: 0 1px 2px rgb(28 31 27 / 0.04);
+  --shadow-drawer: 0 12px 40px rgb(28 31 27 / 0.16);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -71,7 +74,7 @@ button, input, select { font: inherit; color: inherit; }
 .brand__mark { width: 28px; height: 28px; flex: none; }
 .brand__tile { fill: var(--primary); }
 .brand__house { fill: var(--primary-text); }
-.brand__signal { fill: #fde68a; }
+.brand__signal { fill: var(--lamp); }
 .brand__text { display: grid; line-height: 1.2; min-width: 0; }
 .brand__text strong { font-size: 14px; font-weight: 650; }
 .brand__tagline { color: var(--text-muted); font-size: 12px; font-weight: 400; }
@@ -84,7 +87,7 @@ button, input, select { font: inherit; color: inherit; }
 .connection--connecting, .connection--loading { color: var(--warning); }
 .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: var(--radius-chip); border: 1px solid var(--border-strong); color: var(--text-muted); }
 
-.demo-banner { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--primary-soft); color: #1e3a8a; font-size: 13px; }
+.demo-banner { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); font-size: 12.5px; }
 
 /* ---- Cards and sections ---- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); box-shadow: var(--shadow-card); display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
@@ -150,24 +153,34 @@ button, input, select { font: inherit; color: inherit; }
 .badge--offline { color: var(--danger); }
 
 /* ---- Device cards ---- */
-.device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--space-3); }
+.device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
 .device-card { position: relative; display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); min-width: 0; }
 .device-card:hover { border-color: var(--border-strong); }
 .device-card--selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
-.device-card--on { background: #fffdf5; border-color: #f3e3a6; }
+.device-card--on { background: var(--lamp-soft); border-color: #efd29a; }
 .device-card--offline { opacity: 0.72; }
 .device-card__open { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .device-card__icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-control); background: var(--surface-2); color: var(--text-muted); }
-.device-card--on .device-card__icon { background: #fef3c7; color: #92400e; }
+.device-card--on .device-card__icon { background: #f8e2b4; color: var(--lamp-text); }
 .device-card__text { display: grid; gap: 1px; min-width: 0; }
 .device-card__name { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
 .device-card__value { font-size: 13px; color: var(--text); }
 .device-card__room { font-size: 12px; color: var(--text-muted); }
 .device-card__footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-height: 32px; }
 .device-card__footer .badge { margin-right: auto; }
-.device-card__pin { width: 36px; height: 36px; color: var(--border-strong); }
-.device-card__pin--on { color: #d97706; }
+.device-card__pin { width: 32px; height: 32px; color: var(--border-strong); }
+.device-card__pin--on { color: var(--lamp); }
 .device-card__note { font-size: 12px; color: var(--text-muted); }
+
+/* ---- V4 dashboard: one summary line, optional warning bar, favourites and other devices ---- */
+.summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.summary__facts { font-size: 14px; color: var(--text); display: flex; flex-wrap: wrap; gap: var(--space-1) 0; }
+.summary__sep { color: var(--text-muted); margin: 0 var(--space-2); }
+.summary__alert { font-size: 12.5px; font-weight: 600; color: var(--warning); padding: 2px 10px; border-radius: var(--radius-chip); background: #fdf1e3; }
+.alert-bar { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: #fdf1e3; border: 1px solid #f1d3a9; border-radius: var(--radius-card); }
+.alert-bar h2 { font-size: 13.5px; color: var(--warning); }
+.device-section { display: grid; gap: var(--space-3); }
+.device-section .section-head h2 { font-size: 15px; }
 
 /* ---- Rooms, lists and tables ---- */
 .rooms { display: grid; gap: var(--space-5); }
@@ -203,15 +216,17 @@ button, input, select { font: inherit; color: inherit; }
 
 /* 3D hotspots: 44 px hit areas, status shown by border; a lit light gets a warm fill. */
 .hotspot {
-  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; position: relative;
-  background: var(--surface); color: var(--text); border: 2px solid var(--stale); box-shadow: 0 2px 6px rgb(15 23 42 / 0.2); cursor: pointer; padding: 0;
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  background: var(--surface); color: var(--text); border: 2px solid var(--stale); box-shadow: 0 2px 6px rgb(28 31 27 / 0.18); cursor: pointer; padding: 0;
 }
+/* The visible dot is 30 px; the touch target stays 44 px. */
+.hotspot::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .hotspot--confirmed { border-color: var(--confirmed); }
 .hotspot--simulated { border-color: var(--primary); }
 .hotspot--pending { border-color: var(--warning); border-style: dashed; }
 .hotspot--offline { border-color: var(--danger); opacity: 0.75; }
 /* A light the device reports as on: warm fill. The border still shows the status. */
-.hotspot--lit { background: #fef3c7; color: #92400e; }
+.hotspot--lit { background: var(--lamp-soft); color: var(--lamp-text); }
 .hotspot--selected { background: var(--primary); color: var(--primary-text); border-color: var(--primary); transform: scale(1.12); }
 .hotspot__label {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap;
@@ -237,7 +252,7 @@ button, input, select { font: inherit; color: inherit; }
 .plan__device--simulated::after { border-color: var(--primary); }
 .plan__device--pending::after { border-color: var(--warning); border-style: dashed; }
 .plan__device--offline::after { border-color: var(--danger); }
-.plan__device--lit::after { background: #fde68a; }
+.plan__device--lit::after { background: var(--lamp); }
 .plan__device--selected::after { background: var(--primary); border-color: var(--primary); }
 .plan__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .plan__list-item {
@@ -299,7 +314,10 @@ button, input, select { font: inherit; color: inherit; }
   .status-tile { padding: var(--space-2) var(--space-3); }
   .status-tile__value { font-size: 15px; }
   .dashboard__grid { grid-template-columns: minmax(0, 1fr); }
-  .device-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .device-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .device-card { padding: var(--space-2) var(--space-3); }
+  .device-card__icon { width: 30px; height: 30px; }
+  .device-card__footer { min-height: 36px; }
   .stage__canvas { height: 56vh; min-height: 300px; }
   .stage__actions .button { flex: 1 1 auto; }
 
@@ -320,6 +338,10 @@ button, input, select { font: inherit; color: inherit; }
   .stage__toolbar .stage__actions { width: 100%; }
   .stage__canvas { min-height: 280px; }
   .status-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 479px) {
+  .summary__sep { display: none; }
+  .summary__facts { gap: 2px var(--space-3); }
 }
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

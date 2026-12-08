@@ -154,7 +154,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
               onFocus={() => setHoveredId(device.id)}
               onBlur={() => setHoveredId(null)}
             >
-              <Icon size={18} aria-hidden="true" />
+              <Icon size={15} aria-hidden="true" />
               {(selected || hovered) && <span className="hotspot__label">{device.name}</span>}
             </button>
           </Html>

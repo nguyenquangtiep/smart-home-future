@@ -17,7 +17,7 @@ function needsAttention(device: DeviceView): boolean {
   return status === "pending" || status === "stale" || status === "unknown";
 }
 
-/** Daily-use screen: readings, pinned devices, what needs attention, rooms and recent activity. No 3D here. */
+/** Daily-use screen: one summary line, warnings only when present, favourites, the other devices and recent activity. No 3D here. */
 export function DashboardPage() {
   const { home, devices, role } = useHome();
   const { state } = useSession();
@@ -28,97 +28,98 @@ export function DashboardPage() {
 
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
   const selected = devices.find((d) => d.id === selectedId) ?? null;
-  const pinned = favorites.map((id) => devices.find((d) => d.id === id)).filter((d): d is DeviceView => d !== undefined);
-  const visible = roomId === "all" ? devices : devices.filter((d) => d.room_id === roomId);
+  const pinned = favorites
+    .map((id) => devices.find((d) => d.id === id))
+    .filter((d): d is DeviceView => d !== undefined)
+    .filter((d) => roomId === "all" || d.room_id === roomId);
+  const inRoom = (device: DeviceView) => roomId === "all" || device.room_id === roomId;
+  const visible = devices.filter(inRoom);
   const attention = devices.filter(needsAttention);
+
+  const others = visible.filter((device) => !favorites.includes(device.id));
+  const roomChips = (
+    <div className="chips" role="group" aria-label="Lọc theo phòng">
+      <button type="button" className="chip-button" aria-pressed={roomId === "all"} onClick={() => setRoomId("all")}>
+        Tất cả
+      </button>
+      {home.rooms.map((room) => (
+        <button key={room.id} type="button" className="chip-button" aria-pressed={roomId === room.id} onClick={() => setRoomId(room.id)}>
+          {room.name}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div className={`dashboard${selected !== null ? " dashboard--drawer" : ""}`}>
       <StatusStrip />
 
-      <div className="dashboard__grid">
-        <section className="card" aria-labelledby="pinned-title">
-          <div className="section-head">
-            <h2 id="pinned-title">Thiết bị đã ghim</h2>
-            <span className="muted small">{pinned.length} thiết bị</span>
-          </div>
-          {pinned.length === 0 ? (
-            <p className="muted small">Ghim thiết bị bằng biểu tượng ghim trong danh sách bên dưới để xem ở đây.</p>
-          ) : (
-            <div className="device-grid">
-              {pinned.map((device) => (
-                <DeviceCard
-                  key={device.id}
-                  device={device}
-                  roomName={roomName(device.room_id)}
-                  selected={device.id === selectedId}
-                  favorite
-                  onOpen={setSelectedId}
-                  onToggleFavorite={toggle}
-                />
-              ))}
-            </div>
-          )}
+      {attention.length > 0 && (
+        <section className="alert-bar" aria-labelledby="attention-title">
+          <h2 id="attention-title">Cần chú ý ({attention.length})</h2>
+          <ul className="attention">
+            {attention.map((device) => {
+              const status = device.connectivity === "offline" ? "offline" : (primaryCapability(device)?.status ?? "unknown");
+              return (
+                <li key={device.id}>
+                  <button type="button" className="attention__item" onClick={() => setSelectedId(device.id)}>
+                    <span>{device.name}</span>
+                    <span className="muted small">{roomName(device.room_id)}</span>
+                    <span className={`badge badge--${status}`}>{DISPLAY_STATUS_LABEL[status]}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </section>
+      )}
 
-        <section className="card" aria-labelledby="attention-title">
-          <div className="section-head">
-            <h2 id="attention-title">Cần chú ý</h2>
-          </div>
-          {attention.length === 0 ? (
-            <p className="muted small">Không có thiết bị nào cần chú ý.</p>
-          ) : (
-            <ul className="attention">
-              {attention.map((device) => {
-                const status = device.connectivity === "offline" ? "offline" : (primaryCapability(device)?.status ?? "unknown");
-                return (
-                  <li key={device.id}>
-                    <button type="button" className="attention__item" onClick={() => setSelectedId(device.id)}>
-                      <span>{device.name}</span>
-                      <span className="muted small">{roomName(device.room_id)}</span>
-                      <span className={`badge badge--${status}`}>{DISPLAY_STATUS_LABEL[status]}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+      {roomChips}
 
-      <section className="card" aria-labelledby="devices-title">
-        <div className="section-head section-head--wrap">
-          <h2 id="devices-title">Tất cả thiết bị</h2>
-          <div className="chips" role="group" aria-label="Lọc theo phòng">
-            <button type="button" className="chip-button" aria-pressed={roomId === "all"} onClick={() => setRoomId("all")}>
-              Tất cả
-            </button>
-            {home.rooms.map((room) => (
-              <button
-                key={room.id}
-                type="button"
-                className="chip-button"
-                aria-pressed={roomId === room.id}
-                onClick={() => setRoomId(room.id)}
-              >
-                {room.name}
-              </button>
+      <section className="device-section" aria-labelledby="pinned-title">
+        <div className="section-head">
+          <h2 id="pinned-title">Yêu thích</h2>
+        </div>
+        {pinned.length === 0 ? (
+          <p className="muted small">Bấm biểu tượng ngôi sao trên thẻ thiết bị để ghim thiết bị hay dùng vào đây.</p>
+        ) : (
+          <div className="device-grid">
+            {pinned.map((device) => (
+              <DeviceCard
+                key={device.id}
+                device={device}
+                roomName={roomName(device.room_id)}
+                selected={device.id === selectedId}
+                favorite
+                onOpen={setSelectedId}
+                onToggleFavorite={toggle}
+              />
             ))}
           </div>
+        )}
+      </section>
+
+      <section className="device-section" aria-labelledby="devices-title">
+        <div className="section-head">
+          <h2 id="devices-title">Thiết bị khác</h2>
         </div>
-        <div className="device-grid">
-          {visible.map((device) => (
-            <DeviceCard
-              key={device.id}
-              device={device}
-              roomName={roomName(device.room_id)}
-              selected={device.id === selectedId}
-              favorite={favorites.includes(device.id)}
-              onOpen={setSelectedId}
-              onToggleFavorite={toggle}
-            />
-          ))}
-        </div>
+        {others.length === 0 ? (
+          <p className="muted small">Không còn thiết bị nào khác trong phòng này.</p>
+        ) : (
+          <div className="device-grid">
+            {others.map((device) => (
+              <DeviceCard
+                key={device.id}
+                device={device}
+                roomName={roomName(device.room_id)}
+                selected={device.id === selectedId}
+                favorite={false}
+                onOpen={setSelectedId}
+                onToggleFavorite={toggle}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {role !== "guest" && <ActivityFeed limit={5} />}
