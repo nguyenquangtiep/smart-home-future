@@ -38,7 +38,7 @@ sequenceDiagram
         alt succeeded
             S->>S: tiếp tục bước i+1
         else chưa xác minh / bị từ chối / chờ xác nhận
-            S->>S: dừng; bước còn lại = không chạy
+            S->>S: dừng, bước còn lại = không chạy
         end
     end
     S->>S: scene_runs = succeeded hoặc stopped
