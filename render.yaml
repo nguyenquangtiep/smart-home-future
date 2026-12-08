@@ -15,8 +15,8 @@ services:
         fromDatabase:
           name: smart-home-future-db
           property: connectionString
-      - key: SMARTHOME_ALLOWED_ORIGINS
-        value: https://smart-home-future-demo.onrender.com
+      # SMARTHOME_ALLOWED_ORIGINS is not set here: deploy/render/start.sh takes it from
+      # RENDER_EXTERNAL_URL, the service's real HTTPS address, so it always matches the domain.
       - key: SMARTHOME_COOKIE_SECURE
         value: "true"
       - key: SMARTHOME_DEMO_SEED_ENABLED
@@ -35,3 +35,5 @@ databases:
     plan: free
     databaseName: smarthome
     user: smarthome
+    # Empty allow-list: no external IP address can connect. Only this service's private network can.
+    ipAllowList: []

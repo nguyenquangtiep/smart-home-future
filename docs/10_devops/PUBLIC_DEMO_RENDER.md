@@ -19,22 +19,23 @@ flowchart LR
 
 ## 2. Tài khoản demo
 
-Mật khẩu được Render tạo khi triển khai (`generateValue`). Không có mật khẩu nào trong repository.
+Đăng nhập bằng email dưới đây. Mật khẩu do Render tạo khi triển khai (`generateValue`), đọc trong tab **Environment** của dịch vụ; không có mật khẩu nào trong repository hay tài liệu này.
 
-| Vai trò | Email | Mật khẩu |
+| Vai trò | Email đăng nhập | Biến mật khẩu trên Render |
 |---|---|---|
-| Chủ nhà | `user-owner@demo.invalid` | `SMARTHOME_DEMO_OWNER_PASSWORD` trong tab Environment của dịch vụ |
-| Thành viên | `user-member@demo.invalid` | `SMARTHOME_DEMO_MEMBER_PASSWORD` |
-| Khách | `user-guest@demo.invalid` | `SMARTHOME_DEMO_GUEST_PASSWORD` |
+| Chủ nhà (owner) | `user-owner@demo.invalid` | `SMARTHOME_DEMO_OWNER_PASSWORD` |
+| Thành viên (member) | `user-member@demo.invalid` | `SMARTHOME_DEMO_MEMBER_PASSWORD` |
+| Khách (guest) | `user-guest@demo.invalid` | `SMARTHOME_DEMO_GUEST_PASSWORD` |
 
-Miền `.invalid` là miền dành riêng; không phải hộp thư thật.
+Miền `.invalid` là miền dành riêng; các địa chỉ này không phải hộp thư thật.
 
 ## 3. Triển khai
 
 1. Trên Render: **New → Blueprint**, chọn repository `nguyenquangtiep/smart-home-future` và nhánh `deploy/render-demo`. Render đọc `render.yaml`.
-2. Xác nhận tên dịch vụ là `smart-home-future-demo`. Địa chỉ dự kiến là `https://smart-home-future-demo.onrender.com`. Nếu Render đặt tên khác, sửa `SMARTHOME_ALLOWED_ORIGINS` cho khớp địa chỉ thực.
-3. Chờ build (Node 22 build giao diện, sau đó image Python). Container chạy `deploy/render/start.sh`: `upgrade` → `seed-public-demo` → máy chủ trên `$PORT`.
-4. Kiểm `GET /health` trả 200. Đăng nhập bằng tài khoản ở mục 2.
+2. Cả web service và PostgreSQL đều dùng gói **Free**. PostgreSQL có `ipAllowList: []`, nên không có địa chỉ IP bên ngoài nào kết nối được.
+3. Địa chỉ HTTPS của dịch vụ không được ghi cứng. `deploy/render/start.sh` lấy `RENDER_EXTERNAL_URL` do Render cung cấp và dùng làm `SMARTHOME_ALLOWED_ORIGINS`. Nếu giá trị này không bắt đầu bằng `https://`, container dừng với mã 2 và không phục vụ.
+4. Chuỗi khởi động trong `start.sh`: kiểm Origin → `upgrade` (migration) → `seed-public-demo` (chỉ khi `SMARTHOME_DEMO_SEED_ENABLED=true`) → máy chủ trên `$PORT`. Mọi lỗi làm container dừng, nên lỗi seed hiện ra trong log triển khai.
+5. Kiểm `GET /health` trả 200, mở địa chỉ `https://<tên>.onrender.com`, đăng nhập bằng tài khoản ở mục 2.
 
 ## 4. Kiểm tra đã thực hiện cục bộ (trước khi lên Render)
 
@@ -45,6 +46,8 @@ Miền `.invalid` là miền dành riêng; không phải hộp thư thật.
 | `/` trả giao diện; `/health` trả 200 | Đạt |
 | `/api/...` không tồn tại trả 404, không trả trang HTML | Đạt |
 | Đăng nhập chủ nhà bằng mật khẩu sinh ngẫu nhiên | Đạt, 200 |
+| `start.sh` từ chối khi thiếu origin hoặc origin là `http://` | Đạt, mã thoát 2 |
+| `start.sh` đầy đủ: migration, seed, health 200, giao diện 200, đăng nhập 200, Origin lạ bị 403 | Đạt |
 | Bộ nhớ tiến trình backend khi chạy (Windows, không phải Render) | khoảng 210 MB |
 
 Chưa kiểm được trên Docker vì máy không có daemon Docker. Build Docker chỉ kiểm được khi Render build.

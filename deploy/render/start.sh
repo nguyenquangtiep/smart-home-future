@@ -4,6 +4,18 @@
 # broken seed is visible in the deploy log instead of serving an empty or wrong database.
 set -eu
 
+# The allowed Origin is this service's HTTPS address. Render provides it as RENDER_EXTERNAL_URL,
+# so it always matches the real domain; a missing or non-HTTPS value stops the start.
+origin="${SMARTHOME_ALLOWED_ORIGINS:-${RENDER_EXTERNAL_URL:-}}"
+origin="${origin%/}"
+case "$origin" in
+  https://*) export SMARTHOME_ALLOWED_ORIGINS="$origin" ;;
+  *)
+    echo "refusing: set SMARTHOME_ALLOWED_ORIGINS or RENDER_EXTERNAL_URL to the https:// address" >&2
+    exit 2
+    ;;
+esac
+
 python -m smarthome.persistence upgrade
 
 if [ "${SMARTHOME_DEMO_SEED_ENABLED:-false}" = "true" ]; then
