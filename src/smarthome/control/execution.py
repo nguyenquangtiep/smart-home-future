@@ -1982,6 +1982,20 @@ class ControlService:
             )
         )
 
+    async def audit_scene(self, actor: Actor, action: str, detail: dict[str, object]) -> None:
+        """Audit a scene event (definition change or run progress). It names no device, because
+        a scene touches several; the run's steps link each command by its own ID."""
+        await self._append_audit(
+            AuditEventIn(
+                at=self._clock(),
+                home_id=actor.home_id,
+                actor_id=actor.user_id,
+                origin=actor.origin.value,
+                action=action,
+                detail=detail,
+            )
+        )
+
 
 # Device view statuses whose value is trusted and current enough to compare after a restart.
 _TRUSTED_CURRENT = frozenset({DisplayStatus.SIMULATED, DisplayStatus.CONFIRMED})

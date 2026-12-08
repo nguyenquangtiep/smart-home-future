@@ -29,6 +29,8 @@ export interface HomeContextValue {
   commands: TrackedCommand[];
   submitCommand: (device: DeviceView, capability: CapabilityKind, value: CommandValue) => Promise<CommandRecord>;
   confirmCommand: (commandId: string, approve: boolean) => Promise<CommandRecord>;
+  /** Echoed in x-csrf-token by every unsafe request (scenes write through it too). */
+  csrfToken: string;
 }
 
 const HomeContext = createContext<HomeContextValue | null>(null);
@@ -241,6 +243,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     commands: sortedHistory(mergedCommands),
     submitCommand,
     confirmCommand,
+    csrfToken,
   };
 
   return <HomeContext.Provider value={value}>{children}</HomeContext.Provider>;
