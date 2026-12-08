@@ -109,7 +109,6 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
         {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
 
         <main className="content">
-          <p className="demo-banner" role="note">Bản demo giả lập: toàn bộ thiết bị là giả lập, không điều khiển thiết bị thật.</p>
           <SafetyBanner onOpenCommands={() => setTab("commands")} />
           {tab === "home" && <DashboardPage />}
           {/* Kept mounted while hidden: unmounting the 3D canvas breaks React's DOM bookkeeping. */}

@@ -14,7 +14,7 @@ export function Brand({ variant = "compact" }: Props) {
       </svg>
       <span className="brand__text">
         <strong>Smart Home Future</strong>
-        {variant === "full" && <span className="brand__tagline">Nhà thông minh · bản demo giả lập</span>}
+        {variant === "full" && <span className="brand__tagline">Nhà thông minh</span>}
       </span>
     </span>
   );
