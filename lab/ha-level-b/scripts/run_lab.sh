@@ -62,9 +62,11 @@ esac
 pg_file="$SMARTHOME_LAB_SECRETS_DIR/pg-password"
 token_file="$SMARTHOME_LAB_SECRETS_DIR/ha-lab-token"
 owner_file="$SMARTHOME_LAB_SECRETS_DIR/lab-owner-password"
+admin_token_file="$SMARTHOME_LAB_SECRETS_DIR/ha-admin-token"
 [ -f "$pg_file" ] && SMARTHOME_LAB_PG_PASSWORD="$(cat "$pg_file")" && export SMARTHOME_LAB_PG_PASSWORD
 [ -f "$token_file" ] && SMARTHOME_HA_TOKEN="$(cat "$token_file")" && export SMARTHOME_HA_TOKEN
 [ -f "$owner_file" ] && SMARTHOME_LAB_OWNER_PASSWORD="$(cat "$owner_file")" && export SMARTHOME_LAB_OWNER_PASSWORD
+[ -f "$admin_token_file" ] && SMARTHOME_LAB_ADMIN_TOKEN="$(cat "$admin_token_file")" && export SMARTHOME_LAB_ADMIN_TOKEN
 
 if [ "$action" != "init" ] && [ "$action" != "logs" ] && [ "$action" != "down" ] && [ "$action" != "purge" ]; then
   command -v docker >/dev/null 2>&1 || { echo "BLOCKED: docker is not available on this host" >&2; exit 3; }

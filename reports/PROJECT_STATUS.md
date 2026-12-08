@@ -52,7 +52,7 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 
 ## Home Assistant Level B — 2026-12-08
 
-Trạng thái: **Level B đã chạy cục bộ** trên Home Assistant **2026.12.0** thật (image ghim digest), nhánh `feat/ha-level-b` từ `origin/main` `e7ad33a` (V4 đã phát hành). Kết quả: **8/8 test Level B đạt** sau khi sửa một lỗi phục hồi. Chi tiết và cách chạy lại: [S2-10 mục 18](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md); bằng chứng: [test-results](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/test-results.txt), [lỗi và sửa](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).
+Trạng thái: **Level B đã chạy cục bộ** trên Home Assistant **2026.12.0** thật (image ghim digest), nhánh `feat/ha-level-b` từ `origin/main` `e7ad33a` (V4 đã phát hành). Kết quả: **10/10 test Level B đạt** (lab mới, cấu hình đã sửa) sau khi sửa một lỗi phục hồi. Chi tiết và cách chạy lại: [S2-10 mục 18](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md); bằng chứng: [test-results](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/test-results.txt), [lỗi và sửa](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).
 
 | Hạng mục | Trạng thái |
 |---|---|
@@ -61,12 +61,14 @@ Trạng thái: **Level B đã chạy cục bộ** trên Home Assistant **2026.12
 | Lệnh REST của backend → HA → trạng thái xác minh qua stream | Đã kiểm (cục bộ) |
 | Thực thể không tồn tại: không bao giờ xác minh | Đã kiểm (cục bộ) |
 | Khởi động lại HA: gateway tự phục hồi | **Lỗi tìm thấy và đã sửa** (HTTP 5xx tạm thời bị đếm là giao thức không tương thích, dừng gateway vĩnh viễn) |
+| Kết nối lại trong cùng tiến trình sau `homeassistant.restart` | Đã kiểm (cục bộ) |
+| Thực thể `unavailable`: DEGRADED, OFFLINE, lệnh bị từ chối | Đã kiểm (cục bộ); DEGRADED là thiết kế có chủ đích |
 | Workflow thủ công trên runner GitHub | Chưa chạy |
 | Thiết bị vật lý | Không kiểm (không có thiết bị nào được mua hay kết nối) |
 
 Kiểm thử đơn vị và tích hợp (không PostgreSQL): 1160 passed, 201 bỏ qua vì cần `SMARTHOME_TEST_DATABASE_URL`; PostgreSQL chạy trên CI. Lint và format đạt.
 
-Giới hạn: kết nối lại trong cùng tiến trình chưa quan sát trực tiếp (kiểm qua gateway mới và log lifecycle); thiết bị `unavailable` chưa kiểm.
+Giới hạn: test khởi động lại dùng token admin chỉ tồn tại trong lab (xem S2-10 mục 18.6); thực thể `unavailable` là thực thể template tổng hợp.
 
 ## S2-09 — Level A hoàn tất (cập nhật 2026-12-07)
 

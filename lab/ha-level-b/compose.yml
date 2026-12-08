@@ -134,6 +134,8 @@ services:
       SMARTHOME_LAB_HA_URL: wss://ha.lab.test/api/websocket
       SMARTHOME_HA_CA_FILE: /lab/ca.crt
       SMARTHOME_HA_TOKEN: ${SMARTHOME_HA_TOKEN:-}
+      # Lab-only: used by the restart test alone (homeassistant.restart). Never given to the backend.
+      SMARTHOME_LAB_ADMIN_TOKEN: ${SMARTHOME_LAB_ADMIN_TOKEN:-}
       SMARTHOME_LAB_OWNER_PASSWORD: ${SMARTHOME_LAB_OWNER_PASSWORD:-}
       SMARTHOME_LAB_DATABASE_URL: postgresql://shf:${SMARTHOME_LAB_PG_PASSWORD:-}@postgres:5432/smarthome
     networks: [lab]

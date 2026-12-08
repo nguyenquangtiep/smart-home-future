@@ -125,8 +125,25 @@ async def _stream_and_command(cookie: str, csrf: str, target: bool) -> dict:
         await socket.close()
 
 
+def _wait_until_online(cookie: str, timeout_s: float = 150.0) -> None:
+    """A gateway in reconnect backoff refuses commands (409) until it is synchronized again.
+
+    After a Home Assistant restart the backoff can last up to 60 s (full jitter). The test waits for
+    the demo light to be ONLINE instead of sending into a refusal."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        status, _, raw = _call("GET", f"/api/v1/homes/{HOME}/devices", headers={"Cookie": cookie})
+        if status == 200 and any(
+            d["id"] == DEVICE and d.get("connectivity") == "online" for d in json.loads(raw)
+        ):
+            return
+        assert time.monotonic() < deadline, f"demo light not ONLINE within {timeout_s:.0f} s"
+        time.sleep(2)
+
+
 def test_rest_command_reaches_home_assistant_and_streams_a_verified_outcome() -> None:
     cookie, csrf = _login()
+    _wait_until_online(cookie)
     status, _, raw = _call("GET", f"/api/v1/homes/{HOME}/devices", headers={"Cookie": cookie})
     assert status == 200, f"device list refused with HTTP {status}"
     device = next(d for d in json.loads(raw) if d["id"] == DEVICE)

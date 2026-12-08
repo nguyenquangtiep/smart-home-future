@@ -6,7 +6,7 @@ Môi trường
 - Proxy TLS: Caddy (digest ghim trong lab/ha-level-b/images.env)
 - Entity: demo light trong Home Assistant (thực thể mô phỏng của Home Assistant, không phải thiết bị vật lý)
 
-Kết quả: 8 passed in 11.39s
+Kết quả lần chạy cuối (lab mới, cấu hình đã sửa): 10 passed in 52.99s
 
 Danh sách test
 - test_ha_level_b_smoke.py::test_wss_with_lab_ca_non_admin_token_and_demo_snapshot
@@ -16,6 +16,10 @@ Danh sách test
 - test_ha_gateway_level_b.py::test_gateway_ready_snapshot_and_correlated_state_change
 - test_ha_gateway_level_b.py::test_command_to_missing_entity_is_never_verified
 - test_ha_gateway_level_b.py::test_gateway_recovers_after_home_assistant_restart
+- test_ha_gateway_level_b.py::test_unavailable_entity_is_reported_offline_and_refuses_commands
+- test_ha_gateway_level_b.py::test_gateway_reconnects_in_process_after_home_assistant_restart
 - test_shf_backend_level_b.py::test_rest_command_reaches_home_assistant_and_streams_a_verified_outcome
 
-Thứ tự thực hiện: init, sinh CA lab, up, bootstrap, seed, backend, test, restart-ha, test (chi tiết ở mục 18 của docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).
+Thứ tự thực hiện: init, sinh CA lab, up, bootstrap, seed, backend, test (chi tiết ở mục 18 của docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).
+
+Các lần chạy trước trong cùng ngày (không phải bằng chứng cuối): 8/8 trước khi thêm hai kiểm tra; một lần thất bại do cấu hình template của lab sai (thiếu turn_on/turn_off) và một lần do thực thể trả unknown thay vì unavailable. Cả hai đã được sửa trong cấu hình lab, không sửa mã sản phẩm.

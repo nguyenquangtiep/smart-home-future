@@ -229,7 +229,9 @@ Ghi chú: một entity demo hoạt động không chứng minh tương thích v�
 | Lệnh bật/tắt tới đèn demo, trạng thái xác minh theo tương quan | Đạt (cả hai đường: gateway và REST → backend) |
 | Lệnh tới thực thể không tồn tại: không bao giờ được xác minh | Đạt (gateway degraded, lệnh bị từ chối) |
 | Khởi động lại Home Assistant: gateway tự phục hồi | Đạt **sau khi sửa lỗi** (xem 18.2) |
-| Simulator | Không đổi; test đơn vị và tích hợp: 1160 passed |
+| Kết nối lại trong cùng tiến trình sau `homeassistant.restart` | Đạt (cùng một gateway, không khởi tạo lại) |
+| Thực thể `unavailable`: gateway DEGRADED, thiết bị OFFLINE, lệnh bị từ chối, không có giá trị | Đạt (thiết kế DEGRADED: thực thể hỏng bị loại, thực thể khác vẫn dùng được) |
+| Simulator | Không đổi; test đơn vị và tích hợp: 1160 passed (không PostgreSQL) |
 
 Bằng chứng: [test-results.txt](evidence/ha-level-b-2026-12-08/test-results.txt), [restart-defect-before-after.txt](evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).
 
@@ -257,11 +259,18 @@ sequenceDiagram
 - **Sửa:** `src/smarthome/gateway/ha/client.py`, HTTP 5xx → `NETWORK_UNAVAILABLE` (thử lại, không fatal, không đếm vào ngưỡng giao thức). Lỗi 4xx vẫn là lỗi giao thức.
 - **Hồi quy:** `test_transient_5xx_during_restart_is_retried_not_counted_as_protocol_error`.
 
-### 18.3 Sửa công cụ lab trên Windows
+### 18.3 Kiểm tra thực thể `unavailable` và kết nối lại trong tiến trình
+
+- **Thực thể `unavailable` thật:** đèn template trong cấu hình lab có `availability: "{{ false }}"`. HA báo `unavailable` (đã kiểm bằng API trạng thái). Một đèn trả `unknown` không đủ: adapter đúng khi ánh xạ `unknown` thành "không biết", không phải "offline".
+- **Hành vi DEGRADED là thiết kế:** khi một thực thể cấu hình không dùng được, gateway chuyển DEGRADED nhưng vẫn phục vụ các thực thể khác (`gateway.py`). Test ban đầu kỳ vọng READY là sai; đã sửa để kỳ vọng DEGRADED.
+- **Kết nối lại trong tiến trình:** test gọi `homeassistant.restart` bằng **token admin chỉ dùng trong lab** (xem 18.5), chờ gateway rời READY rồi trở lại READY trong cùng tiến trình, sau đó xác minh một lệnh mới.
+- **Backoff sau khi HA hỏng:** trong một lần chạy, cấu hình template sai làm HA không khởi động được và backoff tăng. Backoff tối đa 60 giây (`RECONNECT_MAX_DELAY_S`), nên lệnh gửi ngay bị 409 là từ chối đúng. Test backend giờ chờ thiết bị ONLINE trước khi gửi lệnh.
+
+### 18.4 Sửa công cụ lab trên Windows
 
 Script `run_lab.sh` chạy dưới Git Bash gửi đường dẫn `/c/...` cho Docker CLI của Windows, Docker không mở được file. Đã thêm hàm chuyển sang đường dẫn Windows bằng `cygpath -m` (chỉ khi có `cygpath`, nên không ảnh hưởng runner Linux). Ngoài ra thêm giai đoạn `restart-ha`, chỉ khởi động lại container Home Assistant để kiểm tra phục hồi.
 
-### 18.4 Cách chạy lại (máy Windows)
+### 18.5 Cách chạy lại (máy Windows)
 
 Chạy từ Git Bash ở thư mục gốc repository. Đặt `MSYS_NO_PATHCONV=1` để Git Bash không đổi đường dẫn tham số của Docker. Thư mục lab phải nằm ngoài repository và có tên bắt đầu bằng `shf-ha-level-b.`.
 
@@ -285,11 +294,11 @@ MSYS_NO_PATHCONV=1 sh $S purge         # xóa thư mục lab, mật khẩu và t
 
 Lần đầu, Docker có thể lỗi khi kéo image (EOF từ CDN). Chạy `docker pull` từng image ghim trong `images.env` rồi thử lại.
 
-### 18.5 Giới hạn
+### 18.6 Giới hạn
 
-- **Không phải CI:** lần chạy này trên máy Windows cục bộ. Workflow thủ công trên runner GitHub chưa chạy, nên tiêu chí "Gói C" của S2-10 chưa đóng.
+- **Không phải CI:** các lần chạy này trên máy Windows cục bộ. Workflow thủ công trên runner GitHub chưa chạy, nên tiêu chí "Gói C" của S2-10 chưa đóng.
 - **Thực thể demo, không phải thiết bị vật lý.** Không kiểm bất kỳ thiết bị Zigbee, Wi-Fi hay Matter nào.
-- **Kết nối lại trong cùng tiến trình chưa được quan sát trực tiếp.** Kiểm chứng là gateway mới (cold recovery) và log lifecycle của backend. Đường kết nối lại trong tiến trình được kiểm ở mức Level A.
-- **Thiết bị không khả dụng (`unavailable`) chưa kiểm:** thực thể demo không dễ đưa về trạng thái đó. Chỉ kiểm thực thể không tồn tại.
+- **Token admin trong lab:** bootstrap cấp thêm một token admin (`ha-admin-token`, mode 0600) để test gọi `homeassistant.restart`. Backend không bao giờ nhận token này; nó được truyền chỉ cho container test và bị xóa cùng thư mục lab. Đây là đặc quyền thêm, chỉ tồn tại trong lab tạm.
+- **Thực thể `unavailable` là thực thể template tổng hợp** trong cấu hình lab, không phải thiết bị thật.
 - **Test PostgreSQL và các test khác chạy trên CI:** máy này không có `SMARTHOME_TEST_DATABASE_URL` riêng cho test.
 
