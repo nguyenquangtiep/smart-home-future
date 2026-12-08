@@ -37,6 +37,18 @@ Phiên bản: độ phân giải 1k, lấy qua API công khai của Poly Haven (
 
 Phiên bản: 1K JPG, tải ngày 2026-12-08. Cách xử lý ở mục dưới.
 
+### Đã đánh giá nhưng không dùng (cửa, cửa sổ)
+
+Ngày khảo sát: 2026-12-08. Nguồn: danh sách công khai `https://api.polyhaven.com/assets?t=models` (522 mô hình), lọc theo tên, danh mục và thẻ chứa `door`, `window`, `curtain`.
+
+| Mô hình Poly Haven | Lý do không dùng |
+|---|---|
+| Large Castle Door | Cửa lâu đài, không phù hợp nhà ở hiện đại |
+| Rollershutter Door, Rollershutter Window 01–03 | Cửa cuốn công nghiệp, không phải cửa sổ nhà ở |
+| Gate Latch 01 | Chốt cổng, không phải cửa |
+
+Không có cửa hoặc cửa sổ nhà ở nào trong danh mục Poly Haven. Tìm kiếm web cho cửa và cửa sổ CC0 chỉ ra các tài sản CGTrader và TurboSquid có giấy phép trả phí hoặc tùy chỉnh, hoặc không ghi giấy phép. Các nguồn này không được dùng vì không kiểm được giấy phép CC0 cho từng tài sản.
+
 ## Cách xử lý tệp
 
 **Vật liệu PBR**

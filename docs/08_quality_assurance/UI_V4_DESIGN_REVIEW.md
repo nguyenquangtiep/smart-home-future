@@ -85,6 +85,19 @@ Cần chủ sản phẩm xem trực tiếp ảnh và chấm lại. Kiểm chức
 
 Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài phần trăm so với công cụ mạng của trình duyệt.
 
+## Thí nghiệm GLB cho cửa và cửa sổ (kết luận: không dùng)
+
+| Câu hỏi | Kết quả đã kiểm |
+|---|---|
+| Có mô hình CC0 cửa nhà ở trên Poly Haven không? | Không. 522 mô hình, không có cửa nhà ở. |
+| Có mô hình CC0 cửa sổ nhà ở không? | Không. Chỉ có cửa cuốn công nghiệp. |
+| Có nguồn CC0 khác đáng tin không? | Tìm kiếm web không cho kết quả CC0 kiểm được. Các nguồn có giấy phép không rõ hoặc trả phí, không dùng. |
+| Hình học thủ tục hiện tại có thiếu gì rõ ràng không? | Cửa đã có khung, lá cửa, tay nắm. Cửa sổ đã có khung, đố, bệ. Kích thước khớp lỗ tường trong `layout.ts`. |
+
+**Quyết định:** giữ hình học thủ tục cho cửa và cửa sổ. Không thêm tài sản nào trong vòng này, theo mục 9 của brief: không tiếp tục sửa vặt khi thí nghiệm không cho cải thiện rõ.
+
+**Chưa làm:** chụp ảnh cận cảnh cửa và cửa sổ trước và sau. Không có thay đổi hình học trong vòng này nên không có cặp so sánh. Ảnh cận cảnh cần camera riêng trong code 3D, sẽ làm khi có thay đổi cụ thể.
+
 ## Tối ưu tài sản cây (lần này)
 
 Công cụ `@gltf-transform/cli` 4.5.1, cài cục bộ trong thư mục tạm. Chi tiết từng bước và cấp trung gian nằm trong `ASSET_LICENSES.md`.
