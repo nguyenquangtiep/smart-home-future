@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 
 from smarthome.api.security import get_principal
+from smarthome.auth.demo_login import is_demo_identity
 from smarthome.auth.service import Principal
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor, Origin
@@ -32,7 +33,25 @@ async def current_actor(
             status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Không tìm thấy nhà."},
         )
-    return Actor(user_id=member.user_id, home_id=home_id, role=member.role, origin=Origin.UI)
+    return Actor(
+        user_id=member.user_id,
+        home_id=home_id,
+        role=member.role,
+        origin=Origin.UI,
+        demo_session=is_demo_identity(principal.email, principal.dev),
+    )
+
+
+def refuse_demo_session(demo: bool) -> None:
+    """Shared demo accounts may read the demo home but never change shared state."""
+    if demo:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "DEMO_SESSION_LIMITED",
+                "message": "Phiên dùng thử không được thay đổi.",
+            },
+        )
 
 
 ActorDep = Annotated[Actor, Depends(current_actor)]

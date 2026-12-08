@@ -78,6 +78,12 @@ DEMO_EXPECTED_ROLE: dict[DemoRole, Role] = {
 DEMO_EMAIL_DOMAIN = "@demo.invalid"
 
 
+def is_demo_identity(email: str, dev: bool) -> bool:
+    """True for a session created by a public demo login. The development identity is never a
+    demo session, even when its user id matches a demo account."""
+    return not dev and email.endswith(DEMO_EMAIL_DOMAIN)
+
+
 def scope_violation(
     account: DemoAccount, user_id: str, email: str, homes: list[HomeRole]
 ) -> str | None:

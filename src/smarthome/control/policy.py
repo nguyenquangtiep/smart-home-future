@@ -23,6 +23,9 @@ class Actor(BaseModel):
     home_id: str
     role: Role
     origin: Origin = Origin.UI
+    # True for a public demo login: shared synthetic accounts may not change shared state
+    # (members, simulator behaviour, passwords).
+    demo_session: bool = False
 
 
 class CommandRequest(BaseModel):

@@ -39,12 +39,17 @@ class Subscription:
         stream_id: UUID,
         snapshot_seq: int,
         limits: RealtimeLimits,
+        restricted: bool = False,
     ) -> None:
         self.id = next(_ids)  # internal only, never on the wire
         self.home_id = home_id
         self.session_key = session_key
         self.stream_id = stream_id
         self.snapshot_seq = snapshot_seq
+        # A restricted (guest) subscription receives a filtered stream. It numbers its own events
+        # from the snapshot, so hidden events leave no gap that the client would read as a desync.
+        self.restricted = restricted
+        self._restricted_seq = snapshot_seq
         self._owner = owner
         self._limits = limits
         self._frames: deque[tuple[int, bytes]] = deque()
@@ -57,6 +62,11 @@ class Subscription:
         self._closed_signal: asyncio.Event | None = None
 
     # ---- state ---------------------------------------------------------------------------
+
+    def next_restricted_seq(self) -> int:
+        """Sequence number of the next event this restricted subscription receives."""
+        self._restricted_seq += 1
+        return self._restricted_seq
 
     @property
     def closed(self) -> CloseReason | None:

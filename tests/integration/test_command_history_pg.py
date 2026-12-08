@@ -34,7 +34,9 @@ def _wait_terminal(api, home: str, command_id: str) -> None:  # noqa: ANN001
     raise AssertionError("command did not finish")
 
 
-def test_history_survives_a_restart_and_members_can_read_it(history_stack: Stack) -> None:
+def test_history_survives_a_restart_and_only_household_roles_can_read_it(
+    history_stack: Stack,
+) -> None:
     first = World(history_stack).start()
     try:
         owner = first.api("owner")
@@ -48,12 +50,16 @@ def test_history_survives_a_restart_and_members_can_read_it(history_stack: Stack
     # A new application instance on the same database: nothing is kept in memory.
     second = World(history_stack).start()
     try:
-        for role in ("owner", "member", "guest"):
+        for role in ("owner", "member"):
             rows = second.api(role).get(f"{H}/commands?limit=50").json()
             assert command_id in [row["id"] for row in rows], role
             found = next(row for row in rows if row["id"] == command_id)
             assert found["device_id"] == LIGHT_ON["device_id"]
             assert found["status"] in TERMINAL
+        # Household activity is not for guests: neither the list nor one command.
+        guest = second.api("guest")
+        assert guest.get(f"{H}/commands?limit=50").status_code == 403
+        assert guest.get(f"{H}/commands/{command_id}").status_code == 403
     finally:
         second.stop()
 

@@ -15,8 +15,8 @@ from smarthome.control.execution import (
     NotFoundError,
     StoreUnavailableError,
 )
-from smarthome.control.policy import CommandRequest
-from smarthome.domain.capabilities import Role
+from smarthome.control.policy import Actor, CommandRequest
+from smarthome.domain.capabilities import Role, role_at_least
 from smarthome.domain.models import Home
 from smarthome.domain.state import DeviceView
 
@@ -49,6 +49,16 @@ def _store_unavailable(exc: StoreUnavailableError) -> HTTPException:
     )
 
 
+def _require_household_history(actor: Actor) -> None:
+    """Command history shows household activity: owners and members only. Guests keep the
+    current device states (see GET /devices) but not who did what and when."""
+    if not role_at_least(actor.role, Role.MEMBER):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN_ROLE", "message": "command history needs member access"},
+        )
+
+
 def _not_found(exc: NotFoundError) -> HTTPException:
     return HTTPException(
         status.HTTP_404_NOT_FOUND, detail={"code": "NOT_FOUND", "message": str(exc)}
@@ -68,8 +78,9 @@ async def list_commands(
     control: ControlDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[CommandRecord]:
-    """Command history of the home, newest first, from the database. Any member of the home may
-    read it, as they may read the device states; the audit log stays owner-only."""
+    """Command history of the home, newest first, from the database. Owners and members may read
+    it; guests may not. The audit log stays owner-only."""
+    _require_household_history(actor)
     return await control.list_commands(actor.home_id, limit)
 
 
@@ -123,6 +134,7 @@ async def submit_command(
 async def get_command(
     home_id: str, command_id: str, actor: ActorDep, control: ControlDep
 ) -> CommandRecord:
+    _require_household_history(actor)
     try:
         return await control.get_command(actor.home_id, command_id)
     except NotFoundError as exc:

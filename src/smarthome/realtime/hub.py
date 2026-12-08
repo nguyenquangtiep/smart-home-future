@@ -40,6 +40,7 @@ from smarthome.realtime.contracts import (
     DeviceView,
     SafetyEvent,
     Snapshot,
+    SnapshotData,
 )
 from smarthome.realtime.limits import (
     MAX_SEQ,
@@ -61,6 +62,40 @@ _EVENT_MODELS = {
     "command.updated": CommandEvent,
     "safety.alert": SafetyEvent,
 }
+
+
+def guest_visible(event_type: str, data: object) -> bool:
+    """Household command activity is hidden from guests: command updates and the alerts that
+    belong to a command. Device states stay visible."""
+    if event_type == "command.updated":
+        return False
+    if event_type == "safety.alert":
+        return getattr(getattr(data, "alert", None), "command_id", None) is None
+    return True
+
+
+def restricted_snapshot_data(data: SnapshotData) -> SnapshotData:
+    return data.model_copy(
+        update={
+            "active_commands": (),
+            "alerts": tuple(alert for alert in data.alerts if alert.command_id is None),
+        }
+    )
+
+
+def _encode(
+    event_type: str, home_id: str, stream_id: UUID, seq: int, at: datetime, data: object
+) -> bytes:
+    model = _EVENT_MODELS[event_type](
+        schema_version=1,
+        type=event_type,
+        home_id=home_id,
+        stream_id=stream_id,
+        seq=seq,
+        emitted_at=at,
+        data=data,
+    )
+    return model.model_dump_json().encode("utf-8")
 
 
 class ProjectionSource(Protocol):
@@ -231,15 +266,18 @@ class EventHub:
 
     # ---- snapshot and attachment ---------------------------------------------------------
 
-    def attach(self, home_id: str, session_key: str) -> Attachment:
-        """Admit, refresh, snapshot and register in one synchronous step."""
+    def attach(self, home_id: str, session_key: str, *, restricted: bool = False) -> Attachment:
+        """Admit, refresh, snapshot and register in one synchronous step.
+
+        ``restricted`` (guest): no household command activity in the snapshot or the events.
+        """
         self._enter()
         try:
-            return self._attach(home_id, session_key)
+            return self._attach(home_id, session_key, restricted)
         finally:
             self._busy = False
 
-    def _attach(self, home_id: str, session_key: str) -> Attachment:
+    def _attach(self, home_id: str, session_key: str, restricted: bool) -> Attachment:
         if type(session_key) is not str or not session_key:
             raise ValueError("session_key must be a non-empty string")
         if self._closed:
@@ -274,10 +312,14 @@ class EventHub:
             )
         except ValueError:
             raise AdmissionError("SNAPSHOT_LIMIT") from None
+        if restricted:
+            snapshot = snapshot.model_copy(update={"data": restricted_snapshot_data(snapshot.data)})
         frame = snapshot.model_dump_json().encode("utf-8")
         if len(frame) > self.limits.snapshot_max_bytes:
             raise AdmissionError("SNAPSHOT_LIMIT")
-        sub = Subscription(self, home_id, session_key, proj.stream_id, proj.seq, self.limits)
+        sub = Subscription(
+            self, home_id, session_key, proj.stream_id, proj.seq, self.limits, restricted=restricted
+        )
         home.routing[sub.id] = sub
         home.registered += 1
         self._sessions[session_key] = self._sessions.get(session_key, 0) + 1
@@ -504,6 +546,17 @@ class EventHub:
                 raise EventTooLargeError("event exceeds the per-event byte limit")
             proj.seq = seq
             for sub in list(home.routing.values()):
+                if sub.restricted:
+                    if not guest_visible(event_type, data):
+                        continue
+                    guest_seq = sub.next_restricted_seq()
+                    guest_frame = _encode(
+                        event_type, home.home_id, proj.stream_id, guest_seq, at, data
+                    )
+                    if not sub.offer(guest_seq, guest_frame):
+                        sub.close(CloseReason.RESYNC_REQUIRED)
+                        del home.routing[sub.id]
+                    continue
                 if not sub.offer(seq, frame):
                     # Never drop one event and continue: remove from routing at once.
                     sub.close(CloseReason.RESYNC_REQUIRED)

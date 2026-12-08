@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
-from smarthome.api.identity import ActorDep, PrincipalDep
+from smarthome.api.identity import ActorDep, PrincipalDep, refuse_demo_session
 from smarthome.api.security import error
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
@@ -96,6 +96,7 @@ async def add_member(
     home_id: str, body: AddMemberBody, actor: ActorDep, request: Request, principal: PrincipalDep
 ) -> MemberOut:
     _owner_only(actor)
+    refuse_demo_session(actor.demo_session)
     service = _service(request)
     try:
         checked = passwords.check_policy(body.password, body.email)
@@ -129,6 +130,7 @@ async def change_role(
     principal: PrincipalDep,
 ) -> MemberOut:
     _owner_only(actor)
+    refuse_demo_session(actor.demo_session)
     service = _service(request)
     try:
         row = await service.store.change_role(
@@ -148,6 +150,7 @@ async def remove_member(
     home_id: str, user_id: str, actor: ActorDep, request: Request, principal: PrincipalDep
 ) -> None:
     _owner_only(actor)
+    refuse_demo_session(actor.demo_session)
     service = _service(request)
     try:
         await service.store.remove_member(actor.home_id, user_id, principal.user_id, service.now())

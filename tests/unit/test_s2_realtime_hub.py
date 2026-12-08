@@ -656,3 +656,26 @@ def test_event_models_round_trip():
     event = CommandEvent.model_validate_json(frame)
     assert event.emitted_at == T0 + timedelta(seconds=1) and event.home_id == "home-a"
     assert isinstance(AlertData, type)
+
+
+def test_guest_stream_hides_command_activity_and_numbers_its_own_events():
+    """Guests see device states only. Hidden events leave no gap in their own sequence."""
+    hub, source = ready_hub()
+    owner = hub.attach("home-a", "owner").subscription
+    guest_att = hub.attach("home-a", "guest", restricted=True)
+    guest = guest_att.subscription
+    body = json.loads(guest_att.frame)["data"]
+    assert body["active_commands"] == []
+    assert all(alert["command_id"] is None for alert in body["alerts"])
+
+    source.commands["home-a"] = [command("c1", "a1")]
+    hub.capture(cmd_event("home-a", command("c1", "a1")))  # command activity: hidden from guest
+    emit(hub, source, "home-a", view("a1", value=False))  # device state: visible
+
+    owner_seqs = [f["seq"] for f in drain(owner)]
+    guest_frames = drain(guest)
+    assert owner_seqs == [1, 2]
+    assert [f["type"] for f in guest_frames] == ["device.view"]
+    assert guest_frames[0]["seq"] == guest.snapshot_seq + 1  # contiguous, no gap
+    assert all(f["type"] != "command.updated" for f in guest_frames)
+    assert "c1" not in json.dumps(guest_frames)

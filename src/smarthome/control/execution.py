@@ -303,6 +303,16 @@ class ControlService:
     def home_devices(self, home_id: str) -> list[Device]:
         return [d for d in self.devices.values() if d.home_id == home_id]
 
+    def home_is_simulator_only(self, home_id: str) -> bool:
+        """True only when the home is flagged simulated AND it has devices AND every device is
+        served by a running simulator adapter. The flag alone is not trusted: a home that merely
+        carries the demo identifier, or a device behind a real gateway, does not qualify."""
+        home = self.homes.get(home_id)
+        devices = self.home_devices(home_id)
+        if home is None or not home.simulated or not devices:
+            return False
+        return all(self._is_simulated(gateway_id) for gateway_id in {d.gateway for d in devices})
+
     def device_in_home(self, home_id: str, device_id: str) -> Device:
         device = self.devices.get(device_id)
         # Same error for "missing" and "other home" so IDs of other homes are not revealed.

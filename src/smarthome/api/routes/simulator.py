@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from smarthome.api.identity import ActorDep, ControlDep
+from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_session
 from smarthome.control.execution import NotFoundError
 from smarthome.domain.capabilities import Role
 from smarthome.gateway.simulator import SimBehavior, SimulatorGateway
@@ -26,6 +26,8 @@ async def set_sim_behavior(
     """Simulator only: make a simulated device silent, failing or offline to test error paths."""
     if actor.role is not Role.OWNER:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail={"code": "FORBIDDEN"})
+    # Changing simulated behaviour would change the shared demo for every visitor.
+    refuse_demo_session(actor.demo_session)
     try:
         device = control.device_in_home(actor.home_id, device_id)
     except NotFoundError as exc:

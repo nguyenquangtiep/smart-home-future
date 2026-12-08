@@ -12,6 +12,7 @@ from smarthome.auth.demo_login import (
     demo_account,
     demo_login_active,
     demo_roles_available,
+    is_demo_identity,
     scope_violation,
 )
 from smarthome.auth.passwords import WeakPasswordError
@@ -23,6 +24,7 @@ from smarthome.auth.service import (
     TooManyAttemptsError,
 )
 from smarthome.auth.store import HomeRole
+from smarthome.demo_home import HOME_ID
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -171,6 +173,13 @@ async def demo_login(body: DemoLoginBody, request: Request, response: Response) 
     homes = await service.store.homes_for_user(account.user_id)
     if scope_violation(account, user.id, user.email, homes) is not None:
         raise error(status.HTTP_403_FORBIDDEN, "DEMO_ACCOUNT_SCOPE", "Tài khoản demo không hợp lệ.")
+    if not request.app.state.control.home_is_simulator_only(HOME_ID):
+        # Quick login is only ever for the simulated demo home, whatever its name says.
+        raise error(
+            status.HTTP_403_FORBIDDEN,
+            "DEMO_HOME_NOT_SIMULATED",
+            "Nhà này không phải nhà mô phỏng.",
+        )
 
     current = request.cookies.get(COOKIE_NAME)
     previous = await service.authenticate(current) if current else None
@@ -234,6 +243,13 @@ async def logout(request: Request) -> Response:
 async def change_password(body: PasswordBody, request: Request, principal: PrincipalDep) -> None:
     if principal.session_id is None:
         raise error(status.HTTP_403_FORBIDDEN, "NO_SESSION", "Cần phiên đăng nhập thật.")
+    if is_demo_identity(principal.email, principal.dev):
+        # Demo passwords are shared by every visitor; only the operator may change them.
+        raise error(
+            status.HTTP_403_FORBIDDEN,
+            "DEMO_SESSION_LIMITED",
+            "Phiên dùng thử không được đổi mật khẩu.",
+        )
     try:
         await _service(request).change_password(
             principal, body.current_password, body.new_password, client_ip(request)

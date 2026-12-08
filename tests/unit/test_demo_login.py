@@ -151,3 +151,12 @@ def test_scope_refuses_a_changed_membership_role() -> None:
         scope_violation(account, "user-guest", "user-guest@demo.invalid", _owner_homes(Role.GUEST))
         is None
     )
+
+
+def test_only_a_non_dev_demo_domain_identity_is_a_demo_session() -> None:
+    from smarthome.auth.demo_login import is_demo_identity
+
+    assert is_demo_identity("user-owner@demo.invalid", dev=False)
+    # The development identity may reuse a demo user id but is never a public demo session.
+    assert not is_demo_identity("user-owner@demo.invalid", dev=True)
+    assert not is_demo_identity("owner@example.com", dev=False)

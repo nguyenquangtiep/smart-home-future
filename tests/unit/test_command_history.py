@@ -38,14 +38,18 @@ def _submit(client: TestClient, user: str, payload: dict) -> str:
 
 
 def _wait_terminal(client: TestClient, command_id: str, user: str) -> None:
-    for _ in range(200):
+    # Longer than the 5 s verification deadline: a command the simulator never confirms ends as
+    # timed_out, which is terminal, so the wait must outlast the deadline.
+    status = None
+    for _ in range(400):
         body = client.get(
             f"/api/v1/homes/{HOME_ID}/commands/{command_id}", headers={"x-dev-user": user}
         ).json()
-        if body["status"] in ("succeeded", "failed", "timed_out", "rejected"):
+        status = body["status"]
+        if status in ("succeeded", "failed", "timed_out", "rejected"):
             return
         time.sleep(0.02)
-    raise AssertionError("command did not finish")
+    raise AssertionError(f"command did not finish; last status: {status}")
 
 
 def test_history_lists_the_commands_newest_first_with_their_status() -> None:
@@ -60,11 +64,11 @@ def test_history_lists_the_commands_newest_first_with_their_status() -> None:
     assert {row["status"] for row in rows} <= {"succeeded", "failed", "timed_out", "rejected"}
 
 
-def test_any_member_sees_the_home_history_but_the_audit_stays_owner_only() -> None:
+def test_owner_and_member_see_the_home_history_but_the_audit_stays_owner_only() -> None:
     with _client() as client:
         command_id = _submit(client, "user-member", LIGHT_ON)
         _wait_terminal(client, command_id, "user-member")
-        for user in ("user-owner", "user-member", "user-guest"):
+        for user in ("user-owner", "user-member"):
             ids = [r["id"] for r in client.get(HISTORY, headers={"x-dev-user": user}).json()]
             assert command_id in ids, user
         audit = client.get(f"/api/v1/homes/{HOME_ID}/audit", headers={"x-dev-user": "user-member"})
@@ -85,6 +89,15 @@ def test_history_is_limited_and_validated() -> None:
         _wait_terminal(client, command_id, "user-owner")
         rows = client.get(f"{HISTORY}?limit=1", headers={"x-dev-user": "user-owner"}).json()
     assert len(rows) == 1
+
+
+def test_guest_cannot_read_command_history_or_a_single_command() -> None:
+    with _client() as client:
+        command_id = _submit(client, "user-owner", LIGHT_ON)
+        _wait_terminal(client, command_id, "user-owner")
+        guest = {"x-dev-user": "user-guest"}
+        assert client.get(HISTORY, headers=guest).status_code == 403
+        assert client.get(f"{HISTORY}/{command_id}", headers=guest).status_code == 403
 
 
 def test_history_needs_a_session() -> None:

@@ -196,8 +196,8 @@ def test_snapshot_invalidated_before_transmission_is_never_sent():
         control, hub, _, _, _ = await setup()
         original = hub.attach
 
-        def attach_then_lose_capture(home_id, session_key):
-            attachment = original(home_id, session_key)
+        def attach_then_lose_capture(home_id, session_key, *, restricted=False):
+            attachment = original(home_id, session_key, restricted=restricted)
             control.event_capture_generation[home_id] = (
                 control.event_capture_generation.get(home_id, 0) + 1
             )

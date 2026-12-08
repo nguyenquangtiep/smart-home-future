@@ -272,3 +272,44 @@ def test_role_switch_revokes_the_previous_stream_authorization(demo: DemoWorld) 
     fresh = demo.client(cookie=new_cookie)
     with fresh.websocket_connect(stream, subprotocols=[SUBPROTOCOL], headers=headers) as ws2:
         assert ws2.receive_json()["type"] == "snapshot"
+
+
+def test_a_demo_owner_can_read_but_not_change_shared_members_simulator_or_password(
+    demo: DemoWorld,
+) -> None:
+    """Demo accounts are shared by every visitor: they read the home but change nothing shared."""
+    resp = _login_as(demo, "owner")
+    csrf = resp.json()["csrf_token"]
+    client = demo.client(cookie=resp.cookies.get(COOKIE_NAME))
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
+
+    assert client.get(f"{H}/members", headers=headers).status_code == 200
+    added = client.post(
+        f"{H}/members",
+        json={
+            "email": "intruder@example.com",
+            "display_name": "Người lạ",
+            "role": "owner",
+            "password": "a-long-enough-password",
+        },
+        headers=headers,
+    )
+    assert added.status_code == 403, added.text
+    assert added.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
+    removed = client.delete(f"{H}/members/user-guest", headers=headers)
+    assert removed.status_code == 403
+    assert removed.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
+    behaviour = client.put(
+        f"{H}/simulator/devices/dev-living-light/behavior",
+        json={"behavior": "silent"},
+        headers=headers,
+    )
+    assert behaviour.status_code == 403
+    assert behaviour.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
+    changed = client.post(
+        "/api/v1/auth/password",
+        json={"current_password": "x" * 12, "new_password": "y" * 16},
+        headers=headers,
+    )
+    assert changed.status_code == 403
+    assert changed.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
