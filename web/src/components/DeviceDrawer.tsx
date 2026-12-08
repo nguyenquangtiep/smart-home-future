@@ -41,8 +41,6 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
       if (record.status === "rejected") {
         const reasons = record.reasons.map((r) => reasonText(r.code, r.message)).join(" ");
         setMessage(reasons || "Lệnh không được phép.");
-      } else {
-        setMessage(`Đã gửi lệnh: ${COMMAND_STATUS_LABEL[record.status]}.`);
       }
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "Không gửi được lệnh. Hãy thử lại.");
