@@ -17,6 +17,7 @@
 | [0008](0008-local-deployment-topology.md) | Triển khai: một máy trong LAN, Compose, reverse proxy TLS, NTP | 📝 Proposed | Chặn P0-17 |
 | [0009](0009-ha-transport-evidence-boundary.md) | WSS cho HA và chất lượng bằng chứng tổng quát; thay riêng transport của 0004 | **Accepted 2026-12-04** | D3/D4/D7 đã duyệt; partial supersession transport 0004, chưa triển khai |
 | [0010](0010-procedural-apartment-default-blender-experiment.md) | Căn hộ 3D: hình học thủ tục là mặc định, Blender là thí nghiệm có cờ build | 📝 Proposed | Chờ duyệt thẩm mỹ V4 |
+| [0011](0011-wide-viewport-camera-orbit.md) | Khung camera 3D: góc phẳng hơn trên màn hình rộng | 📝 Proposed | Chờ duyệt thẩm mỹ V4 |
 
 Mẫu: Bối cảnh (có dẫn chứng) → Phương án → Quyết định → Hệ quả → Khi nào xem lại. Đổi quyết định đã Accepted bằng ADR
 mới thay thế, không sửa ADR cũ.

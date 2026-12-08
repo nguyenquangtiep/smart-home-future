@@ -67,12 +67,21 @@ const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const normalize = (a: V): V => scale(a, 1 / Math.hypot(a[0], a[1], a[2]));
 
-/** Unit vector from the target toward the camera for the default three-quarter orbit. */
-const ORBIT_DIRECTION: V = [
-  Math.cos(ELEVATION) * Math.sin(AZIMUTH),
-  Math.sin(ELEVATION),
-  Math.cos(ELEVATION) * Math.cos(AZIMUTH),
-];
+/**
+ * Wide viewports (desktop) are height-bound at the default angle: the house fills about 80% of the
+ * height but only about half of the width. A flatter orbit on those viewports widens the silhouette.
+ * Narrow viewports (phones) keep the default angle. The threshold is the aspect ratio of the canvas.
+ */
+export const WIDE_ASPECT = 1.5;
+const WIDE_ELEVATION = 0.6; // about 34 degrees
+const WIDE_AZIMUTH = 0.55; // about 32 degrees
+
+/** Unit vector from the target toward the camera for the three-quarter orbit at a given canvas aspect. */
+export function orbitDirection(aspect: number): V {
+  const elevation = aspect >= WIDE_ASPECT ? WIDE_ELEVATION : ELEVATION;
+  const azimuth = aspect >= WIDE_ASPECT ? WIDE_AZIMUTH : AZIMUTH;
+  return [Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth)];
+}
 /** Straight down, with a tiny z offset so the camera up-vector stays defined. */
 const TOP_DIRECTION: V = normalize([0, 1, 0.01]);
 
@@ -133,10 +142,11 @@ export function poseFor(view: CameraView, bounds: HouseBounds, aspect: number, a
       [x, SCENE_TOP, z], [x + w, SCENE_TOP, z], [x, SCENE_TOP, z + d], [x + w, SCENE_TOP, z + d],
     ];
     const inRoom = anchors.filter((point) => insideFootprint(point, view.footprint));
-    return poseAt(target, ORBIT_DIRECTION, fitDistance([...corners, ...inRoom], target, ORBIT_DIRECTION, aspect));
+    const direction = orbitDirection(aspect);
+    return poseAt(target, direction, fitDistance([...corners, ...inRoom], target, direction, aspect));
   }
   const target: V = [(bounds.minX + bounds.maxX) / 2, FOCUS_HEIGHT, (bounds.minZ + bounds.maxZ) / 2];
-  const direction = view.kind === "top" ? TOP_DIRECTION : ORBIT_DIRECTION;
+  const direction = view.kind === "top" ? TOP_DIRECTION : orbitDirection(aspect);
   const slab: HouseBounds = {
     minX: bounds.minX - FLOOR_SLAB_MARGIN,
     maxX: bounds.maxX + FLOOR_SLAB_MARGIN,

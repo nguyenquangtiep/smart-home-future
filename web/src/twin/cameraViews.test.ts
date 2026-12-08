@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WALL_HEIGHT } from "./layout";
-import { boxCorners, houseBounds, poseFor, projectNdc, SCENE_TOP, type Footprint, type Vec3 } from "./cameraViews";
+import { boxCorners, houseBounds, orbitDirection, poseFor, projectNdc, SCENE_TOP, WIDE_ASPECT, type Footprint, type Vec3 } from "./cameraViews";
 
 const HOUSE: Footprint[] = [
   [0, 0, 6, 5],
@@ -104,3 +104,32 @@ describe("cameraViews", () => {
     expect(distance(portrait)).toBeGreaterThan(distance(wide));
   });
 });
+
+describe("viewport utilisation", () => {
+  const HOUSE_CORNERS: Vec3[] = [
+    [0, 0, 0], [10, 0, 0], [0, 0, 5], [10, 0, 5],
+    [0, SCENE_TOP, 0], [10, SCENE_TOP, 0], [0, SCENE_TOP, 5], [10, SCENE_TOP, 5],
+  ];
+  const extent = (aspect: number) => {
+    const bounds = houseBounds(HOUSE);
+    const pose = poseFor({ kind: "fit" }, bounds, aspect, []);
+    const points = HOUSE_CORNERS.map((point) => projectNdc(point, pose, aspect)).filter((p): p is [number, number] => p !== null);
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    return { width: (Math.max(...xs) - Math.min(...xs)) / 2, height: (Math.max(...ys) - Math.min(...ys)) / 2 };
+  };
+
+  it("uses a flatter orbit on wide viewports and keeps the default on narrow ones", () => {
+    expect(orbitDirection(WIDE_ASPECT + 0.3)).not.toEqual(orbitDirection(0.6));
+    expect(orbitDirection(0.6)[1]).toBeGreaterThan(orbitDirection(WIDE_ASPECT + 0.3)[1]);
+  });
+
+  it("fills more of a desktop viewport width than before while keeping the house inside", () => {
+    const desktop = extent(1140 / 630);
+    // Measured on the house corners only (no floor slab): 0.46 width share with the previous 46 degree orbit,
+    // 0.56 with the wide-viewport orbit at 1140 x 630. The 0.80-0.90 target is not reached at this aspect.
+    expect(desktop.width).toBeGreaterThan(0.52);
+    expect(desktop.height).toBeLessThanOrEqual(1 - 0.1 + 1e-6);
+  });
+});
+

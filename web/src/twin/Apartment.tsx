@@ -15,6 +15,8 @@ type RoomView = HomeSummary["rooms"][number];
 
 // Warm off-white plaster, not cold grey: reads as a finished interior under the warm key light.
 const WALL_COLOR = "#f3eee6";
+/** Top of a cut wall: a darker warm tone, so the section reads as a cut solid rather than a thin plane. */
+const CUT_TOP_COLOR = "#cdbfa9";
 const TRIM_COLOR = "#f1ece4";
 const FRAME_COLOR = "#f8fafc";
 /** Metres covered by one tile of the wood floor texture. */
@@ -129,16 +131,51 @@ function Slab({
   const mid = (from + to) / 2;
   const position: Vec3 = along === "x" ? [mid, y0 + height / 2, coord] : [coord, y0 + height / 2, mid];
   const size: Vec3 = along === "x" ? [length, height, thickness] : [thickness, height, length];
+  const cut = plaster && y1 < WALL_HEIGHT - 1e-6;
   return (
-    <mesh position={position} castShadow={castShadow} receiveShadow>
-      <boxGeometry args={size} />
-      {plaster ? (
-        <Suspense fallback={<meshStandardMaterial color={color} roughness={0.9} />}>
-          <PlasterFinish />
-        </Suspense>
-      ) : (
-        <meshStandardMaterial color={color} roughness={0.9} />
-      )}
+    <>
+      <mesh position={position} castShadow={castShadow} receiveShadow>
+        <boxGeometry args={size} />
+        {plaster ? (
+          <Suspense fallback={<meshStandardMaterial color={color} roughness={0.9} />}>
+            <PlasterFinish />
+          </Suspense>
+        ) : (
+          <meshStandardMaterial color={color} roughness={0.9} />
+        )}
+      </mesh>
+      {cut && <CutTop along={along} coord={coord} from={from} to={to} y1={y1} thickness={thickness} />}
+    </>
+  );
+}
+
+/**
+ * A flat cap on the top of a cut wall. A box has one material for all faces, so the cut face is a
+ * separate plane just above the wall top. Cheaper than per-face materials or bevelled geometry.
+ */
+function CutTop({
+  along,
+  coord,
+  from,
+  to,
+  y1,
+  thickness,
+}: {
+  along: "x" | "z";
+  coord: number;
+  from: number;
+  to: number;
+  y1: number;
+  thickness: number;
+}) {
+  const length = to - from;
+  const mid = (from + to) / 2;
+  const position: Vec3 = along === "x" ? [mid, y1 + 0.002, coord] : [coord, y1 + 0.002, mid];
+  const rotationY = along === "x" ? 0 : Math.PI / 2;
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, rotationY, 0]} receiveShadow>
+      <planeGeometry args={[length, thickness]} />
+      <meshStandardMaterial color={CUT_TOP_COLOR} roughness={0.95} />
     </mesh>
   );
 }

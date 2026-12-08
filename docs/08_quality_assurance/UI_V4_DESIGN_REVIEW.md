@@ -98,6 +98,110 @@ Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài ph�
 
 **Chưa làm:** chụp ảnh cận cảnh cửa và cửa sổ trước và sau. Không có thay đổi hình học trong vòng này nên không có cặp so sánh. Ảnh cận cảnh cần camera riêng trong code 3D, sẽ làm khi có thay đổi cụ thể.
 
+## Gói đánh giá cuối (vòng camera, tường cắt, bàn giao)
+
+Commit cơ sở: `edf17b3`. Commit kết quả: xem mục CI cuối. Mọi ảnh dưới đây chụp từ bản build hiện tại trên trình duyệt thật. Phiên đăng nhập là **route giả lập**, dữ liệu và lệnh đi qua API thật bằng identity phát triển.
+
+### 1. Quyết định kiến trúc
+- Hình học thủ tục là mặc định. Blender là thí nghiệm có cờ (ADR 0010).
+- Đã kiểm: bản mặc định không tải `door_living_room.glb` (3 lần đo, danh sách tệp tải).
+- Đã kiểm: bản build với `VITE_EXPERIMENT_BLENDER_DOOR=true` tải GLB, tổng tải 3D 2.683 KB. Build này để trong thư mục tạm, không phục vụ mặc định.
+
+### 2. Camera: đo khung nhìn
+Đo trên 8 góc nhà (không tính mép sàn), khung 1140 × 630 px (tỉ lệ 1,81):
+
+| Góc nhìn | Chiều rộng nhà | Chiều cao nhà | Ghi chú |
+|---|---|---|---|
+| Cũ (độ cao 46°, phương vị 43°) | 46% | 70% | Chiều cao là giới hạn |
+| Mới, màn hình rộng (34°, 32°) | **56%** | 67% | ADR 0011 |
+| Điện thoại 390 × 844 | không đổi | không đổi | Giữ góc cũ |
+
+- Mục tiêu 80–90% chiều rộng **chưa đạt** ở tỉ lệ này. Chỉ đạt được nếu giảm lề hoặc đổi tỉ lệ khung (xem ADR 0011, phương án C và đánh đổi).
+- Ảnh: `assets/ui-v4/final/01-desktop-3d-clean-truoc-sau.png`, `02-desktop-3d-controls-truoc-sau.png`.
+
+### 3. Tường cắt
+- Thay đổi: mặt cắt đầu tường cắt có màu ấm đậm hơn (`#cdbfa9`), vẽ bằng một mặt phẳng mỏng. Không đổi bề dày, không bevel, không texture.
+- Đã cân nhắc: bevel (thêm hình học cho mỗi đoạn tường cắt, lợi ích thấp), texture hatch (cần UV và tệp mới), và vật liệu theo từng mặt (R3F không gán gọn). Chọn mặt phẳng vì rẻ và dễ bảo trì.
+- **Kết quả trung thực:** thay đổi rất nhẹ. Đầu tường cắt có dải sáng hơn, nhưng chưa tạo được cảm giác mặt cắt rõ ràng. Không claim đạt.
+- Ảnh cận cảnh phòng khách và phòng ngủ: `assets/ui-v4/final/05-closeup-*.png`. Vùng cắt gần đúng, không cùng vị trí camera, nên chỉ để tham khảo.
+
+### 4. Dashboard: trạng thái cố định
+Dữ liệu thật từ `GET /api/v1/homes/home-demo`, chỉ đổi trường `status` và `observed_at` của khả năng cảm biến, và cố định danh sách lệnh gần đây rỗng. Luồng realtime bị chặn trong fixture, nên badge hiển thị "Đang kết nối trực tiếp" (không phải trạng thái thật).
+
+| Trạng thái | Desktop 1440 | Mobile 390 | Ảnh |
+|---|---|---|---|
+| Bình thường | 960 px, không có "Cần chú ý" | 1476 px | `dash-desktop-normal.png`, `dash-mobile-normal.png` |
+| Cảm biến cũ (2 cảm biến) | 1069 px, có "Cần chú ý (2)" | 1629 px | `dash-desktop-stale.png`, `dash-mobile-stale.png` |
+
+- Thay đổi: dòng cảnh báo chuyển từ lưới hai cột (phòng và trạng thái xếp hai dòng) sang một hàng flex. Trước đó đo được 1251 px trong điều kiện khác (có lịch sử lệnh), không so sánh trực tiếp được.
+- **Chưa có cặp trước/sau cùng điều kiện** cho dashboard. Đây là hạn chế.
+- Không ẩn cảnh báo. Các trạng thái chờ, cũ, ngoại tuyến vẫn hiển thị.
+
+### 5. Trình duyệt: kiểm tra hồi quy (bản cuối)
+
+| Kiểm tra | Loại phiên | Kết quả |
+|---|---|---|
+| Ba vai trò, lịch sử (chủ nhà thấy, khách không thấy, không gọi API) | Route giả lập + API thật | Đạt |
+| Đăng nhập demo (4 kiểm tra, CSRF, đổi vai trò) | Route giả lập + API thật | 8/8 PASS |
+| Chồng chéo nhãn phòng và hotspot, desktop | Route giả lập + API thật | 0 nhãn hiện đè hotspot; 10 hotspot hiện; **1 nhãn bị ẩn** |
+| Chồng chéo, mobile | Route giả lập + API thật | 0 nhãn hiện đè; 8 hotspot hiện; 2 thu thành chấm; 1 nhãn ẩn |
+| Drawer toàn màn hình nằm trên cảnh | Route giả lập + API thật | Đạt (`elementFromPoint` trả về `drawer__header`) |
+| Ảnh 3D mobile toàn màn hình | Route giả lập + API thật | Có ảnh (`12-…`, `13-…` trong `final/single/`) |
+
+- **Hạn chế:** nhãn phòng bị ẩn khi đè hotspot. Với góc nhìn mới, một phòng không có nhãn để bấm trên trang 3D. Phòng vẫn chọn được qua thanh lọc phòng và trang Phòng, nhưng cần quyết định UX nếu muốn nhãn luôn bấm được.
+- Tất cả 10 thiết bị vẫn có hotspot hoặc chấm chạm được. Hotspot được kiểm bằng DOM, không kiểm từng thao tác bấm trên lần này.
+
+### 6. Hiệu năng
+
+| Chỉ số | Kết quả | Ghi chú |
+|---|---|---|
+| Tải 3D lần đầu (mặc định) | **2.667 KB** ở cả 3 lần | Đo cùng phương pháp (tổng body phản hồi, Chrome) |
+| Tải có cờ thí nghiệm | 2.683 KB | Build riêng |
+| `index` JS | 271.635 B (84.447 B nén) | |
+| `ModelPage` JS (3D, lazy) | 1.049.098 B (278.601 B nén) | Tăng 4 KB do bóng tiếp xúc và cắt tường |
+| Heap JS (3D) | 15, 15, 18 MB | Dao động, không kết luận hồi quy |
+| FPS | 6 | **SwiftShader**, không đại diện cho phần cứng thật |
+
+- Mục 30 fps: **chưa xác nhận**. Hướng dẫn đo trên GPU thật: `HARDWARE_BENCHMARK_V4.md`. Script `web/qa/perf2.mjs` hỗ trợ `GPU_MODE=hardware`.
+- Ngân sách 3.500 KB: đạt (2.667 KB).
+
+### 7. Bảng yêu cầu
+
+| Yêu cầu | Trạng thái |
+|---|---|
+| Hình học thủ tục là mặc định, Blender là thí nghiệm có cờ | **Đã kiểm** (tải và build riêng) |
+| ADR cho quyết định kiến trúc và camera | **Đã viết**, trạng thái Proposed (ADR 0010, 0011) |
+| Camera: đo khung và tăng chiều rộng nhà | **Đã cải thiện** (46% → 56%). Mục tiêu 80–90% **chưa đạt** |
+| Camera: toàn bộ diện tích sàn vẫn thấy | **Đã kiểm** (test: 8 góc nhà và mép sàn trong khung) |
+| Tường cắt: mặt cắt rõ hơn | **Chưa đạt rõ** (thay đổi nhẹ, cần duyệt) |
+| Cận cảnh phòng khách, phòng ngủ | **Có ảnh**, vùng gần đúng (không cùng camera) |
+| Dashboard: trạng thái bình thường và cảm biến cũ | **Có ảnh cố định**, chưa có cặp trước/sau cùng điều kiện |
+| Ba vai trò và quyền lịch sử | **Đã kiểm** (route giả lập + API thật) |
+| Đăng nhập thật (không giả lập) | **Chờ kiểm trên Render** (chờ production) |
+| Mười thiết bị, hotspot, drawer, toàn màn hình | **Đã kiểm** (DOM và trình duyệt, không từng thao tác bấm hết) |
+| Nhãn phòng không che điều khiển | **Đã kiểm** nhưng một nhãn bị ẩn (hạn chế UX) |
+| FPS ≥ 30 trên phần cứng thật | **Chờ đo** (hướng dẫn đã có) |
+| Ảnh so sánh với `edf17b3` | **Đã làm** (desktop, mobile, cận cảnh) |
+| Duyệt thẩm mỹ | **Chờ chủ sản phẩm** |
+| Triển khai | **Chờ duyệt**, không triển khai |
+
+### 8. Hạn chế và việc còn lại
+1. Khung desktop đạt 56% chiều rộng, chưa tới 80–90%. Cần quyết định về tỉ lệ khung hoặc chấp nhận.
+2. Tường cắt chưa rõ là mặt cắt kiến trúc. Cần đánh giá trên ảnh.
+3. Nhãn phòng bị ẩn khi đè hotspot, một phòng không có nhãn trên trang 3D.
+4. Dashboard chưa có cặp trước/sau cùng điều kiện.
+5. FPS và heap chỉ đo bằng SwiftShader.
+6. Chưa kiểm đăng nhập thật và realtime qua proxy trên Render.
+
+### 9. Kiểm tra sau triển khai (chờ, không thực hiện)
+- [ ] Đăng nhập thật ba vai trò (chủ nhà, thành viên, khách).
+- [ ] WebSocket kết nối qua proxy, badge "Trực tiếp".
+- [ ] `SMARTHOME_ALLOWED_ORIGINS` đúng domain.
+- [ ] Trạng thái thiết bị cập nhật realtime sau khi bấm.
+- [ ] Khách không thấy lịch sử và không gọi API lịch sử.
+- [ ] Cờ đăng nhập demo đúng trạng thái đã duyệt.
+- [ ] Bản triển khai không tải `models/experiments/door_living_room.glb`.
+
 ## Hoàn thiện tổng thể (vòng cuối V4)
 
 ### Quyết định kiến trúc
