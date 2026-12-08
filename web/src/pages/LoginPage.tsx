@@ -52,7 +52,6 @@ export function LoginPage() {
       <form className="login__card" onSubmit={submit} aria-labelledby="login-title">
         <div className="login__brand"><Brand variant="full" /></div>
         <h1 id="login-title">Đăng nhập</h1>
-        <p className="muted">Bản demo chỉ dùng thiết bị giả lập. Không kết nối thiết bị trong nhà thật.</p>
         {notice !== null && <p className="page-note" role="status">{notice}</p>}
         {demoRoles.length > 0 && (
           <section className="demo-login demo-login--primary" aria-labelledby="demo-login-title">
