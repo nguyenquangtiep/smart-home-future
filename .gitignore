@@ -28,3 +28,6 @@ Thumbs.db
 # Frontend demo build (web/)
 web/node_modules/
 .playwright-mcp/
+
+# Local V4 acceptance database credentials (never commit)
+.acceptance/
