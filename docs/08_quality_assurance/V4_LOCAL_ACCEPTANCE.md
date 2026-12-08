@@ -69,7 +69,7 @@ Kết quả khởi tạo:
 | Đổi vai trò thu hồi luồng cũ | Đạt: đóng với mã **4401** `SESSION_REVOKED` |
 | Luồng mới sau khi đổi vai trò | Đạt |
 
-**Kết quả: 8/8 đạt.** Ghi chú: kiểm này dùng phiên thành viên để gửi lệnh, vì tài khoản chủ nhà đang bị khóa đăng nhập (mục 4). Khả năng của chủ nhà đã kiểm bằng HTTP ở mục 3.1.
+**Kết quả: 8/8 đạt** với chủ nhà gửi lệnh (`evidence/v4-local-acceptance/ws_owner_result.json`). Một lần chạy sớm hơn dùng thành viên làm người gửi lệnh vì chủ nhà đang bị khóa (`ws_result.json`), cũng 8/8.
 
 ### 3.3. Trình duyệt, đăng nhập thật qua màn hình đăng nhập (không route giả lập)
 
@@ -81,7 +81,7 @@ Script `e2e\real-auth.mjs`: bấm nút vai trò trên trang đăng nhập, dùng
 | Thành viên | **10/10** | Như trên, có mục Lịch sử (API 200), **bật đèn trần phòng khách từ giao diện, API xác nhận đúng trạng thái**, rồi tắt lại |
 | Chủ nhà | **10/10** | Sau khi hết khóa (mục 4): như thành viên, có mục Lịch sử, bật đèn từ giao diện và API xác nhận, đăng xuất thu hồi phiên |
 
-Ảnh: `docs/08_quality_assurance/assets/ui-v4/acceptance-real-auth/` (sẽ lưu sau khi kiểm xong).
+Ảnh: `docs/08_quality_assurance/assets/ui-v4/acceptance-real-auth/` (màn đăng nhập nhanh và dashboard từng vai trò).
 
 ## 4. Khóa đăng nhập chủ nhà (hành vi bảo mật đúng, không phải lỗi)
 

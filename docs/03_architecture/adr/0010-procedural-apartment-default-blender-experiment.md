@@ -1,6 +1,6 @@
 # ADR 0010: Căn hộ 3D giữ hình học thủ tục làm mặc định; Blender chỉ là thí nghiệm
 
-- **Trạng thái:** 📝 **Proposed** — chờ chủ sản phẩm duyệt thẩm mỹ V4 và quyết định giữ hay bỏ nhánh thí nghiệm
+- **Trạng thái:** ✅ **Accepted** — chủ sản phẩm chấp nhận ngày 2026-12-08: giữ hình học thủ tục làm mặc định, giữ nhánh Blender làm thí nghiệm có cờ build
 - **Ngày:** 2026-12-08 · **Liên quan:** [UI_V4_DESIGN_REVIEW](../../08_quality_assurance/UI_V4_DESIGN_REVIEW.md), [BLENDER_ASSET_WORKFLOW](../../04_ui_ux_and_frontend/BLENDER_ASSET_WORKFLOW.md)
 
 ## 1. Bối cảnh (có dẫn chứng)

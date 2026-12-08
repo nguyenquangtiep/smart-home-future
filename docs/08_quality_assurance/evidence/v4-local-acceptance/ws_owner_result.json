@@ -1,0 +1,46 @@
+{
+ "passed": 8,
+ "total": 8,
+ "results": [
+  {
+   "check": "unauthenticated stream refused",
+   "ok": true,
+   "detail": "InvalidStatus"
+  },
+  {
+   "check": "owner(commander) receives snapshot",
+   "ok": true,
+   "detail": "types=['snapshot']"
+  },
+  {
+   "check": "owner(commander) receives command/state updates",
+   "ok": true,
+   "detail": "types=['command.updated', 'device.view']"
+  },
+  {
+   "check": "guest receives snapshot",
+   "ok": true,
+   "detail": "types=['snapshot']"
+  },
+  {
+   "check": "guest receives no command activity",
+   "ok": true,
+   "detail": "types=['device.view']"
+  },
+  {
+   "check": "role switch to guest issues new session",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "previous owner stream revoked (4401)",
+   "ok": true,
+   "detail": "event={'type': 'closed', 'code': 4401, 'reason': 'SESSION_REVOKED'}"
+  },
+  {
+   "check": "stream after switch with new session",
+   "ok": true,
+   "detail": "snapshot received"
+  }
+ ]
+}

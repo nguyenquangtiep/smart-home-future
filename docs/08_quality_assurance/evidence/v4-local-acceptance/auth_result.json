@@ -1,0 +1,126 @@
+{
+ "passed": 24,
+ "total": 24,
+ "results": [
+  {
+   "check": "login email/password owner",
+   "ok": true,
+   "detail": "status=200 home_role=owner"
+  },
+  {
+   "check": "login email/password member",
+   "ok": true,
+   "detail": "status=200 home_role=member"
+  },
+  {
+   "check": "login email/password guest",
+   "ok": true,
+   "detail": "status=200 home_role=guest"
+  },
+  {
+   "check": "wrong password refused",
+   "ok": true,
+   "detail": "status=401 code=INVALID_CREDENTIALS"
+  },
+  {
+   "check": "session owner",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "session member",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "session guest",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "read 10 devices owner",
+   "ok": true,
+   "detail": "status=200 count=10"
+  },
+  {
+   "check": "read 10 devices member",
+   "ok": true,
+   "detail": "status=200 count=10"
+  },
+  {
+   "check": "read 10 devices guest",
+   "ok": true,
+   "detail": "status=200 count=10"
+  },
+  {
+   "check": "owner command accepted",
+   "ok": true,
+   "detail": "status=202"
+  },
+  {
+   "check": "owner command terminal",
+   "ok": true,
+   "detail": "status=succeeded"
+  },
+  {
+   "check": "member command accepted",
+   "ok": true,
+   "detail": "status=202"
+  },
+  {
+   "check": "guest command refused",
+   "ok": true,
+   "detail": "status=403 code=None"
+  },
+  {
+   "check": "history access owner",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "history access member",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "history access guest",
+   "ok": true,
+   "detail": "status=403"
+  },
+  {
+   "check": "missing CSRF refused",
+   "ok": true,
+   "detail": "status=403 code=CSRF_FAILED"
+  },
+  {
+   "check": "foreign Origin refused",
+   "ok": true,
+   "detail": "status=403 code=ORIGIN_FORBIDDEN"
+  },
+  {
+   "check": "demo-login guest issues session",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "demo guest history refused",
+   "ok": true,
+   "detail": "status=403"
+  },
+  {
+   "check": "logout revokes session",
+   "ok": true,
+   "detail": "logout=204 session_after=401"
+  },
+  {
+   "check": "owner session still valid before logout",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "owner logout revokes session",
+   "ok": true,
+   "detail": "logout=204 session_after=401"
+  }
+ ]
+}

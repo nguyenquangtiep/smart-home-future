@@ -1,6 +1,6 @@
 # ADR 0011: Khung camera 3D theo tỉ lệ khung hình, góc nhìn phẳng hơn trên màn hình rộng
 
-- **Trạng thái:** 📝 **Proposed**, chờ chủ sản phẩm duyệt thẩm mỹ V4
+- **Trạng thái:** ✅ **Accepted** — chủ sản phẩm chấp nhận ngày 2026-12-08, kèm 56% chiều rộng là đủ cho bản phát hành (mục tiêu 80–90% không còn bắt buộc)
 - **Ngày:** 2026-12-08 · **Liên quan:** [ADR 0010](0010-procedural-apartment-default-blender-experiment.md), [UI_V4_DESIGN_REVIEW](../../08_quality_assurance/UI_V4_DESIGN_REVIEW.md)
 
 ## 1. Bối cảnh (có dẫn chứng)
