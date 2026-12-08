@@ -7,6 +7,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { RoomsPage } from "./pages/RoomsPage";
 import { SafetyBanner } from "./components/SafetyBanner";
+import { Brand } from "./components/Brand";
 import { CommandsPage } from "./pages/CommandsPage";
 import type { StreamState } from "./realtime/streamCache";
 
@@ -75,7 +76,8 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="shell">
       <header className="topbar">
         <div className="topbar__title">
-          <strong>{home.name}</strong>
+          <Brand />
+          <span className="topbar__home">{home.name}</span>
           {home.simulated && <span className="chip">Giả lập</span>}
         </div>
         <div className="topbar__right">

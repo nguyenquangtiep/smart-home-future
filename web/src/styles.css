@@ -90,7 +90,7 @@ p { margin: 0 0 var(--space-2); }
 .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); display: grid; gap: var(--space-1); }
 .metric__icon { color: var(--primary); }
 .metric__label { color: var(--text-muted); font-size: 12px; }
-.metric__value { font-size: 28px; font-variant-numeric: tabular-nums; }
+.metric__value { font-size: 26px; font-variant-numeric: tabular-nums; }
 .readings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .readings li { display: flex; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--border); padding-bottom: var(--space-2); }
 .rooms { display: grid; gap: var(--space-4); }
@@ -175,7 +175,7 @@ input[type="range"] { flex: 1; min-height: 44px; accent-color: var(--primary); }
 .login { min-height: 100vh; display: grid; place-items: center; padding: var(--space-4); }
 .login__card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-6); }
 .login__card .button { width: 100%; }
-.login__brand { color: var(--primary); font-weight: 600; }
+.login__brand { margin-bottom: var(--space-4); }
 
 .content .page-note { margin-bottom: var(--space-3); }
 
@@ -195,3 +195,74 @@ input[type="range"] { flex: 1; min-height: 44px; accent-color: var(--primary); }
 .twin__list-title { font-size: 14px; margin: var(--space-3) 0 var(--space-2); }
 .twin-label { background: rgb(17 24 39 / 0.85); color: #f3f4f6; padding: 2px 8px; border-radius: var(--radius-chip); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .twin-label--selected { background: #2563eb; }
+
+/* ---- Brand, hero and section heads (enterprise demo polish) ---- */
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.brand__mark { width: 32px; height: 32px; flex: none; }
+.brand__tile { fill: var(--primary); }
+.brand__house { fill: var(--primary-text); }
+.brand__signal { fill: #fde68a; }
+.brand__text { display: grid; line-height: 1.2; }
+.brand__text strong { font-size: 15px; letter-spacing: 0.01em; }
+.brand__tagline { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.brand--full .brand__mark { width: 44px; height: 44px; }
+.brand--full .brand__text strong { font-size: 18px; }
+.topbar__home { font-weight: 600; color: var(--text-muted); }
+.eyebrow { margin: 0; color: var(--primary); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.hero { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
+.hero h1 { font-size: 26px; margin: 0; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-3); }
+.section-head h2 { font-size: 17px; margin: 0; }
+.section-head p { margin: 0; }
+
+/* Quick controls: large, touch-friendly one-tap buttons for lights and plugs. */
+.quick-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); }
+.quick {
+  width: 100%; min-height: 120px; display: grid; gap: var(--space-1); align-content: start; justify-items: start;
+  padding: var(--space-4); text-align: left; border-radius: var(--radius-card); border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.quick__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); }
+.quick--on { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.quick--on .quick__icon { background: transparent; border-color: currentColor; }
+.quick__name { font-weight: 600; }
+.quick__state { font-size: 13px; }
+.quick__last { color: inherit; opacity: 0.85; }
+.quick:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Sensor cards: one reading per card, value first, status always shown as text and icon. */
+.sensor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.sensor-card { display: grid; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-card); border: 1px solid var(--border); background: var(--bg); }
+.sensor-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.sensor-card__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); color: var(--primary); border: 1px solid var(--border); }
+.sensor-card__label { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: 13px; }
+.sensor-card__value { margin: 0; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sensor-card__meta { margin: 0; }
+
+/* Responsive: phones first, then wider screens. */
+@media (max-width: 767px) {
+  .topbar { padding: var(--space-2) var(--space-3); }
+  .topbar__title { width: 100%; justify-content: space-between; }
+  .topbar__home { display: none; }
+  .topbar__right .muted { display: none; }
+  .tabs { padding: var(--space-2); }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric__value { font-size: 22px; }
+  .quick-grid, .sensor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick { min-height: 104px; padding: var(--space-3); }
+  .sensor-card__value { font-size: 24px; }
+  .hero h1 { font-size: 22px; }
+  .twin__canvas { min-height: 280px; height: 52vh; }
+  .device-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .content { padding: var(--space-6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick { transition: none; }
+}

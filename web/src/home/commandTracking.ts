@@ -80,3 +80,12 @@ export function isTerminal(command: TrackedCommand): boolean {
 export function sortedHistory(map: CommandMap): TrackedCommand[] {
   return Object.values(map).sort((a, b) => time(b.updatedAt) - time(a.updatedAt));
 }
+
+/** Newest tracked command for one device and capability (the list is newest first). */
+export function latestCommandFor(
+  commands: TrackedCommand[],
+  deviceId: string,
+  kind: CapabilityKind,
+): TrackedCommand | undefined {
+  return commands.find((c) => c.deviceId === deviceId && c.capability === kind);
+}

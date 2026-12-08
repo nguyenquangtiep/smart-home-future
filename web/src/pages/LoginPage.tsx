@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { useSession } from "../auth/SessionContext";
+import { Brand } from "../components/Brand";
 
 export function LoginPage() {
   const { state, login } = useSession();
@@ -29,7 +30,7 @@ export function LoginPage() {
   return (
     <main className="login">
       <form className="login__card" onSubmit={submit} aria-labelledby="login-title">
-        <p className="login__brand">Smart Home Future</p>
+        <div className="login__brand"><Brand variant="full" /></div>
         <h1 id="login-title">Đăng nhập</h1>
         <p className="muted">Bản demo chỉ dùng thiết bị giả lập. Không kết nối thiết bị trong nhà thật.</p>
         {notice !== null && <p className="page-note" role="status">{notice}</p>}

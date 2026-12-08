@@ -5,18 +5,13 @@ import { ApiError } from "../api/client";
 import { useHome } from "../home/HomeProvider";
 import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, reasonText } from "../home/labels";
 import { HVAC_OPTIONS, TARGET_TEMPERATURE_RANGE, capabilityText, isControllable } from "../home/deviceView";
-import type { TrackedCommand } from "../home/commandTracking";
+import { latestCommandFor } from "../home/commandTracking";
 import { StatusBadge } from "./StatusBadge";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface Props {
   device: DeviceView;
   onClose: () => void;
-}
-
-/** Newest command for this device and capability, if this browser or the stream reported one. */
-function latestFor(commands: TrackedCommand[], deviceId: string, kind: CapabilityKind): TrackedCommand | undefined {
-  return commands.find((c) => c.deviceId === deviceId && c.capability === kind);
 }
 
 export function DevicePanel({ device, onClose }: Props) {
@@ -67,7 +62,7 @@ export function DevicePanel({ device, onClose }: Props) {
 
       <ul className="capability-list">
         {device.capabilities.map((capability) => {
-          const last = latestFor(commands, device.id, capability.kind);
+          const last = latestCommandFor(commands, device.id, capability.kind);
           return (
             <li key={capability.kind} className="capability">
               <div className="capability__head">
