@@ -6,6 +6,7 @@
 #   run_lab.sh seed       apply the database schema and seed the synthetic home, owner and profile
 #   run_lab.sh backend    start the Smart Home Future backend and wait until it is healthy
 #   run_lab.sh test       run lab/ha-level-b tests in the runner container
+#   run_lab.sh restart-ha restart only the lab Home Assistant container (recovery test)
 #   run_lab.sh logs       print filtered diagnostics (never tokens or passwords)
 #   run_lab.sh down       stop containers and remove the lab network
 #   run_lab.sh purge      stop everything, then delete the lab root (only if it carries the marker)
@@ -18,9 +19,14 @@ repo_root=$(cd "$here/../.." && pwd -P)
 digest_re='^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$'
 marker_name=".shf-ha-level-b-lab"
 action="${1:-}"
+# Git Bash on Windows gives POSIX paths (/c/...) that the Windows Docker CLI cannot open. Docker
+# needs native paths there; cygpath is absent on Linux runners, where the path is used unchanged.
+native() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi
+}
 compose() {
   # Arguments are quoted so that a repository path containing spaces is passed intact.
-  docker compose -f "$here/compose.yml" "$@"
+  docker compose -f "$(native "$here")/compose.yml" "$@"
 }
 
 [ "${SMARTHOME_LAB_OPT_IN:-}" = "1" ] || { echo "refused: set SMARTHOME_LAB_OPT_IN=1 to run the lab" >&2; exit 2; }
@@ -33,9 +39,9 @@ esac
 case "$root" in
   /|"$HOME"|"") echo "refused: unsafe lab root" >&2; exit 2 ;;
 esac
-export SMARTHOME_LAB_RUNTIME_DIR="$root/runtime"
-export SMARTHOME_LAB_SECRETS_DIR="$root/secrets"
-export SMARTHOME_LAB_STATE_DIR="$root/state"
+export SMARTHOME_LAB_RUNTIME_DIR="$(native "$root/runtime")"
+export SMARTHOME_LAB_SECRETS_DIR="$(native "$root/secrets")"
+export SMARTHOME_LAB_STATE_DIR="$(native "$root/state")"
 
 # Committed digest pins; refuse anything that is not a digest reference.
 . "$here/images.env"
@@ -48,7 +54,7 @@ export HA_VERSION_PINNED="$HA_VERSION"
 export SHF_UID="$(id -u)" SHF_GID="$(id -g)"
 
 case "$action" in
-  init|up|bootstrap|seed|backend|test|down|purge|logs) ;;
+  init|up|bootstrap|seed|backend|test|restart-ha|down|purge|logs) ;;
   *) echo "usage: run_lab.sh init|up|bootstrap|seed|backend|test|down|purge|logs" >&2; exit 2 ;;
 esac
 
@@ -56,9 +62,11 @@ esac
 pg_file="$SMARTHOME_LAB_SECRETS_DIR/pg-password"
 token_file="$SMARTHOME_LAB_SECRETS_DIR/ha-lab-token"
 owner_file="$SMARTHOME_LAB_SECRETS_DIR/lab-owner-password"
+admin_token_file="$SMARTHOME_LAB_SECRETS_DIR/ha-admin-token"
 [ -f "$pg_file" ] && SMARTHOME_LAB_PG_PASSWORD="$(cat "$pg_file")" && export SMARTHOME_LAB_PG_PASSWORD
 [ -f "$token_file" ] && SMARTHOME_HA_TOKEN="$(cat "$token_file")" && export SMARTHOME_HA_TOKEN
 [ -f "$owner_file" ] && SMARTHOME_LAB_OWNER_PASSWORD="$(cat "$owner_file")" && export SMARTHOME_LAB_OWNER_PASSWORD
+[ -f "$admin_token_file" ] && SMARTHOME_LAB_ADMIN_TOKEN="$(cat "$admin_token_file")" && export SMARTHOME_LAB_ADMIN_TOKEN
 
 if [ "$action" != "init" ] && [ "$action" != "logs" ] && [ "$action" != "down" ] && [ "$action" != "purge" ]; then
   command -v docker >/dev/null 2>&1 || { echo "BLOCKED: docker is not available on this host" >&2; exit 3; }
@@ -110,6 +118,18 @@ case "$action" in
     [ -f "$owner_file" ] || { echo "refused: no lab owner password; run 'seed' first" >&2; exit 2; }
     [ -n "$(compose ps -q backend 2>/dev/null)" ] || { echo "refused: the backend is not running; run 'backend' first" >&2; exit 2; }
     compose --profile test run --build --rm lab-runner
+    ;;
+  restart-ha)
+    # Restarts only the lab Home Assistant container, to exercise gateway recovery. Nothing else.
+    [ -n "$(compose ps -q homeassistant 2>/dev/null)" ] || { echo "refused: Home Assistant is not running" >&2; exit 2; }
+    compose restart homeassistant
+    i=0
+    until compose exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://172.31.250.20:8123/', timeout=2)" >/dev/null 2>&1; do
+      i=$((i + 1))
+      [ "$i" -lt 90 ] || { echo "refused: Home Assistant did not answer within 180 s after restart" >&2; exit 2; }
+      sleep 2
+    done
+    echo "Home Assistant restarted and answering."
     ;;
   down)
     compose --profile test --profile bootstrap --profile seed down -v --remove-orphans

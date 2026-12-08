@@ -9,6 +9,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from pydantic import SecretStr
+from websockets.datastructures import Headers
+from websockets.exceptions import InvalidStatus
+from websockets.http11 import Response
 
 from smarthome.core.config import ConfigError, Settings
 from smarthome.gateway.endpoint import EndpointPolicyError
@@ -366,6 +369,21 @@ def test_ha_timeout_defaults_and_validation() -> None:
 
 
 # ---- failure classification ---------------------------------------------------------------
+
+
+def _invalid_status(code: int) -> InvalidStatus:
+    return InvalidStatus(Response(code, "reason", Headers(), b""))
+
+
+def test_transient_5xx_during_restart_is_retried_not_counted_as_protocol_error() -> None:
+    # Level B (2026-12-08): the proxy answered 502 for about two seconds while Home Assistant
+    # restarted. Counting these as PROTOCOL_ERROR ended the gateway as PROTOCOL_INCOMPATIBLE.
+    for code in (500, 502, 503):
+        failure = classify_connect_error(_invalid_status(code))
+        assert failure.failure is GatewayFailure.NETWORK_UNAVAILABLE, code
+        assert not failure.fatal, code
+    # A client-side HTTP error is still a protocol problem: it is not a transient outage.
+    assert classify_connect_error(_invalid_status(404)).failure is GatewayFailure.PROTOCOL_ERROR
 
 
 def test_f14_policy_refusals_are_classified_fatal_except_no_answer() -> None:

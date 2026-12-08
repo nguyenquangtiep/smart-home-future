@@ -50,6 +50,26 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## Home Assistant Level B — 2026-12-08
+
+Trạng thái: **Level B đã chạy cục bộ** trên Home Assistant **2026.12.0** thật (image ghim digest), nhánh `feat/ha-level-b` từ `origin/main` `e7ad33a` (V4 đã phát hành). Kết quả: **10/10 test Level B đạt** (lab mới, cấu hình đã sửa) sau khi sửa một lỗi phục hồi. Chi tiết và cách chạy lại: [S2-10 mục 18](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md); bằng chứng: [test-results](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/test-results.txt), [lỗi và sửa](../docs/08_quality_assurance/evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Kết nối WSS tới HA thật, xác thực token không phải admin | Đã kiểm (cục bộ) |
+| Khám phá thực thể, snapshot READY, trạng thái xác minh theo tương quan | Đã kiểm (cục bộ) |
+| Lệnh REST của backend → HA → trạng thái xác minh qua stream | Đã kiểm (cục bộ) |
+| Thực thể không tồn tại: không bao giờ xác minh | Đã kiểm (cục bộ) |
+| Khởi động lại HA: gateway tự phục hồi | **Lỗi tìm thấy và đã sửa** (HTTP 5xx tạm thời bị đếm là giao thức không tương thích, dừng gateway vĩnh viễn) |
+| Kết nối lại trong cùng tiến trình sau `homeassistant.restart` | Đã kiểm (cục bộ) |
+| Thực thể `unavailable`: DEGRADED, OFFLINE, lệnh bị từ chối | Đã kiểm (cục bộ); DEGRADED là thiết kế có chủ đích |
+| Workflow thủ công trên runner GitHub | Chưa chạy |
+| Thiết bị vật lý | Không kiểm (không có thiết bị nào được mua hay kết nối) |
+
+Kiểm thử đơn vị và tích hợp (không PostgreSQL): 1160 passed, 201 bỏ qua vì cần `SMARTHOME_TEST_DATABASE_URL`; PostgreSQL chạy trên CI. Lint và format đạt.
+
+Giới hạn: test khởi động lại dùng token admin chỉ tồn tại trong lab (xem S2-10 mục 18.6); thực thể `unavailable` là thực thể template tổng hợp.
+
 ## S2-09 — Level A hoàn tất (cập nhật 2026-12-07)
 
 Trạng thái: **Level A hoàn tất** trên HEAD `0ccc374` (PR #16, chờ merge), ngày 2026-12-07. CI bắt buộc run `47795008088`: thành công, 1283 passed, 0 skipped, Evaluation 7/7, Mermaid 103/103, Docker smoke đạt. Các commit chính trong phiên: `b43c982`, `9d028e3`, `de8d0ac`, `89b7768`, `1e03928`, `62654cb`, `4ed03b3`, `ea17e9b` (audit nạp lại và đa gateway), `0ccc374` (sửa fixture cách ly nhà). Hai run trước đó thất bại: lỗi xác thực payload (đã sửa) và fixture cách ly nhà (đã sửa); các run này không dùng làm bằng chứng cho HEAD. Giới hạn không chặn: không có trình duyệt thật (client WebSocket mạng là phạm vi Backend); không có trigger nạp lại trên Windows; lịch sử revision chỉ trong tiến trình; nguyên nhân slow-client 1013 trên Windows chưa xác định, chuyển S2-11; phân loại lỗi HA cần Mức B; Mức B, Mức C, M-07-1, M-08, M-09 chưa thực hiện; P0 giữ 7/18. Bước tiếp theo: merge PR #16 khi CI của HEAD cuối xanh; sau merge kiểm tra CI của main; S2-11 nhận điều tra tải slow-client và đo M-08; Mức B và C là bước sau, không thuộc S2-09.
