@@ -203,8 +203,10 @@ def test_a_guest_demo_session_cannot_control_devices(demo: DemoWorld) -> None:
         json=LIGHT_ON,
         headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
     )
+    # A rejected command is recorded as rejected, never applied; the reason names the role check.
     assert denied.status_code == 403
-    assert denied.json()["detail"]["code"] == "FORBIDDEN_ROLE"
+    assert denied.json()["status"] == "rejected"
+    assert denied.json()["reasons"][0]["code"] == "FORBIDDEN_ROLE"
 
 
 def test_member_demo_session_can_control_low_risk_devices(demo: DemoWorld) -> None:
