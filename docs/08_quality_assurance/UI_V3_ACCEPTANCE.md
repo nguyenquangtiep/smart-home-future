@@ -91,7 +91,7 @@ Giới hạn còn lại:
 - Kênh realtime của khách được kiểm bằng test đơn vị hub, chưa có test WebSocket đầu cuối trên PostgreSQL cho khách.
 - Trình duyệt dùng route xác thực giả lập: không chứng minh luồng đăng nhập thật qua proxy Render.
 - Lịch sử lệnh: chủ nhà và thành viên thấy lệnh của cả nhà; khách không thấy. Chủ sản phẩm cần xác nhận thành viên được thấy lệnh của người khác trong nhà.
-- Phát hiện ngoài phạm vi: khi chạy thử 60 lệnh liên tiếp trên simulator trong bộ nhớ (không dùng PostgreSQL), 9 lệnh kết thúc `timed_out` sau khoảng 8 giây. Một lệnh được kiểm chi tiết: gateway đã nhận `True`, nhưng trạng thái thiết bị vẫn `False` sau báo cáo của simulator. Nguyên nhân gốc chưa xác định; cần điều tra riêng trước khi xem đường xác minh lệnh là đáng tin cậy.
+- Đã xử lý: lệnh bị `timed_out` sai do đồng hồ 15,6 ms (nguyên nhân, bằng chứng và sửa đổi trong [SIMULATOR_COMMAND_RELIABILITY](SIMULATOR_COMMAND_RELIABILITY.md)). Thứ tự báo cáo của simulator nay tăng nghiêm ngặt; test hồi quy và bộ 200 lệnh đạt. Phần ghi chú lịch sử: khi chạy thử 60 lệnh liên tiếp, 9 lệnh `timed_out` (đã tái lập và giải thích).
 - Bộ giới hạn tần suất lưu trong bộ nhớ một tiến trình; cần bộ dùng chung nếu chạy nhiều instance.
 - Cờ `SMARTHOME_DEMO_LOGIN_ENABLED` **chưa bật** trên Render.
 

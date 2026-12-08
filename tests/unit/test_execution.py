@@ -207,3 +207,45 @@ def test_audit_records_full_lifecycle() -> None:
         assert actions[::-1] == ["command.requested", "command.dispatched", "command.succeeded"]
 
     run(body)
+
+
+def test_commands_in_one_clock_tick_still_verify() -> None:
+    """Regression: a coarse wall clock (Windows: 15.6 ms) gave two consecutive reports the same
+    observed_at. The second was taken for a duplicate and dropped, so a real change timed out."""
+
+    async def body() -> None:
+        clock = FakeClock()  # frozen: every report of this test lands in one clock tick
+        control, _sim = await _setup(clock)
+        on = await control.submit(OWNER, LIGHT_ON)
+        await control.wait_until_terminal(on.id, 1)
+        assert on.status is CommandStatus.SUCCEEDED
+        off = await control.submit(
+            OWNER,
+            CommandRequest(
+                device_id="dev-living-light", capability=CapabilityKind.ON_OFF, value=False
+            ),
+        )
+        await control.wait_until_terminal(off.id, 1)
+        assert off.status is CommandStatus.SUCCEEDED
+        assert off.verified_value is False
+
+    run(body)
+
+
+def test_simulator_reports_of_one_device_never_share_an_observed_time() -> None:
+    sim = SimulatorGateway(clock=FakeClock())
+    stamps: list[datetime] = []
+
+    async def capture(report) -> None:  # noqa: ANN001
+        stamps.append(report.observed_at)
+
+    sim.subscribe(capture)
+
+    async def body() -> None:
+        for value in (True, False, True, False):
+            await sim.report("dev-living-light", {CapabilityKind.ON_OFF: value})
+
+    run(body)
+    assert len(stamps) == 4
+    pairs = zip(stamps, stamps[1:], strict=False)  # neighbouring pairs
+    assert all(later > earlier for earlier, later in pairs)

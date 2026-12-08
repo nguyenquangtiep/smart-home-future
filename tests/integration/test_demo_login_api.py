@@ -313,3 +313,51 @@ def test_a_demo_owner_can_read_but_not_change_shared_members_simulator_or_passwo
     )
     assert changed.status_code == 403
     assert changed.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
+
+
+def test_guest_stream_carries_device_states_but_never_command_activity(demo: DemoWorld) -> None:
+    """End to end over PostgreSQL: a guest's realtime stream shows the device change an owner
+    makes, but none of the command updates that produced it."""
+    guest = _login_as(demo, "guest")
+    guest_client = demo.client(cookie=guest.cookies.get(COOKIE_NAME))
+    owner = _login_as(demo, "owner")
+    owner_client = demo.client(cookie=owner.cookies.get(COOKIE_NAME))
+    owner_headers = {"Origin": ORIGIN, "X-CSRF-Token": owner.json()["csrf_token"]}
+    stream = f"/api/v1/homes/{HOME_ID}/stream"
+
+    devices = owner_client.get(f"{H}/devices", headers=owner_headers).json()
+    light = next(d for d in devices if d["id"] == "dev-living-light")
+    current = next(c["value"] for c in light["capabilities"] if c["kind"] == "on_off")
+    target = not current
+
+    with guest_client.websocket_connect(
+        stream, subprotocols=[SUBPROTOCOL], headers={"origin": ORIGIN}
+    ) as ws:
+        snapshot = ws.receive_json()
+        assert snapshot["type"] == "snapshot"
+        assert snapshot["data"]["active_commands"] == []
+        resp = owner_client.post(
+            f"{H}/commands",
+            json={"device_id": "dev-living-light", "capability": "on_off", "value": target},
+            headers=owner_headers,
+        )
+        assert resp.status_code == 202, resp.text
+        seen_types: list[str] = []
+        for _ in range(20):
+            frame = ws.receive_json()
+            seen_types.append(frame["type"])
+            assert frame["type"] != "command.updated", frame
+            assert frame.get("data", {}).get("alert", {}).get("command_id") is None, frame
+            if (
+                frame["type"] == "device.view"
+                and frame["data"]["device"]["id"] == "dev-living-light"
+            ):
+                value = next(
+                    c["value"]
+                    for c in frame["data"]["device"]["capabilities"]
+                    if c["kind"] == "on_off"
+                )
+                if value is target:
+                    break
+        else:
+            raise AssertionError(f"device change never reached the guest: {seen_types}")

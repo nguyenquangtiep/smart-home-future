@@ -13,6 +13,7 @@ ControlService only dispatches to READY/DEGRADED gateways.
 
 import asyncio
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
@@ -24,6 +25,9 @@ from smarthome.gateway.dispatch import mark_dispatched
 from smarthome.gateway.lifecycle import GatewayLifecycle, GatewayState
 
 _SILENCED = frozenset({GatewayState.STOPPING, GatewayState.STOPPED})
+
+
+_STAMP_STEP = timedelta(microseconds=1)
 
 
 class SimBehavior(StrEnum):
@@ -55,6 +59,7 @@ class SimulatorGateway:
         # supports correlation). False: behave like a protocol without correlation.
         self.correlate = correlate
         self._clock = clock
+        self._last_observed: dict[str, datetime] = {}
         self._listeners: list[ReportListener] = []
         self._behavior: dict[str, SimBehavior] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -152,8 +157,23 @@ class SimulatorGateway:
             "device_id": device_id,
             "source": Source.SIMULATED,
             "evidence": EvidenceQuality.SIMULATED,
-            "observed_at": self._clock(),
+            "observed_at": self._observed_now(device_id),
         }
+
+    def _observed_now(self, device_id: str) -> datetime:
+        """Observation time of the next report of this device, strictly after the previous one.
+
+        The clock can be coarse (Windows: 15.6 ms). Two reports stamped with the same time look
+        like one duplicate to the control service, which then drops the newer report and the
+        command times out although the device changed. Ordering the device's own reports here
+        keeps every report distinct, so the control service never has to guess the order.
+        """
+        now = self._clock()
+        last = self._last_observed.get(device_id)
+        if last is not None and now <= last:
+            now = last + _STAMP_STEP
+        self._last_observed[device_id] = now
+        return now
 
     async def _emit(self, report: StateReport) -> None:
         if self.lifecycle.state in _SILENCED:
