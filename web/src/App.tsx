@@ -58,7 +58,7 @@ function Root() {
 }
 
 function Shell({ userName, roleName }: { userName: string; roleName: string }) {
-  const { home, connection, connectionReason } = useHome();
+  const { home, role, connection, connectionReason } = useHome();
   const { logout } = useSession();
   const [tab, setTab] = useState<Tab>("home");
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -76,7 +76,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="app">
       <aside className="sidebar">
         <Brand />
-        <AppNav tab={tab} onChange={setTab} variant="side" />
+        <AppNav tab={tab} onChange={setTab} variant="side" showHistory={role !== "guest"} />
         <div className="sidebar__foot">
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
@@ -111,11 +111,11 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
             <ModelPage active={tab === "model"} />
           </div>
           {tab === "rooms" && <RoomsPage />}
-          {tab === "commands" && <CommandsPage />}
+          {tab === "commands" && role !== "guest" && <CommandsPage />}
         </main>
       </div>
 
-      <AppNav tab={tab} onChange={setTab} variant="bottom" />
+      <AppNav tab={tab} onChange={setTab} variant="bottom" showHistory={role !== "guest"} />
     </div>
   );
 }

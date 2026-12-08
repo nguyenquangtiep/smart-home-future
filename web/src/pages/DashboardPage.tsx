@@ -19,7 +19,7 @@ function needsAttention(device: DeviceView): boolean {
 
 /** Daily-use screen: readings, pinned devices, what needs attention, rooms and recent activity. No 3D here. */
 export function DashboardPage() {
-  const { home, devices } = useHome();
+  const { home, devices, role } = useHome();
   const { state } = useSession();
   const userId = state.status === "authenticated" ? state.session.user.id : "anonymous";
   const { favorites, toggle } = useFavorites(`${userId}.${home.id}`, devices);
@@ -121,7 +121,7 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <ActivityFeed limit={5} />
+      {role !== "guest" && <ActivityFeed limit={5} />}
 
       {selected !== null && (
         <DeviceDrawer key={selected.id} device={selected} roomName={roomName(selected.room_id)} onClose={() => setSelectedId(null)} />
