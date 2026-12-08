@@ -161,7 +161,9 @@ RESOURCES = ["store.close", "config.close", "auth.close"]
         ("store", OSError, []),
         ("config", OSError, ["store.close"]),
         ("auth", OSError, ["store.close", "config.close"]),
-        ("lock", InstanceLockError, RESOURCES),
+        # The instance lock is taken before any other data store is opened (exclusive ownership
+        # first), so a refused lock releases only the command store it had opened.
+        ("lock", InstanceLockError, ["store.close"]),
         ("invalid", StartupError, RESOURCES),
     ],
 )

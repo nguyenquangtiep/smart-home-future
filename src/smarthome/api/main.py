@@ -1,6 +1,7 @@
 """FastAPI application entry point: ``uvicorn smarthome.api.main:app``."""
 
 import asyncio
+import contextlib
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -15,6 +16,7 @@ from smarthome.api.deps import get_graph
 from smarthome.api.routes import agent, auth, health, homes, members, simulator, stream
 from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
+from smarthome.api.standby import StartupGate
 from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsAuthService
 from smarthome.auth import passwords
 from smarthome.auth.service import AuthService
@@ -33,7 +35,10 @@ from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
 from smarthome.gateway.ha.reload import install_signal_trigger
 from smarthome.gateway.lifecycle import GatewayFactory
-from smarthome.persistence.base import CommandStore
+from smarthome.persistence import migrate
+from smarthome.persistence.base import CommandStore, InstanceLockError
+from smarthome.persistence.postgres import connect
+from smarthome.persistence.seed import seed_public_demo
 from smarthome.realtime.hub import EventHub
 
 logger = get_logger("api")
@@ -55,6 +60,73 @@ async def open_store(settings: Settings) -> CommandStore:
     return await PostgresCommandStore.open(settings.database_url.get_secret_value())
 
 
+STANDBY_POLL_S = 3.0
+
+
+async def _lock_command_store(settings: Settings) -> CommandStore:
+    """Open the command store and take the exclusive instance lock; raises InstanceLockError."""
+    if settings.demo_seed_enabled:
+        # The store refuses a schema older than the code, so a new demo database is upgraded
+        # first. The upgrade is a no-op on a current schema, and both instances of a handover run
+        # the same code, so it cannot change the schema under the other instance.
+        await _upgrade_public_demo_schema(settings)
+    store = await open_store(settings)
+    try:
+        await store.acquire_instance_lock()
+    except BaseException:
+        await store.close()
+        raise
+    return store
+
+
+async def _try_lock_command_store(settings: Settings) -> CommandStore | None:
+    """Like _lock_command_store, but None while another instance holds the lock."""
+    try:
+        return await _lock_command_store(settings)
+    except InstanceLockError:
+        return None
+
+
+async def _wait_for_command_store(settings: Settings) -> CommandStore:
+    """Standby: poll until the previous instance releases the lock, then return the store."""
+    logger.info("standby: another instance holds the database; waiting to take over")
+    while True:
+        store = await _try_lock_command_store(settings)
+        if store is not None:
+            logger.info("standby: database instance lock acquired; starting")
+            return store
+        await asyncio.sleep(STANDBY_POLL_S)
+
+
+async def _upgrade_public_demo_schema(settings: Settings) -> None:
+    if settings.database_url is None:
+        raise RuntimeError("the demo seed needs SMARTHOME_DATABASE_URL")
+    dsn = settings.database_url.get_secret_value()
+
+    def upgrade() -> list[int]:
+        with connect(dsn) as conn:
+            return migrate.upgrade(conn, None)
+
+    applied = await asyncio.to_thread(upgrade)
+    if applied:
+        logger.info("public demo: applied migrations %s", applied)
+
+
+async def _prepare_public_demo(settings: Settings, store: CommandStore) -> None:
+    """Public demonstration only (SMARTHOME_DEMO_SEED_ENABLED): seed the simulated home while
+    this instance holds the lock. Startup fails if the seed gates refuse."""
+    outcome = await seed_public_demo(settings, lock_store=store)
+    logger.info("public demo: seed=%s", outcome)
+
+
+def _record_startup(app: FastAPI, task: "asyncio.Task[None]") -> None:
+    if task.cancelled() or task.exception() is None:
+        return
+    # Only the exception type is logged: messages can carry configuration details.
+    app.state.startup_error = type(task.exception()).__name__
+    logger.error("startup failed: %s", app.state.startup_error)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -74,68 +146,103 @@ def create_app(
         )
         # Compute the dummy hash now, in a thread, not inside the first login on the event loop.
         await asyncio.to_thread(passwords.dummy_hash)
-        # F12: every resource is registered for cleanup the moment it exists, so a failure in
-        # any later step releases exactly what was acquired, once, in reverse order. The stack
-        # also fixes the shutdown order (LLD P0-09 §3.2): refuse commands -> close browser
-        # streams -> stop the scheduler -> stop control tasks and report intake -> stop and join
-        # gateways -> close the auth, configuration and command stores (the instance lock last).
+        app.state.startup_error = None
+        # Standby is opt-in (SMARTHOME_STANDBY_ON_LOCK): Render starts the new instance before it
+        # stops the old one. The process listens at once, answers /health with "standby", and
+        # refuses everything else (see StartupGate) until it holds the instance lock.
         async with AsyncExitStack() as stack:
-            store = await open_store(settings)
-            stack.push_async_callback(store.close)
-            config_store = await open_config_store(settings)
-            stack.push_async_callback(config_store.close)
-            membership = None
-            if settings.database_url is not None:
-                auth_store = await PostgresAuthStore.open(settings.database_url.get_secret_value())
-                stack.push_async_callback(auth_store.close)
-                app.state.auth = AuthService(auth_store, settings)
-                membership = auth_store.membership_source()
-            # Startup recovery marks unfinished commands INTERRUPTED; only safe if no other
-            # instance is running against the same database. Released when the store closes.
-            await store.acquire_instance_lock()
-            configs = await load_configs(config_store)
-            # The hub exists before ControlService so every capture has a sink (S2-02).
-            hub = EventHub(settings.realtime_limits())
-            app.state.hub = hub
-            supervisor = build_supervisor(
-                settings, configs, gateway_factories, **dict(gateway_options or {})
-            )
-            stack.push_async_callback(supervisor.stop_all)
-            app.state.gateways = supervisor
-            control = build_control(settings, store, configs, supervisor, membership, hub)
-            stack.push_async_callback(control.shutdown)
-            app.state.control = control
-            recovered = await control.recover()  # never resent
-            if recovered:
-                logger.warning("recovered %d interrupted command(s)", len(recovered))
-            realtime = await build_realtime(hub, control, store, configs)
-            stack.push_async_callback(realtime.stop)
-            await hydrate_realtime(realtime)
-            await start_gateways(supervisor, control)
-            realtime.start()
-            app.state.realtime = realtime
-            reloader = build_profile_reloader(settings, supervisor, control, configs)
-            if reloader is not None:
-                app.state.profile_reloader = reloader
-                loop = asyncio.get_running_loop()
-                trigger = install_signal_trigger(loop, reloader)
-                if trigger is not None:
-                    # Pushed after control.shutdown, so it runs first on exit: no reload is in
-                    # flight when the control service and the database close.
-                    stack.push_async_callback(trigger.close, 5.0)
-            # WebSocket auth reuses the same AuthService and MembershipSource (S2-03).
-            app.state.ws_auth.bind(app.state.auth, control.membership)
-            stack.push_async_callback(app.state.streams.drain, 5.0)
-            stack.push_async_callback(app.state.ws_auth.stop)
-            app.state.ws_auth.start()
-            stack.callback(supervisor.close_admission)
-            stack.callback(control.close_admission)
-            logger.info(
-                "startup complete gateways=%s durable=%s",
-                ",".join(f"{s.gateway_id}:{s.state.value}" for s in supervisor.statuses()),
-                store.durable,
-            )
+            locked = await _try_lock_command_store(settings) if settings.standby_on_lock else None
+            if settings.standby_on_lock and locked is None:
+                app.state.ready = False
+                takeover = asyncio.create_task(
+                    _take_over(app, settings, stack, gateway_factories, gateway_options)
+                )
+                takeover.add_done_callback(lambda task: _record_startup(app, task))
+                try:
+                    yield
+                finally:
+                    takeover.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await takeover
+                return
+            await _bring_up(app, settings, stack, gateway_factories, gateway_options, locked)
             yield
+
+    async def _take_over(
+        app: FastAPI,
+        settings: Settings,
+        stack: AsyncExitStack,
+        gateway_factories: Mapping[str, GatewayFactory] | None,
+        gateway_options: Mapping[str, object] | None,
+    ) -> None:
+        locked = await _wait_for_command_store(settings)
+        await _bring_up(app, settings, stack, gateway_factories, gateway_options, locked)
+
+    async def _bring_up(
+        app: FastAPI,
+        settings: Settings,
+        stack: AsyncExitStack,
+        gateway_factories: Mapping[str, GatewayFactory] | None,
+        gateway_options: Mapping[str, object] | None,
+        locked: CommandStore | None,
+    ) -> None:
+        # Exclusive ownership first: the old instance releases the lock when it stops, and
+        # nothing of this instance is served before that. Startup recovery, the demo seed and
+        # the schema upgrade all run under this lock.
+        store = locked if locked is not None else await _lock_command_store(settings)
+        stack.push_async_callback(store.close)
+        if settings.demo_seed_enabled:
+            await _prepare_public_demo(settings, store)
+        config_store = await open_config_store(settings)
+        stack.push_async_callback(config_store.close)
+        membership = None
+        if settings.database_url is not None:
+            auth_store = await PostgresAuthStore.open(settings.database_url.get_secret_value())
+            stack.push_async_callback(auth_store.close)
+            app.state.auth = AuthService(auth_store, settings)
+            membership = auth_store.membership_source()
+        configs = await load_configs(config_store)
+        hub = EventHub(settings.realtime_limits())
+        app.state.hub = hub
+        supervisor = build_supervisor(
+            settings, configs, gateway_factories, **dict(gateway_options or {})
+        )
+        stack.push_async_callback(supervisor.stop_all)
+        app.state.gateways = supervisor
+        control = build_control(settings, store, configs, supervisor, membership, hub)
+        stack.push_async_callback(control.shutdown)
+        app.state.control = control
+        recovered = await control.recover()  # never resent
+        if recovered:
+            logger.warning("recovered %d interrupted command(s)", len(recovered))
+        realtime = await build_realtime(hub, control, store, configs)
+        stack.push_async_callback(realtime.stop)
+        await hydrate_realtime(realtime)
+        await start_gateways(supervisor, control)
+        realtime.start()
+        app.state.realtime = realtime
+        reloader = build_profile_reloader(settings, supervisor, control, configs)
+        if reloader is not None:
+            app.state.profile_reloader = reloader
+            loop = asyncio.get_running_loop()
+            trigger = install_signal_trigger(loop, reloader)
+            if trigger is not None:
+                # Pushed after control.shutdown, so it runs first on exit: no reload is in
+                # flight when the control service and the database close.
+                stack.push_async_callback(trigger.close, 5.0)
+        # WebSocket auth reuses the same AuthService and MembershipSource (S2-03).
+        app.state.ws_auth.bind(app.state.auth, control.membership)
+        stack.push_async_callback(app.state.streams.drain, 5.0)
+        stack.push_async_callback(app.state.ws_auth.stop)
+        app.state.ws_auth.start()
+        stack.callback(supervisor.close_admission)
+        stack.callback(control.close_admission)
+        logger.info(
+            "startup complete gateways=%s durable=%s",
+            ",".join(f"{s.gateway_id}:{s.state.value}" for s in supervisor.statuses()),
+            store.durable,
+        )
+        app.state.ready = True
 
     app = FastAPI(
         title=settings.app_name,
@@ -186,6 +293,7 @@ def create_app(
         )
         return response
 
+    app.add_middleware(StartupGate)
     app.include_router(health.router)
     app.include_router(agent.router)
     app.include_router(auth.router)

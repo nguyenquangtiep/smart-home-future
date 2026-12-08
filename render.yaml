@@ -21,6 +21,10 @@ services:
         value: "true"
       - key: SMARTHOME_DEMO_SEED_ENABLED
         value: "true"
+      # Render starts the new instance before it stops the old one. Standby lets the new instance
+      # wait for the database instance lock instead of failing (see docs/10_devops/PUBLIC_DEMO_RENDER.md).
+      - key: SMARTHOME_STANDBY_ON_LOCK
+        value: "true"
       - key: SMARTHOME_DEMO_OWNER_PASSWORD
         generateValue: true
       - key: SMARTHOME_DEMO_MEMBER_PASSWORD

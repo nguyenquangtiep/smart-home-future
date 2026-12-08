@@ -51,7 +51,9 @@ DEMO_PASSWORD_MIN_LENGTH = 16
 PUBLIC_DEMO_ENVIRONMENT = "staging"
 
 
-async def seed_public_demo(settings: Settings) -> str:
+async def seed_public_demo(
+    settings: Settings, *, lock_store: PostgresCommandStore | None = None
+) -> str:
     """Public demonstration seed: the simulated home, with passwords from runtime secrets.
 
     Gates, all required: environment ``staging`` (never production), ``SMARTHOME_DEMO_SEED_ENABLED``
@@ -74,9 +76,11 @@ async def seed_public_demo(settings: Settings) -> str:
     if owner is None or len(owner.get_secret_value()) < DEMO_PASSWORD_MIN_LENGTH:
         raise SeedRefusedError("SMARTHOME_DEMO_OWNER_PASSWORD is missing or too short")
     dsn = settings.database_url.get_secret_value()
-    lock = await PostgresCommandStore.open(dsn)
+    # The caller may already hold the instance lock (application startup); otherwise take it here.
+    lock = lock_store if lock_store is not None else await PostgresCommandStore.open(dsn)
     try:
-        await lock.acquire_instance_lock()
+        if lock_store is None:
+            await lock.acquire_instance_lock()  # raises InstanceLockError while the app runs
         config_store = await PostgresHomeConfigStore.open(dsn)
         auth_store = await PostgresAuthStore.open(dsn)
         try:
@@ -99,4 +103,5 @@ async def seed_public_demo(settings: Settings) -> str:
             await auth_store.close()
             await config_store.close()
     finally:
-        await lock.close()
+        if lock_store is None:
+            await lock.close()

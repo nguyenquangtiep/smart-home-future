@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # the environment is "staging" and SMARTHOME_DEMO_SEED_ENABLED=true (see persistence/seed.py).
     web_dist_dir: str | None = None
     demo_seed_enabled: bool = False
+    # Zero-downtime handover: when the database instance lock is held by another instance, wait
+    # in standby (serve /health only) instead of refusing to start. Off by default, so a second
+    # instance started by mistake still fails fast; the Render Blueprint turns it on.
+    standby_on_lock: bool = False
     demo_owner_password: SecretStr | None = None
     demo_member_password: SecretStr | None = None
     demo_guest_password: SecretStr | None = None

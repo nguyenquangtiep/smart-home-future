@@ -37,6 +37,20 @@ Miền `.invalid` là miền dành riêng; các địa chỉ này không phải 
 4. Chuỗi khởi động trong `start.sh`: kiểm Origin → `upgrade` (migration) → `seed-public-demo` (chỉ khi `SMARTHOME_DEMO_SEED_ENABLED=true`) → máy chủ trên `$PORT`. Mọi lỗi làm container dừng, nên lỗi seed hiện ra trong log triển khai.
 5. Kiểm `GET /health` trả 200, mở địa chỉ `https://<tên>.onrender.com`, đăng nhập bằng tài khoản ở mục 2.
 
+## 3a. Triển khai lần hai (zero-downtime)
+
+Render khởi động bản mới trước khi dừng bản cũ, nên hai tiến trình có thể chạy cùng lúc trên một cơ sở dữ liệu. Chỉ một tiến trình được giữ khóa độc quyền (instance lock) để chạy lệnh, phục hồi và seed.
+
+| Trạng thái | `/health` | API khác | Khi nào |
+|---|---|---|---|
+| `standby` (200) | Đang chờ khóa | 503 `STARTING` | Bản mới khởi động, bản cũ còn giữ khóa |
+| `ok` (200) | Đang phục vụ | Bình thường | Đã giữ khóa, hoàn tất khởi động |
+| `failed` (503) | Khởi động lỗi | Không phục vụ | Lỗi khởi động, log ghi tên loại lỗi |
+
+- Cờ `SMARTHOME_STANDBY_ON_LOCK=true` (đã đặt trong `render.yaml`) bật chế độ chờ. Khi tắt, tiến trình thứ hai dừng ngay với `InstanceLockError`, như trước.
+- Migration và seed demo chỉ chạy sau khi tiến trình giữ khóa (seed) hoặc ngay trước khi mở kho lệnh trên cơ sở dữ liệu mới (migration, không thay đổi schema đã cập nhật).
+- Đã kiểm trên PostgreSQL thử nghiệm: bản A tạo cơ sở dữ liệu mới, migrate và seed; bản B khởi động khi A đang chạy ở trạng thái `standby` và từ chối API; khi A dừng, B lấy khóa trong vài giây, báo `ok`, đăng nhập chủ nhà 200 và thấy 10 thiết bị, seed báo `exists` (không tạo lại dữ liệu).
+
 ## 4. Kiểm tra đã thực hiện cục bộ (trước khi lên Render)
 
 | Kiểm tra | Kết quả |
