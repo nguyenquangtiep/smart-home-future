@@ -34,6 +34,9 @@ CLIENT_ID = f"{HA_BASE}/"  # IndieAuth URL client id; HA checks it against the H
 REDIRECT_URI = f"{HA_BASE}/"
 READY_TIMEOUT_S = 600
 TOKEN_FILE = "ha-lab-token"
+# Lab-only admin token for the Level B restart test (homeassistant.restart). It is minted from the
+# owner session, written with mode 0600 and purged with the lab. The backend never receives it.
+ADMIN_TOKEN_FILE = "ha-admin-token"
 
 CONTEXT = ssl.create_default_context(
     cafile=CA_FILE
@@ -279,9 +282,31 @@ async def mint_and_verify_long_lived(session_token: str, user_id: str) -> str:
     return long_lived
 
 
-def write_token(token: str) -> None:
+async def mint_lab_admin_token(owner_token: str) -> str:
+    connection = await _ws_session(owner_token)
+    try:
+        current = await _ws_call(connection, 1, {"type": "auth/current_user"})
+        if (current.get("result") or {}).get("is_admin") is not True:
+            raise LabError("owner session is not admin")
+        minted = await _ws_call(
+            connection,
+            2,
+            {
+                "type": "auth/long_lived_access_token",
+                "lifespan": 1,
+                "client_name": _new_secret("shf-lab-admin"),
+            },
+        )
+        if not minted.get("success"):
+            raise LabError("admin long-lived token refused")
+        return minted["result"]
+    finally:
+        await connection.close()
+
+
+def write_token(token: str, name: str = TOKEN_FILE) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUT_DIR / TOKEN_FILE
+    path = OUT_DIR / name
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(token)
@@ -301,6 +326,7 @@ def main() -> int:
         session_token = login_non_admin(username, password)
         long_lived = asyncio.run(mint_and_verify_long_lived(session_token, user_id))
         write_token(long_lived)
+        write_token(asyncio.run(mint_lab_admin_token(owner_token)), ADMIN_TOKEN_FILE)
         # Revoke the temporary owner session only after every owner call is finished.
         _http("POST", "/auth/revoke", form={"token": owner_refresh, "action": "revoke"})
     except (LabError, KeyError, TypeError) as exc:

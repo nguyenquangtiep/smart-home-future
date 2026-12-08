@@ -11,6 +11,7 @@ import os
 import random
 import ssl
 import time
+import urllib.request
 import uuid
 
 import pytest
@@ -21,7 +22,7 @@ from smarthome.domain import capabilities as caps
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import DeviceType
 from smarthome.domain.state import Connectivity
-from smarthome.gateway.base import StateReport
+from smarthome.gateway.base import GatewayError, StateReport
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
 from smarthome.gateway.ha.profiles import ProfileScope
@@ -31,6 +32,8 @@ from smarthome.gateway.lifecycle import GatewayState
 OPT_IN = os.environ.get("SMARTHOME_LAB_OPT_IN") == "1"
 CA_FILE = os.environ.get("SMARTHOME_HA_CA_FILE", "")
 TOKEN = os.environ.get("SMARTHOME_HA_TOKEN", "")
+# Lab-only admin token: only the in-process restart test uses it (homeassistant.restart).
+ADMIN_TOKEN = os.environ.get("SMARTHOME_LAB_ADMIN_TOKEN", "")
 # The lab profile must name the version the lab really runs, or trust is refused on the live HA.
 LAB_HA_VERSION = os.environ.get("SMARTHOME_LAB_HA_VERSION", "2026.12.0")
 LAB_HOST = "ha.lab.test"
@@ -43,7 +46,11 @@ TIMEOUTS = HaTimeouts(
 
 if not OPT_IN:
     pytest.skip("Level B lab not opted in (SMARTHOME_LAB_OPT_IN=1)", allow_module_level=True)
-for name, value in (("SMARTHOME_HA_CA_FILE", CA_FILE), ("SMARTHOME_HA_TOKEN", TOKEN)):
+for name, value in (
+    ("SMARTHOME_HA_CA_FILE", CA_FILE),
+    ("SMARTHOME_HA_TOKEN", TOKEN),
+    ("SMARTHOME_LAB_ADMIN_TOKEN", ADMIN_TOKEN),
+):
     if not value:
         raise RuntimeError(
             f"Level B lab opted in but {name} is missing: the run must fail, not skip"
@@ -210,3 +217,147 @@ async def _gateway_flow() -> None:
 
 def test_gateway_ready_snapshot_and_correlated_state_change() -> None:
     asyncio.run(asyncio.wait_for(_gateway_flow(), 420))
+
+
+# An entity that does not exist in the laboratory Home Assistant. The gateway must degrade and
+# refuse commands to it; no verified state may be produced.
+MISSING_ENTITY = "light.shf_lab_missing_entity"
+
+
+async def _unknown_entity_flow() -> None:
+    reports: list = []
+    gateway, light = _build_gateway(MISSING_ENTITY, reports)
+    await gateway.start()
+    try:
+        # A mapped entity that Home Assistant does not have must degrade the gateway, not pass.
+        state = await gateway.wait_ready(120)
+        assert state is GatewayState.DEGRADED, f"expected DEGRADED for a missing entity: {state}"
+
+        correlation = f"shf-{uuid.uuid4().hex[:12]}"
+        with pytest.raises(GatewayError):
+            await gateway.send(light, CapabilityKind.ON_OFF, True, correlation)
+
+        verified = await _wait_for(
+            lambda: [
+                r
+                for r in reports
+                if r.device_id == light.id and r.values.get(CapabilityKind.ON_OFF) is True
+            ],
+            timeout_s=10.0,
+        )
+        assert not verified, "a state report verified ON for a missing entity"
+    finally:
+        await gateway.stop()
+
+
+def test_command_to_missing_entity_is_never_verified() -> None:
+    asyncio.run(asyncio.wait_for(_unknown_entity_flow(), 300))
+
+
+def test_gateway_recovers_after_home_assistant_restart() -> None:
+    """Run after `run_lab.sh restart-ha`: a fresh gateway must reach READY and verify a command.
+
+    This is a cold recovery against the restarted Home Assistant. It does not observe the same
+    process reconnecting; the in-process reconnect path is covered at Level A (MockHA).
+    """
+    asyncio.run(asyncio.wait_for(_gateway_flow(), 420))
+
+
+# A lab-only light that Home Assistant reports as unavailable (see ha-config/configuration.yaml).
+UNAVAILABLE_ENTITY = "light.lab_unavailable_light"
+
+
+async def _unavailable_flow() -> None:
+    reports: list = []
+    gateway, light = _build_gateway(UNAVAILABLE_ENTITY, reports)
+    await gateway.start()
+    try:
+        # DEGRADED by design: the transport is synchronized, the unusable entity is refused and
+        # the other configured entities stay usable (gateway.py, DEGRADED).
+        state = await gateway.wait_ready(120)
+        assert state is GatewayState.DEGRADED, (
+            f"expected DEGRADED for an unavailable entity: {state}"
+        )
+        offline = await _wait_for(
+            lambda: [
+                r
+                for r in reports
+                if r.device_id == light.id and r.connectivity is Connectivity.OFFLINE
+            ]
+        )
+        assert offline, "the unavailable entity was not reported OFFLINE"
+        valued = [
+            r
+            for r in reports
+            if r.device_id == light.id and r.values.get(CapabilityKind.ON_OFF) is not None
+        ]
+        assert not valued, "an unavailable entity produced an on/off value"
+        with pytest.raises(GatewayError):
+            await gateway.send(light, CapabilityKind.ON_OFF, True, f"shf-{uuid.uuid4().hex[:12]}")
+    finally:
+        await gateway.stop()
+
+
+def test_unavailable_entity_is_reported_offline_and_refuses_commands() -> None:
+    asyncio.run(asyncio.wait_for(_unavailable_flow(), 300))
+
+
+async def _wait_until(predicate, timeout_s: float, interval_s: float = 0.5) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        await asyncio.sleep(interval_s)
+    return bool(predicate())
+
+
+def _restart_home_assistant() -> None:
+    """Ask Home Assistant core to restart with the lab-only admin token."""
+    context = ssl.create_default_context(cafile=CA_FILE)
+    request = urllib.request.Request(
+        f"{LAB_URL}/api/services/homeassistant/restart",
+        data=b"{}",
+        method="POST",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, context=context, timeout=30) as response:
+        assert response.status in (200, 201, 202), f"restart refused with HTTP {response.status}"
+
+
+async def _in_process_reconnect_flow() -> None:
+    entity_id, _ = await _discover_demo_light()
+    reports: list = []
+    gateway, light = _build_gateway(entity_id, reports)
+    await gateway.start()
+    try:
+        state = await gateway.wait_ready(120)
+        assert state is GatewayState.READY, f"gateway did not reach READY: {state}"
+
+        _restart_home_assistant()
+        left = await _wait_until(lambda: gateway.lifecycle.state is not GatewayState.READY, 90)
+        assert left, "the gateway stayed READY through a Home Assistant restart"
+        back = await _wait_until(lambda: gateway.lifecycle.state is GatewayState.READY, 300)
+        assert back, f"the same gateway did not return to READY: {gateway.lifecycle.state}"
+
+        # Read the state again: the demo light may have reset during the restart.
+        _, current = await _discover_demo_light()
+        assert current in ("on", "off"), f"demo light has no usable state: {current}"
+        correlation = f"shf-{uuid.uuid4().hex[:12]}"
+        context_id = await gateway.send(light, CapabilityKind.ON_OFF, current == "off", correlation)
+        assert context_id, "the acknowledgement carried no Home Assistant context id"
+        verified = await _wait_for(
+            lambda: [
+                r
+                for r in reports
+                if r.device_id == light.id
+                and r.values.get(CapabilityKind.ON_OFF) is (current == "off")
+                and r.correlation_id == context_id
+            ]
+        )
+        assert verified, "no state_changed report after the in-process reconnect"
+    finally:
+        await gateway.stop()
+
+
+def test_gateway_reconnects_in_process_after_home_assistant_restart() -> None:
+    asyncio.run(asyncio.wait_for(_in_process_reconnect_flow(), 600))

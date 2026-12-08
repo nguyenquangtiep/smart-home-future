@@ -1,0 +1,30 @@
+Lỗi phát hiện khi khởi động lại Home Assistant (Level B, 2026-12-08)
+
+Tóm tắt
+- Hiện tượng: sau khi container Home Assistant được khởi động lại, gateway của backend dừng hẳn ở trạng thái lỗi PROTOCOL_INCOMPATIBLE (fatal). Không có tự phục hồi.
+- Nguyên nhân gốc: trong lúc Home Assistant khởi động, TLS proxy trả HTTP 502 khoảng 2 giây. Mã cũ phân loại InvalidStatus (lớp con của InvalidHandshake) thành PROTOCOL_ERROR. Sau 3 lần liên tiếp, gateway coi là giao thức không tương thích và dừng.
+- Bằng chứng HTTP: probe đếm mã trả về trong 40 giây sau khi khởi động lại: {'InvalidStatus 502': 4, 'connected': 74}.
+
+Trước khi sửa (backend cũ, log trích từ docker logs)
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=1 code=CONNECTION_LOST fatal=False
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=2 code=PROTOCOL_ERROR fatal=False
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=backoff failure=PROTOCOL_ERROR
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=3 code=PROTOCOL_ERROR fatal=False
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=backoff failure=PROTOCOL_ERROR
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=4 code=PROTOCOL_INCOMPATIBLE fatal=True
+
+Sau khi sửa (phân loại 5xx là NETWORK_UNAVAILABLE, thử lại, không đếm là lỗi giao thức)
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=1 code=CONNECTION_LOST fatal=False
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=2 code=NETWORK_UNAVAILABLE fatal=False
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=backoff failure=NETWORK_UNAVAILABLE
+backend-1 | WARNING smarthome.gateway.ha: HA_EPOCH_ENDED gateway=ha-lab epoch=3 code=NETWORK_UNAVAILABLE fatal=False
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=backoff failure=NETWORK_UNAVAILABLE
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=connecting failure=NETWORK_UNAVAILABLE
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=authenticating failure=NETWORK_UNAVAILABLE
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=subscribing failure=NETWORK_UNAVAILABLE
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=snapshotting failure=NETWORK_UNAVAILABLE
+backend-1 | INFO smarthome.gateway.lifecycle: GATEWAY_STATE gateway=ha-lab state=ready failure=-
+
+Kiểm thử hồi quy
+- tests/unit/test_s2_ha_protocol.py::test_transient_5xx_during_restart_is_retried_not_counted_as_protocol_error (5xx → NETWORK_UNAVAILABLE, không fatal; 404 vẫn là PROTOCOL_ERROR)
+- Toàn bộ tests/unit/test_s2_ha_protocol.py: 21 passed

@@ -1,6 +1,6 @@
-# S2-10: Tích hợp đầu-cuối và xác minh Home Assistant (Level A đã củng cố, Level B bị chặn)
+# S2-10: Tích hợp đầu-cuối và xác minh Home Assistant (Level A đã củng cố, Level B đã chạy cục bộ)
 
-> **Trạng thái: PARTIAL.** Gói A (củng cố Level A) đã thực hiện. Gói B (gói lab tái lập được) đã có mã và script, nhưng **chưa chạy**. Gói C (Level B trên HA thật) **BLOCKED**: máy hiện tại không có Docker daemon, và chưa có môi trường lab được ủy quyền. Không tuyên bố Level B, không tuyên bố hoàn thành Definition of Done của S2-10.
+> **Trạng thái: PARTIAL, Level B ĐÃ CHẠY cục bộ (2026-12-08).** Lab Level B chạy trên Home Assistant 2026.12.0 thật: 8/8 test đạt sau khi sửa một lỗi phục hồi (mục 18). Chưa đóng S2-10: workflow thủ công trên runner GitHub chưa có bằng chứng, và chưa có thiết bị vật lý nào được kiểm.
 >
 > Nhánh: `feat/s2-10-integration-ha-lab`, từ `main` `56607f2` (PR #16 đã merge; CI main sau merge `47797198795` thành công: 1283 passed, Evaluation 7/7, Mermaid 103/103, Docker đạt).
 
@@ -214,3 +214,91 @@ Ghi chú: một entity demo hoạt động không chứng minh tương thích v�
 - Kế hoạch Level B gốc: `docs/08_quality_assurance/S2-06_HA_LEVEL_B_LAB_PLAN.md`.
 - Ánh xạ: `docs/07_iot_engineering/S2-07_HA_DEVICE_MAPPING.md`; dispatch: `S2-08_HA_DISPATCH_VERIFICATION.md`; phục hồi: `S2-09_HA_RECONNECT_RECOVERY.md`.
 - Tài liệu chính thức HA: https://developers.home-assistant.io/docs/api/websocket/
+
+## 18. Kết quả Level B trên Home Assistant thật (2026-12-08)
+
+> Đây là kiểm thử với **Home Assistant thật** (phiên bản ghim `2026.12.0`) và **thực thể demo** của Home Assistant. Không phải thiết bị vật lý. Không có thiết bị trong nhà nào được kết nối.
+
+### 18.1 Tóm tắt
+
+| Hạng mục | Kết quả |
+|---|---|
+| Kết nối Home Assistant thật qua WSS, CA của lab | Đạt |
+| Xác thực bằng token không phải admin; token sai bị từ chối | Đạt |
+| Khám phá thực thể và snapshot READY | Đạt |
+| Lệnh bật/tắt tới đèn demo, trạng thái xác minh theo tương quan | Đạt (cả hai đường: gateway và REST → backend) |
+| Lệnh tới thực thể không tồn tại: không bao giờ được xác minh | Đạt (gateway degraded, lệnh bị từ chối) |
+| Khởi động lại Home Assistant: gateway tự phục hồi | Đạt **sau khi sửa lỗi** (xem 18.2) |
+| Kết nối lại trong cùng tiến trình sau `homeassistant.restart` | Đạt (cùng một gateway, không khởi tạo lại) |
+| Thực thể `unavailable`: gateway DEGRADED, thiết bị OFFLINE, lệnh bị từ chối, không có giá trị | Đạt (thiết kế DEGRADED: thực thể hỏng bị loại, thực thể khác vẫn dùng được) |
+| Simulator | Không đổi; test đơn vị và tích hợp: 1160 passed (không PostgreSQL) |
+
+Bằng chứng: [test-results.txt](evidence/ha-level-b-2026-12-08/test-results.txt), [restart-defect-before-after.txt](evidence/ha-level-b-2026-12-08/restart-defect-before-after.txt).
+
+### 18.2 Lỗi phát hiện và đã sửa
+
+```mermaid
+sequenceDiagram
+    participant HA as Home Assistant (restart)
+    participant P as TLS proxy
+    participant G as Gateway (trước sửa)
+    participant G2 as Gateway (sau sửa)
+    HA-->>P: đang khởi động
+    P-->>G: HTTP 502 (khoảng 2 s)
+    Note over G: 502 bị coi là PROTOCOL_ERROR
+    G->>G: 3 lần liên tiếp
+    Note over G: PROTOCOL_INCOMPATIBLE, fatal: dừng vĩnh viễn
+    P-->>G2: HTTP 502 (khoảng 2 s)
+    Note over G2: 5xx là NETWORK_UNAVAILABLE, thử lại
+    HA-->>G2: kết nối bình thường
+    Note over G2: READY, không cần can thiệp
+```
+
+- **Triệu chứng:** sau khi khởi động lại HA, backend không bao giờ trở lại READY; lệnh bị từ chối.
+- **Nguyên nhân gốc (đã xác minh bằng mã và probe):** `InvalidStatus` là lớp con của `InvalidHandshake`, nên lỗi HTTP 5xx tạm thời bị phân loại là lỗi giao thức. Ba lần liên tiếp kích hoạt `PROTOCOL_INCOMPATIBLE` (fatal).
+- **Sửa:** `src/smarthome/gateway/ha/client.py`, HTTP 5xx → `NETWORK_UNAVAILABLE` (thử lại, không fatal, không đếm vào ngưỡng giao thức). Lỗi 4xx vẫn là lỗi giao thức.
+- **Hồi quy:** `test_transient_5xx_during_restart_is_retried_not_counted_as_protocol_error`.
+
+### 18.3 Kiểm tra thực thể `unavailable` và kết nối lại trong tiến trình
+
+- **Thực thể `unavailable` thật:** đèn template trong cấu hình lab có `availability: "{{ false }}"`. HA báo `unavailable` (đã kiểm bằng API trạng thái). Một đèn trả `unknown` không đủ: adapter đúng khi ánh xạ `unknown` thành "không biết", không phải "offline".
+- **Hành vi DEGRADED là thiết kế:** khi một thực thể cấu hình không dùng được, gateway chuyển DEGRADED nhưng vẫn phục vụ các thực thể khác (`gateway.py`). Test ban đầu kỳ vọng READY là sai; đã sửa để kỳ vọng DEGRADED.
+- **Kết nối lại trong tiến trình:** test gọi `homeassistant.restart` bằng **token admin chỉ dùng trong lab** (xem 18.5), chờ gateway rời READY rồi trở lại READY trong cùng tiến trình, sau đó xác minh một lệnh mới.
+- **Backoff sau khi HA hỏng:** trong một lần chạy, cấu hình template sai làm HA không khởi động được và backoff tăng. Backoff tối đa 60 giây (`RECONNECT_MAX_DELAY_S`), nên lệnh gửi ngay bị 409 là từ chối đúng. Test backend giờ chờ thiết bị ONLINE trước khi gửi lệnh.
+
+### 18.4 Sửa công cụ lab trên Windows
+
+Script `run_lab.sh` chạy dưới Git Bash gửi đường dẫn `/c/...` cho Docker CLI của Windows, Docker không mở được file. Đã thêm hàm chuyển sang đường dẫn Windows bằng `cygpath -m` (chỉ khi có `cygpath`, nên không ảnh hưởng runner Linux). Ngoài ra thêm giai đoạn `restart-ha`, chỉ khởi động lại container Home Assistant để kiểm tra phục hồi.
+
+### 18.5 Cách chạy lại (máy Windows)
+
+Chạy từ Git Bash ở thư mục gốc repository. Đặt `MSYS_NO_PATHCONV=1` để Git Bash không đổi đường dẫn tham số của Docker. Thư mục lab phải nằm ngoài repository và có tên bắt đầu bằng `shf-ha-level-b.`.
+
+```bash
+export SMARTHOME_LAB_OPT_IN=1
+export SMARTHOME_LAB_ROOT=/c/Users/<you>/AppData/Local/Temp/shf-ha-level-b.<tên-tùy-ý>
+mkdir -p "$SMARTHOME_LAB_ROOT"
+S=lab/ha-level-b/scripts/run_lab.sh
+MSYS_NO_PATHCONV=1 sh $S init
+MSYS_NO_PATHCONV=1 SMARTHOME_LAB_SECRETS_DIR="$SMARTHOME_LAB_ROOT/secrets" sh -c 'mkdir -p "$SMARTHOME_LAB_SECRETS_DIR" && sh lab/ha-level-b/scripts/gen_lab_ca.sh'
+MSYS_NO_PATHCONV=1 sh $S up
+MSYS_NO_PATHCONV=1 sh $S bootstrap
+MSYS_NO_PATHCONV=1 sh $S seed
+MSYS_NO_PATHCONV=1 sh $S backend
+MSYS_NO_PATHCONV=1 sh $S test          # 8 passed
+MSYS_NO_PATHCONV=1 sh $S restart-ha    # khởi động lại HA, chờ trả lời
+MSYS_NO_PATHCONV=1 sh $S test          # kiểm phục hồi
+MSYS_NO_PATHCONV=1 sh $S down
+MSYS_NO_PATHCONV=1 sh $S purge         # xóa thư mục lab, mật khẩu và token tạm
+```
+
+Lần đầu, Docker có thể lỗi khi kéo image (EOF từ CDN). Chạy `docker pull` từng image ghim trong `images.env` rồi thử lại.
+
+### 18.6 Giới hạn
+
+- **Không phải CI:** các lần chạy này trên máy Windows cục bộ. Workflow thủ công trên runner GitHub chưa chạy, nên tiêu chí "Gói C" của S2-10 chưa đóng.
+- **Thực thể demo, không phải thiết bị vật lý.** Không kiểm bất kỳ thiết bị Zigbee, Wi-Fi hay Matter nào.
+- **Token admin trong lab:** bootstrap cấp thêm một token admin (`ha-admin-token`, mode 0600) để test gọi `homeassistant.restart`. Backend không bao giờ nhận token này; nó được truyền chỉ cho container test và bị xóa cùng thư mục lab. Đây là đặc quyền thêm, chỉ tồn tại trong lab tạm.
+- **Thực thể `unavailable` là thực thể template tổng hợp** trong cấu hình lab, không phải thiết bị thật.
+- **Test PostgreSQL và các test khác chạy trên CI:** máy này không có `SMARTHOME_TEST_DATABASE_URL` riêng cho test.
+

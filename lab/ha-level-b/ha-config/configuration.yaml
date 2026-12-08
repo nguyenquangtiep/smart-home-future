@@ -10,5 +10,16 @@ homeassistant:
 
 demo:
 
+# A lab-only light whose state is unavailable: exercises the unavailable-entity path. Synthetic.
+template:
+  - light:
+      - name: Lab unavailable light
+        unique_id: shf_lab_unavailable_light
+        # availability false makes Home Assistant report the entity as unavailable.
+        availability: "{{ false }}"
+        state: "{{ states('light.bed_light') }}"
+        turn_on: []
+        turn_off: []
+
 logger:
   default: warning
