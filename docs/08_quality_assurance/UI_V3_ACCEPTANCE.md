@@ -64,31 +64,31 @@ Lưu tại `docs/08_quality_assurance/assets/ui-v3/`:
 
 ## Checklist đăng nhập demo nhanh
 
-Yêu cầu bổ sung của chủ sản phẩm: ba nút đăng nhập nhanh (Chủ nhà, Thành viên, Khách), đăng nhập thật phía máy chủ, bật bằng cờ demo tường minh, đổi vai trò từ giao diện, và kiểm bảo mật. Trạng thái dưới đây ghi những gì đã chạy; cột "Chưa chạy" nêu rõ phần còn thiếu.
+Yêu cầu: ba nút đăng nhập nhanh (Chủ nhà, Thành viên, Khách), đăng nhập thật phía máy chủ, bật bằng cờ demo tường minh, đổi vai trò từ giao diện, và kiểm bảo mật. Bằng chứng PostgreSQL lấy từ CI của GitHub Actions (dịch vụ PostgreSQL 16, `SMARTHOME_REQUIRE_POSTGRES=1`, không bỏ qua test nào).
 
-| # | Yêu cầu | Bằng chứng đã chạy | Chưa chạy / giới hạn | Trạng thái |
-|---|---|---|---|---|
-| 1 | Đăng nhập demo do máy chủ thực hiện, mật khẩu không rời máy chủ | Bundle web không chứa mật khẩu hoặc tên biến bí mật; trình duyệt xác nhận đăng nhập nhanh không gửi mật khẩu và không gửi CSRF khi chưa có phiên | Chưa chạy đăng nhập thật với PostgreSQL | Một phần |
-| 2 | Chỉ bật khi có cờ tường minh, mặc định tắt | Test đơn vị: mặc định tắt; `demo-options` rỗng khi tắt; API trả 404 khi tắt (test tích hợp) | Test tích hợp cần PostgreSQL | Một phần |
-| 3 | Từ chối ở production | Test đơn vị: cấu hình `production` + cờ bật gây `ConfigError` khi khởi động | — | Đạt |
-| 4 | Không bỏ qua xác thực, RBAC, CSRF, Origin | Middleware: đăng nhập demo cần Origin; đổi vai trò khi có phiên cần CSRF (test tích hợp `test_switching_role_revokes_the_previous_session_and_needs_csrf`) | Test tích hợp chưa chạy | Một phần |
-| 5 | Chỉ ba tài khoản synthetic trên nhà giả lập | Mã chỉ ánh xạ ba `user-*@demo.invalid`; tài khoản có quyền ở nhà khác bị từ chối (test tích hợp) | Test tích hợp chưa chạy | Một phần |
-| 6 | Giới hạn tần suất | Test đơn vị: giới hạn theo địa chỉ, hồi phục sau cửa sổ; test tích hợp trả 429 kèm `Retry-After` | Giới hạn chỉ trong một tiến trình | Một phần |
-| 7 | Giữ đăng nhập email/mật khẩu | Test `test_auth_api.py` có cập nhật danh sách route công khai; không đổi luồng đăng nhập | Chưa chạy (cần PostgreSQL) | Một phần |
-| 8 | Đổi vai trò: thu hồi phiên cũ, xóa dữ liệu theo phiên, nối lại WebSocket bằng phiên mới | Giao diện: `HomeProvider` remount theo CSRF token của phiên (đóng socket cũ); ghim theo tài khoản; trình duyệt xác nhận gửi CSRF của phiên cũ và đổi vai trò | Máy chủ thu hồi phiên và WebSocket chưa kiểm; kết nối WebSocket mới không kiểm trong trình duyệt (cần cookie thật) | Một phần |
-| 9 | Kiểm cả ba vai trò | Trình duyệt: đăng nhập Khách, chuyển sang Chủ nhà, 8/8 kiểm tra đạt; test tích hợp có Thành viên điều khiển được đèn và Khách bị `FORBIDDEN_ROLE` | Thành viên chưa kiểm trong trình duyệt; test tích hợp chưa chạy | Một phần |
-| 10 | Khách không điều khiển được thiết bị | Trình duyệt: không có công tắc trên thẻ; test tích hợp: lệnh của Khách trả 403 `FORBIDDEN_ROLE` | Test tích hợp chưa chạy | Một phần |
+| # | Yêu cầu | Bằng chứng | Trạng thái |
+|---|---|---|---|
+| 1 | Đăng nhập demo do máy chủ thực hiện, mật khẩu không rời máy chủ | Test tích hợp `test_each_demo_role_gets_a_real_session_on_the_demo_home` (3 vai trò); bundle web không chứa mật khẩu hay tên biến bí mật; trình duyệt xác nhận không gửi mật khẩu | Đạt (CI) |
+| 2 | Xác minh danh tính, vai trò thành viên và phạm vi nhà trước khi cấp phiên | Hàm `scope_violation` kiểm trước khi xác minh mật khẩu và lại trên phiên vừa tạo (thu hồi nếu lệch); test đơn vị 4 trường hợp (danh tính, nhà, vai trò, trường hợp hợp lệ); test tích hợp `test_a_demo_account_with_a_membership_elsewhere_is_refused` | Đạt (CI) |
+| 3 | Chạy 13 test PostgreSQL (nay 14 trong file đăng nhập demo) qua CI | Run [48017455647](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/48017455647): 1329 passed, 0 skipped | Đạt (CI) |
+| 4 | Đổi vai trò thu hồi WebSocket của phiên cũ | Test tích hợp `test_role_switch_revokes_the_previous_stream_authorization`: luồng cũ đóng 4401 `SESSION_REVOKED`, phiên mới mở được luồng | Đạt (CI) |
+| 5a | Ba vai trò | Đăng nhập cả ba; Khách bị từ chối lệnh `FORBIDDEN_ROLE` và lệnh ở trạng thái `rejected`; Thành viên điều khiển được đèn | Đạt (CI) |
+| 5b | CSRF | Đổi vai trò không có `X-CSRF-Token` trả 403 `CSRF_FAILED`; trình duyệt xác nhận gửi đúng CSRF của phiên cũ | Đạt (CI, trình duyệt) |
+| 5c | Origin | Đăng nhập demo không có Origin trả 403 `ORIGIN_FORBIDDEN` | Đạt (CI) |
+| 5d | Giới hạn tần suất | Test đơn vị: sức chứa bảng bị chặn (hồi quy), hồi phục sau cửa sổ; test tích hợp trả 429 `DEMO_RATE_LIMITED` kèm `Retry-After` | Đạt (CI) |
+| 5e | Tắt trên production | Test đơn vị: cấu hình `production` kèm cờ gây lỗi khởi động; cờ tắt thì API trả 404 | Đạt (CI) |
+| 6 | Giữ đăng nhập email/mật khẩu | Toàn bộ `test_auth_api.py` trong CI; danh sách route công khai cập nhật có chủ đích | Đạt (CI) |
+| 7 | Đổi vai trò xóa dữ liệu theo phiên | `HomeProvider` remount theo CSRF của phiên; ghim tách theo tài khoản | Đạt (trình duyệt, một phần) |
+| 8 | Lịch sử lệnh bền vững | `GET /api/v1/homes/{id}/commands`; test PostgreSQL: lệnh còn sau khi khởi động lại app và không lộ sang nhà khác; test đơn vị: thứ tự, giới hạn, quyền thành viên | Đạt (CI); giao diện nạp lịch sử khi mở |
+| 9 | Cải thiện 3D | Tường kem ấm, gờ chân tường, khung hình vừa khít mà không cắt hotspot (ảnh `docs/08_quality_assurance/assets/ui-v3/`) | Một phần: vẫn là hình học dựng bằng mã |
 
-Kết quả kiểm đã chạy trong phiên này:
+Giới hạn còn lại:
 
-- Test đơn vị: 937 đạt, 1 bỏ qua (chỉ chạy trên POSIX). Gồm test mới `tests/unit/test_demo_login.py` và cập nhật danh sách route công khai trong `test_s2_ws_security.py`.
-- Test tích hợp PostgreSQL: 13 test mới trong `tests/integration/test_demo_login_api.py` và một test cập nhật trong `test_auth_api.py`. Chúng được thu thập (collect) được nhưng **chưa chạy**, vì môi trường này không có `SMARTHOME_TEST_DATABASE_URL`. Không tìm hoặc dùng thông tin đăng nhập cơ sở dữ liệu để chạy chúng.
-- Lint (`ruff check`, `ruff format --check`): đạt.
-- Trình duyệt, với route xác thực được chặn và giả lập: 8/8 kiểm tra đạt (ảnh `login-quick-demo.png`, `guest-demo-session.png`). Đây chỉ là kiểm tra giao diện và hợp đồng HTTP, không chứng minh máy chủ thật.
-
-Ghi chú về thu hồi WebSocket: máy chủ gọi `ws_auth.session_revoked` cho phiên cũ ngay khi đổi vai trò. Đường này nằm trong mã và chưa có test riêng.
-
-Việc còn lại trước khi coi mục này là đạt: chạy các test PostgreSQL trên máy có cơ sở dữ liệu thử; kiểm trình duyệt với đăng nhập thật và WebSocket; kiểm thành viên trong trình duyệt. Cờ `SMARTHOME_DEMO_LOGIN_ENABLED` **chưa bật** trên Render; việc bật cần chủ sản phẩm xác nhận.
+- Thành viên chưa kiểm trong trình duyệt với đăng nhập demo; đã kiểm trên API (CI).
+- Trình duyệt dùng route xác thực giả lập: không chứng minh luồng đăng nhập thật qua proxy Render.
+- Lịch sử lệnh: người dùng thấy lệnh của cả nhà (mọi thành viên). Chủ sản phẩm cần xác nhận đây là hành vi mong muốn.
+- Bộ giới hạn tần suất lưu trong bộ nhớ một tiến trình; cần bộ dùng chung nếu chạy nhiều instance.
+- Cờ `SMARTHOME_DEMO_LOGIN_ENABLED` **chưa bật** trên Render.
 
 ## Việc cần làm tiếp
 
