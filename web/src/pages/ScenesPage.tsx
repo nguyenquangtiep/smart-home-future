@@ -66,7 +66,7 @@ export function ScenesPage() {
           <p className="page-sub">Chuỗi lệnh chạy lần lượt. Dừng ngay khi một bước chưa được xác minh.</p>
         </div>
         {canEdit && (
-          <button type="button" className="btn btn--primary" onClick={openNew}>
+          <button type="button" className="button button--primary" onClick={openNew}>
             Tạo cảnh
           </button>
         )}
@@ -84,7 +84,7 @@ export function ScenesPage() {
           {scenes.status === "loading" && <p className="page-note">Đang tải cảnh…</p>}
           {scenes.status === "error" && (
             <p className="page-note" role="alert">
-              Không tải được cảnh. <button type="button" className="link" onClick={scenes.reload}>Thử lại</button>
+              Không tải được cảnh. <button type="button" className="link-button" onClick={scenes.reload}>Thử lại</button>
             </p>
           )}
           {scenes.status === "ready" && scenes.scenes.length === 0 && (
@@ -92,10 +92,10 @@ export function ScenesPage() {
           )}
           <ul className="scene-cards">
             {scenes.scenes.map((scene) => (
-              <li key={scene.id}>
+              <li key={scene.id} className={scene.id === selectedId ? "scene-row scene-row--active" : "scene-row"}>
                 <button
                   type="button"
-                  className={`scene-card${scene.id === selectedId ? " scene-card--active" : ""}`}
+                  className="scene-card"
                   aria-pressed={scene.id === selectedId}
                   onClick={() => {
                     setSelectedId(scene.id);
@@ -109,19 +109,24 @@ export function ScenesPage() {
                   {canRun && (
                     <button
                       type="button"
-                      className="btn btn--small"
+                      className="button"
                       disabled={scenes.activeRun?.status === "running"}
-                      onClick={() => void scenes.run(scene.id)}
+                      onClick={() => {
+                        // Select the scene too, so its progress is shown where the person is looking.
+                        setSelectedId(scene.id);
+                        setDraft(null);
+                        void scenes.run(scene.id);
+                      }}
                     >
                       Chạy
                     </button>
                   )}
                   {canEdit && (
                     <>
-                      <button type="button" className="btn btn--small btn--ghost" onClick={() => openEdit(scene)}>
+                      <button type="button" className="button button--quiet" onClick={() => openEdit(scene)}>
                         Sửa
                       </button>
-                      <button type="button" className="btn btn--small btn--ghost" onClick={() => setPendingDelete(scene)}>
+                      <button type="button" className="button button--quiet" onClick={() => setPendingDelete(scene)}>
                         Xóa
                       </button>
                     </>
@@ -271,7 +276,7 @@ function SceneEditor({
       <label className="field">
         <span className="field__label">Tên cảnh</span>
         <input
-          className="field__input"
+          className="scene-field"
           value={name}
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
@@ -296,7 +301,7 @@ function SceneEditor({
 
       <button
         type="button"
-        className="btn btn--ghost"
+        className="button button--quiet"
         disabled={steps.length >= MAX_SCENE_STEPS || commandable.length === 0}
         onClick={() => {
           const first = commandable[0];
@@ -313,10 +318,10 @@ function SceneEditor({
       {problem !== null && steps.length > 0 && <p className="page-note">{problem}</p>}
 
       <div className="scene-editor__actions">
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" className="button" onClick={onCancel}>
           Hủy
         </button>
-        <button type="submit" className="btn btn--primary" disabled={problem !== null || saving}>
+        <button type="submit" className="button button--primary" disabled={problem !== null || saving}>
           {saving ? "Đang lưu…" : "Lưu cảnh"}
         </button>
       </div>
@@ -358,14 +363,14 @@ function StepRow({
   return (
     <li className="scene-step scene-step--row">
       <span className="scene-step__index">{index + 1}</span>
-      <select className="field__input" aria-label={`${label}: thiết bị`} value={step.device_id} onChange={(event) => pickDevice(event.target.value)}>
+      <select className="scene-field" aria-label={`${label}: thiết bị`} value={step.device_id} onChange={(event) => pickDevice(event.target.value)}>
         {devices.map((candidate) => (
           <option key={candidate.id} value={candidate.id}>
             {candidate.name}
           </option>
         ))}
       </select>
-      <select className="field__input" aria-label={`${label}: khả năng`} value={step.capability} onChange={(event) => pickCapability(event.target.value as CapabilityKind)}>
+      <select className="scene-field" aria-label={`${label}: khả năng`} value={step.capability} onChange={(event) => pickCapability(event.target.value as CapabilityKind)}>
         {capabilities.map((kind) => (
           <option key={kind} value={kind}>
             {CAPABILITY_LABEL[kind]}
@@ -373,7 +378,7 @@ function StepRow({
         ))}
       </select>
       {editor.kind === "toggle" && (
-        <select className="field__input" aria-label={`${label}: giá trị`} value={String(step.value)} onChange={(event) => pickValue(event.target.value === "true")}>
+        <select className="scene-field" aria-label={`${label}: giá trị`} value={String(step.value)} onChange={(event) => pickValue(event.target.value === "true")}>
           <option value="true">Bật</option>
           <option value="false">Tắt</option>
         </select>
@@ -381,7 +386,7 @@ function StepRow({
       {editor.kind === "number" && (
         <span className="scene-step__number">
           <input
-            className="field__input"
+            className="scene-field"
             type="number"
             aria-label={`${label}: giá trị`}
             min={editor.min}
@@ -394,7 +399,7 @@ function StepRow({
         </span>
       )}
       {editor.kind === "choice" && (
-        <select className="field__input" aria-label={`${label}: giá trị`} value={String(step.value)} onChange={(event) => pickValue(event.target.value)}>
+        <select className="scene-field" aria-label={`${label}: giá trị`} value={String(step.value)} onChange={(event) => pickValue(event.target.value)}>
           {editor.options.map((option) => (
             <option key={option} value={option}>
               {option === "locked" ? "Khóa" : option === "unlocked" ? "Mở khóa" : option}
@@ -403,13 +408,13 @@ function StepRow({
         </select>
       )}
       <span className="scene-step__tools">
-        <button type="button" className="btn btn--small btn--ghost" aria-label={`${label}: lên`} disabled={index === 0} onClick={() => onMove(-1)}>
+        <button type="button" className="button button--quiet" aria-label={`${label}: lên`} disabled={index === 0} onClick={() => onMove(-1)}>
           ↑
         </button>
-        <button type="button" className="btn btn--small btn--ghost" aria-label={`${label}: xuống`} disabled={last} onClick={() => onMove(1)}>
+        <button type="button" className="button button--quiet" aria-label={`${label}: xuống`} disabled={last} onClick={() => onMove(1)}>
           ↓
         </button>
-        <button type="button" className="btn btn--small btn--ghost" aria-label={`${label}: xóa`} onClick={onRemove}>
+        <button type="button" className="button button--quiet" aria-label={`${label}: xóa`} onClick={onRemove}>
           ×
         </button>
       </span>
