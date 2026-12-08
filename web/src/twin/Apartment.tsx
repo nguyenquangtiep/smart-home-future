@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import type { ReactElement } from "react";
 import type { DeviceView, HomeSummary } from "../api/types";
 
@@ -6,6 +6,7 @@ type RoomView = HomeSummary["rooms"][number];
 import { deviceVisual, type DeviceVisual } from "./deviceVisual";
 import { snapToWall, wallRuns, WALL_HEIGHT, WALL_THICKNESS, DOOR_WIDTH, type WallRun } from "./layout";
 import { carpetTexture, woodFloorTexture } from "./textures";
+import { GltfModel, MODEL } from "./Models";
 import type { Footprint } from "./cameraViews";
 
 const WALL_COLOR = "#eef0f4";
@@ -214,72 +215,59 @@ export function Architecture({ rooms, devices }: Props) {
 /** Furniture by room kind (named by the home data). Orientation only; not device data. */
 export function Furniture({ rooms }: { rooms: HomeSummary["rooms"] }) {
   return (
-    <>
+    <Suspense fallback={null}>
       {rooms.map((room) => {
-        const [x, z, w, d] = room.footprint;
+        const [x, z] = room.footprint;
         const name = room.name.toLowerCase();
-        if (name.includes("khách")) return <LivingFurniture key={room.id} x={x} z={z} w={w} d={d} />;
-        if (name.includes("ngủ")) return <BedroomFurniture key={room.id} x={x} z={z} w={w} d={d} />;
+        if (name.includes("khách")) return <LivingFurniture key={room.id} x={x} z={z} />;
+        if (name.includes("ngủ")) return <BedroomFurniture key={room.id} x={x} z={z} />;
         return null;
       })}
+    </Suspense>
+  );
+}
+
+interface RoomOrigin {
+  x: number;
+  z: number;
+}
+
+/** Living room (6 m x 5 m): sofa facing the TV on the north wall, low table, rug. */
+function LivingFurniture({ x, z }: RoomOrigin) {
+  return (
+    <>
+      <mesh position={[x + 3, 0.006, z + 2.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[3.4, 2.5]} />
+        <meshStandardMaterial color="#d8cbb4" roughness={1} />
+      </mesh>
+      <GltfModel url={MODEL.sofa} at={[x + 3, 0, z + 1.2]} tint="#8a9a8c" />
+      <GltfModel url={MODEL.coffeeTable} at={[x + 3, 0, z + 2.6]} />
+      <GltfModel url={MODEL.sideTable} at={[x + 5.1, 0, z + 1.2]} />
     </>
   );
 }
 
-interface RoomBox {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
+/** Bedroom (4 m x 5 m): bed with the headboard on the south wall, bedside table. */
+function BedroomFurniture({ x, z }: RoomOrigin) {
+  return (
+    <>
+      <GltfModel url={MODEL.bedFrame} at={[x + 2, 0, z + 2.3]} />
+      <mesh position={[x + 2, 0.5, z + 2.3]} castShadow receiveShadow>
+        <boxGeometry args={[1.7, 0.2, 1.9]} />
+        <meshStandardMaterial color="#f4f4f5" roughness={0.9} />
+      </mesh>
+      <GltfModel url={MODEL.sideTable} at={[x + 0.6, 0, z + 0.8]} />
+    </>
+  );
 }
 
-function Box({ at, size, color, rotation }: { at: [number, number, number]; size: [number, number, number]; color: string; rotation?: [number, number, number] }) {
+/** Plain box with a material colour: used for small parts of appliances. */
+function Box({ at, size, color }: { at: [number, number, number]; size: [number, number, number]; color: string }) {
   return (
-    <mesh position={at} rotation={rotation} castShadow receiveShadow>
+    <mesh position={at} castShadow receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} roughness={0.75} />
     </mesh>
-  );
-}
-
-function LivingFurniture({ x, z, w }: RoomBox) {
-  const cx = x + w / 2;
-  return (
-    <>
-      <Box at={[cx, 0.006, z + 2.6]} size={[3.2, 0.012, 2.4]} color="#c9b89c" />
-      {/* Sofa faces the TV on the far wall: back to the room centre, seat facing the wall. */}
-      <Box at={[cx, 0.2, z + 2.3]} size={[2.2, 0.4, 0.9]} color="#6b7a8c" />
-      <Box at={[cx, 0.55, z + 1.85]} size={[2.2, 0.5, 0.2]} color="#5a6778" />
-      <Box at={[cx - 1.15, 0.3, z + 2.3]} size={[0.14, 0.6, 0.9]} color="#5a6778" />
-      <Box at={[cx + 1.15, 0.3, z + 2.3]} size={[0.14, 0.6, 0.9]} color="#5a6778" />
-      <Box at={[cx, 0.2, z + 3.4]} size={[1.1, 0.4, 0.6]} color="#8b6f4e" />
-      <Box at={[x + w - 0.8, 0.35, z + 1.0]} size={[0.8, 0.7, 0.8]} color="#6b7a8c" />
-      <mesh position={[x + 0.45, 0.18, z + 0.5]} castShadow>
-        <cylinderGeometry args={[0.18, 0.15, 0.35, 16]} />
-        <meshStandardMaterial color="#e5e7eb" />
-      </mesh>
-      <mesh position={[x + 0.45, 0.75, z + 0.5]} castShadow>
-        <sphereGeometry args={[0.36, 16, 12]} />
-        <meshStandardMaterial color="#3f7d4e" roughness={0.9} />
-      </mesh>
-    </>
-  );
-}
-
-function BedroomFurniture({ x, z, w }: RoomBox) {
-  const cx = x + w / 2;
-  return (
-    <>
-      <Box at={[cx, 0.18, z + 1.2]} size={[1.9, 0.36, 2.1]} color="#8b6f4e" />
-      <Box at={[cx, 0.6, z + 0.22]} size={[1.9, 0.9, 0.1]} color="#6b5440" />
-      <Box at={[cx, 0.46, z + 1.2]} size={[1.75, 0.18, 2.0]} color="#f4f4f5" />
-      <Box at={[cx - 0.4, 0.6, z + 0.55]} size={[0.6, 0.12, 0.38]} color="#ffffff" />
-      <Box at={[cx + 0.4, 0.6, z + 0.55]} size={[0.6, 0.12, 0.38]} color="#ffffff" />
-      <Box at={[cx, 0.55, z + 1.6]} size={[1.78, 0.12, 1.4]} color="#a8b8d0" />
-      <Box at={[x + 0.55, 0.25, z + 0.6]} size={[0.45, 0.5, 0.45]} color="#8b6f4e" />
-      <Box at={[x + w - 0.55, 0.25, z + 0.6]} size={[0.45, 0.5, 0.45]} color="#8b6f4e" />
-      <Box at={[cx, 1.05, z + 4.5]} size={[2.0, 2.1, 0.6]} color="#c7b59b" />
-    </>
   );
 }
 

@@ -40,6 +40,7 @@ dashboard.
 
 1. Mỗi tầng là một `group` ở độ cao `elevation_m`.
 2. Mỗi phòng dựng sàn và bốn tường thấp từ `footprint` (procedural, không cần GLB). Tường có thể ẩn hoặc làm trong suốt.
+   Đồ nội thất (sofa, bàn, giường) là GLB CC0 đặt theo footprint, xem [ASSET_LICENSES](ASSET_LICENSES.md). Tường, sàn và cửa vẫn là hình học dựng bằng mã.
 3. Mỗi thiết bị là một marker theo loại (hình khối đơn giản ở P0, GLB ở P1) tại `placement.position`.
 4. Overlay trạng thái gắn trên marker (`Html` của drei hoặc sprite).
 

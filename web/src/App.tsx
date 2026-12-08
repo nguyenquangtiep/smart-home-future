@@ -4,7 +4,8 @@ import { SessionProvider, useSession } from "./auth/SessionContext";
 import { HomeProvider, useHome } from "./home/HomeProvider";
 import { ROLE_LABEL } from "./home/labels";
 import { LoginPage } from "./pages/LoginPage";
-import { HomePage } from "./pages/HomePage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { ModelPage } from "./pages/ModelPage";
 import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
 import { SafetyBanner } from "./components/SafetyBanner";
@@ -68,7 +69,6 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
         <Brand />
         <AppNav tab={tab} onChange={setTab} variant="side" />
         <div className="sidebar__foot">
-          <span className="chip">Giả lập</span>
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
         </div>
@@ -93,10 +93,12 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
         {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
 
         <main className="content">
+          <p className="demo-banner" role="note">Bản demo giả lập: toàn bộ thiết bị là giả lập, không điều khiển thiết bị thật.</p>
           <SafetyBanner onOpenCommands={() => setTab("commands")} />
+          {tab === "home" && <DashboardPage />}
           {/* Kept mounted while hidden: unmounting the 3D canvas breaks React's DOM bookkeeping. */}
-          <div hidden={tab !== "home"}>
-            <HomePage active={tab === "home"} />
+          <div hidden={tab !== "model"}>
+            <ModelPage active={tab === "model"} />
           </div>
           {tab === "rooms" && <RoomsPage />}
           {tab === "commands" && <CommandsPage />}

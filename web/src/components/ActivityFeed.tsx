@@ -1,22 +1,19 @@
 import { useHome } from "../home/HomeProvider";
 import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, VERIFICATION_LABEL, formatValue, reasonText } from "../home/labels";
 
-const MAX_ITEMS = 6;
-
 /** Recent commands from the server-backed history. Shows the status the server reported, nothing more. */
-export function ActivityFeed() {
+export function ActivityFeed({ limit = 5 }: { limit?: number }) {
   const { commands, devices } = useHome();
-  const recent = commands.slice(0, MAX_ITEMS);
+  const recent = commands.slice(0, limit);
   const nameOf = (id: string) => devices.find((d) => d.id === id)?.name ?? id;
 
   return (
     <section className="card activity" aria-labelledby="activity-title">
       <div className="section-head">
         <h2 id="activity-title">Hoạt động gần đây</h2>
-        <p className="muted small">Trạng thái do máy chủ báo về. Lệnh đang chờ không được tính là thành công.</p>
       </div>
       {recent.length === 0 ? (
-        <p className="muted">Chưa có lệnh nào trong phiên này.</p>
+        <p className="muted small">Chưa có lệnh nào trong phiên này.</p>
       ) : (
         <ol className="activity__list">
           {recent.map((command) => (
