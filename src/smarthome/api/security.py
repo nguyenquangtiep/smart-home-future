@@ -20,10 +20,16 @@ CSRF_HEADER = "x-csrf-token"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Reachable without a session. Logout is idempotent: with no session it answers 204.
 LOGIN_ROUTE = ("POST", "/api/v1/auth/login")
+DEMO_LOGIN_ROUTE = ("POST", "/api/v1/auth/demo-login")
+# Routes that take an Origin check but no CSRF token when the caller has no session. A caller
+# that already has a session must send the CSRF token on these routes too (role switching).
+ORIGIN_CHECKED_ROUTES = frozenset({LOGIN_ROUTE, DEMO_LOGIN_ROUTE})
 PUBLIC_ROUTES = frozenset(
     {
         ("GET", "/health"),
         LOGIN_ROUTE,
+        DEMO_LOGIN_ROUTE,
+        ("GET", "/api/v1/auth/demo-options"),
         ("POST", "/api/v1/auth/logout"),
     }
 )
@@ -70,8 +76,8 @@ async def authenticate_request(request: Request) -> None:
     key = (request.method, request.url.path)
     public = key in PUBLIC_ROUTES
 
-    if key == LOGIN_ROUTE:
-        check_origin(request, settings)  # login needs a good Origin but no CSRF token yet
+    if key in ORIGIN_CHECKED_ROUTES:
+        check_origin(request, settings)  # a good Origin is required, but no CSRF token yet
 
     principal: Principal | None = None
     token = request.cookies.get(COOKIE_NAME)

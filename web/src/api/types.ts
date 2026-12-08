@@ -144,6 +144,12 @@ export interface SessionHome {
   role: Role;
 }
 
+export type DemoRole = "owner" | "member" | "guest";
+
+export interface DemoOptionsResponse {
+  roles: DemoRole[];
+}
+
 export interface SessionResponse {
   user: { id: string; email: string; display_name: string };
   homes: SessionHome[];

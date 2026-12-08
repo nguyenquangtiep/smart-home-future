@@ -346,10 +346,12 @@ def test_every_route_is_denied_without_a_session(world: World) -> None:
     assert world.api().client.get("/health").status_code == 200
 
 
-def test_public_routes_are_exactly_health_login_and_logout() -> None:
+def test_public_routes_are_exactly_health_login_demo_and_logout() -> None:
     assert {
         ("GET", "/health"),
         ("POST", "/api/v1/auth/login"),
+        ("POST", "/api/v1/auth/demo-login"),
+        ("GET", "/api/v1/auth/demo-options"),
         ("POST", "/api/v1/auth/logout"),
     } == PUBLIC_ROUTES
 

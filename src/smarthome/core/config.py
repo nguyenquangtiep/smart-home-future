@@ -12,6 +12,8 @@ Environment = Literal["local", "test", "staging", "production"]
 # Environments where in-memory storage, the dev identity, seed-demo, OpenAPI docs and the
 # simulator control route are allowed. Everything else is the strict (fail-closed) mode.
 PERMISSIVE_ENVIRONMENTS: frozenset[str] = frozenset({"local", "test"})
+# Demo sign-in is never available in production, even with the flag set.
+DEMO_LOGIN_ENVIRONMENTS: frozenset[str] = frozenset({"local", "test", "staging"})
 
 
 class ConfigError(RuntimeError):
@@ -109,6 +111,11 @@ class Settings(BaseSettings):
     login_max_failures_email: int = 5
     login_max_failures_ip: int = 30
     login_window_s: float = 900.0
+    # One-click demo sign-in for the three synthetic demo accounts (see auth/demo_login.py). Off
+    # by default. Refused in production, and it needs the demo passwords and a database.
+    demo_login_enabled: bool = False
+    demo_login_max_per_ip: int = Field(default=20, ge=1)
+    demo_login_window_s: float = Field(default=900.0, gt=0)
     # Argon2id capacity (R3): each hash needs ~64 MiB. Beyond these, logins get 503 AUTH_BUSY.
     argon2_max_concurrent: int = Field(default=2, ge=1)
     argon2_max_pending: int = Field(default=16, ge=1)
@@ -191,7 +198,19 @@ class Settings(BaseSettings):
             raise ConfigError(
                 "SMARTHOME_ARGON2_MAX_PENDING must be >= SMARTHOME_ARGON2_MAX_CONCURRENT"
             )
+        self._check_demo_login()
         return self
+
+    def _check_demo_login(self) -> None:
+        if not self.demo_login_enabled:
+            return
+        if self.environment not in DEMO_LOGIN_ENVIRONMENTS:
+            raise ConfigError(
+                "SMARTHOME_DEMO_LOGIN_ENABLED is only allowed in the staging, local or test "
+                "environment, never in production"
+            )
+        if self.database_url is None:
+            raise ConfigError("SMARTHOME_DEMO_LOGIN_ENABLED needs SMARTHOME_DATABASE_URL")
 
     def _check_gateway_endpoints(self) -> None:
         from smarthome.gateway.endpoint import EndpointPolicy, EndpointPolicyError

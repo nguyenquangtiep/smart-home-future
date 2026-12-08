@@ -125,9 +125,13 @@ def connect(client, path=f"/api/v1/homes/{HOME_ID}/ws-auth-fixture", protocols=(
 
 
 def test_http_behaviour_and_public_allowlist_are_unchanged():
+    # Demo sign-in routes are public by design: they are guarded by the demo flag, the Origin
+    # check and the per-address limit, and the options route returns role names only.
     assert {
         ("GET", "/health"),
         ("POST", "/api/v1/auth/login"),
+        ("POST", "/api/v1/auth/demo-login"),
+        ("GET", "/api/v1/auth/demo-options"),
         ("POST", "/api/v1/auth/logout"),
     } == PUBLIC_ROUTES
     # S2-04: exactly the approved production stream route, nothing else.

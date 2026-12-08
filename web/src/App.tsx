@@ -10,6 +10,7 @@ import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
+import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
 import { AppNav, tabLabel, type Tab } from "./components/AppNav";
 import type { StreamState } from "./realtime/streamCache";
 
@@ -42,7 +43,15 @@ function Root() {
     return <p className="page-note page-note--error" role="alert">Tài khoản chưa thuộc nhà nào.</p>;
   }
   return (
-    <HomeProvider homeId={home.id} role={home.role} csrfToken={session.csrf_token} onSessionLost={expire}>
+    // Keyed by the session's CSRF token: every new session (sign-in or role switch) gets a fresh
+    // data layer, so the old realtime socket closes and no state from the previous session remains.
+    <HomeProvider
+      key={session.csrf_token}
+      homeId={home.id}
+      role={home.role}
+      csrfToken={session.csrf_token}
+      onSessionLost={expire}
+    >
       <Shell userName={session.user.display_name} roleName={ROLE_LABEL[home.role]} />
     </HomeProvider>
   );
@@ -81,6 +90,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
             <h1 className="topbar__page">{tabLabel(tab)}</h1>
           </div>
           <div className="topbar__right">
+            <DemoRoleSwitcher />
             <span className={`connection connection--${connection}`} role="status" title={connectionReason ?? undefined}>
               {CONNECTION_LABEL[connection]}
             </span>

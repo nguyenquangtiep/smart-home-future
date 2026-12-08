@@ -1,0 +1,247 @@
+"""One-click demo sign-in over HTTP: the three synthetic accounts, role switching, guest limits,
+the flag, the Origin check, the per-address limit and the home scope (needs Postgres).
+
+The demo accounts are the seeded ``user-owner``, ``user-member`` and ``user-guest`` users; their
+passwords come from the settings below, exactly as in a deployment. The tests never reach a
+real device: the demo home is simulated.
+"""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from auth_helpers import ORIGIN, SECOND_HOME, Stack, add_second_home, run, settings_for
+from fastapi.testclient import TestClient
+
+from smarthome.api.main import create_app
+from smarthome.api.security import COOKIE_NAME
+from smarthome.auth import passwords
+from smarthome.auth.store import PostgresAuthStore
+from smarthome.core.config import Settings
+from smarthome.demo_home import HOME_ID
+
+DEMO_PASSWORDS = {
+    "owner": "demo-owner-passphrase-0123",
+    "member": "demo-member-passphrase-0123",
+    "guest": "demo-guest-passphrase-0123",
+}
+DEMO_USER_IDS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
+DEMO_SETTINGS = {
+    "demo_login_enabled": True,
+    "demo_owner_password": DEMO_PASSWORDS["owner"],
+    "demo_member_password": DEMO_PASSWORDS["member"],
+    "demo_guest_password": DEMO_PASSWORDS["guest"],
+}
+H = f"/api/v1/homes/{HOME_ID}"
+LIGHT_ON = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
+
+
+class DemoWorld:
+    """The app with the lifespan running, plus helpers for raw HTTP calls with an Origin."""
+
+    def __init__(self, stack: Stack, **overrides: object) -> None:
+        self.stack = stack
+        self.app = create_app(_settings(stack, **overrides))
+        self._lifespan = TestClient(self.app, base_url=ORIGIN)
+        self._lifespan.__enter__()
+
+    def stop(self) -> None:
+        self._lifespan.__exit__(None, None, None)
+
+    def client(self, cookie: str | None = None) -> TestClient:
+        client = TestClient(self.app, base_url=ORIGIN)
+        client.portal = self._lifespan.portal  # share the app's event loop
+        if cookie is not None:
+            client.cookies.set(COOKIE_NAME, cookie)
+        return client
+
+
+def _settings(stack: Stack, **overrides: object) -> Settings:
+    values: dict[str, object] = {**DEMO_SETTINGS, **overrides}
+    return settings_for(stack.dsn, **values)
+
+
+def _set_demo_passwords(stack: Stack) -> None:
+    async def go() -> None:
+        store = await PostgresAuthStore.open(stack.dsn)
+        now = stack.clock()
+        for role, user_id in DEMO_USER_IDS.items():
+            hashed = await passwords.hash_password(DEMO_PASSWORDS[role])
+            await store.set_demo_password(user_id, hashed, now)
+        await store.close()
+
+    run(go())
+
+
+@pytest.fixture
+def demo_stack(stack: Stack) -> Iterator[Stack]:
+    """Demo home seeded (by make_stack) with the three synthetic users and their passwords."""
+    _set_demo_passwords(stack)
+    yield stack
+
+
+@pytest.fixture
+def demo(demo_stack: Stack) -> Iterator[DemoWorld]:
+    world = DemoWorld(demo_stack)
+    yield world
+    world.stop()
+
+
+def _login_as(world: DemoWorld, role: str) -> Any:
+    return world.client().post(
+        "/api/v1/auth/demo-login", json={"role": role}, headers={"Origin": ORIGIN}
+    )
+
+
+# ---- availability ---------------------------------------------------------------------------
+
+
+def test_demo_login_is_hidden_when_the_flag_is_off(demo_stack: Stack) -> None:
+    world = DemoWorld(demo_stack, demo_login_enabled=False)
+    try:
+        assert world.client().get("/api/v1/auth/demo-options").json() == {"roles": []}
+        resp = _login_as(world, "owner")
+        assert resp.status_code == 404
+    finally:
+        world.stop()
+
+
+def test_options_list_only_role_names(demo: DemoWorld) -> None:
+    body = demo.client().get("/api/v1/auth/demo-options").json()
+    assert body == {"roles": ["owner", "member", "guest"]}
+    assert "password" not in str(body).lower()
+
+
+# ---- sign-in and session --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("role", ["owner", "member", "guest"])
+def test_each_demo_role_gets_a_real_session_on_the_demo_home(demo: DemoWorld, role: str) -> None:
+    resp = _login_as(demo, role)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["user"]["email"] == f"{DEMO_USER_IDS[role]}@demo.invalid"
+    assert [(h["id"], h["role"]) for h in body["homes"]] == [(HOME_ID, role)]
+    cookie = resp.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    # The cookie is a normal session: the session endpoint answers with the same identity.
+    session = demo.client(cookie=resp.cookies.get(COOKIE_NAME)).get("/api/v1/auth/session")
+    assert session.status_code == 200
+    assert session.json()["csrf_token"] == body["csrf_token"]
+
+
+def test_wrong_server_side_password_is_reported_as_unavailable_not_as_a_login(
+    demo_stack: Stack,
+) -> None:
+    world = DemoWorld(demo_stack, demo_owner_password="not-the-seeded-password-0123")
+    try:
+        resp = _login_as(world, "owner")
+        assert resp.status_code == 503
+        assert resp.json()["detail"]["code"] == "DEMO_UNAVAILABLE"
+        assert "set-cookie" not in resp.headers
+    finally:
+        world.stop()
+
+
+def test_a_demo_account_with_a_membership_elsewhere_is_refused(demo_stack: Stack) -> None:
+    add_second_home(demo_stack.dsn)
+    with demo_stack.conn() as conn:
+        conn.execute(
+            "INSERT INTO memberships (home_id, user_id, role, created_by)"
+            " VALUES (%s, 'user-member', 'member', 'test')",
+            (SECOND_HOME,),
+        )
+    world = DemoWorld(demo_stack)
+    try:
+        resp = _login_as(world, "member")
+        assert resp.status_code == 403
+        assert resp.json()["detail"]["code"] == "DEMO_ACCOUNT_SCOPE"
+        assert "set-cookie" not in resp.headers
+    finally:
+        world.stop()
+
+
+# ---- role switching -------------------------------------------------------------------------
+
+
+def test_switching_role_revokes_the_previous_session_and_needs_csrf(demo: DemoWorld) -> None:
+    first = _login_as(demo, "owner")
+    old_cookie = first.cookies.get(COOKIE_NAME)
+    assert old_cookie is not None
+    csrf = first.json()["csrf_token"]
+    client = demo.client(cookie=old_cookie)
+
+    # No CSRF token on a switch made with an existing session: refused.
+    no_csrf = client.post(
+        "/api/v1/auth/demo-login", json={"role": "guest"}, headers={"Origin": ORIGIN}
+    )
+    assert no_csrf.status_code == 403
+    assert no_csrf.json()["detail"]["code"] == "CSRF_FAILED"
+
+    switched = client.post(
+        "/api/v1/auth/demo-login",
+        json={"role": "guest"},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["homes"][0]["role"] == "guest"
+    assert switched.json()["csrf_token"] != csrf
+
+    # The previous session is dead on the server, not only in the browser.
+    stale = demo.client(cookie=old_cookie).get("/api/v1/auth/session")
+    assert stale.status_code == 401
+
+
+def test_a_guest_demo_session_cannot_control_devices(demo: DemoWorld) -> None:
+    resp = _login_as(demo, "guest")
+    csrf = resp.json()["csrf_token"]
+    client = demo.client(cookie=resp.cookies.get(COOKIE_NAME))
+    denied = client.post(
+        f"{H}/commands",
+        json=LIGHT_ON,
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert denied.status_code == 403
+    assert denied.json()["detail"]["code"] == "FORBIDDEN_ROLE"
+
+
+def test_member_demo_session_can_control_low_risk_devices(demo: DemoWorld) -> None:
+    resp = _login_as(demo, "member")
+    csrf = resp.json()["csrf_token"]
+    client = demo.client(cookie=resp.cookies.get(COOKIE_NAME))
+    accepted = client.post(
+        f"{H}/commands",
+        json=LIGHT_ON,
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert accepted.status_code == 202, accepted.text
+
+
+# ---- request checks -------------------------------------------------------------------------
+
+
+def test_demo_login_needs_a_good_origin(demo: DemoWorld) -> None:
+    resp = demo.client().post("/api/v1/auth/demo-login", json={"role": "owner"})
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["code"] == "ORIGIN_FORBIDDEN"
+
+
+def test_unknown_role_is_rejected_before_any_account_is_touched(demo: DemoWorld) -> None:
+    resp = demo.client().post(
+        "/api/v1/auth/demo-login", json={"role": "admin"}, headers={"Origin": ORIGIN}
+    )
+    assert resp.status_code == 422
+    assert "set-cookie" not in resp.headers
+
+
+def test_demo_sign_ins_are_rate_limited_per_address(demo_stack: Stack) -> None:
+    world = DemoWorld(demo_stack, demo_login_max_per_ip=2, demo_login_window_s=600.0)
+    try:
+        assert _login_as(world, "owner").status_code == 200
+        assert _login_as(world, "member").status_code == 200
+        limited = _login_as(world, "guest")
+        assert limited.status_code == 429
+        assert limited.json()["detail"]["code"] == "DEMO_RATE_LIMITED"
+        assert int(limited.headers["retry-after"]) >= 1
+    finally:
+        world.stop()

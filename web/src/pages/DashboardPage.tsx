@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSession } from "../auth/SessionContext";
 import { useHome } from "../home/HomeProvider";
 import { useFavorites } from "../home/useFavorites";
 import { primaryCapability } from "../home/deviceView";
@@ -19,7 +20,9 @@ function needsAttention(device: DeviceView): boolean {
 /** Daily-use screen: readings, pinned devices, what needs attention, rooms and recent activity. No 3D here. */
 export function DashboardPage() {
   const { home, devices } = useHome();
-  const { favorites, toggle } = useFavorites(home.id, devices);
+  const { state } = useSession();
+  const userId = state.status === "authenticated" ? state.session.user.id : "anonymous";
+  const { favorites, toggle } = useFavorites(`${userId}.${home.id}`, devices);
   const [roomId, setRoomId] = useState<string | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 

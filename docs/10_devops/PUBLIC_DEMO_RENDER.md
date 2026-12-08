@@ -29,6 +29,20 @@ flowchart LR
 
 Miền `.invalid` là miền dành riêng; các địa chỉ này không phải hộp thư thật.
 
+### Đăng nhập nhanh (tùy chọn, chưa bật trên Render)
+
+Đăng nhập nhanh cho phép chọn một trong ba tài khoản trên bằng một nút, không gõ mật khẩu. Mật khẩu vẫn nằm trên máy chủ: API đọc các biến trên và kiểm tra như đăng nhập thường.
+
+| Biến | Giá trị | Ghi chú |
+|---|---|---|
+| `SMARTHOME_DEMO_LOGIN_ENABLED` | `true` để bật, mặc định `false` | Chỉ chấp nhận khi môi trường là `staging`, `local` hoặc `test`; `production` bị từ chối khi khởi động |
+
+Khi bật: `GET /api/v1/auth/demo-options` trả tên vai trò đang sẵn sàng; `POST /api/v1/auth/demo-login` đăng nhập tài khoản đã chọn. Bộ giới hạn theo địa chỉ IP mặc định 20 lần mỗi 15 phút (`SMARTHOME_DEMO_LOGIN_MAX_PER_IP`, `SMARTHOME_DEMO_LOGIN_WINDOW_S`). Giới hạn này lưu trong bộ nhớ của tiến trình, đúng cho một instance; nhiều instance cần bộ giới hạn dùng chung.
+
+Quy tắc an toàn: chỉ ba tài khoản `user-*@demo.invalid` và chỉ nhà giả lập được dùng; tài khoản demo có quyền ở nhà khác bị từ chối (`DEMO_ACCOUNT_SCOPE`); phiên cũ bị thu hồi khi đổi vai trò, kèm kết nối WebSocket của phiên đó. Đổi vai trò khi đang đăng nhập phải gửi mã CSRF và Origin hợp lệ.
+
+Trạng thái: đã có test đơn vị và test tích hợp (cần PostgreSQL); xem [UI_V3_ACCEPTANCE](../08_quality_assurance/UI_V3_ACCEPTANCE.md). Chưa bật trên Render; việc bật cần xác nhận của chủ sản phẩm vì nó thay đổi bề mặt đăng nhập của bản demo công khai.
+
 ## 3. Triển khai
 
 1. Trên Render: **New → Blueprint**, chọn repository `nguyenquangtiep/smart-home-future` và nhánh `deploy/render-demo`. Render đọc `render.yaml`.

@@ -19,6 +19,7 @@ from smarthome.api.security import authenticate_connection
 from smarthome.api.standby import StartupGate
 from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsAuthService
 from smarthome.auth import passwords
+from smarthome.auth.demo_login import DemoLoginLimiter
 from smarthome.auth.service import AuthService
 from smarthome.auth.store import PostgresAuthStore
 from smarthome.bootstrap import (
@@ -259,6 +260,9 @@ def create_app(
     )
     app.state.settings = settings
     app.state.ws_auth = WsAuthService(settings, WsAuthLimits.from_settings(settings))
+    app.state.demo_limiter = DemoLoginLimiter(
+        settings.demo_login_max_per_ip, settings.demo_login_window_s
+    )
     app.state.ws_routes = set(AUTHENTICATED_WS_ROUTES)  # only the S2-04 stream route
     app.state.streams = StreamRegistry()
 

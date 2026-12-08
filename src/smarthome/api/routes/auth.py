@@ -1,12 +1,18 @@
 """Login, logout, current session and password change (LLD P0-07 section 6)."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from smarthome.api.identity import PrincipalDep
 from smarthome.api.security import COOKIE_NAME, client_ip, error
+from smarthome.auth.demo_login import (
+    DemoRole,
+    demo_account,
+    demo_login_active,
+    demo_roles_available,
+)
 from smarthome.auth.passwords import WeakPasswordError
 from smarthome.auth.service import (
     AuthService,
@@ -16,6 +22,7 @@ from smarthome.auth.service import (
     TooManyAttemptsError,
 )
 from smarthome.auth.store import HomeRole
+from smarthome.demo_home import HOME_ID
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -49,6 +56,14 @@ class SessionOut(BaseModel):
     user: UserOut
     homes: list[HomeOut]
     csrf_token: str
+
+
+class DemoLoginBody(BaseModel):
+    role: Literal["owner", "member", "guest"]
+
+
+class DemoOptionsOut(BaseModel):
+    roles: list[DemoRole]
 
 
 def _service(request: Request) -> AuthService:
@@ -104,6 +119,78 @@ async def login(body: LoginBody, request: Request, response: Response) -> Sessio
         COOKIE_NAME,
         result.token,
         max_age=max_age,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="strict",
+    )
+    return _session_out(result.principal, result.homes, result.csrf_token)
+
+
+@router.get("/demo-options", response_model=DemoOptionsOut)
+async def demo_options(request: Request) -> DemoOptionsOut:
+    """Which demo roles can sign in. Public and secret-free: only role names are returned."""
+    return DemoOptionsOut(roles=demo_roles_available(request.app.state.settings))
+
+
+@router.post("/demo-login", response_model=SessionOut)
+async def demo_login(body: DemoLoginBody, request: Request, response: Response) -> SessionOut:
+    """Sign in as a synthetic demo account. Same login path, throttling and audit as e-mail
+    sign-in; the password comes from a runtime secret and never leaves the server. A caller
+    that already has a session must send the CSRF token (checked by the middleware), and the
+    previous session is revoked, with its WebSocket authorizations."""
+    settings = request.app.state.settings
+    if not demo_login_active(settings):
+        # Hidden, not forbidden: a disabled demo does not advertise itself.
+        raise error(status.HTTP_404_NOT_FOUND, "NOT_FOUND", "Không tìm thấy.")
+    account = demo_account(settings, body.role)
+    if account is None:
+        raise error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "DEMO_ROLE_UNAVAILABLE",
+            "Vai trò demo này chưa sẵn sàng.",
+        )
+    service = _service(request)
+    ip = client_ip(request)
+    retry_after = request.app.state.demo_limiter.retry_after_s(ip)
+    if retry_after is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "DEMO_RATE_LIMITED",
+                "message": "Quá nhiều lần đăng nhập demo. Hãy thử lại sau.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+    # Only the simulated demo home: a demo account with any other membership is never used.
+    homes = await service.store.homes_for_user(account.user_id)
+    if not homes:
+        raise error(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "DEMO_UNAVAILABLE", "Tài khoản demo chưa được tạo."
+        )
+    if any(h.home_id != HOME_ID for h in homes):
+        raise error(status.HTTP_403_FORBIDDEN, "DEMO_ACCOUNT_SCOPE", "Tài khoản demo không hợp lệ.")
+
+    current = request.cookies.get(COOKIE_NAME)
+    previous = await service.authenticate(current) if current else None
+    try:
+        result = await service.login(account.email, account.password, ip, current_token=current)
+    except InvalidCredentialsError:
+        # The configured demo password no longer matches the stored hash (re-seed needed).
+        raise error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "DEMO_UNAVAILABLE",
+            "Tài khoản demo chưa sẵn sàng. Hãy báo quản trị viên.",
+        ) from None
+    except TooManyAttemptsError as exc:
+        raise _too_many(exc) from None
+    if previous is not None and previous.session_id is not None:
+        # The login revoked the previous session in the database; close its sockets now.
+        request.app.state.ws_auth.session_revoked(previous.session_id)
+    response.set_cookie(
+        COOKIE_NAME,
+        result.token,
+        max_age=int((result.expires_at - service.now()).total_seconds()),
         path="/",
         secure=settings.cookie_secure,
         httponly=True,
