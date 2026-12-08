@@ -70,7 +70,7 @@ Yêu cầu: ba nút đăng nhập nhanh (Chủ nhà, Thành viên, Khách), đă
 |---|---|---|---|
 | 1 | Đăng nhập demo do máy chủ thực hiện, mật khẩu không rời máy chủ | Test tích hợp `test_each_demo_role_gets_a_real_session_on_the_demo_home` (3 vai trò); bundle web không chứa mật khẩu hay tên biến bí mật; trình duyệt xác nhận không gửi mật khẩu | Đạt (CI) |
 | 2 | Xác minh danh tính, vai trò thành viên và phạm vi nhà trước khi cấp phiên | Hàm `scope_violation` kiểm trước khi xác minh mật khẩu và lại trên phiên vừa tạo (thu hồi nếu lệch); test đơn vị 4 trường hợp (danh tính, nhà, vai trò, trường hợp hợp lệ); test tích hợp `test_a_demo_account_with_a_membership_elsewhere_is_refused` | Đạt (CI) |
-| 3 | Chạy 13 test PostgreSQL (nay 14 trong file đăng nhập demo) qua CI | Run [48017455647](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/48017455647): 1329 passed, 0 skipped | Đạt (CI) |
+| 3 | Chạy test PostgreSQL của đăng nhập demo qua CI | Run [48020875795](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/48020875795) trên `d201f0d`: 1339 passed, 0 skipped | Đạt (CI) |
 | 4 | Đổi vai trò thu hồi WebSocket của phiên cũ | Test tích hợp `test_role_switch_revokes_the_previous_stream_authorization`: luồng cũ đóng 4401 `SESSION_REVOKED`, phiên mới mở được luồng | Đạt (CI) |
 | 5a | Ba vai trò | Đăng nhập cả ba; Khách bị từ chối lệnh `FORBIDDEN_ROLE` và lệnh ở trạng thái `rejected`; Thành viên điều khiển được đèn | Đạt (CI) |
 | 5b | CSRF | Đổi vai trò không có `X-CSRF-Token` trả 403 `CSRF_FAILED`; trình duyệt xác nhận gửi đúng CSRF của phiên cũ | Đạt (CI, trình duyệt) |
@@ -79,14 +79,19 @@ Yêu cầu: ba nút đăng nhập nhanh (Chủ nhà, Thành viên, Khách), đă
 | 5e | Tắt trên production | Test đơn vị: cấu hình `production` kèm cờ gây lỗi khởi động; cờ tắt thì API trả 404 | Đạt (CI) |
 | 6 | Giữ đăng nhập email/mật khẩu | Toàn bộ `test_auth_api.py` trong CI; danh sách route công khai cập nhật có chủ đích | Đạt (CI) |
 | 7 | Đổi vai trò xóa dữ liệu theo phiên | `HomeProvider` remount theo CSRF của phiên; ghim tách theo tài khoản | Đạt (trình duyệt, một phần) |
-| 8 | Lịch sử lệnh bền vững | `GET /api/v1/homes/{id}/commands`; test PostgreSQL: lệnh còn sau khi khởi động lại app và không lộ sang nhà khác; test đơn vị: thứ tự, giới hạn, quyền thành viên | Đạt (CI); giao diện nạp lịch sử khi mở |
+| 8 | Lịch sử lệnh bền vững, chỉ cho chủ nhà và thành viên | `GET /api/v1/homes/{id}/commands` và `GET .../commands/{id}` trả 403 cho khách; test PostgreSQL: lệnh còn sau khi khởi động lại app, khách bị 403, không lộ sang nhà khác; test đơn vị: thứ tự, giới hạn, khách bị 403 | Đạt (CI); giao diện ẩn mục Lịch sử, khối Hoạt động gần đây và không gọi API với khách (trình duyệt, ba vai trò) |
+| 8b | Khách không nhận lịch sử lệnh qua realtime | Luồng khách không có `command.updated`, snapshot không có `active_commands` và cảnh báo gắn lệnh; `seq` của luồng khách liền mạch; test đơn vị hub và test truyền vai trò vào hub | Đạt (CI) |
+| 2b | Đăng nhập demo chỉ trên nhà mô phỏng thật | `home_is_simulator_only`: nhà có cờ `simulated`, có thiết bị, và mọi thiết bị được phục vụ bởi adapter mô phỏng đang chạy; nhà không đạt trả 403 `DEMO_HOME_NOT_SIMULATED`; test đơn vị 4 trường hợp | Đạt (CI) |
+| 3b | Phiên demo không đổi trạng thái dùng chung | Phiên demo bị 403 `DEMO_SESSION_LIMITED` khi mời, sửa, xóa thành viên, đổi hành vi mô phỏng hoặc đổi mật khẩu; vẫn đọc được danh sách thành viên; test tích hợp `test_a_demo_owner_can_read_but_not_change_shared_members_simulator_or_password`; test đơn vị `is_demo_identity` (identity phát triển không phải phiên demo) | Đạt (CI) |
 | 9 | Cải thiện 3D | Tường kem ấm, gờ chân tường, khung hình vừa khít mà không cắt hotspot (ảnh `docs/08_quality_assurance/assets/ui-v3/`) | Một phần: vẫn là hình học dựng bằng mã |
 
 Giới hạn còn lại:
 
-- Thành viên chưa kiểm trong trình duyệt với đăng nhập demo; đã kiểm trên API (CI).
+- Thành viên đã kiểm trong trình duyệt với route xác thực giả lập; kiểm thực với đăng nhập demo thật chưa làm.
+- Kênh realtime của khách được kiểm bằng test đơn vị hub, chưa có test WebSocket đầu cuối trên PostgreSQL cho khách.
 - Trình duyệt dùng route xác thực giả lập: không chứng minh luồng đăng nhập thật qua proxy Render.
-- Lịch sử lệnh: người dùng thấy lệnh của cả nhà (mọi thành viên). Chủ sản phẩm cần xác nhận đây là hành vi mong muốn.
+- Lịch sử lệnh: chủ nhà và thành viên thấy lệnh của cả nhà; khách không thấy. Chủ sản phẩm cần xác nhận thành viên được thấy lệnh của người khác trong nhà.
+- Phát hiện ngoài phạm vi: khi chạy thử 60 lệnh liên tiếp trên simulator trong bộ nhớ (không dùng PostgreSQL), 9 lệnh kết thúc `timed_out` sau khoảng 8 giây. Một lệnh được kiểm chi tiết: gateway đã nhận `True`, nhưng trạng thái thiết bị vẫn `False` sau báo cáo của simulator. Nguyên nhân gốc chưa xác định; cần điều tra riêng trước khi xem đường xác minh lệnh là đáng tin cậy.
 - Bộ giới hạn tần suất lưu trong bộ nhớ một tiến trình; cần bộ dùng chung nếu chạy nhiều instance.
 - Cờ `SMARTHOME_DEMO_LOGIN_ENABLED` **chưa bật** trên Render.
 
