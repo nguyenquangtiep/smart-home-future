@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CapabilityView, DeviceView } from "../api/types";
-import { deviceVisual } from "./deviceVisual";
+import { deviceVisual, isLitLight } from "./deviceVisual";
 
 function capability(overrides: Partial<CapabilityView> & Pick<CapabilityView, "kind">): CapabilityView {
   return {
@@ -67,5 +67,21 @@ describe("deviceVisual", () => {
     expect(deviceVisual(device([capability({ kind: "lock", value: "locked" })])).lock).toBe("locked");
     expect(deviceVisual(device([capability({ kind: "lock", value: "unlocked" })])).lock).toBe("unlocked");
     expect(deviceVisual(device([capability({ kind: "lock", value: null })])).lock).toBe("unknown");
+  });
+});
+
+describe("isLitLight", () => {
+  it("is true only for a light whose observed state is on", () => {
+    expect(isLitLight(device([capability({ kind: "on_off", value: true })]))).toBe(true);
+    expect(isLitLight(device([capability({ kind: "on_off", value: false })]))).toBe(false);
+  });
+
+  it("is false for a non-light device even when its on state is true", () => {
+    const plug = { ...device([capability({ kind: "on_off", value: true })]), type: "air_conditioner" } as DeviceView;
+    expect(isLitLight(plug)).toBe(false);
+  });
+
+  it("is false for a light whose reading is stale", () => {
+    expect(isLitLight(device([capability({ kind: "on_off", value: true, status: "stale" })]))).toBe(false);
   });
 });

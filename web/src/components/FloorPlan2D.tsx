@@ -2,6 +2,7 @@ import type { DeviceView, HomeSummary } from "../api/types";
 import { houseBounds } from "../twin/cameraViews";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { primaryCapability, capabilityText } from "../home/deviceView";
+import { isLitLight } from "../twin/deviceVisual";
 
 interface Props {
   home: HomeSummary;
@@ -50,7 +51,7 @@ export function FloorPlan2D({ home, devices, selectedId, onSelect, onFocusRoom }
             <button
               key={device.id}
               type="button"
-              className={`plan__device plan__device--${status}${device.id === selectedId ? " plan__device--selected" : ""}`}
+              className={`plan__device plan__device--${status}${isLitLight(device) ? " plan__device--lit" : ""}${device.id === selectedId ? " plan__device--selected" : ""}`}
               style={{ left: `${left(x)}%`, top: `${top(z)}%` }}
               aria-label={label}
               aria-pressed={device.id === selectedId}

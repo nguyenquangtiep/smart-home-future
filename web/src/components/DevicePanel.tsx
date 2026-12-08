@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function DevicePanel({ device, onClose }: Props) {
-  const { commands, submitCommand, connection } = useHome();
+  const { commands, submitCommand, connection, role } = useHome();
   const [message, setMessage] = useState<string | null>(null);
   const [pendingLock, setPendingLock] = useState<CommandValue | null>(null);
 
@@ -60,6 +60,8 @@ export function DevicePanel({ device, onClose }: Props) {
         </p>
       )}
 
+      {role === "guest" && <p className="panel__note">Vai trò khách chỉ xem trạng thái thiết bị.</p>}
+
       <ul className="capability-list">
         {device.capabilities.map((capability) => {
           const last = latestCommandFor(commands, device.id, capability.kind);
@@ -72,7 +74,7 @@ export function DevicePanel({ device, onClose }: Props) {
               <p className="capability__value" aria-live="polite">
                 {capabilityText(capability)}
               </p>
-              {isControllable(device, capability) && (
+              {role !== "guest" && isControllable(device, capability) && (
                 <Control
                   capability={capability}
                   onSend={send}

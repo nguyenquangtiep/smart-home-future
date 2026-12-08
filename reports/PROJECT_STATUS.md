@@ -75,10 +75,10 @@ Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha
 | Giai đoạn | Trạng thái | Bằng chứng |
 |---|---|---|
 | 1. Điểm kiểm tra S2-10 | Xong | Mục 0 trong [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md) |
-| 2. Giao diện web (`web/`) | Đã triển khai; đã kiểm trên trình duyệt cho luồng chủ nhà | [web/README.md](../web/README.md) |
-| 3. Mô hình 3D cơ bản | Đã triển khai; đã kiểm bằng ảnh chụp | [web/README.md](../web/README.md) mục 3 |
+| 2. Giao diện web (`web/`) | Đã triển khai; cổng phát hành V2: 24/24 kiểm tra trình duyệt trên bản production cục bộ | [UI_V2_RELEASE_GATE](../docs/08_quality_assurance/UI_V2_RELEASE_GATE.md), [web/README.md](../web/README.md) |
+| 3. Mô hình 3D cơ bản | Đã triển khai; có dự phòng 2D khi không có WebGL; đã kiểm bằng ảnh chụp | [UI_V2_RELEASE_GATE](../docs/08_quality_assurance/UI_V2_RELEASE_GATE.md) mục 3.3 |
 | 4. Triển khai công khai | Chưa thực hiện: cần chủ sở hữu xác nhận lưu trữ và tài khoản nhà cung cấp | — |
 | 5. Trợ lý tiếng Việt, cảnh | Chưa bắt đầu | — |
 
-Giới hạn: bản chạy kiểm thử dùng PostgreSQL cục bộ tạm thời và tài khoản chủ nhà duy nhất. Vai trò thành viên và khách chưa kiểm trên trình duyệt.
+Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên được stub phía trình duyệt, dữ liệu và quyền đi qua API thật bằng identity phát triển); WebSocket chỉ kiểm cho chủ nhà; Render chưa được dự án kiểm trên môi trường này. Lịch sử lệnh chỉ gồm lệnh của phiên hiện tại. Chi tiết trong [UI_V2_RELEASE_GATE](../docs/08_quality_assurance/UI_V2_RELEASE_GATE.md) mục 5.
 

@@ -7,6 +7,7 @@ import type { DeviceView, DisplayStatus, HomeSummary } from "../api/types";
 import { primaryCapability, capabilityText } from "../home/deviceView";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { Appliances, Architecture, Furniture } from "./Apartment";
+import { isLitLight } from "./deviceVisual";
 import { FOV_DEGREES, houseBounds, poseFor, type CameraPose, type CameraView, type HouseBounds } from "./cameraViews";
 
 const ICON: Record<string, LucideIcon> = {
@@ -117,7 +118,8 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
       {home.rooms.map((room) => {
         const [x, z, w, d] = room.footprint;
         return (
-          <Html key={room.id} position={[x + w / 2, 3.35, z + d / 2]} center zIndexRange={[5, 0]}>
+          // Labels sit at floor level, away from ceiling and wall hotspots, in a z-band below every hotspot.
+          <Html key={room.id} position={[x + w / 2, 0.2, z + d / 2]} center zIndexRange={[10, 0]}>
             <button type="button" className="room-label" onClick={() => onFocusRoom(room.id)}>
               {room.name}
             </button>
@@ -138,11 +140,11 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
             key={device.id}
             position={[position[0], position[1] + 0.25, position[2]]}
             center
-            zIndexRange={selected ? [30, 20] : [10, 0]}
+            zIndexRange={selected ? [40, 31] : [30, 20]}
           >
             <button
               type="button"
-              className={`hotspot hotspot--${status}${selected ? " hotspot--selected" : ""}`}
+              className={`hotspot hotspot--${status}${isLitLight(device) ? " hotspot--lit" : ""}${selected ? " hotspot--selected" : ""}`}
               aria-label={label}
               aria-pressed={selected}
               title={label}

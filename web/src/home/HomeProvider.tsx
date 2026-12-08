@@ -156,12 +156,15 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
         if (attempts >= POLL_MAX_ATTEMPTS) continue;
         pollAttempts.current[command.id] = attempts + 1;
         apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${command.id}`)
-          .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+          .then((record) => {
+            setRestCommands((map) => upsert(map, fromRecord(record)));
+            if (cacheRef.current.seq === null && isTerminal(fromRecord(record))) loadHome();
+          })
           .catch(handleError);
       }
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [mergedCommands, homeId, handleError]);
+  }, [mergedCommands, homeId, handleError, loadHome]);
 
   const submitCommand = useCallback(
     async (device: DeviceView, capability: CapabilityKind, value: CommandValue): Promise<CommandRecord> => {
@@ -174,13 +177,14 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
       // Policy rejections (403/409/422) still return the command record with its reasons.
       if (isCommandRecord(payload)) {
         setRestCommands((map) => upsert(map, fromRecord(payload)));
+        if (cacheRef.current.seq === null && isTerminal(fromRecord(payload))) loadHome();
         if (status === 202 || (status >= 400 && status < 500)) return payload;
       }
       const error = new ApiError(status, "HTTP_ERROR", "Không gửi được lệnh. Hãy thử lại.");
       handleError(error);
       throw error;
     },
-    [homeId, csrfToken, handleError],
+    [homeId, csrfToken, handleError, loadHome],
   );
 
   const confirmCommand = useCallback(
@@ -192,12 +196,13 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
           csrfToken,
         });
         setRestCommands((map) => upsert(map, fromRecord(record)));
+        if (cacheRef.current.seq === null && isTerminal(fromRecord(record))) loadHome();
         return record;
       } catch (error) {
         throw handleError(error);
       }
     },
-    [homeId, csrfToken, handleError],
+    [homeId, csrfToken, handleError, loadHome],
   );
 
   if (rest.status === "loading") return <p className="page-note" role="status">Đang tải nhà…</p>;

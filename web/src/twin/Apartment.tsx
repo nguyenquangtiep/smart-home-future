@@ -363,15 +363,29 @@ export function Appliances({ rooms, devices }: Props) {
   );
 }
 
+/** Lit: warm bright shade, a soft halo and a point light. Off: dark matte shade, no glow at all. */
 function CeilingLight({ at, visual }: { at: [number, number, number]; visual: DeviceVisual }) {
   const [x, y, z] = at;
   return (
     <group position={[x, y, z]}>
       <mesh>
         <cylinderGeometry args={[0.28, 0.2, 0.16, 24]} />
-        <meshStandardMaterial color={visual.lit ? "#fde68a" : "#e5e7eb"} emissive={visual.lit ? "#fde68a" : "#000000"} emissiveIntensity={visual.lit ? 0.9 * visual.intensity + 0.2 : 0} />
+        <meshStandardMaterial
+          color={visual.lit ? "#fff7d6" : "#4b5563"}
+          roughness={visual.lit ? 0.3 : 0.7}
+          emissive={visual.lit ? "#fbbf24" : "#000000"}
+          emissiveIntensity={visual.lit ? 1.1 * visual.intensity + 0.4 : 0}
+        />
       </mesh>
-      {visual.lit && <pointLight intensity={1.6 * visual.intensity + 0.3} distance={6} decay={2} color="#fde3a7" castShadow={false} />}
+      {visual.lit && (
+        <>
+          <mesh position={[0, -0.1, 0]}>
+            <sphereGeometry args={[0.55, 16, 12]} />
+            <meshBasicMaterial color="#fde68a" transparent opacity={0.18 + 0.2 * visual.intensity} depthWrite={false} />
+          </mesh>
+          <pointLight intensity={1.6 * visual.intensity + 0.3} distance={6} decay={2} color="#fde3a7" castShadow={false} />
+        </>
+      )}
     </group>
   );
 }

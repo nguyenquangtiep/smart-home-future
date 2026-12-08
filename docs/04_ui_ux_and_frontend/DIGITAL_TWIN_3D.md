@@ -3,7 +3,7 @@
 > **Tóm tắt.** Mô hình 3D là trung tâm trang Nhà nhưng **chưa triển khai**. Backend đã có dữ liệu tầng, phòng, vị trí thiết bị và
 > trạng thái. Bố cục mục tiêu: wireframe v2 ở dưới và [VISUAL_DESIGN_STANDARD.md §4](VISUAL_DESIGN_STANDARD.md#4-digital-twin-3d).
 
-**Trạng thái:** thiết kế. Phía backend đã có dữ liệu nền: `Floor`, `Room.footprint`, `Device.placement`
+**Trạng thái:** đã triển khai bản V2 trong `web/` (cảnh 3D, sơ đồ 2D dự phòng, nhãn phòng ở sàn, đèn bật/tắt). Kiểm chứng và giới hạn: [UI_V2_RELEASE_GATE](../08_quality_assurance/UI_V2_RELEASE_GATE.md). Tài liệu dưới đây là thiết kế ban đầu, giữ lại làm lịch sử. Phía backend đã có dữ liệu nền: `Floor`, `Room.footprint`, `Device.placement`
 (`src/smarthome/domain/models.py`) và `DeviceView` qua API. Chưa có frontend (P0-11, P0-12, P0-13, P1-08).
 
 ## 0. Bố cục mục tiêu (wireframe v2)

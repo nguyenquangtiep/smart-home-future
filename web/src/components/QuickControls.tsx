@@ -15,7 +15,8 @@ interface Control {
 /** Only on/off devices (lights, plugs) get one-tap controls. Locks and other devices stay in
  *  their detail panel, where unlocking asks for confirmation first. */
 export function QuickControls({ controls }: { controls: Control[] }) {
-  const { submitCommand, commands } = useHome();
+  const { submitCommand, commands, role } = useHome();
+  const canControl = role !== "guest";
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export function QuickControls({ controls }: { controls: Control[] }) {
 
   return (
     <>
+      {!canControl && <p className="muted small">Vai trò khách chỉ xem trạng thái. Chủ nhà hoặc thành viên điều khiển thiết bị.</p>}
       <ul className="quick-grid">
         {controls.map((control) => {
           const { device, capability } = control;
@@ -50,7 +52,7 @@ export function QuickControls({ controls }: { controls: Control[] }) {
           const offline = device.connectivity === "offline";
           const pending = capability.status === "pending";
           const last = latestCommandFor(commands, device.id, "on_off");
-          const disabled = !isControllable(device, capability) || pending || busyId !== null;
+          const disabled = !canControl || !isControllable(device, capability) || pending || busyId !== null;
           return (
             <li key={device.id}>
               <button

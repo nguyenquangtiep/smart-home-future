@@ -50,3 +50,8 @@ export function deviceVisual(device: DeviceView): DeviceVisual {
     offline: device.connectivity === "offline",
   };
 }
+
+/** A ceiling light the observed state reports as on. The 3D model and the 2D plan both draw this state. */
+export function isLitLight(device: DeviceView): boolean {
+  return device.type === "light" && deviceVisual(device).lit;
+}

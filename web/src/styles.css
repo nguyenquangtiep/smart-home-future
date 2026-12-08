@@ -248,6 +248,8 @@ input[type="range"] { flex: 1; min-height: 44px; accent-color: var(--primary); }
 .hotspot--simulated { border-color: var(--simulated); }
 .hotspot--pending { border-color: var(--warning); border-style: dashed; }
 .hotspot--offline { border-color: var(--danger); opacity: 0.75; }
+/* A light the device reports as on: warm fill. The border still shows the status (confirmed, simulated, ...). */
+.hotspot--lit { background: #fef3c7; color: #92400e; }
 .hotspot--selected { background: var(--primary); color: var(--primary-text); border-color: var(--primary); transform: scale(1.12); }
 .hotspot__label {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap;
@@ -276,6 +278,7 @@ input[type="range"] { flex: 1; min-height: 44px; accent-color: var(--primary); }
 .plan__device--simulated::after { border-color: var(--simulated); }
 .plan__device--pending::after { border-color: var(--warning); border-style: dashed; }
 .plan__device--offline::after { border-color: var(--danger); }
+.plan__device--lit::after { background: #fde68a; }
 .plan__device--selected::after { background: var(--primary); border-color: var(--primary); }
 
 .activity { display: grid; gap: var(--space-2); }
