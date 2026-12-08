@@ -1,20 +1,24 @@
 import { Suspense, useMemo } from "react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { Vector2 } from "three";
 import type { DeviceView, HomeSummary } from "../api/types";
-
-type RoomView = HomeSummary["rooms"][number];
 import { deviceVisual, type DeviceVisual } from "./deviceVisual";
-import { snapToWall, wallRuns, WALL_THICKNESS, DOOR_WIDTH, type WallRun } from "./layout";
-import { carpetTexture, woodFloorTexture } from "./textures";
+import { CUT_WALL_HEIGHT, DOOR_WIDTH, snapToWall, WALL_HEIGHT, WALL_THICKNESS, wallRuns, type WallRun } from "./layout";
+import { PLASTER_URLS, tiledMaps, usePbrMaps, WOOD_FLOOR_URLS } from "./materials";
+import { WATER_HEATER_HEIGHT } from "./anchors";
 import { GltfModel, MODEL } from "./Models";
 import type { Footprint } from "./cameraViews";
 
+type Vec3 = [number, number, number];
+type RoomView = HomeSummary["rooms"][number];
+
 // Warm off-white plaster, not cold grey: reads as a finished interior under the warm key light.
 const WALL_COLOR = "#f3eee6";
-/** Dollhouse cutaway: walls stop at this height so furniture and floor stay readable. Openings
- *  are cut at the same height, so no window or door floats above a wall. Device positions are
- *  unchanged; the backend still decides where every device is. */
-const CUT_HEIGHT = 1.35;
+const TRIM_COLOR = "#f1ece4";
+const FRAME_COLOR = "#f8fafc";
+/** Metres covered by one tile of the wood floor texture. */
+const FLOOR_TILE_METRES = 2;
+const PLASTER_NORMAL_SCALE = new Vector2(0.5, 0.5);
 // Skirting board: a band at the foot of each wall, slightly thicker than the wall so it shows
 // outside both faces without z-fighting. Doors interrupt it.
 const SKIRTING_COLOR = "#e2dacb";
@@ -45,6 +49,56 @@ function roomOf(rooms: HomeSummary["rooms"], roomId: string): RoomView | undefin
   return rooms.find((r) => r.id === roomId);
 }
 
+/**
+ * A box on a wall line. `along` is the position along the wall, `up` the height of its centre and
+ * `offset` its distance from the wall centre line (0 = centred in the wall thickness).
+ */
+function WallBox({
+  run,
+  along,
+  up,
+  offset = 0,
+  span,
+  height,
+  depth,
+  children,
+  castShadow = true,
+}: {
+  run: WallRun;
+  along: number;
+  up: number;
+  offset?: number;
+  span: number;
+  height: number;
+  depth: number;
+  children: ReactNode;
+  castShadow?: boolean;
+}) {
+  const position: Vec3 = run.along === "x" ? [along, up, run.coord + offset] : [run.coord + offset, up, along];
+  const size: Vec3 = run.along === "x" ? [span, height, depth] : [depth, height, span];
+  return (
+    <mesh position={position} castShadow={castShadow} receiveShadow>
+      <boxGeometry args={size} />
+      {children}
+    </mesh>
+  );
+}
+
+/** Painted surface: plaster with a PBR normal and roughness map. Flat colour while the images load. */
+function PlasterFinish() {
+  const maps = usePbrMaps(PLASTER_URLS);
+  return (
+    <meshStandardMaterial
+      color={WALL_COLOR}
+      map={maps.map}
+      normalMap={maps.normalMap}
+      normalScale={PLASTER_NORMAL_SCALE}
+      roughnessMap={maps.roughnessMap}
+      roughness={1}
+    />
+  );
+}
+
 /** Box helper: a slab from a to b on a wall line, between heights y0 and y1. */
 function Slab({
   along,
@@ -54,6 +108,7 @@ function Slab({
   y0,
   y1,
   color,
+  plaster = false,
   castShadow = true,
   thickness = WALL_THICKNESS,
 }: {
@@ -64,20 +119,25 @@ function Slab({
   y0: number;
   y1: number;
   color: string;
+  plaster?: boolean;
   castShadow?: boolean;
   thickness?: number;
 }) {
   const length = to - from;
   const height = y1 - y0;
   const mid = (from + to) / 2;
-  const position: [number, number, number] =
-    along === "x" ? [mid, y0 + height / 2, coord] : [coord, y0 + height / 2, mid];
-  const size: [number, number, number] =
-    along === "x" ? [length, height, thickness] : [thickness, height, length];
+  const position: Vec3 = along === "x" ? [mid, y0 + height / 2, coord] : [coord, y0 + height / 2, mid];
+  const size: Vec3 = along === "x" ? [length, height, thickness] : [thickness, height, length];
   return (
     <mesh position={position} castShadow={castShadow} receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={0.9} />
+      {plaster ? (
+        <Suspense fallback={<meshStandardMaterial color={color} roughness={0.9} />}>
+          <PlasterFinish />
+        </Suspense>
+      ) : (
+        <meshStandardMaterial color={color} roughness={0.9} />
+      )}
     </mesh>
   );
 }
@@ -99,25 +159,29 @@ function skirtingPiece(run: WallRun, key: string, from: number, to: number): Rea
   );
 }
 
-/** A wall run with its openings cut out: full-height pieces between openings, sills and lintels. */
+/**
+ * A wall run with its openings cut out. Back walls rise to the full height; every other wall is
+ * cut low (see layout.ts), so the top of a cut wall is the top of its pieces.
+ */
 function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
+  const top = run.tall ? WALL_HEIGHT : CUT_WALL_HEIGHT;
   const sorted = [...openings].sort((a, b) => a.from - b.from);
   const pieces: ReactElement[] = [];
   let cursor = run.start;
   sorted.forEach((opening, index) => {
     if (opening.from > cursor) {
-      pieces.push(<Slab key={`${run.key}-p${index}`} along={run.along} coord={run.coord} from={cursor} to={opening.from} y0={0} y1={CUT_HEIGHT} color={WALL_COLOR} />);
+      pieces.push(<Slab key={`${run.key}-p${index}`} along={run.along} coord={run.coord} from={cursor} to={opening.from} y0={0} y1={top} color={WALL_COLOR} plaster />);
     }
     if (opening.bottom > 0) {
-      pieces.push(<Slab key={`${run.key}-s${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={0} y1={opening.bottom} color={WALL_COLOR} />);
+      pieces.push(<Slab key={`${run.key}-s${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={0} y1={opening.bottom} color={WALL_COLOR} plaster />);
     }
-    if (opening.top < CUT_HEIGHT) {
-      pieces.push(<Slab key={`${run.key}-l${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={opening.top} y1={CUT_HEIGHT} color={WALL_COLOR} />);
+    if (opening.top < top) {
+      pieces.push(<Slab key={`${run.key}-l${index}`} along={run.along} coord={run.coord} from={opening.from} to={opening.to} y0={opening.top} y1={top} color={WALL_COLOR} plaster />);
     }
     cursor = opening.to;
   });
   if (run.end > cursor) {
-    pieces.push(<Slab key={`${run.key}-end`} along={run.along} coord={run.coord} from={cursor} to={run.end} y0={0} y1={CUT_HEIGHT} color={WALL_COLOR} />);
+    pieces.push(<Slab key={`${run.key}-end`} along={run.along} coord={run.coord} from={cursor} to={run.end} y0={0} y1={top} color={WALL_COLOR} plaster />);
   }
   // Skirting runs along the floor, except where a door opening reaches the floor.
   const floorGaps = sorted.filter((opening) => opening.bottom === 0);
@@ -143,56 +207,95 @@ function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
   );
 }
 
+/** A door: a leaf with a brass handle, set in a painted casing. The casing top shows only on a full-height wall. */
 function Door({ run, opening }: { run: WallRun; opening: Opening }) {
   const width = opening.to - opening.from - 0.04;
-  const mid = opening.center;
-  const leafHeight = Math.min(DOOR_HEAD, CUT_HEIGHT) - 0.02;
-  const position: [number, number, number] =
-    run.along === "x" ? [mid, leafHeight / 2 + 0.01, run.coord] : [run.coord, leafHeight / 2 + 0.01, mid];
-  const size: [number, number, number] =
-    run.along === "x" ? [width, leafHeight, 0.05] : [0.05, leafHeight, width];
-  return (
-    <mesh position={position} castShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={opening.leafColor} roughness={0.6} />
-    </mesh>
-  );
-}
-
-function Window({ run, opening }: { run: WallRun; opening: Opening }) {
-  const width = opening.to - opening.from;
-  const top = Math.min(opening.top, CUT_HEIGHT);
-  const height = top - opening.bottom;
-  const y = (top + opening.bottom) / 2;
-  const glass: [number, number, number] = run.along === "x" ? [width - 0.1, height - 0.1, 0.02] : [0.02, height - 0.1, width - 0.1];
-  const glassPos: [number, number, number] =
-    run.along === "x" ? [opening.center, y, run.coord] : [run.coord, y, opening.center];
-  // Sky-blue glass with a white frame; the frame is two thin bars across the opening.
+  const leafHeight = DOOR_HEAD - 0.03;
+  const handleAlong = opening.center + width / 2 - 0.12;
   return (
     <group>
-      <mesh position={glassPos}>
-        <boxGeometry args={glass} />
-        <meshStandardMaterial color="#bfe6ff" transparent opacity={0.35} roughness={0.1} metalness={0.2} />
-      </mesh>
-      <mesh position={run.along === "x" ? [opening.center, y, run.coord] : [run.coord, y, opening.center]}>
-        <boxGeometry args={run.along === "x" ? [width, 0.05, WALL_THICKNESS + 0.02] : [WALL_THICKNESS + 0.02, 0.05, width]} />
-        <meshStandardMaterial color="#f8fafc" />
-      </mesh>
+      <WallBox run={run} along={opening.center} up={leafHeight / 2 + 0.015} span={width} height={leafHeight} depth={0.04} castShadow>
+        <meshStandardMaterial color={opening.leafColor} roughness={0.55} />
+      </WallBox>
+      <WallBox run={run} along={opening.from - 0.03} up={DOOR_HEAD / 2} span={0.06} height={DOOR_HEAD} depth={0.12}>
+        <meshStandardMaterial color={TRIM_COLOR} roughness={0.6} />
+      </WallBox>
+      <WallBox run={run} along={opening.to + 0.03} up={DOOR_HEAD / 2} span={0.06} height={DOOR_HEAD} depth={0.12}>
+        <meshStandardMaterial color={TRIM_COLOR} roughness={0.6} />
+      </WallBox>
+      {run.tall && (
+        <WallBox run={run} along={opening.center} up={DOOR_HEAD + 0.03} span={width + 0.12} height={0.06} depth={0.12}>
+          <meshStandardMaterial color={TRIM_COLOR} roughness={0.6} />
+        </WallBox>
+      )}
+      <WallBox run={run} along={handleAlong} up={1.0} offset={0.06} span={0.03} height={0.03} depth={0.05} castShadow={false}>
+        <meshStandardMaterial color="#c8a165" metalness={0.8} roughness={0.3} />
+      </WallBox>
     </group>
   );
 }
 
-function FloorSlab({ footprint, texture }: { footprint: Footprint; texture: "wood" | "carpet" }) {
+/** A window: sky-blue glass in a white frame with a centre mullion and transom, on a projecting sill. */
+function Window({ run, opening }: { run: WallRun; opening: Opening }) {
+  const width = opening.to - opening.from;
+  const top = Math.min(opening.top, WALL_HEIGHT);
+  const height = top - opening.bottom;
+  const mid = (top + opening.bottom) / 2;
+  const bar = 0.05;
+  return (
+    <group>
+      <WallBox run={run} along={opening.center} up={mid} span={width - bar} height={height - bar} depth={0.02}>
+        <meshStandardMaterial color="#cfe9f7" transparent opacity={0.3} roughness={0.05} metalness={0.1} />
+      </WallBox>
+      <WallBox run={run} along={opening.center} up={top - bar / 2} span={width} height={bar} depth={0.1}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.5} />
+      </WallBox>
+      <WallBox run={run} along={opening.center} up={opening.bottom + bar / 2} span={width} height={bar} depth={0.1}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.5} />
+      </WallBox>
+      <WallBox run={run} along={opening.from + bar / 2} up={mid} span={bar} height={height} depth={0.1}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.5} />
+      </WallBox>
+      <WallBox run={run} along={opening.to - bar / 2} up={mid} span={bar} height={height} depth={0.1}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.5} />
+      </WallBox>
+      <WallBox run={run} along={opening.center} up={mid} span={bar} height={height} depth={0.06}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.5} />
+      </WallBox>
+      <WallBox run={run} along={opening.center} up={opening.bottom - 0.02} span={width + 0.14} height={0.04} depth={0.22}>
+        <meshStandardMaterial color={FRAME_COLOR} roughness={0.4} />
+      </WallBox>
+    </group>
+  );
+}
+
+function FloorSlab({ footprint }: { footprint: Footprint }) {
   const [x, z, w, d] = footprint;
-  const map = useMemo(() => {
-    const t = texture === "wood" ? woodFloorTexture() : carpetTexture();
-    t.repeat.set(w / 2, d / 2);
-    return t;
-  }, [texture, w, d]);
+  return (
+    <Suspense
+      fallback={
+        <mesh position={[x + w / 2, 0.005, z + d / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[w, d]} />
+          <meshStandardMaterial color="#d9c9a8" roughness={0.8} />
+        </mesh>
+      }
+    >
+      <WoodFloor footprint={footprint} />
+    </Suspense>
+  );
+}
+
+function WoodFloor({ footprint }: { footprint: Footprint }) {
+  const [x, z, w, d] = footprint;
+  const maps = usePbrMaps(WOOD_FLOOR_URLS);
+  const tiled = useMemo(
+    () => tiledMaps(maps, w / FLOOR_TILE_METRES, d / FLOOR_TILE_METRES),
+    [maps, w, d],
+  );
   return (
     <mesh position={[x + w / 2, 0.005, z + d / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
       <planeGeometry args={[w, d]} />
-      <meshStandardMaterial map={map} roughness={0.8} />
+      <meshStandardMaterial color="#ffffff" map={tiled.map} normalMap={tiled.normalMap} roughnessMap={tiled.roughnessMap} roughness={1} />
     </mesh>
   );
 }
@@ -229,7 +332,9 @@ export function Architecture({ rooms, devices }: Props) {
         },
       ];
     }
-    if (run.outer && run.end - run.start >= MIN_WINDOW_RUN) {
+    // Windows only on the back walls: the near facade is cut low for the cutaway, and a window
+    // there would be cut to a slit.
+    if (run.tall && run.end - run.start >= MIN_WINDOW_RUN) {
       const center = (run.start + run.end) / 2;
       return [{ from: center - 0.7, to: center + 0.7, bottom: WINDOW_SILL, top: WINDOW_HEAD, kind: "window", center, leafColor: "" }];
     }
@@ -242,10 +347,9 @@ export function Architecture({ rooms, devices }: Props) {
         <boxGeometry args={[11, 0.12, 6.2]} />
         <meshStandardMaterial color="#d6dae3" />
       </mesh>
-      {rooms.map((room) => {
-        const isBedroom = room.name.toLowerCase().includes("ngủ");
-        return <FloorSlab key={`floor-${room.id}`} footprint={room.footprint} texture={isBedroom ? "carpet" : "wood"} />;
-      })}
+      {rooms.map((room) => (
+        <FloorSlab key={`floor-${room.id}`} footprint={room.footprint} />
+      ))}
       {runs.map((run) => (
         <WallRunMesh key={run.key} run={run} openings={openingsFor(run)} />
       ))}
@@ -273,37 +377,55 @@ interface RoomOrigin {
   z: number;
 }
 
-/** Living room (6 m x 5 m): sofa facing the TV on the north wall, low table, rug. */
+/** A flat rectangle lying on the floor, used for rugs. */
+function Rug({ x, z, width, depth, color }: { x: number; z: number; width: number; depth: number; color: string }) {
+  return (
+    <mesh position={[x, 0.006, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <planeGeometry args={[width, depth]} />
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  );
+}
+
+/** Living room (6 m x 5 m): sofa facing the TV on the near wall, low table, rug and a corner plant. */
 function LivingFurniture({ x, z }: RoomOrigin) {
   return (
     <>
-      <mesh position={[x + 3, 0.006, z + 2.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[3.4, 2.5]} />
-        <meshStandardMaterial color="#d8cbb4" roughness={1} />
-      </mesh>
+      <Rug x={x + 3} z={z + 2.5} width={3.4} depth={2.5} color="#d7cbb6" />
       <GltfModel url={MODEL.sofa} at={[x + 3, 0, z + 1.2]} tint="#8a9a8c" />
       <GltfModel url={MODEL.coffeeTable} at={[x + 3, 0, z + 2.6]} />
       <GltfModel url={MODEL.sideTable} at={[x + 5.1, 0, z + 1.2]} />
+      <GltfModel url={MODEL.plant} at={[x + 5.3, 0, z + 4.3]} />
     </>
   );
 }
 
-/** Bedroom (4 m x 5 m): bed with the headboard on the south wall, bedside table. */
+/**
+ * Bedroom (4 m x 5 m): bed with the headboard against the back wall, two bedside tables, a rug
+ * and a plant. The bed is built from boxes: a wooden base, mattress, duvet and two pillows.
+ */
 function BedroomFurniture({ x, z }: RoomOrigin) {
+  const bedX = x + 2;
+  const headZ = z + 0.2;
   return (
     <>
-      <GltfModel url={MODEL.bedFrame} at={[x + 2, 0, z + 2.3]} />
-      <mesh position={[x + 2, 0.5, z + 2.3]} castShadow receiveShadow>
-        <boxGeometry args={[1.7, 0.2, 1.9]} />
-        <meshStandardMaterial color="#f4f4f5" roughness={0.9} />
-      </mesh>
+      <Rug x={bedX} z={z + 3.6} width={2.2} depth={1.6} color="#cfc5b5" />
+      <Box at={[bedX, 0.16, z + 1.3]} size={[1.7, 0.32, 2.1]} color="#b48f66" />
+      <Box at={[bedX, 0.5, headZ]} size={[1.72, 1.0, 0.08]} color="#a67e56" />
+      <Box at={[bedX, 0.42, z + 1.3]} size={[1.6, 0.2, 2.0]} color="#fbfaf7" />
+      <Box at={[bedX, 0.56, z + 1.65]} size={[1.64, 0.1, 1.5]} color="#e4ddd0" />
+      <Box at={[bedX, 0.6, z + 0.95]} size={[1.64, 0.12, 0.22]} color="#d4c9b7" />
+      <Box at={[bedX - 0.42, 0.66, headZ + 0.35]} size={[0.55, 0.14, 0.36]} color="#fdfcfa" />
+      <Box at={[bedX + 0.42, 0.66, headZ + 0.35]} size={[0.55, 0.14, 0.36]} color="#fdfcfa" />
       <GltfModel url={MODEL.sideTable} at={[x + 0.6, 0, z + 0.8]} />
+      <GltfModel url={MODEL.sideTable} at={[x + 3.4, 0, z + 0.8]} />
+      <GltfModel url={MODEL.plant} at={[x + 0.5, 0, z + 4.4]} />
     </>
   );
 }
 
-/** Plain box with a material colour: used for small parts of appliances. */
-function Box({ at, size, color }: { at: [number, number, number]; size: [number, number, number]; color: string }) {
+/** Plain box with a material colour: used for furniture and small parts of appliances. */
+function Box({ at, size, color }: { at: Vec3; size: Vec3; color: string }) {
   return (
     <mesh position={at} castShadow receiveShadow>
       <boxGeometry args={size} />
@@ -312,21 +434,25 @@ function Box({ at, size, color }: { at: [number, number, number]; size: [number,
   );
 }
 
-/** Appliances and sensors placed where the backend says each device is. Visual state from verified data. */
-export function Appliances({ rooms, devices }: Props) {
+/**
+ * Appliances and sensors. Each is drawn at its visual anchor (see anchors.ts), which keeps the
+ * placed room and wall and only lowers a device that would float above a cut wall.
+ */
+export function Appliances({ rooms, devices, anchors }: Props & { anchors: ReadonlyMap<string, readonly [number, number, number]> }) {
   return (
     <>
       {devices.map((device) => {
-        if (device.placement === null) return null;
+        const anchor = anchors.get(device.id);
+        if (device.placement === null || anchor === undefined) return null;
         const room = roomOf(rooms, device.room_id);
         const visual = deviceVisual(device);
-        const [px, py, pz] = device.placement.position;
+        const [px, py, pz] = anchor;
         if (room === undefined) return null;
         const mount = snapToWall(device.placement.position, room.footprint);
         const inset = (distance: number) => mount.coord + mount.inward * distance;
-        const wallPoint = (distance: number, height: number): [number, number, number] =>
+        const wallPoint = (distance: number, height: number): Vec3 =>
           mount.along === "x" ? [mount.at, height, inset(distance)] : [inset(distance), height, mount.at];
-        const wallSize = (depth: number, span: number, height: number): [number, number, number] =>
+        const wallSize = (depth: number, span: number, height: number): Vec3 =>
           mount.along === "x" ? [span, height, depth] : [depth, height, span];
 
         switch (device.type) {
@@ -351,10 +477,10 @@ export function Appliances({ rooms, devices }: Props) {
             return (
               <group key={device.id}>
                 <mesh position={wallPoint(0.07, py)} castShadow>
-                  <boxGeometry args={wallSize(0.05, 1.6, 0.9)} />
+                  <boxGeometry args={wallSize(0.04, 1.2, 0.7)} />
                   <meshStandardMaterial color={visual.tvOn ? "#1d4ed8" : "#0b1020"} emissive={visual.tvOn ? "#60a5fa" : "#000000"} emissiveIntensity={visual.tvOn ? 0.9 : 0} roughness={0.2} />
                 </mesh>
-                <Box at={[mount.along === "x" ? mount.at : inset(0.25), 0.2, mount.along === "x" ? inset(0.25) : mount.at]} size={mount.along === "x" ? [1.8, 0.4, 0.42] : [0.42, 0.4, 1.8]} color="#2f2a26" />
+                <Box at={[mount.along === "x" ? mount.at : inset(0.25), 0.2, mount.along === "x" ? inset(0.25) : mount.at]} size={mount.along === "x" ? [1.5, 0.4, 0.42] : [0.42, 0.4, 1.5]} color="#2f2a26" />
               </group>
             );
           case "lock":
@@ -365,18 +491,7 @@ export function Appliances({ rooms, devices }: Props) {
               </mesh>
             );
           case "water_heater":
-            return (
-              <group key={device.id} position={[px, 0, pz]}>
-                <mesh position={[0, 0.65, 0]} castShadow>
-                  <cylinderGeometry args={[0.22, 0.22, 1.3, 20]} />
-                  <meshStandardMaterial color="#f3f4f6" roughness={0.4} />
-                </mesh>
-                <mesh position={[0, 1.33, 0]}>
-                  <sphereGeometry args={[0.05, 8, 8]} />
-                  <meshStandardMaterial color={visual.heaterOn ? "#fb923c" : "#9ca3af"} emissive={visual.heaterOn ? "#fb923c" : "#000000"} emissiveIntensity={visual.heaterOn ? 1.2 : 0} />
-                </mesh>
-              </group>
-            );
+            return <WaterHeater key={device.id} x={px} z={pz} visual={visual} />;
           case "sensor":
             return (
               <mesh key={device.id} position={wallPoint(0.07, py)} castShadow>
@@ -392,8 +507,42 @@ export function Appliances({ rooms, devices }: Props) {
   );
 }
 
+/**
+ * Floor-standing storage water heater: a white tank on a dark base, two copper-coloured pipes and a
+ * status lamp on the front. The tank stands on the floor at the placed x and z.
+ */
+function WaterHeater({ x, z, visual }: { x: number; z: number; visual: DeviceVisual }) {
+  const tankTop = WATER_HEATER_HEIGHT;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.04, 0]} receiveShadow>
+        <cylinderGeometry args={[0.25, 0.26, 0.08, 24]} />
+        <meshStandardMaterial color="#3f3f46" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, tankTop / 2 + 0.08, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.22, 0.22, tankTop - 0.08, 28]} />
+        <meshStandardMaterial color="#f5f5f4" roughness={0.35} />
+      </mesh>
+      <mesh position={[0, tankTop - 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.22, 0.05, 28]} />
+        <meshStandardMaterial color="#e7e5e4" roughness={0.35} />
+      </mesh>
+      {[-0.09, 0.09].map((offset) => (
+        <mesh key={offset} position={[offset, tankTop + 0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.018, 0.018, 0.2, 10]} />
+          <meshStandardMaterial color="#b87333" metalness={0.7} roughness={0.35} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.0, 0.225]}>
+        <sphereGeometry args={[0.03, 10, 10]} />
+        <meshStandardMaterial color={visual.heaterOn ? "#fb923c" : "#9ca3af"} emissive={visual.heaterOn ? "#fb923c" : "#000000"} emissiveIntensity={visual.heaterOn ? 1.2 : 0} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Lit: warm bright shade, a soft halo and a point light. Off: dark matte shade, no glow at all. */
-function CeilingLight({ at, visual }: { at: [number, number, number]; visual: DeviceVisual }) {
+function CeilingLight({ at, visual }: { at: Vec3; visual: DeviceVisual }) {
   const [x, y, z] = at;
   return (
     <group position={[x, y, z]}>
@@ -424,25 +573,34 @@ function Curtain({
   mount,
   visual,
 }: {
-  wallPoint: (distance: number, height: number) => [number, number, number];
+  wallPoint: (distance: number, height: number) => Vec3;
   mount: ReturnType<typeof snapToWall>;
   visual: DeviceVisual;
 }) {
   // Fully open pulls both panels to the edges of a 1.4 m window; closed meets them in the middle.
   const offset = 0.25 + visual.curtainOpen * 0.4;
   const rodStart = wallPoint(0.1, 2.3);
+  // Each panel is three pleat strips with slightly different tones, so the fabric reads as folded.
   const panel = (sign: -1 | 1) => {
     const along = sign * offset;
-    const pos: [number, number, number] =
-      mount.along === "x"
-        ? [mount.at + along, 1.2, mount.coord + mount.inward * 0.1]
-        : [mount.coord + mount.inward * 0.1, 1.2, mount.at + along];
-    const size: [number, number, number] = mount.along === "x" ? [0.5, 2.2, 0.04] : [0.04, 2.2, 0.5];
+    const strips = [-0.17, 0, 0.17];
     return (
-      <mesh key={sign} position={pos} castShadow>
-        <boxGeometry args={size} />
-        <meshStandardMaterial color="#e9dfcf" roughness={1} />
-      </mesh>
+      <group key={sign}>
+        {strips.map((strip, index) => {
+          const pos: Vec3 =
+            mount.along === "x"
+              ? [mount.at + along + strip, 1.2, mount.coord + mount.inward * 0.1]
+              : [mount.coord + mount.inward * 0.1, 1.2, mount.at + along + strip];
+          const size: Vec3 = mount.along === "x" ? [0.17, 2.2, 0.04] : [0.04, 2.2, 0.17];
+          const tone = index === 1 ? "#ebe2d2" : "#e2d8c6";
+          return (
+            <mesh key={strip} position={pos} castShadow>
+              <boxGeometry args={size} />
+              <meshStandardMaterial color={tone} roughness={1} />
+            </mesh>
+          );
+        })}
+      </group>
     );
   };
   return (
@@ -451,7 +609,7 @@ function Curtain({
       {panel(1)}
       <mesh position={rodStart}>
         <boxGeometry args={mount.along === "x" ? [1.6, 0.03, 0.03] : [0.03, 0.03, 1.6]} />
-        <meshStandardMaterial color="#4b5563" />
+        <meshStandardMaterial color="#4b5563" metalness={0.6} roughness={0.4} />
       </mesh>
     </group>
   );

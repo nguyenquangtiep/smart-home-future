@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Maximize2, RotateCcw, ScanLine, Box } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw, ScanLine, Box, CircleDot } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { FloorPlan2D } from "../components/FloorPlan2D";
@@ -34,6 +34,9 @@ export function ModelPage({ active }: { active: boolean }) {
   const [view, setView] = useState<CameraView>({ kind: "fit" });
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
+  const [showHotspots, setShowHotspots] = useState(true);
+  // Full-screen 3D for small screens: the apartment gets the whole viewport, the device drawer stays on top.
+  const [expanded, setExpanded] = useState(false);
   // A failed scene (missing WebGL, or an error while drawing) is never mounted again in this visit.
   const [sceneFailed, setSceneFailed] = useState(false);
   const sceneAvailable = WEBGL_AVAILABLE && !sceneFailed;
@@ -66,7 +69,7 @@ export function ModelPage({ active }: { active: boolean }) {
 
   return (
     <div className={`model${selected !== null ? " model--drawer" : ""}`}>
-      <section className="card stage" aria-labelledby="stage-title">
+      <section className={`card stage${expanded ? " stage--expanded" : ""}`} aria-labelledby="stage-title">
         <div className="stage__toolbar">
           <div className="stage__heading">
             <h2 id="stage-title">Mô hình căn hộ</h2>
@@ -86,6 +89,23 @@ export function ModelPage({ active }: { active: boolean }) {
                 <button type="button" className="button button--quiet" onClick={() => moveCamera({ kind: "fit" })}>
                   <Maximize2 size={16} aria-hidden="true" /> Toàn cảnh
                 </button>
+                <button
+                  type="button"
+                  className="button button--quiet"
+                  aria-pressed={!showHotspots}
+                  onClick={() => setShowHotspots((shown) => !shown)}
+                >
+                  <CircleDot size={16} aria-hidden="true" /> {showHotspots ? "Ẩn điểm điều khiển" : "Hiện điểm điều khiển"}
+                </button>
+                <button
+                  type="button"
+                  className="button button--quiet"
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded((on) => !on)}
+                >
+                  {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+                  {expanded ? " Thu nhỏ" : " Toàn màn hình"}
+                </button>
               </>
             )}
             <button
@@ -104,7 +124,7 @@ export function ModelPage({ active }: { active: boolean }) {
             its labels are portalled into the canvas container breaks React's DOM bookkeeping. */}
         {sceneAvailable && (
           <div
-            className="stage__canvas"
+            className={`stage__canvas${showHotspots ? "" : " stage__canvas--clean"}`}
             role="region"
             aria-label="Mô hình 3D. Dùng chuột hoặc hai ngón tay để xoay và phóng to. Có thể chọn thiết bị bằng nút trên mô hình hoặc bằng sơ đồ 2D."
             hidden={mode !== "3d"}

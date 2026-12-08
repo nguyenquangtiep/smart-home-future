@@ -12,30 +12,44 @@ function reading(devices: ReturnType<typeof useHome>["devices"], kind: Capabilit
   return null;
 }
 
-/** One compact line of home facts. Warnings are shown separately, and only when they exist. */
+interface Tile {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/**
+ * Home readings as a row of figures: the number is the emphasis, the label sits above it small.
+ * A reading that no device has reported is left out rather than shown as a dash.
+ */
 export function StatusStrip() {
   const { devices, commands, alerts } = useHome();
   const online = devices.filter((d) => d.connectivity === "online").length;
   const active = commands.filter((c) => !isTerminal(c)).length;
-  const facts = [
-    `${online}/${devices.length} thiết bị trực tuyến`,
-    reading(devices, "temperature") !== null ? `Nhiệt độ ${reading(devices, "temperature")}` : null,
-    reading(devices, "humidity") !== null ? `Độ ẩm ${reading(devices, "humidity")}` : null,
-    reading(devices, "occupancy") !== null ? reading(devices, "occupancy") : null,
-    active > 0 ? `${active} lệnh đang xử lý` : null,
-  ].filter((fact): fact is string => fact !== null);
+  const temperature = reading(devices, "temperature");
+  const humidity = reading(devices, "humidity");
+  const occupancy = reading(devices, "occupancy");
+  const tiles: Tile[] = [
+    ...(temperature !== null ? [{ key: "temperature", label: "Nhiệt độ", value: temperature }] : []),
+    ...(humidity !== null ? [{ key: "humidity", label: "Độ ẩm", value: humidity }] : []),
+    ...(occupancy !== null ? [{ key: "occupancy", label: "Hiện diện", value: occupancy }] : []),
+    { key: "online", label: "Trực tuyến", value: `${online}/${devices.length}` },
+  ];
   const openAlerts = alerts.filter((a) => a.state === "active").length;
   return (
     <section className="summary" aria-label="Tình trạng nhà">
-      <p className="summary__facts">
-        {facts.map((fact, index) => (
-          <span key={fact}>
-            {index > 0 && <span className="summary__sep" aria-hidden="true">·</span>}
-            {fact}
-          </span>
+      <ul className="env-tiles">
+        {tiles.map((tile) => (
+          <li key={tile.key} className="env-tile">
+            <span className="env-tile__label">{tile.label}</span>
+            <span className="env-tile__value">{tile.value}</span>
+          </li>
         ))}
-      </p>
-      {openAlerts > 0 && <span className="summary__alert">{openAlerts} cảnh báo đang mở</span>}
+      </ul>
+      <div className="summary__meta">
+        {active > 0 && <span className="summary__pending">{active} lệnh đang xử lý</span>}
+        {openAlerts > 0 && <span className="summary__alert">{openAlerts} cảnh báo đang mở</span>}
+      </div>
     </section>
   );
 }

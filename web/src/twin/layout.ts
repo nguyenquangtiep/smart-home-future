@@ -4,6 +4,8 @@
 import type { Footprint } from "./cameraViews";
 
 export const WALL_HEIGHT = 2.7;
+/** Height of a cut wall in the dollhouse cutaway (see Apartment.tsx). */
+export const CUT_WALL_HEIGHT = 1.35;
 export const WALL_THICKNESS = 0.14;
 export const DOOR_WIDTH = 0.9;
 
@@ -18,6 +20,11 @@ export interface WallRun {
   shared: boolean;
   /** On the outside of the house. */
   outer: boolean;
+  /**
+   * A back wall of the house: full height, with its windows. Every other wall is cut low so the
+   * dollhouse view shows the furniture (the near facade and the walls between rooms).
+   */
+  tall: boolean;
 }
 
 function round(value: number): number {
@@ -30,7 +37,7 @@ function runKey(along: "x" | "z", coord: number, start: number, end: number): st
 
 /** Walls are the room edges, with coincident edges merged into one run (a shared wall). */
 export function wallRuns(footprints: readonly Footprint[]): WallRun[] {
-  const counts = new Map<string, { run: Omit<WallRun, "shared" | "outer">; count: number }>();
+  const counts = new Map<string, { run: Omit<WallRun, "shared" | "outer" | "tall">; count: number }>();
   const add = (along: "x" | "z", coord: number, start: number, end: number) => {
     const key = runKey(along, coord, start, end);
     const entry = counts.get(key);
@@ -51,7 +58,9 @@ export function wallRuns(footprints: readonly Footprint[]): WallRun[] {
     const outer =
       (run.along === "x" && (run.coord === minZ || run.coord === maxZ)) ||
       (run.along === "z" && (run.coord === minX || run.coord === maxX));
-    return { ...run, shared: count > 1, outer };
+    // The camera looks from +x and +z, so the walls at the low x and low z sides are the back walls.
+    const tall = outer && ((run.along === "x" && run.coord === minZ) || (run.along === "z" && run.coord === minX));
+    return { ...run, shared: count > 1, outer, tall };
   });
 }
 

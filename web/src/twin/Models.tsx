@@ -10,7 +10,8 @@ export const MODEL = {
   sofa: `${import.meta.env.BASE_URL}models/apartment/sofa_02.glb`,
   coffeeTable: `${import.meta.env.BASE_URL}models/apartment/modern_coffee_table_01.glb`,
   sideTable: `${import.meta.env.BASE_URL}models/apartment/side_table_01.glb`,
-  bedFrame: `${import.meta.env.BASE_URL}models/apartment/old_bed_frame.glb`,
+  /** glTF with its own .bin and texture files next to it (Poly Haven, CC0). */
+  plant: `${import.meta.env.BASE_URL}models/apartment/potted_plant_02/potted_plant_02_1k.gltf`,
 } as const;
 
 Object.values(MODEL).forEach((url) => useGLTF.preload(url));

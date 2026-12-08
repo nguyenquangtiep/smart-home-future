@@ -1,38 +1,52 @@
 # Đánh giá thiết kế V4 (ui/redesign-v4)
 
-Ngày: 2026-12-08. Cơ sở: commit `beaf72d` (V3 đã kiểm chức năng, là mốc ổn định). Trạng thái: **bản làm việc, chưa được chủ sản phẩm phê duyệt thẩm mỹ. Chưa triển khai công khai.**
+Ngày: 2026-12-08. Cơ sở: commit `b5b2741` (bản V4 đầu tiên, reviewer chấm 6/10 giao diện, 4/10 mô hình 3D). Trạng thái: **bản làm việc đã cải tiến và có ảnh chụp. Chưa được chủ sản phẩm hay reviewer phê duyệt thẩm mỹ. Chưa triển khai công khai.**
 
 ## Tóm tắt điều hành
 
-V4 sửa các nhận xét của reviewer trên ảnh V3: dashboard giống quản trị hơn là ứng dụng nhà thông minh, panel cảnh báo trống chiếm chỗ, mục yêu thích lặp lại, mobile có sáu ô chỉ số lớn, tường 3D quá cao che nội thất, và hotspot mobile chồng nhau. Các thay đổi chính:
+Vòng này sửa các điểm reviewer nêu trên ảnh V4: căn hộ 3D còn là hộp, tường cao che nội thất, vật liệu và ánh sáng giả, máy nước nóng trông lơ lửng, hotspot chồng nhau trên điện thoại, và dashboard còn lặp tên phòng.
 
-- Bảng màu mới: nền kem ấm, thẻ trắng, xanh rừng làm màu nhấn, hổ phách chỉ dùng cho đèn đang bật.
-- Dashboard: một dòng tóm tắt thay cho sáu ô; cảnh báo chỉ hiện khi có; thiết bị yêu thích ở đầu trang và không lặp trong lưới "Thiết bị khác"; mobile hiển thị hai cột.
-- 3D: tường, cửa sổ và cửa ra vào được cắt ở 1,35 m (kiểu mặt cắt nhà búp bê). Hotspot hiển thị 30 px, vùng chạm vẫn 44 px. Khung hình dọc lùi ra để thấy trọn căn hộ.
-- Hiệu năng: tải trang 3D khi người dùng mở lần đầu (lazy loading). Dashboard tải nhẹ hơn nhiều.
+Những gì đã làm, theo bằng chứng trong repo:
 
-**Chưa làm:** tài sản kiến trúc GLB từ Blender, vật liệu PBR thật, và đo FPS trên phần cứng thường. Phần 3D vẫn là hình học dựng bằng mã, với cải thiện mang tính bố cục chứ không phải đổi chất lượng hình ảnh. Xem mục "Giới hạn".
+- **3D kiến trúc, không dùng Blender.** Sàn gỗ sồi và tường thạch cao dùng bộ PBR CC0 (màu, pháp tuyến, độ nhám) từ ambientCG, tải trong trình duyệt cùng trang 3D.
+- **Cắt tường có chọn lọc.** Hai tường sau giữ đủ chiều cao và có cửa sổ. Tường mặt gần máy ảnh và tường ngăn trong nhà cắt thấp ở 1,35 m, nên nội thất hiện rõ.
+- **Nội thất có chi tiết.** Giường có khung gỗ, nệm, chăn gấp, hai gối. Phòng khách có thảm, sofa, bàn trà, bàn phụ, tủ TV và cây trồng (Poly Haven CC0). Cửa có khung và tay nắm. Cửa sổ có khung, đố và bệ. Rèm có nếp gấp.
+- **Thiết bị khớp với mặt tường.** Thiết bị gắn tường được hạ xuống khi tường phía sau đã cắt thấp. Đèn trần được hạ xuống dưới mép trần. Máy nước nóng vẽ đúng trên sàn, có ống dẫn và đèn trạng thái. Vị trí backend không đổi, chỉ đổi điểm neo hiển thị (`anchors.ts`).
+- **Camera theo hình chiếu.** Khung nhìn tính khoảng cách bằng cách chiếu các góc nhà, mép sàn và điểm hotspot lên màn hình, không dùng hệ số cố định. Có test kiểm tra mọi điểm nằm trong khung.
+- **Hotspot trên điện thoại.** Hotspot chồng nhau thu thành chấm nhưng vẫn chạm được. Nhãn phòng đè lên thiết bị bị ẩn. Có chế độ **Toàn màn hình** cho 3D và chế độ **Ẩn điểm điều khiển** để chụp ảnh kiến trúc sạch.
+- **Dashboard.** Số đo môi trường có thứ bậc (con số lớn, nhãn nhỏ). "Thiết bị khác" gom theo phòng, tên phòng không lặp trên thẻ, tên rút gọn khi đã có tiêu đề phòng.
+- **Đăng nhập.** Dùng thử nhanh (ba vai trò) đặt trên form email.
+- **Badge realtime "Mất kết nối trực tiếp".** Nguyên nhân là cấu hình máy chủ cục bộ, không phải lỗi sản phẩm (xem mục dưới).
 
-## Nhận xét của reviewer và thay đổi tương ứng
+**Chưa đạt, cần nói thẳng:**
 
-| Nhận xét trên V3 | Thay đổi trong V4 | Bằng chứng |
+- Chưa có mô hình kiến trúc (cửa, cửa sổ, rèm, tường) từ kho tài sản. Tường, cửa, cửa sổ vẫn là hình học dựng bằng mã với vật liệu PBR đơn giản. Đây không phải chất lượng "dollhouse kiến trúc" đầy đủ.
+- Chưa tối ưu hình học cây (`potted_plant_02.bin` 1,85 MB). Việc cài công cụ tối ưu bị từ chối trong phiên này.
+- FPS chưa đo trên phần cứng thông thường. Số đo 3 fps là GPU phần mềm và **không** đại diện cho máy người dùng.
+- Chiều cao trang desktop tăng từ 999 px lên 1062 px vì có thêm tiêu đề nhóm phòng. Đây là đánh đổi để tránh lặp tên phòng.
+
+## Điểm reviewer và thay đổi tương ứng
+
+| Điểm trên V4 (`b5b2741`) | Thay đổi trong vòng này | Bằng chứng |
 |---|---|---|
-| Giao diện giống bảng quản trị chung chung | Bảng màu kem, xanh rừng, hổ phách; thẻ ít viền, bo góc 14 px; biểu tượng và chữ đồng nhất | `01-desktop-dashboard-1440.png` |
-| Panel "Cần chú ý" trống chiếm chỗ | Panel chỉ hiện khi có thiết bị cần xem, thành dải cảnh báo nhạt | `01`, `02` |
-| Thiết bị yêu thích lặp trong lưới đầy đủ | Lưới "Thiết bị khác" loại trừ mục yêu thích | `01`, `02` |
-| Mobile có sáu ô chỉ số lớn | Một dòng tóm tắt; cảnh báo chỉ khi có | `02-mobile-dashboard-390.png` |
-| Mobile mỗi hàng một thẻ lớn | Lưới hai cột, thẻ gọn hơn, icon 30 px | `02` |
-| Cuộn quá nhiều | Trang desktop cao 999 px (V3 khoảng 1220 px); yêu thích nằm trên nếp gấp | `01`, `02` |
-| Tường 3D cao che nội thất | Cắt tường ở 1,35 m; cửa sổ và cửa cắt cùng độ cao | `05-desktop-3d.png`, `07-room-focus.png` |
-| Hotspot mobile chồng nhau, sát mép | Hiển thị 30 px, vùng chạm 44 px; cả 10 hotspot nằm trong khung nhìn 390 px | `06-mobile-3d.png` |
-| Căn hộ bị cắt trên màn hình dọc | Khung dọc lùi ra 25%; căn hộ hiện đủ | `06` |
-| Thiếu trạng thái đèn bật/tắt rõ | Đèn bật: nền hổ phách nhạt, icon hổ phách, công tắc xanh rừng. Đèn tắt: nền trắng | `09-light-state-before.png`, `10-light-state-after.png` |
-
-Ghi chú UX phát hiện khi chụp: dòng "Đã gửi, chờ xác nhận" còn sót sau khi thiết bị đã đổi trạng thái. V4 xóa ghi chú khi trạng thái thiết bị thay đổi.
+| Tường cao che nội thất | Tường mặt gần và tường ngăn cắt ở 1,35 m; hai tường sau giữ 2,7 m | `05-desktop-3d.png`, `07-room-focus.png` |
+| Sàn và tường giả | Sàn gỗ PBR (ambientCG WoodFloor001), tường thạch cao PBR (Plaster001) | `05b-desktop-3d-clean.png` |
+| Cửa sổ, cửa, rèm thiếu chi tiết | Cửa sổ có khung, đố, bệ; cửa có khung và tay nắm; rèm có ba dải nếp gấp | `05b`, `07` |
+| Giường trống | Giường gồm khung, nệm, chăn gấp, hai gối | `07` |
+| Phòng khách thiếu cây | Thêm cây trong chậu (Poly Haven CC0) ở hai phòng | `05b` |
+| Máy nước nóng trôi nổi | Vẽ thân bình, đế, ống dẫn, đèn trạng thái; điểm neo hotspot về đỉnh bình | `05b`, `07` |
+| Thiết bị trôi trên tường cắt | Thiết bị gắn tường hạ xuống dưới mép tường cắt | `06b-mobile-3d-clean.png` |
+| Căn hộ cắt mép dưới khung | Camera tính cả đệm mép sàn (0,6 m); có test hồi quy | `05-desktop-3d.png` (đáy nằm trong khung) |
+| Hotspot chồng nhau trên điện thoại | Hotspot chồng thu thành chấm 12 px, vẫn chạm được | `06-mobile-3d.png` |
+| Nhãn phòng đè hotspot | Nhãn phòng bị ẩn khi đè lên hotspot hiển thị | số đo bên dưới |
+| Không có chế độ xem lớn trên điện thoại | Nút **Toàn màn hình**; ngăn chi tiết vẫn nằm trên | `12-mobile-3d-fullscreen.png`, `13-mobile-fullscreen-drawer.png` |
+| Dashboard lặp tên phòng | "Thiết bị khác" gom theo phòng; tên rút gọn khi có tiêu đề phòng | `01-desktop-dashboard-1440.png` |
+| Số đo môi trường chỉ là chữ | Ô số đo: con số lớn, nhãn nhỏ | `01`, `02` |
+| Đăng nhập: vai trò demo nằm dưới | Dùng thử nhanh đặt trên, form email sau dải "hoặc" | `11-quick-login.png` |
 
 ## Ảnh chụp
 
-Thư mục: `docs/08_quality_assurance/assets/ui-v4/` (chụp trên bản build production, Chrome headless, dữ liệu demo qua API thật, phiên đăng nhập là route giả lập như các lần kiểm trước).
+Thư mục: `docs/08_quality_assurance/assets/ui-v4/`. Chụp trên bản build production (`vite preview`), Chrome headless, dữ liệu demo qua API thật. Phiên đăng nhập là route giả lập như các lần kiểm trước.
 
 | Tệp | Nội dung |
 |---|---|
@@ -40,51 +54,80 @@ Thư mục: `docs/08_quality_assurance/assets/ui-v4/` (chụp trên bản build 
 | `02-mobile-dashboard-390.png` | Dashboard mobile 390 px |
 | `03-desktop-drawer.png` | Ngăn chi tiết thiết bị, desktop |
 | `04-mobile-bottom-sheet.png` | Bottom sheet, mobile |
-| `05-desktop-3d.png` | Mô hình 3D, toàn cảnh, desktop |
-| `06-mobile-3d.png` | Mô hình 3D, mobile |
+| `05-desktop-3d.png` | 3D toàn cảnh, có điểm điều khiển |
+| `05b-desktop-3d-clean.png` | 3D toàn cảnh, không điểm điều khiển (kiến trúc sạch) |
+| `06-mobile-3d.png` | 3D mobile, có điểm điều khiển |
+| `06b-mobile-3d-clean.png` | 3D mobile, không điểm điều khiển |
 | `07-room-focus.png` | Chọn phòng ngủ |
 | `08-top-view.png` | Nhìn từ trên |
 | `09-light-state-before.png`, `10-light-state-after.png` | Đèn tắt rồi bật |
 | `11-quick-login.png` | Màn hình đăng nhập và đăng nhập nhanh |
+| `12-mobile-3d-fullscreen.png` | 3D toàn màn hình, mobile |
+| `13-mobile-fullscreen-drawer.png` | Ngăn chi tiết mở từ hotspot ở chế độ toàn màn hình |
 
-Cần chủ sản phẩm xem trực tiếp ảnh và chấm lại. Không dùng kiểm tra chức năng thay cho duyệt thẩm mỹ.
+Cần chủ sản phẩm xem trực tiếp ảnh và chấm lại. Kiểm chức năng không thay thế việc duyệt thẩm mỹ.
 
-## Hiệu năng (đo trên bản production `vite preview`)
+## Số đo (bản production, `vite preview`)
 
-| Chỉ số | Trước lazy loading (bản V4 tải 3D cùng bundle) | Sau lazy loading | Cách đo |
+| Chỉ số | Trước (V4 đã lazy, `b5b2741`) | Sau (vòng này) | Cách đo |
 |---|---|---|---|
-| JS khi tải trang | 1.304 KB (358 KB nén) | 271 KB (85 KB nén) | Kích thước file build |
-| 3D (tải khi mở tab) | nằm trong bundle chính | 1.036 KB (278 KB nén), tải theo yêu cầu | Kích thước chunk |
-| Dữ liệu tải dashboard | 2.450 KB | 298 KB | Tổng body phản hồi, Chrome headless |
-| Dữ liệu tải khi mở 3D lần đầu | 0 (đã nằm trong bundle) | 2.156 KB | Tổng body phản hồi |
-| Bộ nhớ JS heap (sau khi mở 3D) | 17 MB | 14–15 MB | `performance.memory` |
-| Khung hình/giây | — | 6 fps | Chrome headless, GPU phần mềm (SwiftShader) |
+| JS khi mở trang (`index`) | 271 KB (85 KB nén) | 272 KB (84 KB nén) | Kích thước file build |
+| JS 3D (`ModelPage`, tải khi mở tab) | 1.036 KB (278 KB nén) | 1.043 KB (277 KB nén) | Kích thước file build |
+| Dữ liệu tải dashboard | 298 KB | 300 KB | Tổng body phản hồi, Chrome headless |
+| Dữ liệu tải khi mở 3D lần đầu | 2.156 KB | 4.748 KB | Tổng body phản hồi |
+| Thành phần của 4.748 KB | — | JS 3D 1.043 KB; cây (`.bin` 1.852 KB, `.gltf` 7 KB, 6 texture 0,7 MB); sofa, bàn, bàn phụ 3 GLB; sàn và tường PBR 0,66 MB | Liệt kê tệp tải |
+| Bộ nhớ JS heap (sau khi mở 3D) | 14–15 MB | 19 MB | `performance.memory` |
+| Khung hình/giây | 6 fps | 3 fps | Chrome headless, SwiftShader (GPU phần mềm) |
 
-**Về FPS:** con số 6 fps chỉ phản ánh môi trường GPU phần mềm của máy kiểm, không đại diện cho máy người dùng. Mục tiêu 30 fps **chưa được kiểm chứng** trên phần cứng thông thường. Cần đo trên máy thật trước khi nêu bất kỳ con số nào về FPS.
+**Về FPS:** 3 fps chỉ phản ánh môi trường GPU phần mềm của máy kiểm. Không dùng con số này để nói về hiệu năng người dùng. Mục tiêu 30 fps **chưa được kiểm chứng** trên phần cứng thông thường hay thiết bị di động thật.
 
-So sánh được thực hiện giữa hai bản cùng mã giao diện, khác nhau ở việc nạp 3D. Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài phần trăm so với đo bằng công cụ mạng của trình duyệt.
+**Về tải trang 3D:** lần mở đầu tiên tải thêm khoảng 4,7 MB. Phần lớn là tệp cây (1,85 MB `.bin` chưa tối ưu) và texture. Đây là điểm cần làm tiếp để giảm.
+
+Số liệu tải đo bằng tổng body phản hồi, có thể lệch vài phần trăm so với công cụ mạng của trình duyệt.
+
+## Badge "Mất kết nối trực tiếp" (điều tra)
+
+- **Hiện tượng:** trên ảnh V4 và khi chụp lại, badge hiển thị "Mất kết nối trực tiếp" dù giao diện vẫn hoạt động.
+- **Nguyên nhân đã xác định:** API cục bộ được khởi động **không** có `SMARTHOME_ALLOWED_ORIGINS` cho cổng xem trước `4173`, nên kết nối WebSocket bị từ chối theo chính sách Origin. Tôi không ghi lại mã từ chối của handshake trong lần này, nên đây là nguyên nhân được xác nhận bằng kết quả khắc phục, không phải bằng nhật ký lỗi.
+- **Khắc phục đã kiểm:** khởi động lại API với origin `4173` cho phép. Badge chuyển thành "Trực tiếp", và WebSocket nhận khung snapshot đầu tiên (`home-demo`).
+- **Kết luận:** không đổi mã sản phẩm. Trên Render, `SMARTHOME_ALLOWED_ORIGINS` cần đúng với domain triển khai; reviewer cần xác nhận khi kiểm trên Render.
+- Đây là kiểm trên môi trường cục bộ với phiên đăng nhập route giả lập và identity phát triển. Không phải kiểm với đăng nhập thật trên Render.
 
 ## Kiểm đã làm
 
-- `tsc --noEmit`, `vitest` 42/42, `vite build`: đạt.
-- Kịch bản trình duyệt ba vai trò: 11/11 kiểm tra đạt (khách không thấy Lịch sử và không gọi API lịch sử; thành viên và chủ nhà thấy và gọi được).
-- Kịch bản đăng nhập demo: 8/8 đạt.
-- Đèn bật/tắt: đổi trạng thái đúng qua API thật (`succeeded`, đúng giá trị).
-- Hotspot mobile: 10/10 nằm trong khung nhìn; kích thước hiển thị 30 px.
+- `tsc --noEmit`: đạt.
+- `vitest`: 57/57 đạt (trước là 42; thêm test cho camera, neo thiết bị, tường cắt, tên rút gọn).
+- Test hồi quy: `cameraViews.test.ts` (góc nhà, hotspot và mép sàn nằm trong khung ở khung dọc và ngang) — đã kiểm là **thất bại khi bỏ đệm sàn** và đạt khi có đệm.
+- `vite build`: đạt.
+- Test tài liệu (`tests/unit/test_docs.py`): 191/191 đạt.
+- `ruff check .`: đạt.
+- Trình duyệt, ba vai trò (`roles-history.mjs`): 11/11 kiểm tra đạt. Khách không thấy Lịch sử và không gọi API lịch sử.
+- Trình duyệt, đăng nhập demo (`demo-login-ui.mjs`): 8/8 đạt.
+- Đèn bật/tắt đổi trạng thái đúng qua API thật.
+- Chồng chéo đo bằng DOM (`overlap.mjs`):
+  - Desktop: 0 nhãn phòng hiển thị chồng hotspot; 0 hotspot thu thành chấm; 10/10 thiết bị hiển thị.
+  - Mobile: 0 nhãn hiển thị chồng hotspot; 1 nhãn bị ẩn do chồng; 2 hotspot thu thành chấm; 10/10 thiết bị còn chạm được.
+- Ngăn chi tiết ở chế độ toàn màn hình nằm trên cùng (`elementFromPoint` trả về `drawer__header`).
 - Không có lỗi trang trong suốt các lần chụp.
-- Backend không đổi trong V4.
+- **Backend không đổi** trong vòng này.
 
 ## Giới hạn (quan trọng)
 
-1. **Chưa làm phần 3D kiến trúc mà reviewer yêu cầu.** Không có Blender trên máy này, nên chưa xuất được GLB kiến trúc, chưa có vật liệu PBR thật (sàn gỗ, tường sơn, kính, rèm), chưa làm ánh sáng môi trường (HDRI) và bóng tiếp xúc. Tường, cửa và sàn vẫn là hình học dựng bằng mã. Chất lượng hình ảnh 3D **chưa đạt** mục tiêu của reviewer; đây là việc cần làm tiếp và cần được chủ sản phẩm chấp nhận hướng đi.
-2. **Căn hộ trên màn hình dọc khá nhỏ.** Để thấy đủ nhà, khung hình bị lùi xa; hotspot dày đặc ở giữa. Chưa có giải pháp tối ưu cho điện thoại (ví dụ trang 3D toàn màn hình).
-3. **Phòng được chọn vẫn có hotspot sát mép khung** (ảnh `07`). Chưa tinh chỉnh khung hình theo từng phòng.
-4. **FPS và hiệu năng trên thiết bị thật chưa đo.**
-5. **Không có tài sản mới** nên không phát sinh giấy phép mới; `ASSET_LICENSES.md` không đổi.
-6. **Chưa phê duyệt.** Chủ sản phẩm phải xem ảnh và duyệt hướng thẩm mỹ trước khi triển khai công khai.
+1. **Thẩm mỹ 3D chưa đạt mục tiêu "kiến trúc".** Tường vẫn là hộp với vật liệu PBR đơn giản. Cửa, cửa sổ, rèm vẫn dựng bằng mã, chưa dùng mô hình kiến trúc từ kho tài sản. Không có Blender trên máy này.
+2. **Tệp cây chưa tối ưu** (1,85 MB). Quyền cài công cụ `gltf-transform` bị từ chối trong phiên, nên không thực hiện. Không dùng công cụ khác để vượt qua quyết định đó.
+3. **FPS và bộ nhớ trên thiết bị thật chưa đo.**
+4. **Căn hộ trên màn hình dọc vẫn nhỏ** ở chế độ thường. Chế độ toàn màn hình giúp hơn, nhưng vẫn cần duyệt.
+5. **Nhãn phòng bị ẩn khi đè hotspot** trên điện thoại. Phòng vẫn chọn được qua thanh lọc và trang Phòng, nhưng người dùng sẽ thấy ít nhãn hơn trong 3D.
+6. **Chiều cao desktop tăng** (999 → 1062 px) do tiêu đề nhóm phòng.
+7. **Máy nước nóng:** dữ liệu demo đặt thiết bị ở độ cao 2,0 m trong khi bình chỉ cao 1,3 m. Tôi giữ vị trí backend và chỉ đổi điểm neo hiển thị xuống đỉnh bình. Nếu bình thật được treo tường, cần backend hoặc dữ liệu thiết bị phản ánh điều đó.
+8. **Tường cắt có chọn lọc nhưng không có cửa sổ ở tường mặt gần.** Cửa sổ chỉ đặt trên hai tường sau; cửa sổ ở tường mặt gần sẽ bị cắt thành khe.
+9. Giấy phép CC0 được xác nhận theo trang chính sách và trang tài sản, xem `ASSET_LICENSES.md`.
+10. **Chưa phê duyệt.** Chủ sản phẩm phải xem ảnh và duyệt hướng thẩm mỹ trước khi triển khai công khai.
 
 ## Việc cần làm tiếp
 
-1. Chủ sản phẩm xem `assets/ui-v4/` và so với V3; nêu rõ điểm nào vẫn chưa đạt.
-2. Nếu hướng được chấp nhận: thực hiện phần 3D kiến trúc (Blender hoặc tài sản CC0 từ Poly Haven/ambientCG, vật liệu PBR, ánh sáng môi trường) trên nhánh riêng, ghi giấy phép từng tài sản.
-3. Đo FPS và bộ nhớ trên máy thông thường và máy di động thật.
+1. Chủ sản phẩm xem `assets/ui-v4/` (đặc biệt `05b`, `06b`, `12`) và chấm lại theo bốn tiêu chí. Ghi rõ điểm nào vẫn chưa đạt.
+2. Nếu hướng được chấp nhận: tối ưu `potted_plant_02.bin` bằng công cụ được phép cài đặt, rồi đo lại tải trang 3D.
+3. Thêm mô hình kiến trúc (cửa, cửa sổ, rèm) từ kho CC0 nếu chủ sản phẩm yêu cầu, với giấy phép ghi trong `ASSET_LICENSES.md`.
+4. Đo FPS trên máy thông thường và thiết bị di động thật, rồi mới được nêu con số.
+5. Reviewer kiểm trên Render: đăng nhập ba vai trò, WebSocket qua proxy, `SMARTHOME_ALLOWED_ORIGINS` đúng domain.

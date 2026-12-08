@@ -37,12 +37,25 @@ interface Props {
   selected?: boolean;
   /** Present on the dashboard, where the person pins devices. */
   favorite?: boolean;
+  /** False under a room heading, where the room name would only repeat. */
+  showRoom?: boolean;
+  /** Shorter name for a card under a room heading; the full name stays on the accessible label. */
+  displayName?: string;
   onOpen: (deviceId: string) => void;
   onToggleFavorite?: (deviceId: string) => void;
 }
 
 /** One device: reading, status, detail button and, where allowed, a one-tap switch. */
-export function DeviceCard({ device, roomName, selected = false, favorite, onOpen, onToggleFavorite }: Props) {
+export function DeviceCard({
+  device,
+  roomName,
+  selected = false,
+  favorite,
+  showRoom = true,
+  displayName,
+  onOpen,
+  onToggleFavorite,
+}: Props) {
   const { role, submitCommand } = useHome();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -84,9 +97,9 @@ export function DeviceCard({ device, roomName, selected = false, favorite, onOpe
           <Icon size={20} />
         </span>
         <span className="device-card__text">
-          <span className="device-card__name">{device.name}</span>
+          <span className="device-card__name">{displayName ?? device.name}</span>
           <span className="device-card__value">{main !== undefined ? capabilityText(main) : "Chưa có số liệu"}</span>
-          <span className="device-card__room">{roomName}</span>
+          {showRoom && <span className="device-card__room">{roomName}</span>}
         </span>
       </button>
       <div className="device-card__footer">

@@ -5,6 +5,7 @@ import { useFavorites } from "../home/useFavorites";
 import { primaryCapability } from "../home/deviceView";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { DeviceCard } from "../components/DeviceCard";
+import { shortDeviceName } from "../home/deviceNames";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { StatusStrip } from "../components/StatusStrip";
 import { ActivityFeed } from "../components/ActivityFeed";
@@ -37,6 +38,15 @@ export function DashboardPage() {
   const attention = devices.filter(needsAttention);
 
   const others = visible.filter((device) => !favorites.includes(device.id));
+  // The other devices are grouped under their room, so the room name is written once, not on every card.
+  const roomGroups = [
+    ...home.rooms.map((room) => ({ key: room.id, name: room.name, devices: others.filter((d) => d.room_id === room.id) })),
+    {
+      key: "unassigned",
+      name: "Chưa gán phòng",
+      devices: others.filter((d) => !home.rooms.some((r) => r.id === d.room_id)),
+    },
+  ].filter((group) => group.devices.length > 0);
   const roomChips = (
     <div className="chips" role="group" aria-label="Lọc theo phòng">
       <button type="button" className="chip-button" aria-pressed={roomId === "all"} onClick={() => setRoomId("all")}>
@@ -103,22 +113,30 @@ export function DashboardPage() {
         <div className="section-head">
           <h2 id="devices-title">Thiết bị khác</h2>
         </div>
-        {others.length === 0 ? (
+        {roomGroups.length === 0 ? (
           <p className="muted small">Không còn thiết bị nào khác trong phòng này.</p>
         ) : (
-          <div className="device-grid">
-            {others.map((device) => (
-              <DeviceCard
-                key={device.id}
-                device={device}
-                roomName={roomName(device.room_id)}
-                selected={device.id === selectedId}
-                favorite={false}
-                onOpen={setSelectedId}
-                onToggleFavorite={toggle}
-              />
-            ))}
-          </div>
+          roomGroups.map((group) => (
+            <div key={group.key} className="room-group">
+              {/* With a room filter on, the chip above already names the room. */}
+              {roomId === "all" && <h3 className="room-group__title">{group.name}</h3>}
+              <div className="device-grid">
+                {group.devices.map((device) => (
+                  <DeviceCard
+                    key={device.id}
+                    device={device}
+                    roomName={group.name}
+                    displayName={shortDeviceName(device.name, group.name)}
+                    showRoom={false}
+                    selected={device.id === selectedId}
+                    favorite={false}
+                    onOpen={setSelectedId}
+                    onToggleFavorite={toggle}
+                  />
+                ))}
+              </div>
+            </div>
+          ))
         )}
       </section>
 

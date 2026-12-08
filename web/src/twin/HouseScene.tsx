@@ -7,8 +7,9 @@ import type { DeviceView, DisplayStatus, HomeSummary } from "../api/types";
 import { primaryCapability, capabilityText } from "../home/deviceView";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { Appliances, Architecture, Furniture } from "./Apartment";
+import { visualAnchors } from "./anchors";
 import { isLitLight } from "./deviceVisual";
-import { FOV_DEGREES, houseBounds, poseFor, type CameraPose, type CameraView, type HouseBounds } from "./cameraViews";
+import { FOV_DEGREES, houseBounds, poseFor, type CameraPose, type CameraView, type HouseBounds, type Vec3 } from "./cameraViews";
 
 const ICON: Record<string, LucideIcon> = {
   light: Lightbulb,
@@ -19,6 +20,13 @@ const ICON: Record<string, LucideIcon> = {
   water_heater: Flame,
   sensor: Thermometer,
 };
+
+/** The hotspot button sits this far above its drawn anchor, so it does not cover the object itself. */
+const HOTSPOT_LIFT = 0.25;
+/** Two hotspots closer than this (CSS pixels) cannot both show their icon; the lower priority one shrinks. */
+const CLASH_PIXELS = 26;
+/** A room name is hidden when a visible hotspot centre is within this distance of its box. */
+const LABEL_CLEARANCE_PIXELS = 18;
 
 /** Hotspot tone comes from the backend display status: a pending command is never drawn as done. */
 function hotspotStatus(device: DeviceView): DisplayStatus {
@@ -32,10 +40,22 @@ type OrbitControlsRef = ComponentRef<typeof OrbitControls>;
  * Applies the requested pose: snaps to it on the first frame, then eases toward each new pose
  * (a reset, a top view, a room focus) and stops once both camera and orbit target have arrived.
  */
-function CameraRig({ view, bounds, token, controlsRef }: { view: CameraView; bounds: HouseBounds; token: number; controlsRef: RefObject<OrbitControlsRef | null> }) {
+function CameraRig({
+  view,
+  bounds,
+  anchors,
+  token,
+  controlsRef,
+}: {
+  view: CameraView;
+  bounds: HouseBounds;
+  anchors: readonly Vec3[];
+  token: number;
+  controlsRef: RefObject<OrbitControlsRef | null>;
+}) {
   const size = useThree((state) => state.size);
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  const pose = useMemo<CameraPose>(() => poseFor(view, bounds, aspect), [view, bounds, aspect]);
+  const pose = useMemo<CameraPose>(() => poseFor(view, bounds, aspect, anchors), [view, bounds, aspect, anchors]);
   const goalPosition = useRef(new Vector3(...pose.position));
   const goalTarget = useRef(new Vector3(...pose.target));
   const started = useRef(false);
@@ -67,6 +87,61 @@ function CameraRig({ view, bounds, token, controlsRef }: { view: CameraView; bou
   return null;
 }
 
+/**
+ * Keeps the 3D overlay readable. A hotspot that would sit on a higher-priority one shrinks to a dot
+ * (it keeps its touch target and label). A room name that would cover a visible hotspot is hidden:
+ * the room is still reachable from the room chips and the Phòng page.
+ */
+function CrowdingPass({
+  anchors,
+  priority,
+  nodes,
+  roomLabels,
+}: {
+  anchors: ReadonlyMap<string, Vec3>;
+  priority: ReadonlyMap<string, number>;
+  nodes: RefObject<Map<string, HTMLElement>>;
+  roomLabels: RefObject<Map<string, HTMLElement>>;
+}) {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const gl = useThree((state) => state.gl);
+  useFrame(() => {
+    const order = [...anchors.keys()].sort((a, b) => (priority.get(a) ?? 2) - (priority.get(b) ?? 2));
+    const kept: { x: number; y: number }[] = [];
+    const crowded = new Set<string>();
+    for (const id of order) {
+      const point = anchors.get(id);
+      if (point === undefined) continue;
+      const projected = new Vector3(point[0], point[1] + HOTSPOT_LIFT, point[2]).project(camera);
+      if (projected.z < -1 || projected.z > 1) continue;
+      const x = ((projected.x + 1) / 2) * size.width;
+      const y = ((1 - projected.y) / 2) * size.height;
+      if (kept.some((other) => Math.hypot(other.x - x, other.y - y) < CLASH_PIXELS)) crowded.add(id);
+      else kept.push({ x, y });
+    }
+    for (const [id, element] of nodes.current ?? []) {
+      const value = crowded.has(id) ? "true" : "false";
+      if (element.dataset.crowded !== value) element.dataset.crowded = value;
+    }
+    // Room names: hidden when their box covers a visible hotspot centre (screen pixels, canvas origin).
+    const origin = gl.domElement.getBoundingClientRect();
+    for (const [, label] of roomLabels.current ?? []) {
+      const box = label.getBoundingClientRect();
+      const covers = kept.some(
+        (spot) =>
+          origin.left + spot.x > box.left - LABEL_CLEARANCE_PIXELS &&
+          origin.left + spot.x < box.right + LABEL_CLEARANCE_PIXELS &&
+          origin.top + spot.y > box.top - LABEL_CLEARANCE_PIXELS &&
+          origin.top + spot.y < box.bottom + LABEL_CLEARANCE_PIXELS,
+      );
+      const value = covers ? "true" : "false";
+      if (label.dataset.covered !== value) label.dataset.covered = value;
+    }
+  });
+  return null;
+}
+
 interface Props {
   home: HomeSummary;
   devices: DeviceView[];
@@ -82,9 +157,22 @@ interface Props {
 export function HouseScene({ home, devices, selectedId, active, view, viewToken, onSelect, onFocusRoom }: Props) {
   const footprints = useMemo(() => home.rooms.map((r) => r.footprint), [home.rooms]);
   const bounds = useMemo(() => houseBounds(footprints), [footprints]);
+  const anchors = useMemo(() => visualAnchors(devices, home.rooms), [devices, home.rooms]);
+  const anchorPoints = useMemo(() => [...anchors.values()], [anchors]);
   const controlsRef = useRef<OrbitControlsRef>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const hotspotNodes = useRef(new Map<string, HTMLElement>());
+  const roomLabelNodes = useRef(new Map<string, HTMLElement>());
   const placed = devices.filter((d) => d.placement !== null);
+  const priority = useMemo(() => {
+    const ranks = new Map<string, number>();
+    for (const device of devices) {
+      if (device.placement === null) continue;
+      if (device.id === selectedId) ranks.set(device.id, 0);
+      else ranks.set(device.id, isLitLight(device) ? 1 : 2);
+    }
+    return ranks;
+  }, [devices, selectedId]);
 
   return (
     <Canvas
@@ -113,55 +201,71 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
 
       <Architecture rooms={home.rooms} devices={devices} />
       <Furniture rooms={home.rooms} />
-      <Appliances rooms={home.rooms} devices={devices} />
+      <Appliances rooms={home.rooms} devices={devices} anchors={anchors} />
 
+      {/* Hotspots and labels stay mounted and are hidden by CSS in the clean view: unmounting drei Html
+          portals breaks React's DOM bookkeeping (see ModelPage). */}
       {home.rooms.map((room) => {
-        const [x, z, w, d] = room.footprint;
-        return (
-          // Labels sit at floor level, away from ceiling and wall hotspots, in a z-band below every hotspot.
-          <Html key={room.id} position={[x + w / 2, 0.2, z + d / 2]} center zIndexRange={[10, 0]}>
-            <button type="button" className="room-label" onClick={() => onFocusRoom(room.id)}>
-              {room.name}
-            </button>
-          </Html>
-        );
-      })}
+          const [x, z, w, d] = room.footprint;
+          return (
+            // Labels sit at floor level, 60% of the way into each room: clear of the bed, the sofa and the
+            // water heater in the bedroom corner, so no hotspot is covered on the phone view.
+            <Html key={room.id} position={[x + w / 2, 0.2, z + d * 0.6]} center zIndexRange={[10, 0]}>
+              <button
+                ref={(element) => {
+                  if (element !== null) roomLabelNodes.current.set(room.id, element);
+                  else roomLabelNodes.current.delete(room.id);
+                }}
+                type="button"
+                className="room-label"
+                onClick={() => onFocusRoom(room.id)}
+              >
+                {room.name}
+              </button>
+            </Html>
+          );
+        })}
 
       {placed.map((device) => {
-        const position = device.placement?.position ?? [0, 0, 0];
-        const Icon = ICON[device.type] ?? Thermometer;
-        const selected = device.id === selectedId;
-        const hovered = device.id === hoveredId;
-        const status = hotspotStatus(device);
-        const main = primaryCapability(device);
-        const label = `${device.name}: ${main !== undefined ? capabilityText(main) : "Chưa có số liệu"}, ${DISPLAY_STATUS_LABEL[status]}`;
-        return (
-          <Html
-            key={device.id}
-            position={[position[0], position[1] + 0.25, position[2]]}
-            center
-            zIndexRange={selected ? [40, 31] : [30, 20]}
-          >
-            <button
-              type="button"
-              className={`hotspot hotspot--${status}${isLitLight(device) ? " hotspot--lit" : ""}${selected ? " hotspot--selected" : ""}`}
-              aria-label={label}
-              aria-pressed={selected}
-              title={label}
-              onClick={() => onSelect(device.id)}
-              onPointerEnter={() => setHoveredId(device.id)}
-              onPointerLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(device.id)}
-              onBlur={() => setHoveredId(null)}
+          const anchor = anchors.get(device.id) ?? [0, 0, 0];
+          const Icon = ICON[device.type] ?? Thermometer;
+          const selected = device.id === selectedId;
+          const hovered = device.id === hoveredId;
+          const status = hotspotStatus(device);
+          const main = primaryCapability(device);
+          const label = `${device.name}: ${main !== undefined ? capabilityText(main) : "Chưa có số liệu"}, ${DISPLAY_STATUS_LABEL[status]}`;
+          return (
+            <Html
+              key={device.id}
+              position={[anchor[0], anchor[1] + HOTSPOT_LIFT, anchor[2]]}
+              center
+              zIndexRange={selected ? [40, 31] : [30, 20]}
             >
-              <Icon size={15} aria-hidden="true" />
-              {(selected || hovered) && <span className="hotspot__label">{device.name}</span>}
-            </button>
-          </Html>
-        );
-      })}
+              <button
+                ref={(element) => {
+                  if (element !== null) hotspotNodes.current.set(device.id, element);
+                  else hotspotNodes.current.delete(device.id);
+                }}
+                type="button"
+                className={`hotspot hotspot--${status}${isLitLight(device) ? " hotspot--lit" : ""}${selected ? " hotspot--selected" : ""}`}
+                aria-label={label}
+                aria-pressed={selected}
+                title={label}
+                onClick={() => onSelect(device.id)}
+                onPointerEnter={() => setHoveredId(device.id)}
+                onPointerLeave={() => setHoveredId(null)}
+                onFocus={() => setHoveredId(device.id)}
+                onBlur={() => setHoveredId(null)}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {(selected || hovered) && <span className="hotspot__label">{device.name}</span>}
+              </button>
+            </Html>
+          );
+        })}
 
-      <CameraRig view={view} bounds={bounds} token={viewToken} controlsRef={controlsRef} />
+      <CrowdingPass anchors={anchors} priority={priority} nodes={hotspotNodes} roomLabels={roomLabelNodes} />
+      <CameraRig view={view} bounds={bounds} anchors={anchorPoints} token={viewToken} controlsRef={controlsRef} />
       <OrbitControls
         ref={controlsRef}
         makeDefault

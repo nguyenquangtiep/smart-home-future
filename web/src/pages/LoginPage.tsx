@@ -54,6 +54,31 @@ export function LoginPage() {
         <h1 id="login-title">Đăng nhập</h1>
         <p className="muted">Bản demo chỉ dùng thiết bị giả lập. Không kết nối thiết bị trong nhà thật.</p>
         {notice !== null && <p className="page-note" role="status">{notice}</p>}
+        {demoRoles.length > 0 && (
+          <section className="demo-login demo-login--primary" aria-labelledby="demo-login-title">
+            <h2 id="demo-login-title">Dùng thử nhanh</h2>
+            <p className="small muted">Chọn một tài khoản demo có sẵn. Không cần nhập mật khẩu; chỉ điều khiển nhà mô phỏng.</p>
+            <div className="demo-login__options">
+              {DEMO_CHOICES.filter((choice) => demoRoles.includes(choice.role)).map((choice) => (
+                <button
+                  key={choice.role}
+                  type="button"
+                  className="demo-login__option"
+                  disabled={busy || demoBusy !== null}
+                  aria-busy={demoBusy === choice.role}
+                  onClick={() => void quickLogin(choice.role)}
+                >
+                  <strong>{demoBusy === choice.role ? "Đang vào…" : choice.label}</strong>
+                  <span className="small muted">{choice.hint}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {demoRoles.length > 0 && (
+          <p className="login__divider" aria-hidden="true"><span>hoặc đăng nhập bằng email</span></p>
+        )}
         <label className="field">
           <span>Email</span>
           <input
@@ -86,27 +111,6 @@ export function LoginPage() {
         <button type="submit" className="button button--primary" disabled={busy || demoBusy !== null}>
           {busy ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
-        {demoRoles.length > 0 && (
-          <section className="demo-login" aria-labelledby="demo-login-title">
-            <h2 id="demo-login-title">Dùng thử nhanh</h2>
-            <p className="small muted">Chọn một tài khoản demo có sẵn. Không cần nhập mật khẩu; chỉ điều khiển nhà mô phỏng.</p>
-            <div className="demo-login__options">
-              {DEMO_CHOICES.filter((choice) => demoRoles.includes(choice.role)).map((choice) => (
-                <button
-                  key={choice.role}
-                  type="button"
-                  className="demo-login__option"
-                  disabled={busy || demoBusy !== null}
-                  aria-busy={demoBusy === choice.role}
-                  onClick={() => void quickLogin(choice.role)}
-                >
-                  <strong>{demoBusy === choice.role ? "Đang vào…" : choice.label}</strong>
-                  <span className="small muted">{choice.hint}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
       </form>
     </main>
   );

@@ -21,6 +21,14 @@ describe("wallRuns", () => {
     // Four exterior sides of a 10 x 5 house, each drawn once: top, bottom, left, right runs.
     expect(outer).toHaveLength(6);
   });
+
+  it("keeps full height only on the back walls (low x or low z), so the near facade is cut", () => {
+    const tall = wallRuns(HOUSE).filter((r) => r.tall);
+    // Back wall of the living room, back wall of the bedroom, and the left wall of the living room.
+    expect(tall).toHaveLength(3);
+    expect(tall.every((r) => r.outer && r.coord === 0)).toBe(true);
+    expect(wallRuns(HOUSE).filter((r) => r.outer && !r.tall).every((r) => r.coord > 0)).toBe(true);
+  });
 });
 
 describe("snapToWall", () => {
