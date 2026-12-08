@@ -6,7 +6,10 @@ passwords come from the settings below, exactly as in a deployment. The tests ne
 real device: the demo home is simulated.
 """
 
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any
 
 import pytest
@@ -315,6 +318,44 @@ def test_a_demo_owner_can_read_but_not_change_shared_members_simulator_or_passwo
     assert changed.json()["detail"]["code"] == "DEMO_SESSION_LIMITED"
 
 
+FRAME_TIMEOUT_S = 10.0
+COMMAND_TIMEOUT_S = 10.0
+TERMINAL_STATUSES = {
+    "succeeded",
+    "failed",
+    "timed_out",
+    "rejected",
+    "cancelled",
+    "expired",
+    "interrupted",
+}
+
+
+def _receive_frame(ws: Any, seen: list[str]) -> dict:
+    """One frame with a bounded wait. A hang becomes an assertion that lists the frames seen."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(ws.receive_json)
+    try:
+        return future.result(timeout=FRAME_TIMEOUT_S)
+    except FutureTimeout:
+        raise AssertionError(
+            f"no realtime frame within {FRAME_TIMEOUT_S:.0f} s; frame types seen: {seen}"
+        ) from None
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _wait_command_terminal(client: Any, path: str, headers: dict) -> dict:
+    deadline = time.monotonic() + COMMAND_TIMEOUT_S
+    body: dict = {}
+    while time.monotonic() < deadline:
+        body = client.get(path, headers=headers).json()
+        if body.get("status") in TERMINAL_STATUSES:
+            return body
+        time.sleep(0.02)
+    raise AssertionError(f"command still not final after {COMMAND_TIMEOUT_S:.0f} s: {body}")
+
+
 def test_guest_stream_carries_device_states_but_never_command_activity(demo: DemoWorld) -> None:
     """End to end over PostgreSQL: a guest's realtime stream shows the device change an owner
     makes, but none of the command updates that produced it."""
@@ -342,9 +383,15 @@ def test_guest_stream_carries_device_states_but_never_command_activity(demo: Dem
             headers=owner_headers,
         )
         assert resp.status_code == 202, resp.text
+        # Wait for the owner's command to finish first, so the frames below are the outcome of a
+        # known final state (not a race with a command that never changed the device).
+        final = _wait_command_terminal(
+            owner_client, f"{H}/commands/{resp.json()['id']}", owner_headers
+        )
+        assert final["status"] == "succeeded", final
         seen_types: list[str] = []
         for _ in range(20):
-            frame = ws.receive_json()
+            frame = _receive_frame(ws, seen_types)
             seen_types.append(frame["type"])
             assert frame["type"] != "command.updated", frame
             assert frame.get("data", {}).get("alert", {}).get("command_id") is None, frame
@@ -360,4 +407,6 @@ def test_guest_stream_carries_device_states_but_never_command_activity(demo: Dem
                 if value is target:
                     break
         else:
-            raise AssertionError(f"device change never reached the guest: {seen_types}")
+            raise AssertionError(
+                f"device change to {target} never reached the guest; frame types: {seen_types}"
+            )
