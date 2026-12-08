@@ -1,0 +1,92 @@
+"""Persisted command history: GET /api/v1/homes/{id}/commands (in-memory store, no database).
+
+History after a restart is covered by tests/integration/test_command_history_pg.py.
+"""
+
+import time
+
+from fastapi.testclient import TestClient
+
+from smarthome.api.main import create_app
+from smarthome.core.config import Settings
+from smarthome.demo_home import HOME_ID
+
+ORIGIN = "https://home.example"
+LIGHT_ON = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
+HISTORY = f"/api/v1/homes/{HOME_ID}/commands"
+
+
+def _client() -> TestClient:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        allowed_origins=(ORIGIN,),
+        sim_latency_s=0.01,
+    )
+    return TestClient(create_app(settings), base_url=ORIGIN)
+
+
+def _submit(client: TestClient, user: str, payload: dict) -> str:
+    resp = client.post(
+        f"/api/v1/homes/{HOME_ID}/commands",
+        json=payload,
+        headers={"x-dev-user": user, "Origin": ORIGIN},
+    )
+    assert resp.status_code in (202, 403), resp.text
+    return resp.json()["id"]
+
+
+def _wait_terminal(client: TestClient, command_id: str, user: str) -> None:
+    for _ in range(200):
+        body = client.get(
+            f"/api/v1/homes/{HOME_ID}/commands/{command_id}", headers={"x-dev-user": user}
+        ).json()
+        if body["status"] in ("succeeded", "failed", "timed_out", "rejected"):
+            return
+        time.sleep(0.02)
+    raise AssertionError("command did not finish")
+
+
+def test_history_lists_the_commands_newest_first_with_their_status() -> None:
+    with _client() as client:
+        first = _submit(client, "user-owner", LIGHT_ON)
+        _wait_terminal(client, first, "user-owner")
+        second = _submit(client, "user-owner", {**LIGHT_ON, "value": False})
+        _wait_terminal(client, second, "user-owner")
+        rows = client.get(HISTORY, headers={"x-dev-user": "user-owner"}).json()
+    ids = [row["id"] for row in rows]
+    assert ids.index(second) < ids.index(first)
+    assert {row["status"] for row in rows} <= {"succeeded", "failed", "timed_out", "rejected"}
+
+
+def test_any_member_sees_the_home_history_but_the_audit_stays_owner_only() -> None:
+    with _client() as client:
+        command_id = _submit(client, "user-member", LIGHT_ON)
+        _wait_terminal(client, command_id, "user-member")
+        for user in ("user-owner", "user-member", "user-guest"):
+            ids = [r["id"] for r in client.get(HISTORY, headers={"x-dev-user": user}).json()]
+            assert command_id in ids, user
+        audit = client.get(f"/api/v1/homes/{HOME_ID}/audit", headers={"x-dev-user": "user-member"})
+        assert audit.status_code == 403
+
+
+def test_history_is_limited_and_validated() -> None:
+    with _client() as client:
+        assert (
+            client.get(f"{HISTORY}?limit=0", headers={"x-dev-user": "user-owner"}).status_code
+            == 422
+        )
+        assert (
+            client.get(f"{HISTORY}?limit=201", headers={"x-dev-user": "user-owner"}).status_code
+            == 422
+        )
+        command_id = _submit(client, "user-owner", LIGHT_ON)
+        _wait_terminal(client, command_id, "user-owner")
+        rows = client.get(f"{HISTORY}?limit=1", headers={"x-dev-user": "user-owner"}).json()
+    assert len(rows) == 1
+
+
+def test_history_needs_a_session() -> None:
+    with _client() as client:
+        assert client.get(HISTORY).status_code == 401

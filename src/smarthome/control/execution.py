@@ -421,6 +421,16 @@ class ControlService:
         await self._expire_if_due(record)
         return record
 
+    async def list_commands(self, home_id: str, limit: int) -> list[CommandRecord]:
+        """Persisted history of one home. Records still in memory are newer than the stored copy,
+        so they replace it; the result is newest first."""
+        merged = {r.id: r for r in await self.store.list_for_home(home_id, limit)}
+        for record in self._active.values():
+            if record.home_id == home_id:
+                merged[record.id] = record
+        ordered = sorted(merged.values(), key=lambda r: (r.created_at, r.id), reverse=True)
+        return ordered[:limit]
+
     async def list_audit(self, home_id: str, limit: int = 100) -> list[AuditEvent]:
         return await self.store.list_audit(home_id, limit)
 

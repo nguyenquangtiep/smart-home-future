@@ -77,6 +77,11 @@ class MemoryCommandStore:
     async def get(self, command_id: str) -> CommandRecord | None:
         return self._copy(command_id) if command_id in self._commands else None
 
+    async def list_for_home(self, home_id: str, limit: int) -> list[CommandRecord]:
+        found = [c for c in self._commands.values() if c.home_id == home_id]
+        found.sort(key=lambda c: (c.created_at, c.id), reverse=True)
+        return [c.model_copy(deep=True) for c in found[:limit]]
+
     async def list_unfinished(self) -> list[CommandRecord]:
         return [c.model_copy(deep=True) for c in self._commands.values() if c.status in UNFINISHED]
 

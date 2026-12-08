@@ -81,6 +81,23 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     loadHome();
   }, [loadHome]);
 
+  // Persisted command history: loaded from the server so it survives a reload. Records that arrive
+  // over the stream are newer and win in upsert(), so the two sources never fight.
+  useEffect(() => {
+    let active = true;
+    apiRequest<CommandRecord[]>(`/api/v1/homes/${homeId}/commands?limit=50`)
+      .then((records) => {
+        if (!active) return;
+        setRestCommands((current) => records.reduce((map, record) => upsert(map, fromRecord(record)), current));
+      })
+      .catch((error: unknown) => {
+        handleError(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [homeId, handleError]);
+
   // Realtime stream: snapshot first, then sequenced events. Reconnects with backoff. A desync
   // closes the socket so the next connection starts from a fresh snapshot.
   useEffect(() => {

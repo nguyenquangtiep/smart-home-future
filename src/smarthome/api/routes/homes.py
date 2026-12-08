@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel
 
 from smarthome.api.identity import ActorDep, ControlDep
@@ -59,6 +59,18 @@ def _not_found(exc: NotFoundError) -> HTTPException:
 def get_home(home_id: str, actor: ActorDep, control: ControlDep) -> HomeResponse:
     home = control.home(actor.home_id)
     return HomeResponse(home=home, devices=[control.view(d) for d in control.home_devices(home.id)])
+
+
+@router.get("/commands", response_model=list[CommandRecord])
+async def list_commands(
+    home_id: str,
+    actor: ActorDep,
+    control: ControlDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[CommandRecord]:
+    """Command history of the home, newest first, from the database. Any member of the home may
+    read it, as they may read the device states; the audit log stays owner-only."""
+    return await control.list_commands(actor.home_id, limit)
 
 
 @router.get("/devices", response_model=list[DeviceView])

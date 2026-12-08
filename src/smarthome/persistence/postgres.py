@@ -226,6 +226,17 @@ class PostgresCommandStore:
     async def get(self, command_id: str) -> CommandRecord | None:
         return await self._run(lambda conn: _get(conn, command_id))
 
+    async def list_for_home(self, home_id: str, limit: int) -> list[CommandRecord]:
+        def tx(conn: psycopg.Connection[dict[str, Any]]) -> list[CommandRecord]:
+            rows = conn.execute(
+                f"SELECT {_COLUMNS} FROM commands WHERE home_id = %s"
+                " ORDER BY created_at DESC, id DESC LIMIT %s",
+                (home_id, limit),
+            ).fetchall()
+            return [_record(r) for r in rows]
+
+        return await self._run(tx)
+
     async def list_unfinished(self) -> list[CommandRecord]:
         def tx(conn: psycopg.Connection[dict[str, Any]]) -> list[CommandRecord]:
             rows = conn.execute(
