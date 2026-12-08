@@ -7,8 +7,11 @@ from smarthome.auth.demo_login import (
     demo_account,
     demo_login_active,
     demo_roles_available,
+    scope_violation,
 )
+from smarthome.auth.store import HomeRole
 from smarthome.core.config import ConfigError, Settings
+from smarthome.domain.capabilities import Role
 
 DSN = "postgresql://smarthome:unused@127.0.0.1:5432/smarthome"
 PASSWORD = "demo-owner-passphrase-0123"
@@ -86,3 +89,65 @@ def test_limiter_counts_each_address_separately_and_recovers_after_the_window() 
     assert limiter.retry_after_s("198.51.100.2") is None
     now[0] = 61.0
     assert limiter.retry_after_s("198.51.100.1") is None
+
+
+def test_full_table_of_active_addresses_never_grows_past_its_bound() -> None:
+    """Regression: the table used to exceed its bound when every tracked address was active."""
+    now = [0.0]
+    limiter = DemoLoginLimiter(max_per_ip=5, window_s=60.0, clock=lambda: now[0], max_tracked=3)
+    for n in range(3):
+        assert limiter.retry_after_s(f"192.0.2.{n}") is None
+    assert limiter.tracked_addresses() == 3
+    # A new address while all three are still active is refused, and the table does not grow.
+    refused = limiter.retry_after_s("192.0.2.99")
+    assert refused is not None and refused >= 1
+    assert limiter.tracked_addresses() == 3
+    # Known addresses keep their own count.
+    assert limiter.retry_after_s("192.0.2.0") is None
+    # Once the window passes, the idle addresses are forgotten and a new address is admitted.
+    now[0] = 61.0
+    assert limiter.retry_after_s("192.0.2.99") is None
+    assert limiter.tracked_addresses() <= 3
+
+
+def _owner_homes(role: Role = Role.OWNER, home: str = "home-demo") -> list[HomeRole]:
+    return [HomeRole(home_id=home, name="Nhà", role=role)]
+
+
+def test_scope_accepts_the_synthetic_owner_on_the_demo_home() -> None:
+    account = demo_account(settings(), "owner")
+    assert account is not None
+    assert scope_violation(account, "user-owner", "user-owner@demo.invalid", _owner_homes()) is None
+
+
+def test_scope_refuses_a_different_identity_or_a_real_looking_email() -> None:
+    account = demo_account(settings(), "owner")
+    assert account is not None
+    assert (
+        scope_violation(account, "user-other", "user-owner@demo.invalid", _owner_homes())
+        == "identity"
+    )
+    assert scope_violation(account, "user-owner", "owner@example.com", _owner_homes()) == "identity"
+
+
+def test_scope_refuses_another_home_or_several_homes() -> None:
+    account = demo_account(settings(), "owner")
+    assert account is not None
+    email = "user-owner@demo.invalid"
+    assert scope_violation(account, "user-owner", email, _owner_homes(home="home-b")) == "home"
+    two = _owner_homes() + _owner_homes(home="home-b")
+    assert scope_violation(account, "user-owner", email, two) == "home"
+    assert scope_violation(account, "user-owner", email, []) == "home"
+
+
+def test_scope_refuses_a_changed_membership_role() -> None:
+    account = demo_account(settings(), "guest")
+    assert account is not None
+    assert (
+        scope_violation(account, "user-guest", "user-guest@demo.invalid", _owner_homes(Role.OWNER))
+        == "role"
+    )
+    assert (
+        scope_violation(account, "user-guest", "user-guest@demo.invalid", _owner_homes(Role.GUEST))
+        is None
+    )

@@ -12,9 +12,11 @@ from typing import Any
 import pytest
 from auth_helpers import ORIGIN, SECOND_HOME, Stack, add_second_home, run, settings_for
 from fastapi.testclient import TestClient
+from test_s2_ws_auth_pg import closed_with
 
 from smarthome.api.main import create_app
 from smarthome.api.security import COOKIE_NAME
+from smarthome.api.ws_security import SUBPROTOCOL
 from smarthome.auth import passwords
 from smarthome.auth.store import PostgresAuthStore
 from smarthome.core.config import Settings
@@ -245,3 +247,26 @@ def test_demo_sign_ins_are_rate_limited_per_address(demo_stack: Stack) -> None:
         assert int(limited.headers["retry-after"]) >= 1
     finally:
         world.stop()
+
+
+def test_role_switch_revokes_the_previous_stream_authorization(demo: DemoWorld) -> None:
+    """A switch closes the realtime stream opened with the previous session (4401), and the new
+    session can open its own stream."""
+    first = _login_as(demo, "owner")
+    csrf = first.json()["csrf_token"]
+    client = demo.client(cookie=first.cookies.get(COOKIE_NAME))
+    stream = f"/api/v1/homes/{HOME_ID}/stream"
+    headers = {"origin": ORIGIN}
+    with client.websocket_connect(stream, subprotocols=[SUBPROTOCOL], headers=headers) as ws:
+        assert ws.receive_json()["type"] == "snapshot"
+        switched = client.post(
+            "/api/v1/auth/demo-login",
+            json={"role": "guest"},
+            headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+        )
+        assert switched.status_code == 200, switched.text
+        assert closed_with(ws) == (4401, "SESSION_REVOKED")
+    new_cookie = switched.cookies.get(COOKIE_NAME)
+    fresh = demo.client(cookie=new_cookie)
+    with fresh.websocket_connect(stream, subprotocols=[SUBPROTOCOL], headers=headers) as ws2:
+        assert ws2.receive_json()["type"] == "snapshot"

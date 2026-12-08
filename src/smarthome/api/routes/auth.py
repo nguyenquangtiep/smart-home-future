@@ -12,6 +12,7 @@ from smarthome.auth.demo_login import (
     demo_account,
     demo_login_active,
     demo_roles_available,
+    scope_violation,
 )
 from smarthome.auth.passwords import WeakPasswordError
 from smarthome.auth.service import (
@@ -22,7 +23,6 @@ from smarthome.auth.service import (
     TooManyAttemptsError,
 )
 from smarthome.auth.store import HomeRole
-from smarthome.demo_home import HOME_ID
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -162,13 +162,14 @@ async def demo_login(body: DemoLoginBody, request: Request, response: Response) 
             },
             headers={"Retry-After": str(retry_after)},
         )
-    # Only the simulated demo home: a demo account with any other membership is never used.
-    homes = await service.store.homes_for_user(account.user_id)
-    if not homes:
+    # Identity, membership and home are checked before the password is verified ...
+    user = await service.store.get_user(account.user_id)
+    if user is None:
         raise error(
             status.HTTP_503_SERVICE_UNAVAILABLE, "DEMO_UNAVAILABLE", "Tài khoản demo chưa được tạo."
         )
-    if any(h.home_id != HOME_ID for h in homes):
+    homes = await service.store.homes_for_user(account.user_id)
+    if scope_violation(account, user.id, user.email, homes) is not None:
         raise error(status.HTTP_403_FORBIDDEN, "DEMO_ACCOUNT_SCOPE", "Tài khoản demo không hợp lệ.")
 
     current = request.cookies.get(COOKIE_NAME)
@@ -187,6 +188,10 @@ async def demo_login(body: DemoLoginBody, request: Request, response: Response) 
     if previous is not None and previous.session_id is not None:
         # The login revoked the previous session in the database; close its sockets now.
         request.app.state.ws_auth.session_revoked(previous.session_id)
+    # ... and again on the session just created: a change in between must not yield a session.
+    if scope_violation(account, result.principal.user_id, result.principal.email, result.homes):
+        await service.logout(result.principal)
+        raise error(status.HTTP_403_FORBIDDEN, "DEMO_ACCOUNT_SCOPE", "Tài khoản demo không hợp lệ.")
     response.set_cookie(
         COOKIE_NAME,
         result.token,

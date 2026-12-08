@@ -18,7 +18,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from smarthome.auth.store import HomeRole
 from smarthome.core.config import DEMO_LOGIN_ENVIRONMENTS, Settings
+from smarthome.demo_home import HOME_ID
+from smarthome.domain.capabilities import Role
 from smarthome.persistence.seed import DEMO_PASSWORD_MIN_LENGTH
 
 DemoRole = Literal["owner", "member", "guest"]
@@ -67,6 +70,35 @@ def demo_roles_available(settings: Settings) -> list[DemoRole]:
     return [role for role in DEMO_ROLES if _runtime_password(settings, role) is not None]
 
 
+DEMO_EXPECTED_ROLE: dict[DemoRole, Role] = {
+    "owner": Role.OWNER,
+    "member": Role.MEMBER,
+    "guest": Role.GUEST,
+}
+DEMO_EMAIL_DOMAIN = "@demo.invalid"
+
+
+def scope_violation(
+    account: DemoAccount, user_id: str, email: str, homes: list[HomeRole]
+) -> str | None:
+    """Why this demo account must not get a session, or None when it may.
+
+    Checked before the password is verified and again on the session just created, so a change
+    made in between still fails closed. The account must be the predefined synthetic user, on the
+    demo domain, with exactly one membership: the simulated demo home, with the role its label
+    promises. Anything else (a real person, another home, a changed role) is refused.
+    """
+    if user_id != account.user_id or email != account.email:
+        return "identity"
+    if not email.endswith(DEMO_EMAIL_DOMAIN):
+        return "identity"
+    if len(homes) != 1 or homes[0].home_id != HOME_ID:
+        return "home"
+    if homes[0].role is not DEMO_EXPECTED_ROLE[account.role]:
+        return "role"
+    return None
+
+
 def demo_account(settings: Settings, role: DemoRole) -> DemoAccount | None:
     """The synthetic account for ``role``, or None when that role is not available."""
     if role not in demo_roles_available(settings):
@@ -86,10 +118,12 @@ class DemoLoginLimiter:
         max_per_ip: int,
         window_s: float,
         clock: Callable[[], float] = time.monotonic,
+        max_tracked: int = _MAX_TRACKED_ADDRESSES,
     ) -> None:
         self._max = max_per_ip
         self._window = window_s
         self._clock = clock
+        self._max_tracked = max_tracked
         self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
 
@@ -98,15 +132,25 @@ class DemoLoginLimiter:
         key = address or "unknown"
         now = self._clock()
         with self._lock:
-            if key not in self._hits and len(self._hits) >= _MAX_TRACKED_ADDRESSES:
-                self._forget_idle(now)
-            hits = self._hits.setdefault(key, deque())
+            hits = self._hits.get(key)
+            if hits is None:
+                if len(self._hits) >= self._max_tracked:
+                    self._forget_idle(now)
+                if len(self._hits) >= self._max_tracked:
+                    # Every tracked address is still inside the window: refuse the new address
+                    # instead of growing the table. Fails closed; the table never exceeds its bound.
+                    return max(1, math.ceil(self._window))
+                hits = self._hits[key] = deque()
             while hits and now - hits[0] >= self._window:
                 hits.popleft()
             if len(hits) >= self._max:
                 return max(1, math.ceil(self._window - (now - hits[0])))
             hits.append(now)
             return None
+
+    def tracked_addresses(self) -> int:
+        with self._lock:
+            return len(self._hits)
 
     def _forget_idle(self, now: float) -> None:
         for key in [k for k, v in self._hits.items() if not v or now - v[-1] >= self._window]:
