@@ -26,9 +26,9 @@ def history_stack(stack: Stack) -> Iterator[Stack]:
     yield stack
 
 
-def _wait_terminal(api, command_id: str) -> None:  # noqa: ANN001
+def _wait_terminal(api, home: str, command_id: str) -> None:  # noqa: ANN001
     for _ in range(300):
-        if api.get(f"{H}/commands/{command_id}").json()["status"] in TERMINAL:
+        if api.get(f"/api/v1/homes/{home}/commands/{command_id}").json()["status"] in TERMINAL:
             return
         time.sleep(0.02)
     raise AssertionError("command did not finish")
@@ -41,7 +41,7 @@ def test_history_survives_a_restart_and_members_can_read_it(history_stack: Stack
         resp = owner.post(f"{H}/commands", json=LIGHT_ON)
         assert resp.status_code == 202, resp.text
         command_id = resp.json()["id"]
-        _wait_terminal(owner, command_id)
+        _wait_terminal(owner, HOME_ID, command_id)
     finally:
         first.stop()
 
@@ -68,7 +68,7 @@ def test_history_never_lists_another_homes_commands(history_stack: Stack) -> Non
         )
         assert resp.status_code == 202, resp.text
         foreign_id = resp.json()["id"]
-        _wait_terminal(other, foreign_id)
+        _wait_terminal(other, SECOND_HOME, foreign_id)
         rows = world.api("owner").get(f"{H}/commands?limit=200").json()
         assert foreign_id not in [row["id"] for row in rows]
     finally:

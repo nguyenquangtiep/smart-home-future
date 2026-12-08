@@ -45,7 +45,7 @@ function orbitPose(target: [number, number, number], distance: number): CameraPo
 
 export const FOV_DEGREES = 40;
 /** Below 1 brings the default view closer; the orbit limits in HouseScene keep the view in range. */
-const FIT_TIGHTNESS = 0.8;
+const FIT_TIGHTNESS = 0.7;
 
 /**
  * Distance at which a square of the given size fits the view. On a narrow (portrait) canvas the

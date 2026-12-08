@@ -9,7 +9,13 @@ import { carpetTexture, woodFloorTexture } from "./textures";
 import { GltfModel, MODEL } from "./Models";
 import type { Footprint } from "./cameraViews";
 
-const WALL_COLOR = "#eef0f4";
+// Warm off-white plaster, not cold grey: reads as a finished interior under the warm key light.
+const WALL_COLOR = "#f3eee6";
+// Skirting board: a band at the foot of each wall, slightly thicker than the wall so it shows
+// outside both faces without z-fighting. Doors interrupt it.
+const SKIRTING_COLOR = "#e2dacb";
+const SKIRTING_HEIGHT = 0.09;
+const SKIRTING_THICKNESS = WALL_THICKNESS + 0.03;
 const WINDOW_SILL = 0.9;
 const WINDOW_HEAD = 2.1;
 const DOOR_HEAD = 2.1;
@@ -45,6 +51,7 @@ function Slab({
   y1,
   color,
   castShadow = true,
+  thickness = WALL_THICKNESS,
 }: {
   along: "x" | "z";
   coord: number;
@@ -54,6 +61,7 @@ function Slab({
   y1: number;
   color: string;
   castShadow?: boolean;
+  thickness?: number;
 }) {
   const length = to - from;
   const height = y1 - y0;
@@ -61,12 +69,29 @@ function Slab({
   const position: [number, number, number] =
     along === "x" ? [mid, y0 + height / 2, coord] : [coord, y0 + height / 2, mid];
   const size: [number, number, number] =
-    along === "x" ? [length, height, WALL_THICKNESS] : [WALL_THICKNESS, height, length];
+    along === "x" ? [length, height, thickness] : [thickness, height, length];
   return (
     <mesh position={position} castShadow={castShadow} receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} roughness={0.9} />
     </mesh>
+  );
+}
+
+function skirtingPiece(run: WallRun, key: string, from: number, to: number): ReactElement {
+  return (
+    <Slab
+      key={key}
+      along={run.along}
+      coord={run.coord}
+      from={from}
+      to={to}
+      y0={0}
+      y1={SKIRTING_HEIGHT}
+      color={SKIRTING_COLOR}
+      thickness={SKIRTING_THICKNESS}
+      castShadow={false}
+    />
   );
 }
 
@@ -90,9 +115,19 @@ function WallRunMesh({ run, openings }: { run: WallRun; openings: Opening[] }) {
   if (run.end > cursor) {
     pieces.push(<Slab key={`${run.key}-end`} along={run.along} coord={run.coord} from={cursor} to={run.end} y0={0} y1={WALL_HEIGHT} color={WALL_COLOR} />);
   }
+  // Skirting runs along the floor, except where a door opening reaches the floor.
+  const floorGaps = sorted.filter((opening) => opening.bottom === 0);
+  const skirting: ReactElement[] = [];
+  let skirtFrom = run.start;
+  floorGaps.forEach((gap, index) => {
+    if (gap.from > skirtFrom) skirting.push(skirtingPiece(run, `${run.key}-k${index}`, skirtFrom, gap.from));
+    skirtFrom = gap.to;
+  });
+  if (run.end > skirtFrom) skirting.push(skirtingPiece(run, `${run.key}-kend`, skirtFrom, run.end));
   return (
     <>
       {pieces}
+      {skirting}
       {sorted.map((opening, index) =>
         opening.kind === "door" ? (
           <Door key={`${run.key}-door${index}`} run={run} opening={opening} />
