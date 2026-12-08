@@ -53,11 +53,11 @@ P0-17 cần 07 và 16. ✅ đạt · 📐 có LLD.*
 | P0-05 | Control API v1 (REST, dev identity) | `api/routes/homes.py` | 03 | Cao | S | **Đạt** |
 | P0-06 | Lưu bền. **06a**: lệnh, idempotency, audit. **06b**: cấu hình nhà ([LLD v2](../03_architecture/lld/P0-06_PERSISTENCE.md)) | `persistence`, `domain` | 05; 06b: ADR 0006 | Cao nhất | L | **Đạt** (06a, 06b; AC-06-1…13 có test, [bằng chứng](../08_quality_assurance/SPRINT1_ACCEPTANCE.md#ac-06-persistence)) |
 | P0-07 | Auth thật và RBAC theo nhà ([LLD v2](../03_architecture/lld/P0-07_AUTH_RBAC.md)) | `api/identity`, `persistence`, `auth`, `control` (MembershipSource) | 06b; ADR 0005 | Cao nhất | L | **Đạt** (AC-07-1…20 có test, [bằng chứng](../08_quality_assurance/SPRINT1_ACCEPTANCE.md#ac-07-authentication-and-rbac)); còn mở: M-07-1 trên máy đích |
-| P0-08 | WebSocket realtime theo nhà ([LLD](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md)) | `api`, `realtime` (dự kiến) | 07; ADR 0007 Accepted | Cao | M | **Thiết kế đã duyệt, chưa triển khai** |
-| P0-09 | Home Assistant gateway adapter ([LLD](../03_architecture/lld/P0-09_HOME_ASSISTANT.md)) | `gateway/home_assistant.py` (dự kiến) | 01, 03, 06b, 07; ADR 0009 Accepted | Cao nhất | L | **Thiết kế đã duyệt, chưa triển khai** |
+| P0-08 | WebSocket realtime theo nhà ([LLD](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md)) | `api`, `realtime` | 07; ADR 0007 Accepted | Cao | M | **Đã triển khai** (có test đơn vị, tích hợp và PostgreSQL trên CI); chưa nghiệm thu với người dùng thật, chưa đo độ trễ LAN (M-08) |
+| P0-09 | Home Assistant gateway adapter ([LLD](../03_architecture/lld/P0-09_HOME_ASSISTANT.md)) | `gateway/ha` | 01, 03, 06b, 07; ADR 0009 Accepted | Cao nhất | L | **Đã triển khai, Level A và Level B đã chạy cục bộ** trên Home Assistant 2026.12.0 thật (8/8, lab cục bộ, [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md)). Chưa có: workflow trên runner GitHub, thiết bị vật lý, kiểm `unavailable` |
 | P0-10 | Nhập/xuất cấu hình YAML + ánh xạ entity HA | `domain`, `persistence` | 06b, 09 | Cao | M | Chưa làm |
-| P0-11 | Web app: đăng nhập, dashboard, điều khiển, xác nhận | `web/` (mới) | 07, 08 | Cao | L | Chưa làm |
-| P0-12 | Digital Twin 3D cơ bản (VIEW) | `web/twin` | 11 | Cao | L | Chưa làm |
+| P0-11 | Web app: đăng nhập, dashboard, điều khiển, xác nhận | `web/` | 07, 08 | Cao | L | **Đã triển khai** (V4, đăng nhập demo một chạm bật trên Render từ `167138d`); chưa nghiệm thu chủ sản phẩm; đăng nhập thật trên Render chưa kiểm |
+| P0-12 | Digital Twin 3D cơ bản (VIEW) | `web/src/twin` | 11 | Cao | L | **Đã triển khai** (V4, kiến trúc thủ tục, GLB đồ nội thất CC0); FPS trên GPU thật chưa đo, chưa nghiệm thu thẩm mỹ |
 | P0-13 | Liên kết, kéo thả vị trí thiết bị (EDIT cơ bản) | `web/twin`, API layout | 12, 06b | Trung bình | M | Chưa làm |
 | P0-14 | Scene nhiều thiết bị (chạy tuần tự, dừng khi chưa xác minh) | `control/scenes.py` | 03; **cần LLD** (API plan/scene, bảng) | Cao | M | Chưa làm |
 | P0-15 | AI Agent v1: kế hoạch có cấu trúc, fallback theo luật | `agent` | 14, 05 | Cao | L | Chưa làm |

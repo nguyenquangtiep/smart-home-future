@@ -122,6 +122,11 @@ def classify_connect_error(exc: BaseException) -> EpochFailure:
         return EpochFailure(GatewayFailure.ENDPOINT_REJECTED, fatal=True)
     if isinstance(exc, TimeoutError):
         return EpochFailure(GatewayFailure.CONNECT_TIMEOUT)
+    if isinstance(exc, InvalidStatus) and exc.response.status_code >= 500:
+        # The TLS proxy or Home Assistant answers 5xx while Home Assistant restarts. That is a
+        # transient outage: retry it, and never count it as an incompatible protocol, which would
+        # stop the gateway for good after a few attempts (Level B finding, 2026-12-08).
+        return EpochFailure(GatewayFailure.NETWORK_UNAVAILABLE)
     if isinstance(exc, InvalidHandshake):
         return EpochFailure(GatewayFailure.PROTOCOL_ERROR)
     if isinstance(exc, OSError):  # refused, unreachable, reset, DNS failure, TLS alert

@@ -1,0 +1,21 @@
+HA Level B, lần chạy cục bộ ngày 2026-12-08 (máy Windows, Docker Desktop, Git Bash)
+
+Môi trường
+- Home Assistant: 2026.12.0, image ghim digest sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6
+- Backend: build từ mã nhánh feat/ha-level-b (môi trường staging, PostgreSQL 17 trong mạng lab nội bộ)
+- Proxy TLS: Caddy (digest ghim trong lab/ha-level-b/images.env)
+- Entity: demo light trong Home Assistant (thực thể mô phỏng của Home Assistant, không phải thiết bị vật lý)
+
+Kết quả: 8 passed in 11.39s
+
+Danh sách test
+- test_ha_level_b_smoke.py::test_wss_with_lab_ca_non_admin_token_and_demo_snapshot
+- test_ha_level_b_smoke.py::test_invalid_token_is_refused
+- test_ha_level_b_smoke.py::test_certificate_not_trusted_by_the_public_store_is_refused
+- test_ha_gateway_level_b.py::test_non_admin_command_replies_identify_the_refused_command
+- test_ha_gateway_level_b.py::test_gateway_ready_snapshot_and_correlated_state_change
+- test_ha_gateway_level_b.py::test_command_to_missing_entity_is_never_verified
+- test_ha_gateway_level_b.py::test_gateway_recovers_after_home_assistant_restart
+- test_shf_backend_level_b.py::test_rest_command_reaches_home_assistant_and_streams_a_verified_outcome
+
+Thứ tự thực hiện: init, sinh CA lab, up, bootstrap, seed, backend, test, restart-ha, test (chi tiết ở mục 18 của docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).

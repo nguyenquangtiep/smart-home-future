@@ -21,7 +21,7 @@ from smarthome.domain import capabilities as caps
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import DeviceType
 from smarthome.domain.state import Connectivity
-from smarthome.gateway.base import StateReport
+from smarthome.gateway.base import GatewayError, StateReport
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.ha.gateway import HaTimeouts, HomeAssistantGateway, ReconnectPolicy
 from smarthome.gateway.ha.profiles import ProfileScope
@@ -209,4 +209,48 @@ async def _gateway_flow() -> None:
 
 
 def test_gateway_ready_snapshot_and_correlated_state_change() -> None:
+    asyncio.run(asyncio.wait_for(_gateway_flow(), 420))
+
+
+# An entity that does not exist in the laboratory Home Assistant. The gateway must degrade and
+# refuse commands to it; no verified state may be produced.
+MISSING_ENTITY = "light.shf_lab_missing_entity"
+
+
+async def _unknown_entity_flow() -> None:
+    reports: list = []
+    gateway, light = _build_gateway(MISSING_ENTITY, reports)
+    await gateway.start()
+    try:
+        # A mapped entity that Home Assistant does not have must degrade the gateway, not pass.
+        state = await gateway.wait_ready(120)
+        assert state is not GatewayState.READY, "gateway reached READY with a missing entity"
+
+        correlation = f"shf-{uuid.uuid4().hex[:12]}"
+        with pytest.raises(GatewayError):
+            await gateway.send(light, CapabilityKind.ON_OFF, True, correlation)
+
+        verified = await _wait_for(
+            lambda: [
+                r
+                for r in reports
+                if r.device_id == light.id and r.values.get(CapabilityKind.ON_OFF) is True
+            ],
+            timeout_s=10.0,
+        )
+        assert not verified, "a state report verified ON for a missing entity"
+    finally:
+        await gateway.stop()
+
+
+def test_command_to_missing_entity_is_never_verified() -> None:
+    asyncio.run(asyncio.wait_for(_unknown_entity_flow(), 300))
+
+
+def test_gateway_recovers_after_home_assistant_restart() -> None:
+    """Run after `run_lab.sh restart-ha`: a fresh gateway must reach READY and verify a command.
+
+    This is a cold recovery against the restarted Home Assistant. It does not observe the same
+    process reconnecting; the in-process reconnect path is covered at Level A (MockHA).
+    """
     asyncio.run(asyncio.wait_for(_gateway_flow(), 420))
