@@ -10,6 +10,7 @@ const ModelPage = lazy(() => import("./pages/ModelPage").then((module) => ({ def
 import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
 import { ScenesPage } from "./pages/ScenesPage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
@@ -64,8 +65,11 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
   const { logout } = useSession();
   const [tab, setTab] = useState<Tab>("home");
   const [modelOpened, setModelOpened] = useState(false);
+  // The assistant stays mounted once opened, so a conversation survives switching tabs.
+  const [assistantOpened, setAssistantOpened] = useState(false);
   const openTab = (next: Tab) => {
     if (next === "model") setModelOpened(true);
+    if (next === "assistant") setAssistantOpened(true);
     setTab(next);
   };
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -83,7 +87,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="app">
       <aside className="sidebar">
         <Brand />
-        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} />
+        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} showAssistant={role !== "guest"} />
         <div className="sidebar__foot">
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
@@ -123,10 +127,15 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
           {tab === "rooms" && <RoomsPage />}
           {tab === "scenes" && <ScenesPage />}
           {tab === "commands" && role !== "guest" && <CommandsPage />}
+          {assistantOpened && role !== "guest" && (
+            <div hidden={tab !== "assistant"}>
+              <AssistantPage onOpenHistory={() => setTab("commands")} />
+            </div>
+          )}
         </main>
       </div>
 
-      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} />
+      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} showAssistant={role !== "guest"} />
     </div>
   );
 }

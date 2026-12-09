@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import type { DeviceView, PlanStepResult, StoredPlan } from "../api/types";
+import {
+  availableActions,
+  canApprove,
+  withVerb,
+  isExpired,
+  planOutcome,
+  stepStateLabel,
+  suggestCommands,
+} from "./assistantPlan";
+
+const NOW = Date.parse("2026-12-09T10:00:00Z");
+const LATER = "2026-12-09T10:10:00Z";
+const EARLIER = "2026-12-09T09:50:00Z";
+
+function plan(overrides: Partial<StoredPlan> = {}): StoredPlan {
+  return {
+    id: "plan-1",
+    home_id: "home-demo",
+    status: "pending_approval",
+    created_by: "user-member",
+    created_at: "2026-12-09T09:58:00Z",
+    expires_at: LATER,
+    steps: [{ device_id: "dev-living-light", device_name: "Đèn", capability: "on_off", value: false, needs_confirmation: false }],
+    digest: "a".repeat(64),
+    results: [],
+    approved_by: null,
+    blocked_reason: null,
+    verified: 0,
+    total: 1,
+    ...overrides,
+  };
+}
+
+function step(status: PlanStepResult["status"], reason: string | null = null): PlanStepResult {
+  return { position: 1, status, command_id: null, reason };
+}
+
+describe("expiry", () => {
+  it("treats a plan as expired at and after its expiry instant", () => {
+    expect(isExpired(LATER, Date.parse("2026-12-09T10:09:59Z"))).toBe(false);
+    expect(isExpired(LATER, Date.parse(LATER))).toBe(true);
+    expect(isExpired(EARLIER, NOW)).toBe(true);
+  });
+
+  it("offers no approve, reject or run action once the plan has expired", () => {
+    const expired = plan({ expires_at: EARLIER });
+    expect(availableActions(expired, "owner", NOW)).toEqual({ approve: false, reject: false, execute: false });
+    const approved = plan({ status: "approved", expires_at: EARLIER });
+    expect(availableActions(approved, "member", NOW).execute).toBe(false);
+  });
+});
+
+describe("who may approve", () => {
+  const safe = [{ needs_confirmation: false }];
+  const sensitive = [{ needs_confirmation: false }, { needs_confirmation: true }];
+
+  it("lets members approve plans without sensitive steps", () => {
+    expect(canApprove("member", safe)).toBe(true);
+  });
+
+  it("requires the owner for plans with a sensitive step, such as unlocking a door", () => {
+    expect(canApprove("member", sensitive)).toBe(false);
+    expect(canApprove("owner", sensitive)).toBe(true);
+    expect(availableActions(plan({ steps: sensitive.map((s) => ({ ...s, device_id: "d", device_name: "n", capability: "lock", value: "unlocked" })) }), "member", NOW).approve).toBe(false);
+  });
+
+  it("never lets a guest approve", () => {
+    expect(canApprove("guest", safe)).toBe(false);
+  });
+});
+
+describe("execution is only offered after approval", () => {
+  it("offers approve and reject for a pending plan, but not execute", () => {
+    expect(availableActions(plan(), "member", NOW)).toEqual({ approve: true, reject: true, execute: false });
+  });
+
+  it("offers execute only for an approved, unexpired plan", () => {
+    expect(availableActions(plan({ status: "approved" }), "member", NOW).execute).toBe(true);
+  });
+
+  it("offers nothing for a plan that already ran", () => {
+    for (const status of ["succeeded", "stopped", "blocked", "rejected", "expired", "interrupted"] as const) {
+      expect(availableActions(plan({ status }), "owner", NOW)).toEqual({ approve: false, reject: false, execute: false });
+    }
+  });
+});
+
+describe("honest outcome wording", () => {
+  it("never calls an unverified step a failure or a success", () => {
+    expect(stepStateLabel(step("stopped", "timed_out"))).toBe("Chưa xác minh");
+    expect(stepStateLabel(step("stopped", "NOT_VERIFIED"))).toBe("Chưa xác minh");
+    expect(stepStateLabel(step("stopped", "failed"))).toBe("Không gửi được");
+    expect(stepStateLabel(step("succeeded"))).toBe("Đã xong, đã xác minh");
+  });
+
+  it("states partial execution with the verified count and what did not run", () => {
+    const outcome = planOutcome(
+      plan({ status: "stopped", verified: 1, total: 3, results: [step("succeeded"), step("stopped", "timed_out"), step("not_run")] }),
+    );
+    expect(outcome.tone).toBe("danger");
+    expect(outcome.text).toBe("Dừng ở bước chưa xác minh. 1/3 bước đã xác minh; các bước sau chưa chạy.");
+  });
+
+  it("says no command was sent when a plan is blocked", () => {
+    const outcome = planOutcome(plan({ status: "blocked", blocked_reason: "DEVICE_OFFLINE" }));
+    expect(outcome.text).toContain("Không gửi lệnh nào");
+    expect(outcome.text).toContain("DEVICE_OFFLINE");
+  });
+
+  it("tells the person to check history after an interruption, not to assume a result", () => {
+    const outcome = planOutcome(plan({ status: "interrupted" }));
+    expect(outcome.tone).toBe("warning");
+    expect(outcome.text).toContain("kiểm tra Lịch sử");
+  });
+
+  it("reports a fully verified run as success", () => {
+    expect(planOutcome(plan({ status: "succeeded", verified: 2, total: 2 })).text).toBe(
+      "Đã chạy xong. 2/2 bước được xác minh.",
+    );
+  });
+
+  it("says nothing ran for expired or rejected plans", () => {
+    expect(planOutcome(plan({ status: "expired" })).text).toContain("Chưa chạy lệnh nào");
+    expect(planOutcome(plan({ status: "rejected" })).text).toContain("Chưa chạy lệnh nào");
+  });
+});
+
+describe("suggestions", () => {
+  it("does not repeat a verb the device name already carries", () => {
+    expect(withVerb("Khóa", "Khóa cửa chính")).toBe("Khóa cửa chính");
+    expect(withVerb("Khóa", "Cửa chính")).toBe("Khóa Cửa chính");
+  });
+
+  const device = (id: string, name: string, kinds: DeviceView["capabilities"][number]["kind"][], connectivity: DeviceView["connectivity"] = "online"): DeviceView => ({
+    id,
+    name,
+    type: "x",
+    room_id: "r",
+    manufacturer: "m",
+    model: "m",
+    gateway: "simulator",
+    placement: null,
+    connectivity,
+    last_seen: null,
+    capabilities: kinds.map((kind) => ({
+      kind,
+      status: "confirmed",
+      value: null,
+      source: null,
+      observed_at: null,
+      pending_value: null,
+      pending_command_id: null,
+      quality_reason: null,
+    })),
+  });
+
+  it("builds requests from devices that can be commanded, skipping offline ones", () => {
+    const suggestions = suggestCommands([
+      device("a", "Đèn trần phòng khách", ["on_off"]),
+      device("b", "Điều hòa phòng ngủ", ["target_temperature"]),
+      device("c", "Cửa trước", ["lock"]),
+      device("d", "Đèn offline", ["on_off"], "offline"),
+    ]);
+    expect(suggestions).toEqual([
+      "Tắt Đèn trần phòng khách",
+      "Đặt Điều hòa phòng ngủ ở 26 độ",
+      "Khóa Cửa trước",
+    ]);
+  });
+
+  it("caps the number of suggestions", () => {
+    const many = Array.from({ length: 10 }, (_, i) => device(`d${i}`, `Đèn ${i}`, ["on_off"]));
+    expect(suggestCommands(many)).toHaveLength(6);
+  });
+});

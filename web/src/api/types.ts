@@ -209,3 +209,80 @@ export interface SceneRun {
   verified: number;
   total: number;
 }
+
+// Plan wire types mirror src/smarthome/agent/plan.py (PlanResult, CheckedStep) and
+// src/smarthome/control/plans.py (StoredPlan, PlanStep, PlanStepResult).
+export type PlanCheckStatus =
+  | "ready"
+  | "needs_confirmation"
+  | "rejected"
+  | "clarify"
+  | "unsupported"
+  | "llm_unavailable"
+  | "invalid_output";
+export type StepOutcome = "allow" | "require_confirmation" | "deny";
+export interface CheckedStep {
+  device_id: string;
+  device_name: string | null;
+  capability: CapabilityKind;
+  value: CommandValue;
+  why: string;
+  outcome: StepOutcome;
+  reason_code: string | null;
+  reason_message: string | null;
+}
+/** Response of POST /api/v1/homes/{id}/plans. Planning runs nothing. */
+export interface PlanResult {
+  plan_id: string;
+  status: PlanCheckStatus;
+  summary: string;
+  steps: CheckedStep[];
+  questions: string[];
+  can_run: boolean;
+  provider: string | null;
+  model: string | null;
+  latency_ms: number;
+  /** Set only when the plan was stored for approval. */
+  expires_at: string | null;
+  digest: string | null;
+}
+export type StoredPlanStatus =
+  | "pending_approval"
+  | "approved"
+  | "executing"
+  | "succeeded"
+  | "stopped"
+  | "blocked"
+  | "rejected"
+  | "expired"
+  | "interrupted";
+export type PlanStepState = "pending" | "succeeded" | "awaiting_confirmation" | "stopped" | "not_run";
+export interface StoredPlanStep {
+  device_id: string;
+  device_name: string;
+  capability: CapabilityKind;
+  value: CommandValue;
+  needs_confirmation: boolean;
+}
+export interface PlanStepResult {
+  position: number;
+  status: PlanStepState;
+  command_id: string | null;
+  reason: string | null;
+}
+/** Response of GET and of the approve, reject and execute endpoints. */
+export interface StoredPlan {
+  id: string;
+  home_id: string;
+  status: StoredPlanStatus;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  steps: StoredPlanStep[];
+  digest: string;
+  results: PlanStepResult[];
+  approved_by: string | null;
+  blocked_reason: string | null;
+  verified: number;
+  total: number;
+}
