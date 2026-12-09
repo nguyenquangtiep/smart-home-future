@@ -27,6 +27,14 @@ def _dsn_for(database: str) -> str:
     return psycopg.conninfo.make_conninfo(**info)
 
 
+@pytest.fixture(autouse=True)
+def _isolate_llm_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must not depend on a developer's live LLM settings (provider, model or key)."""
+    for name in list(os.environ):
+        if name.startswith("SMARTHOME_LLM_"):
+            monkeypatch.delenv(name)
+
+
 @pytest.fixture
 def empty_pg_dsn() -> Iterator[str]:
     """DSN of a brand-new, empty database (no migrations applied)."""

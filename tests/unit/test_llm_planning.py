@@ -17,6 +17,17 @@ from smarthome.api.main import create_app
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 
+
+@pytest.fixture(autouse=True)
+def _refuse_llm_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scripted or mocked providers only: any real HTTP call from these tests is a failure."""
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("unit test attempted a real LLM network call")
+
+    monkeypatch.setattr("smarthome.agent.llm.urllib.request.urlopen", refuse)
+
+
 ORIGIN = "https://home.example"
 PLAN = f"/api/v1/homes/{HOME_ID}/plans"
 DEVICES = f"/api/v1/homes/{HOME_ID}/devices"
