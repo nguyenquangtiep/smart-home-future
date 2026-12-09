@@ -1,6 +1,6 @@
 # Kiểm chứng V5.0.2: quyền truy cập và hạn mức AI
 
-> **Tóm tắt.** Ngày 2026-12-09, nhánh `feat/ai-access-quota-governance` đạt mọi bộ kiểm thử tập trung: kiểm thử đơn vị Python, PostgreSQL 18 cô lập (cụm tạm, dữ liệu tổng hợp, đã xóa sau khi chạy), bộ đánh giá kiểm soát, kiểm thử web và kiểm thử hồi quy 3D trên trình duyệt. Không gọi API AI thật, không truy cập CSDL production, không đổi cấu hình Render. Đây là bằng chứng kỹ thuật, không phải nghiệm thu của con người. Thiết kế ở [Quyền truy cập và hạn mức AI](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md).
+> **Tóm tắt.** Ngày 2026-12-09, nhánh `feat/ai-access-quota-governance` đạt mọi bộ kiểm thử tập trung: kiểm thử đơn vị Python, PostgreSQL 18 cô lập (cụm tạm, dữ liệu tổng hợp, đã xóa sau khi chạy), bộ đánh giá kiểm soát, kiểm thử web và kiểm thử hồi quy 3D trên trình duyệt. Không gọi API AI thật, không đổi cấu hình Render. Bổ sung cùng ngày: CSDL production chỉ được đọc trong phiên chỉ đọc để chụp bản sao lưu; migration chỉ chạy trên bản khôi phục cô lập. Đây là bằng chứng kỹ thuật, không phải nghiệm thu của con người. Thiết kế ở [Quyền truy cập và hạn mức AI](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md).
 
 ## 1. Kết quả
 
@@ -12,6 +12,7 @@
 | Tài liệu và bằng chứng | `test_docs.py`, `test_governance_evidence.py` | Đạt (không chạy kiểm tra Mermaid toàn kho) |
 | Web | `vitest` (home, governance, components, twin); `tsc`; `npm run build` | 129 passed; đạt; đạt |
 | Kiểu mã | `ruff check .`, `ruff format --check .` | Đạt |
+| Sao lưu và migration trên bản sao dữ liệu thật | Bản sao lưu revision 6 chụp từ CSDL demo trong phiên chỉ đọc, khôi phục vào PostgreSQL 18 cô lập; chu trình 6→7→6→7 bằng mã `main` `c1f2d37` | **Đạt**: 19/19 bảng khớp nguồn; xem [lần 3](../10_devops/DATABASE_BACKUP_RECOVERY.md#lần-3-cổng-phát-hành-v502) |
 | Hồi quy 3D khi đổi phiên | `web/qa/session-switch-3d.mjs` trên backend cục bộ (CSDL cô lập, `LLM_PROVIDER=none`) | **PASS** |
 
 Script 3D chạy bằng `playwright-core` đã có sẵn trong bộ nhớ đệm npx của plugin Playwright trên máy, liên kết tạm rồi gỡ sau khi chạy; không tải gói mới.
