@@ -326,3 +326,32 @@ Nhánh `feat/llm-planning` từ `origin/main` (`1ae1c1e`). PR #38 còn mở tạ
 - Bộ eval tiếng Việt mở rộng: **chưa làm**.
 - Lưu bản ghi tương tác bền vững: **chưa làm**; chỉ có log metadata.
 - Nút Chạy kế hoạch, luồng phê duyệt và giao diện chat: **không thuộc phạm vi P0-15A**.
+
+## P0-15B — duyệt và chạy kế hoạch (2026-12-09)
+
+Nhánh `feat/llm-plan-execution` từ `origin/main` `6075f39`, sau khi PR #38 và #39 đã merge.
+
+**Đã triển khai (mã và test):**
+
+- Kế hoạch đã kiểm tra được lưu với mã duy nhất, chủ sở hữu, trạng thái và thời hạn 10 phút (`control/plans.py`, migration `0005_plans`). Chỉ lưu bước có cấu trúc, không lưu nội dung yêu cầu, phản hồi của mô hình hay phần tóm tắt.
+- Duyệt bằng digest: client phải gửi lại digest của kế hoạch đã thấy. Digest băm mã kế hoạch, nhà, người tạo, thời hạn (chuẩn hóa UTC) và từng thiết bị, capability, giá trị. Sai digest bị từ chối `PLAN_MODIFIED`.
+- Chỉ người tạo được duyệt, từ chối hoặc chạy. Kế hoạch có bước nhạy cảm cần chủ nhà duyệt (`OWNER_REQUIRED`). Mỗi lệnh nhạy cảm vẫn cần chủ nhà xác nhận qua luồng lệnh hiện có.
+- Chạy: chuyển trạng thái `approved → executing` bằng compare-and-set trong cơ sở dữ liệu, nên một kế hoạch chỉ chạy một lần. Trước khi gửi lệnh đầu tiên, kiểm tra lại digest và từng bước qua chính sách (`evaluate`); nếu có bước bị từ chối (ví dụ thiết bị offline, vượt dải giá trị) thì cả kế hoạch bị chặn, không lệnh nào được gửi.
+- Các bước chạy tuần tự qua `ControlService.submit_command`, khóa idempotency `plan:{id}:{vị trí}`. Dừng ở bước đầu tiên không được xác minh hoặc cần xác nhận; các bước sau ghi `not_run`.
+- Audit: `plan.created`, `plan.approved`, `plan.rejected`, `plan.execution.started`, `plan.step.finished` (kèm `command_id`), `plan.execution.finished`.
+- Khởi động lại: kế hoạch đang chạy được đóng thành `interrupted`, không chạy lại.
+- Endpoint: `GET /plans/{id}`, `POST /plans/{id}/approve`, `POST /plans/{id}/reject`, `POST /plans/{id}/execute`. Phiên demo bị từ chối thao tác thay đổi.
+
+**Kiểm chứng:**
+
+- `tests/unit/test_plan_execution.py`: 16 test, không cần PostgreSQL. Bao phủ luồng thành công, digest, chỉ người tạo, từ chối, chạy một lần, hết hạn trước khi duyệt và trước khi chạy, dữ liệu bị sửa, thiết bị offline (chặn toàn bộ, không gửi lệnh nào), bước nhạy cảm, bước không xác minh (dừng, `not_run`), so sánh-và-ghi trong bộ nhớ.
+- `tests/integration/test_plans_pg.py`: 3 test trên PostgreSQL cô lập. Kế hoạch sống sót qua khởi động lại và duyệt vẫn khớp digest; thành viên bị hạ quyền sau khi duyệt không chạy được (`FORBIDDEN_ROLE`); cơ sở dữ liệu từ chối ghi trạng thái cũ; kế hoạch đang chạy bị đóng khi khởi động lại.
+- Hồi quy tập trung (cùng lần chạy): kế hoạch, lập kế hoạch LLM, Scene (đơn vị, API, PostgreSQL), xác thực API, lịch sử lệnh, đồ thị, cổng môi trường. **147 passed.** `ruff check` sạch trên `src` và `tests`.
+
+**Chưa làm hoặc giới hạn:**
+
+- Không có đường chạy thật với thiết bị thật; mọi kiểm thử dùng simulator và cổng xác minh rút ngắn.
+- Sau khi một bước nhạy cảm được chủ nhà xác nhận, kế hoạch không tự chạy tiếp; người dùng phải lập kế hoạch lại cho phần còn lại.
+- Chưa có giao diện duyệt, chat hay thông báo; chưa có lập lịch tự động (ngoài phạm vi).
+- Gọi LLM thật vẫn chưa kiểm chứng (không có khóa API).
+- P0-15B không thêm nhà cung cấp LLM mới, không deploy.

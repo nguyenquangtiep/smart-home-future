@@ -6,6 +6,7 @@ here touches a device: a plan is only a preview that a person may later run.
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -72,11 +73,14 @@ class PlanResult(BaseModel):
     summary: str
     steps: list[CheckedStep]
     questions: list[str]
-    # True when a person could press Run later. Planning itself never runs anything.
+    # True when a person could approve and run it later. Planning itself never runs anything.
     can_run: bool
     provider: str | None
     model: str | None
     latency_ms: int
+    # Set only when the plan was stored for approval: the approval must echo this digest.
+    expires_at: datetime | None = None
+    digest: str | None = None
 
 
 UNKNOWN_DEVICE_MESSAGE = "Không tìm thấy thiết bị này trong nhà của bạn."
