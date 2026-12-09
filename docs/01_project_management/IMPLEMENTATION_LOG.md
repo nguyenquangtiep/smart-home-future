@@ -393,3 +393,46 @@ Nhánh `feat/ai-chat-interface` từ `origin/main` `d87ef9e` (sau khi PR #40 đ�
 - Chưa có API liệt kê kế hoạch; tải lại trang thì mất các kế hoạch đang chờ trong trò chuyện (kế hoạch vẫn nằm trên server đến khi hết hạn).
 - Gợi ý chưa kiểm tra thiết bị có ghi được hay không; server kiểm tra khi lập kế hoạch.
 - Không có lịch sử trò chuyện bền vững, giọng nói, nhà cung cấp LLM mới hay quản trị AI nâng cao (ngoài phạm vi).
+
+## P0-15D — nhà cung cấp LLM Google Gemini (2026-12-09)
+
+Nhánh `feat/gemini-provider` từ `origin/main` `c0fcb8a`.
+
+**Đã triển khai (mã):**
+
+- `GeminiProvider` (`agent/llm.py`) gọi `generateContent` của Gemini API bằng thư viện chuẩn, không thêm dependency. Khóa nằm trong header `x-goog-api-key`, không bao giờ nằm trong URL hay nội dung log.
+- Yêu cầu bật chế độ JSON (`responseMimeType: application/json`). Phần "suy nghĩ" (`thought`) của mô hình không được tính là câu trả lời.
+- Lỗi được rút gọn thành lý do an toàn cho log: `auth_failed` (401/403), `rate_limited` (429), `model_unavailable` (404), `rejected` (400), `unavailable` (5xx), `unreachable` (hết giờ/mạng), `invalid_response`, `empty_response`. Nội dung phản hồi lỗi không được đọc hay ghi.
+- `LlmError` có thuộc tính `reason`; nhật ký `PLAN_PROVIDER_FAILED` ghi lý do. Người dùng vẫn chỉ thấy thông báo chung.
+- `LLM_MODEL` là tùy chọn; để trống thì dùng mô hình mặc định của nhà cung cấp (`DEFAULT_MODELS`). Mã mô hình bị giới hạn ký tự `[A-Za-z0-9._-]` vì nó đi vào đường dẫn URL.
+- Nhà cung cấp Anthropic giữ nguyên hành vi.
+- Không thay đổi chính sách, duyệt hay thực thi.
+
+**Kiểm chứng:**
+
+- Test đơn vị với HTTP giả lập (`tests/unit/test_gemini_provider.py`): hình dạng yêu cầu, khóa chỉ trong header, các lỗi HTTP, hết giờ, JSON hỏng, phản hồi rỗng, cấu hình, mã mô hình không hợp lệ, và luồng `POST /plans` đầy đủ qua Gemini giả lập.
+- Kết quả: 62 test đạt (gồm test Gemini, test lập kế hoạch và test duyệt/thực thi). `ruff check` và `ruff format --check` đạt trên các file đã sửa.
+
+**Chưa kiểm chứng:**
+
+- **Gọi Gemini thật: chưa thực hiện.** Trong phiên làm việc này biến `SMARTHOME_LLM_API_KEY` không hiển thị trong môi trường của tiến trình, cũng không có trong phạm vi người dùng hay máy. Tôi không tìm khóa ở nơi khác. Cần khởi động lại phiên làm việc sau khi đặt biến, hoặc chạy lệnh trong cùng phiên.
+- **Mô hình và gói miễn phí:** chưa xác nhận. Tài liệu tìm được cho thấy tên mô hình thay đổi theo thời gian và các số liệu hạn mức không nhất quán giữa các trang. Mặc định `gemini-2.5-flash` cần được xác nhận trong Google AI Studio trước khi dùng. Không có bằng chứng nào trong phiên này cho thấy mô hình được miễn phí.
+- Độ trễ thật, tỉ lệ JSON đúng schema và kết quả tiếng Việt thật: chưa đo.
+
+**Cấu hình cục bộ (không đưa khóa vào repo):** tạo file `.env` ở thư mục gốc:
+
+```
+SMARTHOME_LLM_PROVIDER=gemini
+SMARTHOME_LLM_API_KEY=<khóa lấy từ Google AI Studio>
+SMARTHOME_LLM_MODEL=gemini-2.5-flash
+SMARTHOME_DEV_IDENTITY_ENABLED=true
+```
+
+Trong PowerShell, đặt biến cho phiên hiện tại (bạn tự gõ khóa, không gửi cho trợ lý):
+
+```
+$env:SMARTHOME_LLM_PROVIDER = "gemini"
+$env:SMARTHOME_LLM_API_KEY = "<khóa của bạn>"
+```
+
+Sau đó khởi động lại terminal hoặc phiên Claude Code để biến được nhận. File `.env` đã nằm ngoài Git. `.env.example` đã được cập nhật theo cấu hình này.

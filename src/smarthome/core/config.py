@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables (prefix ``SMARTHOME_``) or ``.env``."""
 
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -34,9 +35,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # AI planning (P0-15A). The key comes from the environment only, never from the repository.
     # "none" disables live calls: the planning endpoint then answers llm_unavailable.
-    llm_provider: Literal["none", "anthropic"] = "none"
+    llm_provider: Literal["none", "anthropic", "gemini"] = "none"
     llm_api_key: SecretStr | None = None
-    llm_model: str = "claude-haiku-5-5"
+    # Empty means the provider's default model (agent/llm.py DEFAULT_MODELS).
+    llm_model: str | None = None
     llm_timeout_s: float = Field(default=8.0, gt=0, le=30)
 
     # Legacy (S2-05): the gateway of each device comes from the database configuration
@@ -86,6 +88,14 @@ class Settings(BaseSettings):
     demo_owner_password: SecretStr | None = None
     demo_member_password: SecretStr | None = None
     demo_guest_password: SecretStr | None = None
+
+    @field_validator("llm_model")
+    @classmethod
+    def _model_id_is_plain(cls, value: str | None) -> str | None:
+        # The model ID becomes part of a request path, so only plain identifiers are accepted.
+        if value is not None and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", value) is None:
+            raise ValueError("llm_model must be a plain model identifier")
+        return value
 
     @field_validator("display_timezone")
     @classmethod
