@@ -50,6 +50,13 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V5 — Phát hành lên demo công khai — 2026-12-09
+
+- Đã triển khai commit `9be4940` lên https://smart-home-future-demo.onrender.com/ (deployment GitHub `8406489254` thành công); CSDL nâng từ revision 3 lên 6.
+- Smoke test production: 30/30 kiểm tra API và kiểm tra giao diện trên trình duyệt đều đạt; trợ lý AI thật vẫn tắt. Kết luận: GO cho demo portfolio, không phải sẵn sàng thương mại.
+- Còn mở: quy tắc mạng workspace `0.0.0.0/0` trên CSDL Render, CSDL miễn phí hết hạn 2027-01-07.
+- Tài liệu: [V5_RELEASE_REPORT.md](../docs/10_devops/V5_RELEASE_REPORT.md), [DATABASE_BACKUP_RECOVERY.md](../docs/10_devops/DATABASE_BACKUP_RECOVERY.md).
+
 ## V5 — Kiểm thử trình duyệt đầu cuối và báo cáo quản trị V1.0 — 2026-12-09
 
 - Đã kiểm trên trình duyệt (PostgreSQL cô lập, dữ liệu tổng hợp, Gemini thật 4 lần gọi): đăng nhập, lập kế hoạch đơn và đa thiết bị, duyệt, thực thi, WebSocket và 3D, lịch sử, bảng điều khiển quản trị, phân quyền ba vai trò. Không có lỗi chặn phát hành.

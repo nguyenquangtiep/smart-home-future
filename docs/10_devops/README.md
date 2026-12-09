@@ -9,6 +9,9 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 ## Tài liệu chính
 
 - [DEPLOYMENT.md](DEPLOYMENT.md)
+- [PUBLIC_DEMO_RENDER.md](PUBLIC_DEMO_RENDER.md): bản demo công khai trên Render
+- [DATABASE_BACKUP_RECOVERY.md](DATABASE_BACKUP_RECOVERY.md): sao lưu và khôi phục CSDL demo
+- [V5_RELEASE_REPORT.md](V5_RELEASE_REPORT.md): báo cáo phát hành V5 lên demo công khai (2026-12-09)
 
 ## Trạng thái và bước tiếp
 
