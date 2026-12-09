@@ -2,6 +2,16 @@
 
 Mỗi đợt ghi: thay đổi, lý do, kiểm chứng, phần chưa xong. Mới nhất ở trên.
 
+## 2026-12-09 · V5: kiểm thử tích hợp và sẵn sàng phát hành
+
+**Tóm tắt.** Kiểm thử V5 trên PostgreSQL cô lập (127.0.0.1:55432, dữ liệu tổng hợp) với đăng nhập API thật. Báo cáo chi tiết: `docs/08_quality_assurance/V5_RELEASE_READINESS.md`.
+
+**Đã làm:** thêm `test_governance_release_pg.py` (số liệu G3 khớp PostgreSQL, phân trang, phân quyền, cô lập hộ, khởi động lại) và `test_v5_integrated_flow_pg.py` (luồng đơn/đa thiết bị, phê duyệt theo digest, lịch sử, nhật ký, bản ghi AI). Kiểm tra nâng cấp V4 → 0006 và hoàn tác được thực hiện trên cơ sở dữ liệu dùng một lần.
+
+**Kiểm chứng:** toàn bộ PostgreSQL 1.735 đạt, 1 bỏ qua (chỉ POSIX), 0 lỗi (27 lỗi quyền thư mục tạm của Windows đã được chạy lại và đạt); tập trung 100 đạt; ruff đạt.
+
+**Chưa xong:** gọi Gemini thật (không có khóa được phép); ảnh chụp tích hợp; WebSocket và 3D trong luồng mới; thiết bị vật lý.
+
 ## 2026-12-09 · G3: bảng điều khiển Quản trị AI (chỉ chủ nhà)
 
 **Tóm tắt.** Thêm API tổng hợp `GET /api/v1/homes/{home_id}/ai-interactions/summary` và trang Quản trị AI. Số liệu vận hành tính trên toàn bộ bản ghi trong khoảng ngày; bằng chứng G2, rủi ro và kiểm soát lấy từ bản sao có kiểm thử đồng bộ. Không tạo bảng dữ liệu mới.
