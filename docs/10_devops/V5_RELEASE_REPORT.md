@@ -96,6 +96,16 @@ Chỉ dùng ba tài khoản demo tổng hợp. Số thao tác ghi tối thiểu:
 | Chưa kiểm chứng khôi phục nguyên bản vào một CSDL Render; chưa đo RTO/RPO | Thời gian và mức dữ liệu mất khi khôi phục chưa biết | Xem DATABASE_BACKUP_RECOVERY.md |
 | Không có thiết bị vật lý, không bật mô hình AI thật trên demo | Demo chỉ chứng minh luồng giả lập | Ngoài phạm vi lần phát hành này |
 
+## 6.1. Cập nhật sau phát hành (2026-12-09, khoảng 20:50 giờ Việt Nam)
+
+Bảng ở mục 6 giữ nguyên làm hồ sơ tại thời điểm phát hành. Những thay đổi sau đó:
+
+| Hạng mục | Hiện trạng | Bằng chứng và giới hạn |
+|---|---|---|
+| Quyền truy cập mạng tới CSDL | Chủ dự án đã chỉnh quy tắc. Trang Networking của CSDL hiện ghi "0 IP ranges are allowed from outside of your private network" và "All internet traffic is blocked by PostgreSQL inbound IP rules". Quy tắc workspace `0.0.0.0/0` vẫn được liệt kê ở cấp workspace | **Chỉ là quan sát trên giao diện Render** (đọc, không thay đổi cấu hình). **Chưa** chạy phép thử kết nối PostgreSQL độc lập từ bên ngoài, nên chưa chứng minh được việc chặn ở tầng mạng |
+| Thẻ quản trị AI tính "AI chưa bật" là lỗi | Đã sửa trong nhánh `fix/v5-post-release-stabilization`, chưa triển khai | [Bảng điều khiển, mục 3.1](../09_security_and_governance/ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md#31-phân-loại-kết-quả-theo-bằng-chứng-v501) |
+| Ngoại lệ React `removeChild` | Đã tái hiện trên demo (mở 3D rồi đổi vai trò), tìm ra nguyên nhân gốc và sửa trong cùng nhánh, chưa triển khai | [DIGITAL_TWIN_3D.md, mục 9](../04_ui_ux_and_frontend/DIGITAL_TWIN_3D.md#9-lớp-gắn-nhãn-3d-và-lỗi-removechild-v501-2026-12-09) |
+
 ## 7. Kết luận
 
 **GO** cho bản demo portfolio công khai V5 tại https://smart-home-future-demo.onrender.com/. Mọi cổng bắt buộc đều đạt và smoke test không có lỗi chặn. Giới hạn đầu tiên ở mục 6 là rủi ro bảo mật cần chủ dự án xử lý, nhưng không chặn bản demo dùng dữ liệu tổng hợp. Kết luận này không phải đánh giá sẵn sàng cho sản phẩm thương mại.

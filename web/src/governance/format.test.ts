@@ -5,7 +5,10 @@ import {
   formatCount,
   formatMilliseconds,
   formatPercent,
+  formatProviderRate,
   historyQuery,
+  interactionOutcome,
+  NOT_APPLICABLE,
   providerLabel,
   rangeError,
   summaryQuery,
@@ -70,5 +73,28 @@ describe("daily activity fills calendar gaps", () => {
       { day: "2026-12-03", count: 1 },
     ]);
     expect(fillDays([])).toEqual([]);
+  });
+});
+
+describe("interaction outcomes follow the backend evidence rules", () => {
+  const base = { status: "ready" as const, error_code: null, provider: "gemini" as const, model: "m" };
+
+  it("tells disabled AI apart from a provider failure", () => {
+    expect(interactionOutcome({ status: "llm_unavailable", error_code: "provider_disabled", provider: null, model: null })).toBe("ai_disabled");
+    expect(interactionOutcome({ ...base, status: "llm_unavailable", error_code: "rate_limited" })).toBe("provider_failure");
+    expect(interactionOutcome({ ...base, status: "invalid_output", error_code: "invalid_output" })).toBe("invalid_output");
+    expect(interactionOutcome({ ...base, status: "rejected" })).toBe("policy_rejected");
+    expect(interactionOutcome(base)).toBe("planned");
+  });
+
+  it("keeps records without enough evidence unknown", () => {
+    expect(interactionOutcome({ status: "llm_unavailable", error_code: null, provider: null, model: null })).toBe("unknown");
+    expect(interactionOutcome({ ...base, status: "llm_unavailable", error_code: "provider_disabled" })).toBe("unknown");
+    expect(interactionOutcome({ ...base, provider: null })).toBe("unknown");
+  });
+
+  it("shows not applicable when no provider call exists", () => {
+    expect(formatProviderRate(null, 0)).toBe(NOT_APPLICABLE);
+    expect(formatProviderRate(0, 2)).toBe("0%");
   });
 });

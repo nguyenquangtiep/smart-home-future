@@ -76,6 +76,8 @@ Các kiểm thử trên chạy với bộ nhớ, mô hình giả lập và HA gi
 
 **Cập nhật đợt V5 (2026-12-09):** `test_v5_integrated_flow_pg.py`, `test_governance_release_pg.py`, `test_plans_pg.py`, `test_ai_interactions_pg.py`, `test_ai_governance.py`, `test_governance_evidence.py` chạy trên PostgreSQL 18 cô lập: **41 đạt, 0 bỏ qua**. Kiểm thử trình duyệt đầu cuối với Gemini thật ghi ở [báo cáo quản trị](data-ai-governance/DATA_AI_GOVERNANCE_REPORT.md#93-kiểm-thử-trình-duyệt-đầu-cuối-v5). Vì vậy C-06, C-09, C-11, C-15 chuyển sang **Đã xác minh**.
 
+**Cập nhật V5.0.1 (2026-12-09), chưa triển khai:** C-15 có thêm bằng chứng cho tính đúng của chỉ số. Yêu cầu khi AI chưa bật không còn bị tính là lỗi nhà cung cấp; tỷ lệ lỗi chỉ chia cho các lần gọi nhà cung cấp có bằng chứng (định nghĩa ở [bảng điều khiển](ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md#31-phân-loại-kết-quả-theo-bằng-chứng-v501)). Kiểm thử: `test_ai_governance.py` (31 ca, có bản giả nhà cung cấp tất định) và `test_governance_release_pg.py` trên PostgreSQL 18 cô lập. Trạng thái C-15 trong bảng không đổi.
+
 ## 5. Khoảng trống cần biết
 
 | Khoảng trống | Rủi ro liên quan | Trạng thái |

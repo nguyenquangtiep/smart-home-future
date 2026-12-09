@@ -50,6 +50,13 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V5.0.1 — Ổn định sau phát hành — 2026-12-09
+
+- Nhánh `fix/v5-post-release-stabilization`, chưa merge, chưa triển khai. Không thêm tính năng, không migration, không đổi CSDL production hay cấu hình Render.
+- Sửa chỉ số quản trị AI: phân loại bản ghi theo bằng chứng; tỷ lệ lỗi nhà cung cấp chỉ chia cho lần gọi nhà cung cấp có bằng chứng; hiện "Không áp dụng" khi AI tắt. Định nghĩa: [bảng điều khiển, mục 3.1](../docs/09_security_and_governance/ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md#31-phân-loại-kết-quả-theo-bằng-chứng-v501).
+- Sửa ngoại lệ React `removeChild` khi đổi vai trò hoặc đăng xuất sau khi mở 3D: đã tái hiện, tìm nguyên nhân gốc và kiểm chứng trên bản cục bộ ([DIGITAL_TWIN_3D.md, mục 9](../docs/04_ui_ux_and_frontend/DIGITAL_TWIN_3D.md#9-lớp-gắn-nhãn-3d-và-lỗi-removechild-v501-2026-12-09)).
+- Quyền truy cập mạng tới CSDL Render: giao diện Render ghi không còn dải IP ngoài nào được phép. Đây chỉ là quan sát trên giao diện, chưa có phép thử kết nối từ bên ngoài ([báo cáo phát hành, mục 6.1](../docs/10_devops/V5_RELEASE_REPORT.md#61-cập-nhật-sau-phát-hành-2026-12-09-khoảng-2050-giờ-việt-nam)).
+
 ## V5 — Phát hành lên demo công khai — 2026-12-09
 
 - Đã triển khai commit `9be4940` lên https://smart-home-future-demo.onrender.com/ (deployment GitHub `8406489254` thành công); CSDL nâng từ revision 3 lên 6.

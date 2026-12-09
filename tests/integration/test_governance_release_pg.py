@@ -60,7 +60,8 @@ def _record(
 
 
 def _seed_home_a(world: World) -> None:
-    """Thirty synthetic records over five days: two system failures, one stored plan.
+    """Thirty synthetic records over five days: one disabled request, one provider failure, one
+    stored plan.
 
     The plan is stored first, because the registry's foreign key requires the plan row to exist
     before a record may point at it. The planner follows the same order.
@@ -91,12 +92,15 @@ def _seed_home_a(world: World) -> None:
     cycle = [PlanStatus.READY, PlanStatus.CLARIFY, PlanStatus.REJECTED]
     for index in range(30):
         status = PlanStatus.LLM_UNAVAILABLE if index in (4, 11) else cycle[index % 3]
-        provider = None if status is PlanStatus.LLM_UNAVAILABLE else "gemini"
-        plan_id = "plan-rel-1" if index == 7 else None
+        extra: dict[str, object] = {"plan_id": "plan-rel-1" if index == 7 else None}
+        if index == 4:  # what the planner writes when no provider is configured
+            extra.update(provider=None, model=None, error_code="provider_disabled")
+        if index == 11:  # what the planner writes when the configured provider failed
+            extra.update(error_code="unavailable", input_tokens=None, output_tokens=None)
         if index == 7:
             status = PlanStatus.READY
         at = BASE + timedelta(days=index % 5, hours=index)
-        asyncio.run(store.record(_record(index, at, status, provider=provider, plan_id=plan_id)))
+        asyncio.run(store.record(_record(index, at, status, **extra)))
 
 
 def test_owner_summary_matches_the_postgres_rows(world: World) -> None:
@@ -107,8 +111,12 @@ def test_owner_summary_matches_the_postgres_rows(world: World) -> None:
         "SELECT status, latency_ms FROM ai_interactions WHERE home_id = %s", HOME_ID
     )
     assert summary["total"] == len(rows) == 30
-    assert summary["error_count"] == sum(1 for r in rows if r["status"] == "llm_unavailable") == 2
-    assert summary["error_rate"] == pytest.approx(2 / 30)
+    assert sum(1 for r in rows if r["status"] == "llm_unavailable") == 2
+    assert summary["ai_disabled_count"] == 1
+    assert summary["provider_failure_count"] == 1
+    assert summary["provider_attempts"] == 29  # the disabled request called no provider
+    assert summary["provider_failure_rate"] == pytest.approx(1 / 29)
+    assert summary["unknown_outcome_count"] == 0
     assert summary["ready_count"] == sum(1 for r in rows if r["status"] == "ready")
     latencies = sorted(r["latency_ms"] for r in rows)
     assert summary["p50_latency_ms"] == latencies[14]  # nearest rank: ceil(0.50 * 30) = 15th value
@@ -156,16 +164,27 @@ def test_households_are_isolated(world: World) -> None:
     _seed_home_a(world)
     asyncio.run(
         world.app.state.ai_interactions.record(
-            _record(900, BASE, PlanStatus.LLM_UNAVAILABLE, home_id=SECOND_HOME, provider=None)
+            _record(
+                900,
+                BASE,
+                PlanStatus.LLM_UNAVAILABLE,
+                home_id=SECOND_HOME,
+                provider=None,
+                model=None,
+                error_code="provider_disabled",
+            )
         )
     )
     home_a = world.api("owner").get(SUMMARY).json()
     assert home_a["total"] == 30
-    assert home_a["error_count"] == 2
+    assert home_a["ai_disabled_count"] == 1
+    assert home_a["provider_failure_count"] == 1
 
     home_b = world.api("other").get(f"/api/v1/homes/{SECOND_HOME}/ai-interactions/summary").json()
     assert home_b["total"] == 1
-    assert home_b["error_count"] == 1
+    assert home_b["ai_disabled_count"] == 1
+    assert home_b["provider_attempts"] == 0
+    assert home_b["provider_failure_rate"] is None
 
     # The owner of household B has no membership in household A.
     assert world.api("other").get(SUMMARY).status_code in (403, 404)
@@ -187,5 +206,6 @@ def test_summary_survives_an_application_restart(stack: Stack) -> None:
     finally:
         second.stop()
     assert after["total"] == before["total"] == 30
-    assert after["error_count"] == before["error_count"]
+    assert after["outcome_counts"] == before["outcome_counts"]
+    assert after["provider_failure_rate"] == before["provider_failure_rate"]
     assert after["stored_plan_outcomes"] == before["stored_plan_outcomes"]

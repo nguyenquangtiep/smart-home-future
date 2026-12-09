@@ -625,3 +625,23 @@ Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quy�
 - Chưa chạy kiểm thử PostgreSQL cho bản ghi AI, kế hoạch và trạng thái kết thúc lệnh (không có cơ sở dữ liệu kiểm thử được phép trong đợt này).
 - Khách bị chặn ở cổng vai trò (HTTP 403) không có bản ghi AI. Quyết định còn mở (R-10).
 - Chưa có bảng điều khiển quản trị (ngoài phạm vi G2).
+
+## V5.0.1 — Ổn định sau phát hành (2026-12-09)
+
+**Tóm tắt.** Sửa hai lỗi phát hiện sau khi phát hành V5, không thêm tính năng. Nhánh `fix/v5-post-release-stabilization`, chưa triển khai.
+
+**1. Chỉ số quản trị AI.**
+- *Nguyên nhân gốc:* `ERROR_STATUSES` trong `agent/governance.py` gồm `llm_unavailable`, và mẫu số là tổng số bản ghi. Bộ lập kế hoạch dùng `llm_unavailable` cả khi AI chưa bật lẫn khi gọi nhà cung cấp thất bại, nên demo (AI tắt) hiện "Lỗi hệ thống 100%".
+- *Đã làm:* thêm `InteractionOutcome` và `classify_interaction` để phân loại theo `status`, `error_code`, `provider`. API summary bỏ `error_count`/`error_rate`, thêm `outcome_counts`, `provider_attempts`, `provider_failure_count`/`provider_failure_rate`, `invalid_output_count`/`invalid_output_rate`, `ai_disabled_count`, `unknown_outcome_count`. Bảng mô hình thay `errors` bằng `provider_attempts`, `provider_failures`, `invalid_outputs`. Giao diện hiện "Lỗi nhà cung cấp" kèm tử số và mẫu số, hoặc "Không áp dụng". Không migration, không sửa bản ghi cũ.
+- *Kiểm thử:* `test_ai_governance.py` 31 passed (gồm bản giả nhà cung cấp tất định chạy qua bộ lập kế hoạch thật); nhóm Python tập trung 80 passed; PostgreSQL 18 cô lập 14 passed; web 63 passed, `tsc` đạt.
+
+**2. Ngoại lệ React `removeChild`.**
+- *Tái hiện:* trên demo, mở 3D rồi đổi vai trò luôn báo lỗi; đổi vai trò khi chưa mở 3D thì không. Trang tối giản (Canvas + drei `Html` trong cây có key) cũng tái hiện được.
+- *Nguyên nhân gốc:* drei `Html` gắn phần tử vào `events.connected` của R3F. Giá trị này bị xóa khi R3F gỡ canvas, khiến `Html` gỡ phần tử của nó hai lần lúc cả cây phiên unmount.
+- *Đã làm:* `HouseScene` truyền `portal` tới một lớp cố định `div.stage__labels` cho mọi `Html`.
+- *Kiểm chứng:* trên bản cục bộ, không có bản sửa thì lỗi, có bản sửa thì đổi vai trò và đăng xuất đều sạch; điểm điều khiển vẫn đúng chỗ và bấm được. Kiểm thử mã nguồn `HouseScene.test.ts`; script trình duyệt `web/qa/session-switch-3d.mjs` đã viết nhưng chưa chạy (chưa cài `playwright-core`).
+
+**3. Quyền truy cập mạng CSDL.** Giao diện Render ghi không còn dải IP ngoài nào được phép tới CSDL. Chỉ là quan sát trên giao diện; chưa có phép thử kết nối PostgreSQL từ bên ngoài.
+
+**Giới hạn còn lại:** độ trễ P50/P95 vẫn tính cả yêu cầu khi AI tắt; quy tắc phân loại có hai bản (máy chủ, giao diện) không có kiểm thử chéo; ảnh chụp và báo cáo quản trị chưa cập nhật; chưa kiểm trên dữ liệu production.
+

@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
-import type { AiPlanStatus, GovernanceSummary, StoredPlanStatus } from "../api/types";
+import type { GovernanceSummary, StoredPlanStatus } from "../api/types";
 import { BarList, DailyBars, ResidualGrid, type BarRow } from "./charts";
 import {
-  AI_STATUS_LABEL,
+  AI_OUTCOME_LABEL,
   NO_DATA,
   STORED_PLAN_LABEL,
   dateTimeLabel,
   formatCount,
   formatMilliseconds,
   formatPercent,
+  formatProviderRate,
   modelLabel,
   policyVersionLabel,
   providerLabel,
@@ -69,6 +70,16 @@ function Kpi({ label, value, caption }: { label: string; value: string; caption:
   );
 }
 
+/** Numerator, denominator and the records left out of it, so the rate can be checked by hand. */
+function providerCaption(summary: GovernanceSummary): string {
+  const excluded = `AI chưa bật: ${formatCount(summary.ai_disabled_count)}; không đủ bằng chứng: ${formatCount(summary.unknown_outcome_count)}`;
+  if (summary.provider_attempts === 0) return `Chưa có lần gọi nhà cung cấp nào có bằng chứng. ${excluded}`;
+  return (
+    `${formatCount(summary.provider_failure_count)} / ${formatCount(summary.provider_attempts)} lần gọi nhà cung cấp; ` +
+    `đầu ra không hợp lệ ${formatProviderRate(summary.invalid_output_rate, summary.provider_attempts)}. ${excluded}`
+  );
+}
+
 export function OverviewKpis({ summary }: { summary: GovernanceSummary }) {
   const succeeded = summary.stored_plan_outcomes.find((row) => row.status === "succeeded")?.count ?? 0;
   const stored = summary.stored_plan_count;
@@ -82,9 +93,9 @@ export function OverviewKpis({ summary }: { summary: GovernanceSummary }) {
         caption="Mọi bước được cho phép. Chưa chắc đã chạy."
       />
       <Kpi
-        label="Lỗi hệ thống"
-        value={formatPercent(summary.error_rate)}
-        caption={`${formatCount(summary.error_count)} yêu cầu lỗi nhà cung cấp hoặc đầu ra sai`}
+        label="Lỗi nhà cung cấp"
+        value={formatProviderRate(summary.provider_failure_rate, summary.provider_attempts)}
+        caption={providerCaption(summary)}
       />
       <Kpi
         label="Độ trễ P95"
@@ -118,9 +129,9 @@ export function ActivityPanel({ summary }: { summary: GovernanceSummary }) {
 }
 
 export function OutcomePanel({ summary }: { summary: GovernanceSummary }) {
-  const aiRows: BarRow[] = summary.status_counts
+  const aiRows: BarRow[] = summary.outcome_counts
     .filter((row) => row.count > 0)
-    .map((row) => ({ label: AI_STATUS_LABEL[row.status as AiPlanStatus] ?? row.status, value: row.count }))
+    .map((row) => ({ label: AI_OUTCOME_LABEL[row.outcome] ?? row.outcome, value: row.count }))
     .sort((a, b) => b.value - a.value);
   const planRows: BarRow[] = summary.stored_plan_outcomes
     .map((row) => ({
@@ -154,7 +165,7 @@ export function ModelPanel({ summary }: { summary: GovernanceSummary }) {
     <Panel
       id="models"
       title="Nhà cung cấp, mô hình và token"
-      note="Độ trễ tính trên mọi yêu cầu. Token chỉ cộng các giá trị nhà cung cấp đã báo cáo."
+      note="Chỉ gồm yêu cầu có dùng hoặc có thể đã dùng nhà cung cấp; yêu cầu khi AI chưa bật không có dòng. Lần gọi: bản ghi chứng minh đã gọi nhà cung cấp. Token chỉ cộng các giá trị nhà cung cấp đã báo cáo."
     >
       {summary.models.length === 0 ? (
         <p className="muted small">{NO_DATA}</p>
@@ -166,7 +177,9 @@ export function ModelPanel({ summary }: { summary: GovernanceSummary }) {
                 <th scope="col">Nhà cung cấp</th>
                 <th scope="col">Mô hình</th>
                 <th scope="col" className="num">Yêu cầu</th>
-                <th scope="col" className="num">Lỗi</th>
+                <th scope="col" className="num">Lần gọi</th>
+                <th scope="col" className="num">Lỗi nhà cung cấp</th>
+                <th scope="col" className="num">Đầu ra sai</th>
                 <th scope="col" className="num">P50</th>
                 <th scope="col" className="num">P95</th>
               </tr>
@@ -177,7 +190,9 @@ export function ModelPanel({ summary }: { summary: GovernanceSummary }) {
                   <td>{providerLabel(row.provider)}</td>
                   <td>{modelLabel(row.model)}</td>
                   <td className="num">{formatCount(row.requests)}</td>
-                  <td className="num">{formatCount(row.errors)}</td>
+                  <td className="num">{formatCount(row.provider_attempts)}</td>
+                  <td className="num">{formatCount(row.provider_failures)}</td>
+                  <td className="num">{formatCount(row.invalid_outputs)}</td>
                   <td className="num">{formatMilliseconds(row.p50_latency_ms)}</td>
                   <td className="num">{formatMilliseconds(row.p95_latency_ms)}</td>
                 </tr>

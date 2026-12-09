@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import type { AiInteraction, AiPlanStatus, StoredPlan } from "../api/types";
 import {
-  AI_ERROR_STATUSES,
+  AI_ERROR_OUTCOMES,
+  AI_OUTCOME_LABEL,
   AI_STATUS_LABEL,
   EMPTY_FILTERS,
   NO_DATA,
@@ -10,6 +11,7 @@ import {
   dateTimeLabel,
   formatCount,
   formatMilliseconds,
+  interactionOutcome,
   providerLabel,
   type GovernanceFilters,
 } from "./format";
@@ -101,7 +103,7 @@ export function InteractionHistory({
                   <td>{dateTimeLabel(item.created_at)}</td>
                   <td>
                     {AI_STATUS_LABEL[item.status]}
-                    {AI_ERROR_STATUSES.includes(item.status) ? <span className="gov-badge gov-badge--error">Lỗi</span> : null}
+                    {AI_ERROR_OUTCOMES.includes(interactionOutcome(item)) ? <span className="gov-badge gov-badge--error">Lỗi</span> : null}
                   </td>
                   <td>{item.provider === null ? "Không có nhà cung cấp" : providerLabel(item.provider)}</td>
                   <td className="num">{formatMilliseconds(item.latency_ms)}</td>
@@ -178,6 +180,10 @@ export function InteractionDetail({
         <div>
           <dt>Kết quả đề xuất</dt>
           <dd>{AI_STATUS_LABEL[interaction.status]}</dd>
+        </div>
+        <div>
+          <dt>Phân loại</dt>
+          <dd>{AI_OUTCOME_LABEL[interactionOutcome(interaction)]}</dd>
         </div>
         <div>
           <dt>Mã lỗi</dt>

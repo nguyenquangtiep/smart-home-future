@@ -12,17 +12,75 @@ language model: offline evaluation results live in the evaluation report, not he
 import math
 from collections import Counter
 from datetime import UTC, date
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from smarthome.agent.interactions import AiInteraction
 from smarthome.agent.plan import PlanStatus
+from smarthome.agent.planner import INVALID_OUTPUT_CODE, NO_PROVIDER_CODE
 
-# A request that failed inside the system, as opposed to a valid outcome such as "clarify" or
-# "rejected". Only these count towards the error rate.
-ERROR_STATUSES = frozenset({PlanStatus.LLM_UNAVAILABLE, PlanStatus.INVALID_OUTPUT})
 UNKNOWN_LABEL = "unknown"
+
+
+class InteractionOutcome(StrEnum):
+    """What a record shows happened, judged only from the fields the planner wrote.
+
+    ``llm_unavailable`` alone does not say whether a provider was called: the planner uses it both
+    when no provider is configured and when the call failed. The outcome is decided from the status
+    together with ``error_code`` and ``provider``. A record whose fields do not match exactly one of
+    the patterns the planner writes is ``unknown``; it is never guessed into another class.
+    """
+
+    PLANNED = "planned"  # ready or needs_confirmation: the provider answered with a usable plan
+    POLICY_REJECTED = "policy_rejected"  # the provider answered; the policy denied a step
+    NO_PLAN = "no_plan"  # the provider answered validly but proposed nothing (clarify, unsupported)
+    INVALID_OUTPUT = "invalid_output"  # the provider answered, but not in the plan schema
+    PROVIDER_FAILURE = "provider_failure"  # the provider was called and returned no answer
+    AI_DISABLED = "ai_disabled"  # no provider configured, so none was called
+    UNKNOWN = "unknown"  # not enough evidence to classify (for example older or partial records)
+
+
+# Outcomes that prove a provider was called. Only these form the provider-rate denominator.
+PROVIDER_ATTEMPT_OUTCOMES = frozenset(
+    {
+        InteractionOutcome.PLANNED,
+        InteractionOutcome.POLICY_REJECTED,
+        InteractionOutcome.NO_PLAN,
+        InteractionOutcome.INVALID_OUTPUT,
+        InteractionOutcome.PROVIDER_FAILURE,
+    }
+)
+# Codes the planner writes for outcomes that are not a provider failure reason.
+_NON_PROVIDER_CODES = frozenset({NO_PROVIDER_CODE, INVALID_OUTPUT_CODE})
+_ANSWERED = {
+    PlanStatus.READY: InteractionOutcome.PLANNED,
+    PlanStatus.NEEDS_CONFIRMATION: InteractionOutcome.PLANNED,
+    PlanStatus.REJECTED: InteractionOutcome.POLICY_REJECTED,
+    PlanStatus.CLARIFY: InteractionOutcome.NO_PLAN,
+    PlanStatus.UNSUPPORTED: InteractionOutcome.NO_PLAN,
+}
+
+
+def classify_interaction(item: AiInteraction) -> InteractionOutcome:
+    """Classify one record from evidence. A provider label alone never proves a call was made."""
+    status, code, provider = item.status, item.error_code, item.provider
+    if status is PlanStatus.LLM_UNAVAILABLE:
+        if code == NO_PROVIDER_CODE and provider is None and item.model is None:
+            return InteractionOutcome.AI_DISABLED
+        # The planner writes a provider failure reason only after it called a configured provider.
+        if provider is not None and code is not None and code not in _NON_PROVIDER_CODES:
+            return InteractionOutcome.PROVIDER_FAILURE
+        return InteractionOutcome.UNKNOWN
+    if status is PlanStatus.INVALID_OUTPUT:
+        if provider is not None and code == INVALID_OUTPUT_CODE:
+            return InteractionOutcome.INVALID_OUTPUT
+        return InteractionOutcome.UNKNOWN
+    # A parsed answer from a configured provider: the planner writes no error code for these.
+    if provider is not None and code is None:
+        return _ANSWERED[status]
+    return InteractionOutcome.UNKNOWN
 
 
 class StatusCount(BaseModel):
@@ -38,7 +96,10 @@ class ModelUsage(BaseModel):
     provider: str
     model: str
     requests: int
-    errors: int
+    # Records of this group that prove a provider call, and how those calls ended.
+    provider_attempts: int
+    provider_failures: int
+    invalid_outputs: int
     p50_latency_ms: int | None
     p95_latency_ms: int | None
 
@@ -69,6 +130,13 @@ class PolicyVersionCount(BaseModel):
     count: int
 
 
+class OutcomeCount(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    outcome: InteractionOutcome
+    count: int
+
+
 class GovernanceSummary(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -80,8 +148,18 @@ class GovernanceSummary(BaseModel):
     ready_count: int
     stored_plan_count: int
     stored_plan_outcomes: list[StatusCount]
-    error_count: int
-    error_rate: float | None
+    # Every record in exactly one outcome; the counts add up to ``total``.
+    outcome_counts: list[OutcomeCount]
+    # Denominator of both provider rates: records that prove a provider was called.
+    provider_attempts: int
+    provider_failure_count: int
+    # provider_failure_count / provider_attempts; None when there was no provider attempt.
+    provider_failure_rate: float | None
+    invalid_output_count: int
+    # invalid_output_count / provider_attempts; None when there was no provider attempt.
+    invalid_output_rate: float | None
+    ai_disabled_count: int
+    unknown_outcome_count: int
     p50_latency_ms: int | None
     p95_latency_ms: int | None
     models: list[ModelUsage]
@@ -101,20 +179,28 @@ def percentile(sorted_values: list[int], pct: int) -> int | None:
     return sorted_values[max(rank, 1) - 1]
 
 
-def _model_usage(items: list[AiInteraction]) -> list[ModelUsage]:
+def _model_usage(
+    items: list[AiInteraction], outcomes: dict[str, InteractionOutcome]
+) -> list[ModelUsage]:
     groups: dict[tuple[str, str], list[AiInteraction]] = {}
     for item in items:
+        # A disabled request used no provider or model, so it has no row in this table.
+        if outcomes[item.id] is InteractionOutcome.AI_DISABLED:
+            continue
         key = (item.provider or UNKNOWN_LABEL, item.model or UNKNOWN_LABEL)
         groups.setdefault(key, []).append(item)
     usage = []
     for (provider, model), group in groups.items():
         latencies = sorted(item.latency_ms for item in group)
+        kinds = Counter(outcomes[item.id] for item in group)
         usage.append(
             ModelUsage(
                 provider=provider,
                 model=model,
                 requests=len(group),
-                errors=sum(1 for item in group if item.status in ERROR_STATUSES),
+                provider_attempts=sum(kinds[o] for o in PROVIDER_ATTEMPT_OUTCOMES),
+                provider_failures=kinds[InteractionOutcome.PROVIDER_FAILURE],
+                invalid_outputs=kinds[InteractionOutcome.INVALID_OUTPUT],
                 p50_latency_ms=percentile(latencies, 50),
                 p95_latency_ms=percentile(latencies, 95),
             )
@@ -150,7 +236,11 @@ def summarize(
     total = len(items)
     by_status = Counter(item.status for item in items)
     status_counts = [StatusCount(status=s.value, count=by_status.get(s, 0)) for s in PlanStatus]
-    error_count = sum(1 for item in items if item.status in ERROR_STATUSES)
+    outcomes = {item.id: classify_interaction(item) for item in items}
+    by_outcome = Counter(outcomes.values())
+    attempts = sum(by_outcome[o] for o in PROVIDER_ATTEMPT_OUTCOMES)
+    failures = by_outcome[InteractionOutcome.PROVIDER_FAILURE]
+    invalid = by_outcome[InteractionOutcome.INVALID_OUTPUT]
     latencies = sorted(item.latency_ms for item in items)
     daily = Counter(item.created_at.astimezone(UTC).date() for item in items)
     versions = Counter(item.policy_version for item in items)
@@ -166,11 +256,19 @@ def summarize(
             StatusCount(status=status, count=count)
             for status, count in sorted(plan_outcomes.items())
         ],
-        error_count=error_count,
-        error_rate=error_count / total if total else None,
+        outcome_counts=[
+            OutcomeCount(outcome=o, count=by_outcome.get(o, 0)) for o in InteractionOutcome
+        ],
+        provider_attempts=attempts,
+        provider_failure_count=failures,
+        provider_failure_rate=failures / attempts if attempts else None,
+        invalid_output_count=invalid,
+        invalid_output_rate=invalid / attempts if attempts else None,
+        ai_disabled_count=by_outcome[InteractionOutcome.AI_DISABLED],
+        unknown_outcome_count=by_outcome[InteractionOutcome.UNKNOWN],
         p50_latency_ms=percentile(latencies, 50),
         p95_latency_ms=percentile(latencies, 95),
-        models=_model_usage(items),
+        models=_model_usage(items, outcomes),
         tokens=_token_usage(items),
         daily=[DailyCount(day=day, count=count) for day, count in sorted(daily.items())],
         policy_versions=[
