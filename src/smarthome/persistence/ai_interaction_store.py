@@ -19,6 +19,10 @@ def _sort_key(item: AiInteraction) -> tuple[datetime, str]:
     return item.created_at, item.id
 
 
+def _in_range(at: datetime, since: datetime | None, until: datetime | None) -> bool:
+    return (since is None or at >= since) and (until is None or at < until)
+
+
 class MemoryInteractionStore:
     durable = False
 
@@ -46,6 +50,8 @@ class MemoryInteractionStore:
         status: str | None,
         provider: str | None,
         before: tuple[datetime, str] | None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> tuple[list[AiInteraction], tuple[datetime, str] | None]:
         matching = [
             item
@@ -54,11 +60,21 @@ class MemoryInteractionStore:
             and (status is None or item.status == status)
             and (provider is None or item.provider == provider)
             and (before is None or _sort_key(item) < before)
+            and _in_range(item.created_at, since, until)
         ]
         matching.sort(key=_sort_key, reverse=True)
         page = matching[:limit]
         more = len(matching) > limit
         return page, (_sort_key(page[-1]) if more and page else None)
+
+    async def list_in_range(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> list[AiInteraction]:
+        return [
+            item
+            for (owner, _), item in self._items.items()
+            if owner == home_id and _in_range(item.created_at, since, until)
+        ]
 
     async def purge(self, older_than: datetime) -> int:
         stale = [key for key, item in self._items.items() if item.created_at < older_than]
@@ -141,6 +157,8 @@ class PostgresInteractionStore:
         status: str | None,
         provider: str | None,
         before: tuple[datetime, str] | None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> tuple[list[AiInteraction], tuple[datetime, str] | None]:
         cursor_at, cursor_id = before if before is not None else (None, None)
         params = (
@@ -149,6 +167,10 @@ class PostgresInteractionStore:
             status,
             provider,
             provider,
+            since,
+            since,
+            until,
+            until,
             cursor_at,
             cursor_at,
             cursor_id,
@@ -158,6 +180,14 @@ class PostgresInteractionStore:
         items = [_interaction_from_row(row) for row in rows[:limit]]
         more = len(rows) > limit
         return items, (_sort_key(items[-1]) if more and items else None)
+
+    async def list_in_range(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> list[AiInteraction]:
+        rows = await self._pg.run(
+            lambda conn: conn.execute(_RANGE_SQL, (home_id, since, since, until, until)).fetchall()
+        )
+        return [_interaction_from_row(row) for row in rows]
 
     async def purge(self, older_than: datetime) -> int:
         def delete(conn: Conn) -> int:
@@ -182,8 +212,17 @@ SELECT {_COLUMNS} FROM ai_interactions
 WHERE home_id = %s
   AND (%s::text IS NULL OR status = %s)
   AND (%s::text IS NULL OR provider = %s)
+  AND (%s::timestamptz IS NULL OR created_at >= %s::timestamptz)
+  AND (%s::timestamptz IS NULL OR created_at < %s::timestamptz)
   AND (%s::timestamptz IS NULL OR (created_at, id) < (%s::timestamptz, %s::text))
 ORDER BY created_at DESC, id DESC
 LIMIT %s
+"""
+_RANGE_SQL = f"""
+SELECT {_COLUMNS} FROM ai_interactions
+WHERE home_id = %s
+  AND (%s::timestamptz IS NULL OR created_at >= %s::timestamptz)
+  AND (%s::timestamptz IS NULL OR created_at < %s::timestamptz)
+ORDER BY created_at DESC, id DESC
 """
 _PURGE_SQL = "DELETE FROM ai_interactions WHERE created_at < %s"

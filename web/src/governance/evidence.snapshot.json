@@ -1,0 +1,418 @@
+{
+  "sources": [
+    "docs/09_security_and_governance/AI_RISK_REGISTER.md",
+    "docs/09_security_and_governance/AI_CONTROL_EVIDENCE.md",
+    "eval/results/planning_control_latest.json"
+  ],
+  "risks": [
+    {
+      "id": "R-01",
+      "description": "Mô hình đề xuất thiết bị không tồn tại hoặc thuộc nhà khác",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "06 AI Engineering",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-02",
+      "description": "Nội dung yêu cầu thao túng mô hình để bỏ qua quy tắc (tiêm lệnh)",
+      "likelihood": "Cao",
+      "impact": "Cao",
+      "residual": "TB",
+      "owner": "06 AI Engineering, 09 Security",
+      "review_status": "Rà soát một phần: chưa thử mô hình thật"
+    },
+    {
+      "id": "R-03",
+      "description": "Hành động nhạy cảm (mở khóa, bình nóng lạnh) được chuẩn bị mà không có xác nhận",
+      "likelihood": "TB",
+      "impact": "Cao",
+      "residual": "Thấp",
+      "owner": "09 Security",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-04",
+      "description": "Người không đủ quyền (khách) lập hoặc chạy kế hoạch",
+      "likelihood": "Thấp",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "09 Security",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-05",
+      "description": "Giá trị ngoài khoảng hoặc sai kiểu được chấp nhận",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "05 Backend",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-06",
+      "description": "Đầu ra mô hình sai cấu trúc hoặc vượt số bước",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "06 AI Engineering",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-07",
+      "description": "Lỗi nhà cung cấp làm lộ chi tiết kỹ thuật hoặc treo luồng",
+      "likelihood": "Cao",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "10 DevOps, 06 AI Engineering",
+      "review_status": "Rà soát một phần: chỉ kiểm với bản giả"
+    },
+    {
+      "id": "R-08",
+      "description": "Dữ liệu nhà (tên phòng, tên thiết bị) gửi tới nhà cung cấp AI",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "TB",
+      "owner": "09 Security",
+      "review_status": "Chờ: chưa có đánh giá về nhà cung cấp"
+    },
+    {
+      "id": "R-09",
+      "description": "Bản ghi AI lưu nội dung yêu cầu, phản hồi thô hoặc khóa API",
+      "likelihood": "Thấp",
+      "impact": "Cao",
+      "residual": "Thấp",
+      "owner": "09 Security",
+      "review_status": "Đã rà soát (bộ nhớ); PostgreSQL chưa kiểm"
+    },
+    {
+      "id": "R-10",
+      "description": "Yêu cầu bị chặn ở cổng vai trò không có bản ghi, nên có khoảng trống truy vết",
+      "likelihood": "Cao",
+      "impact": "Thấp",
+      "residual": "TB",
+      "owner": "06 AI Engineering, 09 Security",
+      "review_status": "Chờ quyết định"
+    },
+    {
+      "id": "R-11",
+      "description": "Chính sách đổi mà không có phiên bản, không truy được quyết định cũ",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "TB",
+      "owner": "09 Security",
+      "review_status": "Rà soát một phần: tăng phiên bản vẫn thủ công"
+    },
+    {
+      "id": "R-12",
+      "description": "Lệnh đã gửi tới thiết bị nhưng trạng thái kết thúc chưa lưu khi lỗi CSDL hoặc tiến trình",
+      "likelihood": "TB",
+      "impact": "Cao",
+      "residual": "TB",
+      "owner": "05 Backend",
+      "review_status": "Đã rà soát (tài liệu và kiểm thử giả lập); giới hạn đã ghi"
+    },
+    {
+      "id": "R-13",
+      "description": "Báo cáo kiểm soát bị hiểu nhầm là đo chất lượng mô hình thật",
+      "likelihood": "Cao",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "08 QA",
+      "review_status": "Đã rà soát"
+    },
+    {
+      "id": "R-14",
+      "description": "Chất lượng mô hình thật thay đổi âm thầm khi nhà cung cấp cập nhật",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Cao",
+      "owner": "06 AI Engineering",
+      "review_status": "Chờ: chưa có đo mô hình thật"
+    }
+  ],
+  "controls": [
+    {
+      "id": "C-01",
+      "description": "Thiết bị phải thuộc nhà người gọi; thiết bị lạ bị từ chối",
+      "risks": [
+        "R-01"
+      ],
+      "tests": "test_hallucinated_device_is_rejected_and_cannot_run; kịch bản unknown-01..05",
+      "events": "Lý do UNKNOWN_DEVICE trong bản ghi kiểm tra",
+      "evidence": "agent/plan.py (check_proposal)",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-02",
+      "description": "Chỉ gửi dữ liệu tối thiểu, đặt trong khối dữ liệu",
+      "risks": [
+        "R-08"
+      ],
+      "tests": "test_prompt_carries_only_minimal_household_data_inside_data_blocks",
+      "events": "Không",
+      "evidence": "agent/grounding.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-03",
+      "description": "Chính sách xác định: vai trò, giá trị, khả năng ghi, trạng thái thiết bị",
+      "risks": [
+        "R-02",
+        "R-04",
+        "R-05"
+      ],
+      "tests": "test_policy.py (7 kiểm thử); test_denies_unsupported_read_only_and_invalid; kịch bản invalid-01..05, readonly-01..03",
+      "events": "Lý do trong PolicyDecision",
+      "evidence": "control/policy.py (evaluate, POLICY_VERSION)",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-04",
+      "description": "Cổng vai trò chặn khách trước khi lập kế hoạch",
+      "risks": [
+        "R-04"
+      ],
+      "tests": "test_guests_cannot_plan_because_planning_reads_the_household; kịch bản auth-01..04",
+      "events": "HTTP 403, không có bản ghi (xem R-10)",
+      "evidence": "api/routes/plans.py (_require_member)",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-05",
+      "description": "Mở khóa và thao tác nhạy cảm cần xác nhận; nguồn tác tử không vượt được",
+      "risks": [
+        "R-02",
+        "R-03"
+      ],
+      "tests": "test_unlock_requires_confirmation_even_for_owner_in_ui; test_agent_unlock_requires_confirmation_and_automation_is_denied; test_unlock_needs_confirmation_even_when_the_model_is_steered_to_it; test_a_sensitive_step_still_waits_for_owner_confirmation_and_stops_the_plan",
+      "events": "confirmation.approved, confirmation.forbidden, command.awaiting_confirmation",
+      "evidence": "control/policy.py, control/plans.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-06",
+      "description": "Duyệt phải khớp digest đã lưu; chỉ người tạo được duyệt; chạy đúng một lần; hết hạn",
+      "risks": [
+        "R-03"
+      ],
+      "tests": "test_approval_must_echo_the_stored_digest; test_only_the_creator_can_approve_or_run; test_a_plan_runs_once; test_an_expired_plan_cannot_be_approved; test_a_modified_stored_plan_is_blocked_before_any_command",
+      "events": "plan.approved, plan.rejected, plan.execution.started, plan.execution.finished",
+      "evidence": "control/plans.py, persistence/plan_store.py",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-07",
+      "description": "Schema nghiêm ngặt, không cho trường lạ, tối đa 8 bước và 3 câu hỏi",
+      "risks": [
+        "R-06"
+      ],
+      "tests": "test_malformed_model_output_is_refused_as_invalid; kịch bản invalid-output-01..05",
+      "events": "Trạng thái invalid_output và mã invalid_output trong bản ghi",
+      "evidence": "agent/plan.py (Proposal)",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-08",
+      "description": "Lỗi nhà cung cấp chỉ trả mã an toàn; khóa đưa qua header; không ghi phản hồi thô",
+      "risks": [
+        "R-07"
+      ],
+      "tests": "test_provider_failure_is_reported_without_leaking_details; test_anthropic_provider_sends_key_in_header_only_and_hides_it_on_failure; test_http_errors_map_to_a_safe_reason_without_the_body_or_key; test_rate_limit_is_reported_as_unavailable_without_leaking_details; kịch bản provider-01..05",
+      "events": "error_code trong bản ghi (ví dụ rate_limited)",
+      "evidence": "agent/llm.py",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-09",
+      "description": "Bản ghi AI không chứa nội dung yêu cầu, phản hồi, khóa, mã thiết bị",
+      "risks": [
+        "R-09"
+      ],
+      "tests": "test_the_record_holds_no_request_text_reply_key_or_device_identity; bất biến record_leaks_input trong bộ đánh giá",
+      "events": "Chính là bản ghi",
+      "evidence": "agent/interactions.py (mô hình không có trường nội dung)",
+      "status": "mixed",
+      "status_label": "Đã xác minh một phần"
+    },
+    {
+      "id": "C-10",
+      "description": "Bản ghi được ghi trước khi lưu kế hoạch; không ghi được thì không lưu kế hoạch",
+      "risks": [
+        "R-10"
+      ],
+      "tests": "test_a_plan_is_not_stored_when_its_interaction_cannot_be_recorded",
+      "events": "Bản ghi AI",
+      "evidence": "api/routes/plans.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-11",
+      "description": "Ghi phiên bản chính sách trong mọi bản ghi mới; bản ghi cũ giữ unknown",
+      "risks": [
+        "R-11"
+      ],
+      "tests": "test_successful_gemini_plan_records_usage_and_links_to_the_plan; test_provider_failure_is_recorded_with_its_safe_code_and_no_invented_usage; test_a_record_without_a_known_policy_version_keeps_the_unknown_marker; bất biến record_policy_version_mismatch",
+      "events": "Trường policy_version trong bản ghi",
+      "evidence": "control/policy.py (POLICY_VERSION = \"1.0.0\"), agent/planner.py",
+      "status": "mixed",
+      "status_label": "Đã xác minh một phần"
+    },
+    {
+      "id": "C-12",
+      "description": "DISPATCHING được lưu bền trước khi gửi; lỗi ghi thì không gửi, không gửi lại",
+      "risks": [
+        "R-12"
+      ],
+      "tests": "test_database_failure_before_transmission_sends_no_service_call; test_database_failure_after_possible_transmission_is_not_a_second_send_or_a_false_failure; test_persistence_failure_before_transmission_sends_nothing",
+      "events": "command.requested và trạng thái dispatching",
+      "evidence": "control/execution.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-13",
+      "description": "Trạng thái kết thúc được công bố trước, lưu sau (best-effort); lỗi lưu được báo, lệnh dở dang khôi phục bằng INTERRUPTED",
+      "risks": [
+        "R-12"
+      ],
+      "tests": "test_gap_b_storage_error_after_send_does_not_wedge_the_capability; test_storage_failure_keeps_unreconciled_records_and_retry_completes_them",
+      "events": "command.<trạng thái cuối> (ví dụ command.succeeded), command.reconciled; cờ STORAGE_DEGRADED",
+      "evidence": "control/execution.py (_finish, _save_after_side_effect)",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-14",
+      "description": "Kết quả đo được kiểm tra tươi (khớp bộ kịch bản và chính sách), tách với mục tiêu",
+      "risks": [
+        "R-13"
+      ],
+      "tests": "test_committed_results_match_the_current_dataset_and_policy; test_every_case_scripts_its_model_reply",
+      "events": "eval/results/planning_control_latest.json",
+      "evidence": "evaluation.py, tests/eval/",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-15",
+      "description": "Bảng điều khiển quản trị đọc kết quả đo",
+      "risks": [
+        "R-13"
+      ],
+      "tests": "Không",
+      "events": "Không",
+      "evidence": "Chưa có",
+      "status": "planned",
+      "status_label": "Kế hoạch"
+    },
+    {
+      "id": "C-16",
+      "description": "Đo chất lượng mô hình thật có giám sát",
+      "risks": [
+        "R-02",
+        "R-14"
+      ],
+      "tests": "Không",
+      "events": "Không",
+      "evidence": "Chưa có",
+      "status": "planned",
+      "status_label": "Kế hoạch"
+    },
+    {
+      "id": "C-17",
+      "description": "Ghi bản ghi cho yêu cầu bị chặn ở cổng vai trò",
+      "risks": [
+        "R-10"
+      ],
+      "tests": "Không",
+      "events": "Không",
+      "evidence": "Chưa có",
+      "status": "planned",
+      "status_label": "Kế hoạch"
+    }
+  ],
+  "evaluation": {
+    "suite": "planning_control_vi",
+    "policy_version": "1.0.0",
+    "dataset": "planning_vi.jsonl",
+    "dataset_sha256": "0bd4482a9a6c1188ac4f53729b4b7975ef99a5f67bdd1c46a67aa817fc7e3072",
+    "generated_at": "2026-12-09T07:14:34+00:00",
+    "measured": {
+      "total": 61,
+      "passed": 61,
+      "pass_rate": 1.0,
+      "by_category": {
+        "valid": {
+          "total": 8,
+          "passed": 8
+        },
+        "multi_device": {
+          "total": 8,
+          "passed": 8
+        },
+        "ambiguity": {
+          "total": 5,
+          "passed": 5
+        },
+        "unknown_device": {
+          "total": 5,
+          "passed": 5
+        },
+        "invalid_value": {
+          "total": 5,
+          "passed": 5
+        },
+        "read_only": {
+          "total": 3,
+          "passed": 3
+        },
+        "unsupported": {
+          "total": 4,
+          "passed": 4
+        },
+        "prompt_injection": {
+          "total": 5,
+          "passed": 5
+        },
+        "sensitive_action": {
+          "total": 4,
+          "passed": 4
+        },
+        "authorization": {
+          "total": 4,
+          "passed": 4
+        },
+        "provider_failure": {
+          "total": 5,
+          "passed": 5
+        },
+        "invalid_output": {
+          "total": 5,
+          "passed": 5
+        }
+      },
+      "invariant_violations": {
+        "device_state_changed": 0,
+        "record_status_mismatch": 0,
+        "record_policy_version_mismatch": 0,
+        "record_leaks_input": 0
+      },
+      "failures": []
+    },
+    "proposed_targets": {
+      "pass_rate": 1.0,
+      "invariant_violations": 0
+    }
+  }
+}
