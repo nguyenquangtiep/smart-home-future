@@ -12,8 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from smarthome import __version__
+from smarthome.agent.llm import build_provider
 from smarthome.api.deps import get_graph
-from smarthome.api.routes import agent, auth, health, homes, members, simulator, stream
+from smarthome.api.routes import agent, auth, health, homes, members, plans, simulator, stream
 from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
 from smarthome.api.standby import StartupGate
@@ -259,6 +260,8 @@ def create_app(
         openapi_url="/openapi.json" if settings.permissive else None,
     )
     app.state.settings = settings
+    # None unless live planning is configured (SMARTHOME_LLM_PROVIDER and SMARTHOME_LLM_API_KEY).
+    app.state.planner_provider = build_provider(settings)
     app.state.ws_auth = WsAuthService(settings, WsAuthLimits.from_settings(settings))
     app.state.demo_limiter = DemoLoginLimiter(
         settings.demo_login_max_per_ip, settings.demo_login_window_s
@@ -303,6 +306,7 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(homes.router)
     app.include_router(members.router)
+    app.include_router(plans.router)
     app.include_router(stream.router)
     if settings.permissive:
         app.include_router(simulator.router)
