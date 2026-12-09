@@ -198,11 +198,19 @@ Nếu bật AI ở môi trường không phải local/test mà thiếu `SMARTHOM
 
 ### 7.1. Công tắc tắt khẩn cấp
 
+> **Đính chính (2026-12-09).** Bản trước ghi rằng chỉ cần đặt `SMARTHOME_AI_QUOTA_DEMO_DAILY=0` để tắt AI cho phiên dùng thử. Cấu hình đó bị từ chối khi khởi động (`ConfigError`), vì hạn mức mỗi khách (mặc định 10) lớn hơn ngân sách nhóm dùng thử (0). Trên Render, bản mới không khởi động được, còn bản cũ vẫn chạy với AI bật. Phải đặt **cả hai** biến như bảng dưới.
+
 | Cách | Hiệu lực | Ghi chú |
 |---|---|---|
-| Đặt `SMARTHOME_LLM_PROVIDER=none`, hoặc xóa `SMARTHOME_LLM_API_KEY` | Sau khi dịch vụ khởi động lại | Cách chính. Trợ lý báo "AI chưa bật"; không còn lần gọi nào |
-| Đặt `SMARTHOME_AI_QUOTA_DEMO_DAILY=0` | Sau khi khởi động lại | Chỉ tắt AI cho phiên dùng thử, tài khoản riêng vẫn dùng được |
-| Thu hồi khóa trong Google AI Studio | Ngay lập tức, phía Google | Dùng khi nghi lộ khóa. Mọi lần gọi sau đó là `provider_failure` |
+| Thu hồi khóa API Gemini trong Google AI Studio | **Ngay lập tức**, phía Google | Cách duy nhất có hiệu lực tức thời. Dùng khi nghi lộ khóa hoặc thấy lạm dụng đang diễn ra. Mọi lần gọi sau đó thất bại và được ghi là `provider_failure`, vẫn bị tính vào hạn mức. Muốn bật lại phải tạo khóa mới và đặt lại `SMARTHOME_LLM_API_KEY` |
+| Đặt `SMARTHOME_LLM_PROVIDER=none`, hoặc xóa `SMARTHOME_LLM_API_KEY` | Khi bản triển khai mới đã tiếp quản | Cách chính để tắt hẳn. Trợ lý báo "AI chưa bật"; không còn lần gọi nào |
+| Đặt **cả** `SMARTHOME_AI_QUOTA_DEMO_DAILY=0` **và** `SMARTHOME_AI_QUOTA_DEMO_VISITOR_DAILY=0` | Khi bản triển khai mới đã tiếp quản | Chỉ tắt AI cho phiên dùng thử; tài khoản riêng vẫn dùng được. Phiên dùng thử nhận 429 (hết lượt trong ngày) và không có lần gọi nào. Chỉ đặt biến thứ nhất thì ứng dụng không khởi động |
+
+**Đổi biến môi trường không có hiệu lực ngay.** Trên Render, đổi biến môi trường tạo một bản triển khai mới. Bản mới chờ khóa phiên bản (`SMARTHOME_STANDBY_ON_LOCK`) trong khi bản cũ **vẫn phục vụ với cấu hình cũ**, nên vẫn có thể gọi AI, cho tới khi bản cũ dừng và bản mới tiếp quản, thường mất vài phút. Nếu cấu hình mới sai và bản mới không khởi động được, bản cũ tiếp tục chạy. Vì vậy:
+
+1. Khi cần chặn ngay: thu hồi khóa trong Google AI Studio trước.
+2. Sau đó đổi biến môi trường như trên để tắt hẳn.
+3. Kiểm tra nhật ký triển khai có bản mới khởi động thành công, rồi mở trợ lý AI và xác nhận trạng thái "AI chưa bật" (hoặc 429 với phiên dùng thử).
 
 ## 8. Migration và khôi phục
 

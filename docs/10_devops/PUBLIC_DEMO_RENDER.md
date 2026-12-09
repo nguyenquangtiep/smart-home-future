@@ -95,4 +95,4 @@ AI thật trên bản demo vẫn **tắt** (`SMARTHOME_LLM_PROVIDER=none`). Từ
 2. Khai báo `SMARTHOME_TRUSTED_PROXY_IPS`. Nếu thiếu, mọi khách dùng chung một giới hạn mạng: cả bản demo chỉ có 10 lượt mỗi ngày.
 3. Cuối cùng mới đặt nhà cung cấp, mô hình và khóa API (secret), và kiểm tra cả nhóm biến môi trường liên kết.
 
-Công tắc tắt khẩn cấp: đặt lại `SMARTHOME_LLM_PROVIDER=none` rồi khởi động lại. Không hạ cấp riêng ứng dụng khi CSDL đã ở lược đồ 7.
+Công tắc tắt khẩn cấp: muốn chặn ngay thì thu hồi khóa API Gemini trong Google AI Studio. Đặt lại `SMARTHOME_LLM_PROVIDER=none` chỉ có hiệu lực khi bản triển khai mới đã tiếp quản; trong lúc chờ, bản cũ vẫn chạy với cấu hình cũ. Muốn tắt AI riêng cho phiên dùng thử phải đặt cả `SMARTHOME_AI_QUOTA_DEMO_DAILY=0` và `SMARTHOME_AI_QUOTA_DEMO_VISITOR_DAILY=0` ([chi tiết](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md#71-công-tắc-tắt-khẩn-cấp)). Không hạ cấp riêng ứng dụng khi CSDL đã ở lược đồ 7.

@@ -5,7 +5,7 @@
 - **Là gì:** quy trình tái lập được để sao lưu cơ sở dữ liệu (CSDL) PostgreSQL của bản demo trên Render và khôi phục vào một PostgreSQL 18 chuẩn, tách biệt, chạy cục bộ.
 - **Vì sao cần:** bản dump định dạng custom lấy từ Render chứa tùy chọn cột riêng của nhà cung cấp `pg_attver`. PostgreSQL chuẩn từ chối tùy chọn này (`ERROR: unrecognized parameter "pg_attver"`), nên lệnh `pg_restore` thông thường thất bại.
 - **Cách giải quyết:** tách bản lưu trữ thành ba phần `pre-data`, `data`, `post-data`. Phần `pre-data` được lọc hẹp: chỉ xóa đúng các lệnh `ALTER TABLE ONLY … ALTER COLUMN … SET (pg_attver=N);`. Hai phần `data` và `post-data` được khôi phục thẳng từ bản lưu trữ gốc, không chỉnh sửa.
-- **Trạng thái:** đã kiểm thử ngày 2026-12-09 trên hai bản sao lưu V4 (revision 3). Lần 1: khôi phục, so khớp 15 bảng, nâng cấp 3→6, hạ cấp về 3 và nâng cấp lại đều đạt trên CSDL tạm. Lần 2 (cổng phát hành, bản sao lưu mới): khôi phục và so khớp 15 bảng cùng toàn bộ lược đồ đều đạt; không chạy lại migration vì lược đồ nguồn không đổi. Việc **khôi phục nguyên bản trên Render chưa được kiểm chứng**.
+- **Trạng thái:** đã kiểm thử ngày 2026-12-09 trên hai bản sao lưu V4 (revision 3). Lần 1: khôi phục, so khớp 15 bảng, nâng cấp 3→6, hạ cấp về 3 và nâng cấp lại đều đạt trên CSDL tạm. Lần 2 (cổng phát hành, bản sao lưu mới): khôi phục và so khớp 15 bảng cùng toàn bộ lược đồ đều đạt; không chạy lại migration vì lược đồ nguồn không đổi. Lần 3 (cổng phát hành V5.0.2, CSDL demo đã ở revision 6 của V5.0.1): khôi phục và so khớp 19/19 bảng cùng toàn bộ lược đồ đều đạt; chu trình migration 6→7→6→7 đạt trên CSDL tạm (xem [mục Lần 3](#lần-3-cổng-phát-hành-v502)). Việc **khôi phục nguyên bản trên Render chưa được kiểm chứng**.
 
 Trong tài liệu này, `<BACKUP_DIR>` là thư mục lưu bản sao lưu **nằm ngoài repo**, chỉ tài khoản của chủ dự án được truy cập (trên Windows: tắt kế thừa quyền và chỉ cấp Full Control cho tài khoản chủ dự án). Các script hỗ trợ nằm trong `<BACKUP_DIR>/tools/`, cũng không đưa vào repo.
 
@@ -113,6 +113,31 @@ select count(*), md5(coalesce(string_agg(x::text, E'\n' order by x::text collate
 
 Collation `"C"` có sẵn trên mọi PostgreSQL, nên không cần tạo collation ICU tạm như lần 1. Script cũng ghi lại các tham số phiên vào tệp dấu vân tay và **dừng trước khi dump** nếu revision nguồn khác giá trị mong đợi (`--expect-revision 3`). Khi so khớp sau nâng cấp, bảng `schema_migrations` chỉ được so trên các dòng `version <= 3`.
 
+## Lần 3: cổng phát hành V5.0.2
+
+Ngày 2026-12-09, trước khi phát hành V5.0.2 (thêm migration 0007), chụp bản sao lưu mới của CSDL demo đang chạy V5.0.1 rồi khôi phục và thử migration trên một cụm PostgreSQL 18 tạm. Toàn bộ thao tác trên nguồn chạy trong phiên chỉ đọc (`default_transaction_read_only=on`, giao dịch `repeatable read, read only`); không có lệnh ghi nào tới production.
+
+| Hạng mục | Giá trị |
+|---|---|
+| Bản sao lưu | `smarthome_v5_0_1_rev6_20261209T155555Z.dump`, 79 073 byte, chụp lúc 2026-12-09 15:55:55 UTC |
+| SHA-256 | `50e768773acd313968dac3a92becf59b9debdb77b1fdd2c15640332c7ee5bc71`; `sha256sum -c` đạt |
+| Nguồn | PostgreSQL 18.7 (Render), revision 6, `transaction_read_only=on`; `fingerprint_v2.py --expect-revision 6`, `pg_dump` rc=0 |
+| Mã dùng cho migration | `main` tại commit `c1f2d378e955f6f86143d6283f16450ded0699f0` (V5.0.2) |
+| Lọc `pg_attver` | Xóa 157 lệnh trên 19 bảng, bằng đúng 157 cột của lược đồ; `diff` không có dòng thêm; phần `data` và `post-data` có 0 dòng `pg_attver` |
+| So khớp sau khôi phục | 19/19 bảng khớp số dòng và mã băm V2; 209 ràng buộc, 40 chỉ mục, 3 sequence trùng nguồn; 0 đối tượng không hợp lệ |
+
+Chu trình migration trên CSDL tạm:
+
+| Giai đoạn | Revision | Bảng | Dữ liệu nguồn | Ghi chú |
+|---|---|---|---|---|
+| Sau khôi phục | 6 | 19 | Khớp 19/19 | Lược đồ trùng hoàn toàn với nguồn |
+| `upgrade` | 7 | 21 | Khớp 18/18 bảng gốc (trừ `schema_migrations`, nay thêm dòng 7) | `applied=[7]`; thêm `ai_quota_attempts`, `ai_quota_denials`; 234 ràng buộc, 44 chỉ mục; không mất ràng buộc hay chỉ mục gốc nào |
+| `downgrade --to 6` thiếu cờ | 7 | 21 | — | Bị từ chối đúng thiết kế (rc=2) |
+| `downgrade --to 6 --confirm-data-loss` | 6 | 19 | Khớp 19/19 | `reverted=[7]`; lược đồ và dữ liệu trùng chính xác bản gốc |
+| `upgrade` lại | 7 | 21 | Khớp 18/18 | `status`: `current=7 latest=7`; 0 đối tượng không hợp lệ |
+
+Bảng `plans` của nguồn rỗng, nên phép so khớp không thể hiện được ảnh hưởng của cột mới `plans.session_binding` lên dữ liệu có sẵn; cột này cho phép rỗng và không đổi giá trị cũ. Thư mục làm việc tạm (chứa tệp SQL có dữ liệu thật) và cụm PostgreSQL tạm đã được dừng và xóa sau khi kiểm tra.
+
 ## Nâng cấp và quay lui (chỉ trên CSDL tạm)
 
 Dùng mã nguồn của commit phát hành, trỏ `SMARTHOME_DATABASE_URL` vào CSDL tạm:
@@ -138,13 +163,13 @@ Hạ cấp sẽ **xóa dữ liệu** của các bảng V5 (cảnh, kế hoạch,
 
 - Chưa kiểm chứng khôi phục nguyên bản vào một CSDL Render. Kiểm thử cục bộ thành công không chứng minh điều đó.
 - Việc lọc bỏ `pg_attver` làm mất một siêu dữ liệu nội bộ của Render. Kiểm thử cho thấy ứng dụng không cần nó, nhưng chưa có tài liệu nào từ Render mô tả ý nghĩa của tùy chọn này.
-- Bản dump mới nhất phản ánh dữ liệu tại 2026-12-09 10:22:02 UTC. Dữ liệu phát sinh sau thời điểm đó không có trong bản sao lưu. Nếu deploy muộn hơn đáng kể hoặc có hoạt động ghi trong lúc chờ, cần chụp lại.
-- Cả hai bản sao lưu đều nằm trên cùng một máy, chưa mã hóa khi lưu (chỉ được bảo vệ bằng quyền truy cập tệp). Chưa có bản sao thứ hai ở nơi khác.
-- Bản dump mới chưa được thử với migration 3→6. Điều này chấp nhận được vì lược đồ nguồn trùng với lần 1 (cùng 144 ràng buộc, 31 chỉ mục, 3 sequence), nhưng đó là suy luận, không phải phép thử trực tiếp.
+- Bản dump mới nhất phản ánh dữ liệu tại 2026-12-09 15:55:55 UTC (revision 6). Dữ liệu phát sinh sau thời điểm đó không có trong bản sao lưu. Nếu deploy V5.0.2 muộn hơn đáng kể hoặc có hoạt động ghi trong lúc chờ, cần chụp lại.
+- Cả ba bản sao lưu đều nằm trên cùng một máy, chưa mã hóa khi lưu (chỉ được bảo vệ bằng quyền truy cập tệp). Chưa có bản sao thứ hai ở nơi khác.
+- Bản dump V4 thứ hai (lần 2) chưa được thử với migration 3→6; đó là suy luận từ lược đồ trùng lần 1. Bản dump lần 3 đã được thử trực tiếp với migration 6→7→6→7.
 - Thời gian khôi phục thực tế (RTO) và lượng dữ liệu tối đa có thể mất (RPO) chưa được đo hay cam kết.
 
 ## Việc tiếp theo
 
 1. Chủ dự án gỡ quyền truy cập IP tạm thời trên Render (đưa `ipAllowList` về rỗng) và xóa biến môi trường `SMARTHOME_BACKUP_DATABASE_URL` khỏi máy đã dùng để sao lưu.
-2. Nếu deploy V5 không diễn ra ngay, chụp lại bản dump bằng `fingerprint_v2.py` và chạy lại quy trình khôi phục này.
+2. Nếu deploy V5.0.2 không diễn ra ngay, chụp lại bản dump bằng `fingerprint_v2.py` và chạy lại quy trình khôi phục này.
 3. Cân nhắc lưu thêm một bản sao lưu đã mã hóa ở vị trí thứ hai.
