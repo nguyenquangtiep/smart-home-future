@@ -106,9 +106,17 @@ class InteractionStore(Protocol):
         status: str | None,
         provider: str | None,
         before: tuple[datetime, str] | None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> tuple[list[AiInteraction], tuple[datetime, str] | None]:
         """Newest first. Returns up to ``limit`` records and the position after the last one when
-        more exist (None when this is the last page)."""
+        more exist (None when this is the last page). ``since`` is inclusive, ``until`` is not."""
+        ...
+
+    async def list_in_range(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> list[AiInteraction]:
+        """Every record of one household in [since, until), for aggregation. Not paged."""
         ...
 
     async def purge(self, older_than: datetime) -> int: ...

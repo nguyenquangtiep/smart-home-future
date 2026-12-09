@@ -544,3 +544,77 @@ button, input, select { font: inherit; color: inherit; }
   .plan-card__actions .button { min-height: 44px; flex: 1 1 auto; }
   .assistant__suggestions .chip { min-height: 36px; display: inline-flex; align-items: center; }
 }
+
+/* ---- AI governance dashboard (G3). Owner-only. Colour is never the only signal: every badge has text. ---- */
+.gov-page { gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
+.gov-header { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.gov-range { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.gov-range .field { margin-bottom: 0; }
+.gov-range .field input { min-height: 36px; }
+.gov-empty { padding: var(--space-3); border-radius: var(--radius-control); background: var(--surface-2); border: 1px dashed var(--border-strong); }
+.gov-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
+.gov-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); display: grid; gap: var(--space-1); min-width: 0; }
+.gov-kpi__label, .gov-kpi__caption { margin: 0; }
+.gov-kpi__value { margin: 0; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.gov-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.gov-two-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.gov-panel { gap: var(--space-4); }
+.gov-panel__head { display: grid; gap: var(--space-1); }
+.gov-subtitle { font-size: 13.5px; font-weight: 600; margin: var(--space-2) 0 var(--space-1); }
+.gov-footnote { margin-top: var(--space-2); }
+.gov-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); margin: 0; }
+.gov-facts > div { display: grid; gap: 2px; min-width: 0; }
+.gov-facts dt { color: var(--text-muted); font-size: 12px; }
+.gov-facts dd { margin: 0; overflow-wrap: anywhere; }
+.gov-grid > *, .gov-two-col > *, .gov-panel > * { min-width: 0; }
+.gov-panel { overflow-x: clip; }
+.gov-panel .table-wrap { min-width: 0; width: 100%; position: relative; }
+.gov-table { min-width: 620px; }
+.gov-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gov-evidence { display: block; margin-top: 2px; }
+.gov-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.gov-filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.gov-filters .field { margin-bottom: 0; }
+.gov-filters .field select { min-height: 36px; padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); }
+.gov-pager { display: flex; justify-content: center; }
+.gov-detail { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface-2); }
+.gov-detail__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.gov-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 1px 8px; border-radius: var(--radius-chip); font-size: 12px; border: 1px solid var(--border-strong); background: var(--surface); white-space: nowrap; }
+.gov-badge--verified { color: var(--confirmed); border-color: #b9dcc6; background: #eef7f1; }
+.gov-badge--mixed { color: var(--warning); border-color: #ecd3a6; background: #fdf6e7; }
+.gov-badge--partial { color: var(--lamp-text); border-color: #efd39a; background: var(--lamp-soft); }
+.gov-badge--planned { color: var(--stale); border-color: var(--border-strong); background: var(--surface-2); }
+.gov-badge--error { color: var(--danger); border-color: #fecaca; background: #fef2f2; margin-left: var(--space-2); }
+
+/* Bar list: value text sits above the bar, so the number is readable without the bar. */
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.bar-row { display: grid; gap: var(--space-1); }
+.bar-row__head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 13px; }
+.bar-row__value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-track { height: 8px; border-radius: var(--radius-chip); background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.bar-fill { height: 100%; background: var(--primary); border-radius: var(--radius-chip); }
+
+/* Daily activity: one column per day, scaled to the busiest day. */
+.daily-chart { margin: 0; display: grid; gap: var(--space-1); }
+.daily-bars { list-style: none; margin: 0; padding: 0; height: 140px; display: flex; align-items: flex-end; gap: 3px; }
+.daily-bars__bar { flex: 1 1 0; min-width: 4px; background: var(--primary); border-radius: 4px 4px 0 0; }
+.daily-chart__axis { display: flex; justify-content: space-between; margin: 0; }
+
+/* Residual risk grid: impact by residual level. Shades from light (low) to dark (high). */
+.risk-grid { display: grid; gap: var(--space-1); font-size: 13px; }
+.risk-grid__row { display: grid; grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.risk-grid__head, .risk-grid__corner { color: var(--text-muted); font-size: 12px; align-self: center; }
+.risk-grid__cell { display: grid; place-items: center; min-height: 44px; border-radius: var(--radius-control); font-weight: 600; font-variant-numeric: tabular-nums; }
+.risk-grid__cell--low { background: #eef7f1; color: var(--confirmed); }
+.risk-grid__cell--medium { background: var(--lamp-soft); color: var(--lamp-text); }
+.risk-grid__cell--high { background: #fbe3e0; color: var(--danger); }
+
+@media (min-width: 900px) {
+  .gov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gov-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 719px) {
+  .gov-header { grid-template-columns: minmax(0, 1fr); }
+  .gov-range .field { flex: 1 1 140px; }
+  .gov-kpi__value { font-size: 19px; }
+}

@@ -2,6 +2,16 @@
 
 Mỗi đợt ghi: thay đổi, lý do, kiểm chứng, phần chưa xong. Mới nhất ở trên.
 
+## 2026-12-09 · G3: bảng điều khiển Quản trị AI (chỉ chủ nhà)
+
+**Tóm tắt.** Thêm API tổng hợp `GET /api/v1/homes/{home_id}/ai-interactions/summary` và trang Quản trị AI. Số liệu vận hành tính trên toàn bộ bản ghi trong khoảng ngày; bằng chứng G2, rủi ro và kiểm soát lấy từ bản sao có kiểm thử đồng bộ. Không tạo bảng dữ liệu mới.
+
+**Đã làm:** tổng hợp (số lượng, lỗi, độ trễ P50/P95, token có báo cáo, kế hoạch sẵn sàng và đã thực thi tách nhau); lọc khoảng ngày cho danh sách và tổng hợp; trang với KPI, biểu đồ, lịch sử có bộ lọc và chi tiết, đánh giá, rủi ro, kiểm soát, chính sách; tab chỉ hiện với chủ nhà.
+
+**Kiểm thử:** 281 Python (tập trung, gồm 24 kiểm thử mới) đạt; 123 web đạt; `tsc`, `vite build`, `ruff` đạt. Ảnh chụp trên dữ liệu tổng hợp, không lỗi console, không tràn ngang ở 390 px.
+
+**Giới hạn:** chưa kiểm thử PostgreSQL cho các truy vấn mới; đăng nhập trong ảnh chụp là giả lập; không gọi nhà cung cấp AI thật; thời gian lưu chạy thủ công; chưa có nhật ký kiểm toán trực tiếp. Chi tiết và cách tính: [AI_GOVERNANCE_DASHBOARD.md](../09_security_and_governance/ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md).
+
 ## 2026-12-04 · Đợt 12: thiết kế Sprint 2, không triển khai tính năng
 
 | Mục | Nội dung / bằng chứng |

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import snapshot from "./evidence.snapshot.json";
+import { CONTROL_STATUS_ORDER, EVIDENCE, controlCounts, residualCounts, toEvidence } from "./evidence";
+
+const rawSnapshot = (): typeof snapshot => structuredClone(snapshot);
+
+describe("governance evidence snapshot", () => {
+  it("holds the register and control counts the report describes", () => {
+    expect(EVIDENCE.risks).toHaveLength(14);
+    expect(EVIDENCE.controls).toHaveLength(17);
+  });
+
+  it("counts controls per status in display order and totals to all controls", () => {
+    const counts = controlCounts(EVIDENCE.controls);
+    expect(counts.map((row) => row.status)).toEqual(CONTROL_STATUS_ORDER);
+    expect(counts.reduce((sum, row) => sum + row.count, 0)).toBe(EVIDENCE.controls.length);
+    expect(counts.find((row) => row.status === "verified")?.count).toBe(9);
+    expect(counts.find((row) => row.status === "planned")?.count).toBe(3);
+  });
+
+  it("counts risks per residual level and totals to all risks", () => {
+    const counts = residualCounts(EVIDENCE.risks);
+    expect(counts.reduce((sum, row) => sum + row.count, 0)).toBe(EVIDENCE.risks.length);
+  });
+
+  it("reports measured results, and keeps them separate from proposed targets", () => {
+    const { measured, proposed_targets: targets } = EVIDENCE.evaluation;
+    expect(measured.total).toBeGreaterThan(0);
+    expect(measured.passed).toBe(measured.total);
+    expect(targets.pass_rate).toBeGreaterThan(0);
+    expect(EVIDENCE.evaluation.suite).toBe("planning_control_vi");
+  });
+
+  it("refuses a control status it does not know", () => {
+    const [first] = rawSnapshot().controls;
+    if (first === undefined) throw new Error("snapshot has no controls");
+    const broken = { ...first, status: "accepted" };
+    expect(() => toEvidence({ ...rawSnapshot(), controls: [broken] })).toThrow(/unknown control status/);
+  });
+});

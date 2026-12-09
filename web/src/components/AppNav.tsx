@@ -1,6 +1,6 @@
-import { Box, History, House, LayoutDashboard, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
+import { Box, History, House, LayoutDashboard, ListChecks, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 
-export type Tab = "home" | "model" | "rooms" | "scenes" | "commands" | "assistant";
+export type Tab = "home" | "model" | "rooms" | "scenes" | "commands" | "assistant" | "governance";
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Tổng quan", icon: LayoutDashboard },
@@ -9,6 +9,7 @@ const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "scenes", label: "Cảnh", icon: ListChecks },
   { id: "commands", label: "Lịch sử", icon: History },
   { id: "assistant", label: "Trợ lý", icon: Sparkles },
+  { id: "governance", label: "Quản trị AI", icon: ShieldCheck },
 ];
 
 export function tabLabel(tab: Tab): string {
@@ -16,22 +17,28 @@ export function tabLabel(tab: Tab): string {
 }
 
 /** One navigation list. The shell places a "side" copy on desktop and a "bottom" copy on phones.
- *  ``showHistory`` and ``showAssistant`` are false for guests: they cannot read history or plan. */
+ *  ``showHistory`` and ``showAssistant`` are false for guests: they cannot read history or plan.
+ *  ``showGovernance`` is true for owners only: the AI governance dashboard is an owner-only read. */
 export function AppNav({
   tab,
   onChange,
   variant,
   showHistory = true,
   showAssistant = true,
+  showGovernance = false,
 }: {
   tab: Tab;
   onChange: (tab: Tab) => void;
   variant: "side" | "bottom";
   showHistory?: boolean;
   showAssistant?: boolean;
+  showGovernance?: boolean;
 }) {
   const items = NAV_ITEMS.filter(
-    (item) => (showHistory || item.id !== "commands") && (showAssistant || item.id !== "assistant"),
+    (item) =>
+      (showHistory || item.id !== "commands") &&
+      (showAssistant || item.id !== "assistant") &&
+      (showGovernance || item.id !== "governance"),
   );
   return (
     <nav className={`nav nav--${variant}`} aria-label="Điều hướng chính">

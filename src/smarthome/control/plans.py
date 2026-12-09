@@ -200,6 +200,12 @@ class PlanStore(Protocol):
 
     async def interrupt_executing(self, at: datetime) -> list[str]: ...
 
+    async def count_by_status(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> dict[str, int]:
+        """Stored plans of one household created in [since, until), counted by status."""
+        ...
+
 
 def _settled(status: CommandStatus) -> bool:
     return status in TERMINAL or status is CommandStatus.AWAITING_CONFIRMATION

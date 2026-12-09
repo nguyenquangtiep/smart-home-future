@@ -16,6 +16,10 @@ from smarthome.persistence.pgconn import Conn, PgConnection
 PLAN_SCHEMA_VERSION = 5
 
 
+def _in_range(at: datetime, since: datetime | None, until: datetime | None) -> bool:
+    return (since is None or at >= since) and (until is None or at < until)
+
+
 class MemoryPlanStore:
     durable = False
 
@@ -36,6 +40,16 @@ class MemoryPlanStore:
             return False
         self._plans[(plan.home_id, plan.id)] = plan.model_copy(deep=True)
         return True
+
+    async def count_by_status(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for (owner, _), plan in self._plans.items():
+            if owner != home_id or not _in_range(plan.created_at, since, until):
+                continue
+            counts[plan.status.value] = counts.get(plan.status.value, 0) + 1
+        return counts
 
     async def interrupt_executing(self, at: datetime) -> list[str]:
         closed: list[str] = []
@@ -124,6 +138,14 @@ class PostgresPlanStore:
 
         return await self._pg.run(update) == 1
 
+    async def count_by_status(
+        self, home_id: str, *, since: datetime | None, until: datetime | None
+    ) -> dict[str, int]:
+        rows = await self._pg.run(
+            lambda conn: conn.execute(_COUNT_SQL, (home_id, since, since, until, until)).fetchall()
+        )
+        return {row["status"]: row["n"] for row in rows}
+
     async def interrupt_executing(self, at: datetime) -> list[str]:
         rows = await self._pg.run(lambda conn: conn.execute(_INTERRUPT_SQL, (at,)).fetchall())
         return [row["id"] for row in rows]
@@ -143,6 +165,13 @@ UPDATE plans
 SET status = %s, approved_by = %s, approved_at = %s, rejected_at = %s, executed_at = %s,
     finished_at = %s, blocked_reason = %s, results = %s
 WHERE home_id = %s AND id = %s AND status = %s
+"""
+_COUNT_SQL = """
+SELECT status, count(*) AS n FROM plans
+WHERE home_id = %s
+  AND (%s::timestamptz IS NULL OR created_at >= %s::timestamptz)
+  AND (%s::timestamptz IS NULL OR created_at < %s::timestamptz)
+GROUP BY status
 """
 _INTERRUPT_SQL = """
 UPDATE plans SET status = 'interrupted', finished_at = %s

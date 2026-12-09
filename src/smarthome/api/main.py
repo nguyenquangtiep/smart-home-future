@@ -273,6 +273,7 @@ def create_app(
         plan_store = await open_plan_store(settings)
         stack.push_async_callback(plan_store.close)
         app.state.plans = PlanService(control, plan_store)
+        app.state.plan_store = plan_store  # read-only counts for the governance summary (G3)
         interaction_store = await open_interaction_store(settings)
         stack.push_async_callback(interaction_store.close)
         app.state.ai_interactions = interaction_store

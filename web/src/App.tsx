@@ -11,6 +11,7 @@ import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
 import { ScenesPage } from "./pages/ScenesPage";
 import { AssistantPage } from "./pages/AssistantPage";
+import { GovernancePage } from "./pages/GovernancePage";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
@@ -87,7 +88,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="app">
       <aside className="sidebar">
         <Brand />
-        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} showAssistant={role !== "guest"} />
+        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} showAssistant={role !== "guest"} showGovernance={role === "owner"} />
         <div className="sidebar__foot">
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
@@ -127,6 +128,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
           {tab === "rooms" && <RoomsPage />}
           {tab === "scenes" && <ScenesPage />}
           {tab === "commands" && role !== "guest" && <CommandsPage />}
+          {tab === "governance" && role === "owner" && <GovernancePage onOpenCommands={() => setTab("commands")} />}
           {assistantOpened && role !== "guest" && (
             <div hidden={tab !== "assistant"}>
               <AssistantPage onOpenHistory={() => setTab("commands")} />
@@ -135,7 +137,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
         </main>
       </div>
 
-      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} showAssistant={role !== "guest"} />
+      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} showAssistant={role !== "guest"} showGovernance={role === "owner"} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [AI_RISK_REGISTER.md](AI_RISK_REGISTER.md)
 - [AI_CONTROL_EVIDENCE.md](AI_CONTROL_EVIDENCE.md)
 - [Báo cáo Quản trị Dữ liệu và AI](data-ai-governance/DATA_AI_GOVERNANCE_REPORT.md) (bản Markdown; bản DOCX và PDF cùng thư mục)
+- [Bảng điều khiển Quản trị AI (G3)](ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md): số liệu vận hành và bằng chứng, chỉ chủ nhà xem
 - [AUDIT_REPORT.md](AUDIT_REPORT.md)
 - [HARDENING_2026-11.md](HARDENING_2026-11.md)
 - [SECURITY_AND_SAFETY.md](SECURITY_AND_SAFETY.md)

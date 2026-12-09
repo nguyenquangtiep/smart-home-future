@@ -286,3 +286,89 @@ export interface StoredPlan {
   verified: number;
   total: number;
 }
+
+// ---- AI governance (G3). Mirrors smarthome.agent.interactions and smarthome.agent.governance. ----
+
+/** Outcome of one planning request. "ready" means every step is allowed; it does not mean executed. */
+export type AiPlanStatus =
+  | "ready"
+  | "needs_confirmation"
+  | "rejected"
+  | "clarify"
+  | "unsupported"
+  | "llm_unavailable"
+  | "invalid_output";
+
+export interface AiValidationSummary {
+  proposed_steps: number;
+  allowed: number;
+  require_confirmation: number;
+  denied: number;
+  reason_codes: string[];
+}
+
+export interface AiInteraction {
+  id: string;
+  home_id: string;
+  actor_user_id: string;
+  created_at: string;
+  provider: "anthropic" | "gemini" | null;
+  model: string | null;
+  status: AiPlanStatus;
+  error_code: string | null;
+  latency_ms: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  validation: AiValidationSummary;
+  policy_version: string;
+  plan_id: string | null;
+}
+
+export interface AiInteractionPage {
+  items: AiInteraction[];
+  next_cursor: string | null;
+}
+
+export interface GovernanceStatusCount {
+  status: string;
+  count: number;
+}
+
+export interface GovernanceModelUsage {
+  provider: string;
+  model: string;
+  requests: number;
+  errors: number;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+}
+
+export interface GovernanceTokenUsage {
+  records: number;
+  reported_records: number;
+  coverage: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export interface GovernanceSummary {
+  from_date: string | null;
+  to_date: string | null;
+  policy_version: string;
+  total: number;
+  status_counts: GovernanceStatusCount[];
+  ready_count: number;
+  stored_plan_count: number;
+  stored_plan_outcomes: GovernanceStatusCount[];
+  error_count: number;
+  error_rate: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  models: GovernanceModelUsage[];
+  tokens: GovernanceTokenUsage;
+  daily: { day: string; count: number }[];
+  policy_versions: { policy_version: string; count: number }[];
+  retention_days: number;
+  retention_enforcement: "manual";
+}
+
