@@ -32,8 +32,12 @@ class Settings(BaseSettings):
     app_name: str = "Smart Home Future API"
     environment: Environment = "local"
     log_level: str = "INFO"
-    # Reserved for a future LLM-backed node. The sample flow never needs it.
+    # AI planning (P0-15A). The key comes from the environment only, never from the repository.
+    # "none" disables live calls: the planning endpoint then answers llm_unavailable.
+    llm_provider: Literal["none", "anthropic"] = "none"
     llm_api_key: SecretStr | None = None
+    llm_model: str = "claude-haiku-5-5"
+    llm_timeout_s: float = Field(default=8.0, gt=0, le=30)
 
     # Legacy (S2-05): the gateway of each device comes from the database configuration
     # (GatewayConnection.kind); this value is kept for compatibility and never overrides it.

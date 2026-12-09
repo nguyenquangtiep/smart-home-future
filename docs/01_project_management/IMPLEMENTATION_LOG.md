@@ -303,3 +303,26 @@ Nhánh `feat/s2-09-completion`: F25–F27, đối soát, nạp hồ sơ có trig
 ## S2-10 (2026-12-07)
 
 Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha-lab` từ `main` `56607f2`. Gói A (củng cố Level A, ca quyền người phê duyệt trong HA) đã thực hiện. Gói B (lab Level B tái lập được) có mã và script, chưa chạy. Gói C (Level B trên HA thật) **BLOCKED**: Docker daemon không chạy trên máy hiện tại và chưa có môi trường lab được ủy quyền. Level C chờ phần cứng. P0 giữ 7/18. Chi tiết: [S2-10](../08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md). Nhật ký: thêm ca quyền người phê duyệt trong HA; thêm gói lab; kiểm tra bốn nhánh từ chối của `run_lab.sh`; xác minh tài liệu chính thức HA cho `subscribe_events` và `get_states`, chưa xác minh kết quả `call_service`.
+
+## P0-15A — lập kế hoạch bằng LLM (2026-12-09)
+
+Nhánh `feat/llm-planning` từ `origin/main` (`1ae1c1e`). PR #38 còn mở tại thời điểm làm việc, chưa merge, nên nhánh không chứa thay đổi Scene.
+
+**Đã triển khai (mã và test):**
+
+- Giao diện nhà cung cấp LLM (`agent/llm.py`) và một nhà cung cấp cụ thể dùng Anthropic Messages API qua thư viện chuẩn. Khóa API chỉ đọc từ biến môi trường `SMARTHOME_LLM_API_KEY`; mặc định `SMARTHOME_LLM_PROVIDER=none`, khi đó endpoint trả `llm_unavailable`.
+- Ngữ cảnh hộ gia đình tối thiểu (`agent/grounding.py`): tên phòng, tên thiết bị, loại, định nghĩa capability và giá trị hiện tại của **nhà của người gọi**. Không đưa vào prompt: khóa, tham chiếu gateway (`external_ref`), danh tính thành viên, tọa độ, thời gian thấy lần cuối.
+- Kế hoạch có cấu trúc (`agent/plan.py`) với schema nghiêm ngặt (`extra="forbid"`, tối đa 8 bước).
+- Kiểm tra xác định (`check_proposal`) dùng chung `control.policy.evaluate` với lệnh thật, với origin `agent`. Bước không biết thiết bị bị từ chối `UNKNOWN_DEVICE`; bước trùng bị từ chối `DUPLICATE_STEP`.
+- Trình điều phối (`agent/planner.py`) và endpoint `POST /api/v1/homes/{home_id}/plans`. Chỉ thành viên trở lên được lập kế hoạch; khách nhận 403.
+- Metadata tối thiểu trong log `PLAN_CREATED`: mã kế hoạch, trạng thái, số bước, nhà cung cấp, độ trễ. Không ghi nội dung yêu cầu, dữ liệu nhà hay phản hồi thô.
+
+**Kiểm chứng:** `tests/unit/test_llm_planning.py` (19 test) với nhà cung cấp kịch bản, không cần khóa API hay mạng. Các test bao phủ ví dụ tiếng Việt, thiết bị ảo giác, quyền, lệnh chỉ đọc, giá trị ngoài dải, mơ hồ, đầu ra sai định dạng, nhà cung cấp lỗi, khách bị chặn, prompt tối thiểu và chống chèn lệnh (ví dụ yêu cầu mở khóa cửa vẫn ra `needs_confirmation`). Chạy cùng các test đơn vị liên quan (graph, environment gate, cấu hình, lịch sử lệnh): 94 passed.
+
+**Chưa kiểm chứng (ghi rõ):**
+
+- Gọi nhà cung cấp LLM thật: **chưa thực hiện**, vì không có khóa API trong môi trường. Kiểm chứng trực tiếp là bước tách biệt.
+- Bộ luật dự phòng khi không có LLM (`rule_planner` trong thiết kế): **chưa làm**. Hiện không có LLM thì trả `llm_unavailable`.
+- Bộ eval tiếng Việt mở rộng: **chưa làm**.
+- Lưu bản ghi tương tác bền vững: **chưa làm**; chỉ có log metadata.
+- Nút Chạy kế hoạch, luồng phê duyệt và giao diện chat: **không thuộc phạm vi P0-15A**.
