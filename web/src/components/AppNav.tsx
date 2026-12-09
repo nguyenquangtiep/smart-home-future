@@ -1,6 +1,6 @@
-import { Box, History, House, LayoutDashboard, ListChecks, type LucideIcon } from "lucide-react";
+import { Box, History, House, LayoutDashboard, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
 
-export type Tab = "home" | "model" | "rooms" | "scenes" | "commands";
+export type Tab = "home" | "model" | "rooms" | "scenes" | "commands" | "assistant";
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Tổng quan", icon: LayoutDashboard },
@@ -8,6 +8,7 @@ const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "rooms", label: "Phòng", icon: House },
   { id: "scenes", label: "Cảnh", icon: ListChecks },
   { id: "commands", label: "Lịch sử", icon: History },
+  { id: "assistant", label: "Trợ lý", icon: Sparkles },
 ];
 
 export function tabLabel(tab: Tab): string {
@@ -15,19 +16,23 @@ export function tabLabel(tab: Tab): string {
 }
 
 /** One navigation list. The shell places a "side" copy on desktop and a "bottom" copy on phones.
- *  ``showHistory`` is false for guests: household command history is not theirs to see. */
+ *  ``showHistory`` and ``showAssistant`` are false for guests: they cannot read history or plan. */
 export function AppNav({
   tab,
   onChange,
   variant,
   showHistory = true,
+  showAssistant = true,
 }: {
   tab: Tab;
   onChange: (tab: Tab) => void;
   variant: "side" | "bottom";
   showHistory?: boolean;
+  showAssistant?: boolean;
 }) {
-  const items = NAV_ITEMS.filter((item) => showHistory || item.id !== "commands");
+  const items = NAV_ITEMS.filter(
+    (item) => (showHistory || item.id !== "commands") && (showAssistant || item.id !== "assistant"),
+  );
   return (
     <nav className={`nav nav--${variant}`} aria-label="Điều hướng chính">
       {items.map(({ id, label, icon: Icon }) => (

@@ -355,3 +355,41 @@ Nhánh `feat/llm-plan-execution` từ `origin/main` `6075f39`, sau khi PR #38 v�
 - Chưa có giao diện duyệt, chat hay thông báo; chưa có lập lịch tự động (ngoài phạm vi).
 - Gọi LLM thật vẫn chưa kiểm chứng (không có khóa API).
 - P0-15B không thêm nhà cung cấp LLM mới, không deploy.
+
+## P0-15C — giao diện Trợ lý AI (2026-12-09)
+
+Nhánh `feat/ai-chat-interface` từ `origin/main` `d87ef9e` (sau khi PR #40 đã merge). Không sửa backend.
+
+**Đã triển khai (mã):**
+
+- Trang **Trợ lý** trong thanh điều hướng (ẩn với khách). Cuộc trò chuyện giữ khi chuyển tab trong cùng phiên, mất khi tải lại trang.
+- Gợi ý yêu cầu lấy từ thiết bị trong nhà (bỏ qua thiết bị mất kết nối). Gợi ý chỉ điền vào ô nhập, không tự gửi.
+- Thẻ kế hoạch (`PlanCard`): trạng thái bằng chữ và icon, từng bước gồm thiết bị, giá trị yêu cầu, kết quả chính sách; hạn hiệu lực theo giờ địa phương.
+- Duyệt, từ chối và chạy gọi đúng API P0-15B. Duyệt gửi đúng **digest** mà backend trả về cho kế hoạch đó. Kế hoạch có bước nhạy cảm chỉ chủ nhà duyệt; giao diện chỉ hiện nút tương ứng, server vẫn kiểm tra lại.
+- Chống gửi trùng: mỗi hành động trên một kế hoạch có khóa trong bộ nhớ; nút bị vô hiệu hóa khi đang gửi.
+- Hết hạn: giao diện không cho duyệt hoặc chạy khi quá hạn theo đồng hồ trình duyệt; server vẫn từ chối nếu gửi.
+- Lỗi mất kết nối khi chạy: giao diện **không** báo kết quả; nó đọc lại trạng thái kế hoạch từ server và ghi rõ "Chưa rõ kết quả".
+- Kết quả: mỗi bước hiện "Đã xong, đã xác minh", "Chưa xác minh", "Không gửi được", "Chờ chủ nhà xác nhận" hoặc "Chưa chạy". Dòng tổng kết nói rõ số bước đã xác minh và bước nào chưa chạy. Bằng chứng xác minh lấy từ bản ghi lệnh (`verification`) khi có.
+- Không hiện JSON thô; mã thiết bị không tồn tại hiện là "Thiết bị không rõ".
+
+**Kiểm chứng:**
+
+- Đơn vị (vitest): 101 test đạt, gồm 17 test quy tắc mới (hết hạn, quyền duyệt, tính trung thực của trạng thái, gợi ý).
+- Kiểu dữ liệu (`tsc --noEmit`) và build (`vite build`) đạt.
+- Trình duyệt (Chrome headless, Playwright): **13/13 kiểm tra đạt** trên máy chủ thật, với nhà cung cấp LLM giả lập theo kịch bản. Kiểm tra gồm: gợi ý, thẻ kế hoạch, duyệt đúng một lần, nhấp đúp chỉ gửi một yêu cầu chạy, kết quả đã xác minh, từ chối thiết bị không tồn tại, bước nhạy cảm dừng chờ chủ nhà, thành viên không duyệt được bước nhạy cảm, khách không thấy trang Trợ lý.
+- Ảnh chụp: `docs/08_quality_assurance/assets/ai-assistant/` (máy tính: trạng thái trống, kế hoạch sẵn sàng, đã chạy, từ chối, chờ chủ nhà xác nhận, thành viên cần chủ nhà; điện thoại: kế hoạch).
+
+**Cách kiểm chứng trình duyệt có giới hạn (cần biết khi đọc ảnh):**
+
+- Phiên đăng nhập trong trình duyệt được giả lập (vai trò đúng theo kịch bản), vì máy cục bộ không có kho tài khoản. Mọi lệnh lập kế hoạch, duyệt, chạy và đọc dữ liệu đều đi tới backend thật, với định danh giả lập `x-dev-user`.
+- Thiết bị là simulator, kho dữ liệu trong bộ nhớ. Không có thiết bị thật.
+- Luồng trực tiếp (WebSocket) không hoạt động trong môi trường này, nên thanh trạng thái hiện "Mất kết nối trực tiếp". Trang Trợ lý dùng REST, không phụ thuộc luồng này.
+
+**Chưa kiểm chứng hoặc còn giới hạn:**
+
+- Gọi LLM thật: chưa kiểm chứng (không có khóa API). Mọi kết quả trên dùng nhà cung cấp giả lập theo kịch bản.
+- Đăng nhập thật và vai trò thật trên Render: chưa kiểm.
+- Hết hạn kế hoạch: đã kiểm bằng quy tắc (đơn vị), chưa kiểm trong trình duyệt vì cần chờ 10 phút.
+- Chưa có API liệt kê kế hoạch; tải lại trang thì mất các kế hoạch đang chờ trong trò chuyện (kế hoạch vẫn nằm trên server đến khi hết hạn).
+- Gợi ý chưa kiểm tra thiết bị có ghi được hay không; server kiểm tra khi lập kế hoạch.
+- Không có lịch sử trò chuyện bền vững, giọng nói, nhà cung cấp LLM mới hay quản trị AI nâng cao (ngoài phạm vi).
