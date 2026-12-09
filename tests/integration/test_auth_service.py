@@ -52,7 +52,8 @@ def test_migration_0003_keeps_older_data_on_downgrade(empty_pg_dsn: str) -> None
         assert conn.execute("SELECT to_regclass('users') IS NULL AS gone").fetchone()["gone"]
         assert conn.execute("SELECT count(*) AS n FROM homes").fetchone()["n"] == 1
         assert conn.execute("SELECT count(*) AS n FROM audit_events").fetchone()["n"] == 1
-        assert migrate.upgrade(conn) == [3, 4]
+        # Later migrations (0005 plans) are checked by their own tests.
+        assert migrate.upgrade(conn, target=4) == [3, 4]
 
 
 def test_auth_events_are_append_only(stack: Stack) -> None:
