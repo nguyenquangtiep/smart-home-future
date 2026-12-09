@@ -37,8 +37,8 @@ EXAMPLE = "Tắt đèn phòng khách và đặt điều hòa phòng ngủ ở 26
 class ScriptedProvider:
     """Returns a fixed reply (or raises) and records every prompt it was given."""
 
-    name = "scripted"
-    model = "scripted-model"
+    name = "gemini"
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, reply: str | Exception) -> None:
         self._reply = reply
@@ -102,7 +102,7 @@ def test_example_request_becomes_a_ready_plan_and_runs_nothing() -> None:
         ("dev-bedroom-ac", "allow"),
     ]
     assert body["steps"][1]["device_name"] == "Điều hòa phòng ngủ"
-    assert body["provider"] == "scripted" and body["model"] == "scripted-model"
+    assert body["provider"] == "gemini" and body["model"] == "gemini-3.5-flash-lite"
     # Planning never changes a device: the states are identical before and after.
     assert after == before
 

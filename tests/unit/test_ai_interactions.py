@@ -81,8 +81,8 @@ class _Reply:
 class ScriptedProvider:
     """A provider with a fixed reply, for tests where the provider HTTP code is not under test."""
 
-    name = "scripted"
-    model = "scripted-model"
+    name = "gemini"  # production metadata: the registry accepts only anthropic or gemini
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, reply: str) -> None:
         self._reply = reply
@@ -391,6 +391,24 @@ def test_purge_removes_only_records_older_than_the_cutoff() -> None:
         assert [item.id for item in items] == ["new"]
 
     asyncio.run(scenario())
+
+
+def test_the_registry_refuses_provider_and_model_values_the_database_would_refuse() -> None:
+    # Same rules as migration 0006, so a test or a bug cannot pass in memory and fail in PostgreSQL.
+    base = {
+        "id": "ai-x",
+        "home_id": HOME_ID,
+        "actor_user_id": "user-owner",
+        "created_at": datetime(2026, 12, 9, tzinfo=UTC),
+        "status": "ready",
+        "latency_ms": 1,
+    }
+    with pytest.raises(ValidationError):
+        AiInteraction(**base, provider="scripted", model=None)
+    with pytest.raises(ValidationError):
+        AiInteraction(**base, provider="gemini", model="bad model!")
+    with pytest.raises(ValidationError):
+        AiInteraction(**base, provider="gemini", model=None, error_code="Rate Limited")
 
 
 def test_retention_must_be_a_positive_number_of_days() -> None:

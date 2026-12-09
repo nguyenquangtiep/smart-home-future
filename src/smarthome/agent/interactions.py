@@ -13,9 +13,11 @@ are never estimated or filled with a guess.
 import base64
 import binascii
 from datetime import datetime
-from typing import Protocol
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from smarthome.agent.plan import PlanStatus
 
 # No policy version exists in the code yet. Recording a made-up value would be fabricated metadata.
 UNKNOWN_POLICY_VERSION = "unknown"
@@ -42,11 +44,13 @@ class AiInteraction(BaseModel):
     home_id: str
     actor_user_id: str
     created_at: datetime
-    provider: str | None
-    model: str | None
-    status: str  # a planning status value, see agent.plan.PlanStatus
+    # The same rules as the database CHECK constraints in migration 0006, so the memory store
+    # refuses exactly what the PostgreSQL store refuses.
+    provider: Literal["anthropic", "gemini"] | None
+    model: Annotated[str | None, Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")] = None
+    status: PlanStatus
     # A safe, fixed code when the request failed: a provider failure reason or "invalid_output".
-    error_code: str | None = None
+    error_code: Annotated[str | None, Field(pattern=r"^[a-z_]{1,40}$")] = None
     latency_ms: int = Field(ge=0)
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)

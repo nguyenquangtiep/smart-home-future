@@ -110,7 +110,7 @@ class PostgresInteractionStore:
             interaction.created_at,
             interaction.provider,
             interaction.model,
-            interaction.status,
+            interaction.status.value,
             interaction.error_code,
             interaction.latency_ms,
             interaction.input_tokens,

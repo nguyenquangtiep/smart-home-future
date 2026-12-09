@@ -28,8 +28,8 @@ EXAMPLE = "Tắt đèn phòng khách và đặt điều hòa phòng ngủ ở 26
 
 
 class ScriptedProvider:
-    name = "scripted"
-    model = "scripted-model"
+    name = "gemini"
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, reply: str) -> None:
         self._reply = reply
