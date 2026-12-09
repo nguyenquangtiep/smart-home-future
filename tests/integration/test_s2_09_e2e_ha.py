@@ -462,11 +462,18 @@ def test_websocket_flow_ack_without_evidence_ends_timed_out(harness: Harness) ->
     assert durable_at_send and flow.command_id in durable_at_send[0]
     assert _ack_records(harness.dsn, flow.command_id) == ["command.dispatched"]
     assert len(_ha_call_frames(harness.mock)) == 1  # the timeout never causes a resend
-    assert _rows(
-        harness.dsn,
-        "SELECT status, verification, correlation_id FROM commands WHERE id = %s",
-        (flow.command_id,),
-    ) == [("timed_out", None, "ctx-e2e-silent")]
+    # The terminal event is published before its PostgreSQL write (P0-08 projection order), so
+    # the row is checked with the bounded wait: the exact final state must arrive, no sooner.
+    assert _wait(
+        lambda: (
+            _rows(
+                harness.dsn,
+                "SELECT status, verification, correlation_id FROM commands WHERE id = %s",
+                (flow.command_id,),
+            )
+            == [("timed_out", None, "ctx-e2e-silent")]
+        )
+    ), "the timed_out row never reached PostgreSQL"
 
 
 def test_websocket_flow_report_before_ack_is_adopted_and_verified(harness: Harness) -> None:

@@ -555,3 +555,15 @@ Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quy�
 - Lưu giữ chỉ được thi hành khi có người chạy lệnh purge.
 
 **Bước tiếp theo:** chạy migration 0006 và bốn test PostgreSQL trên cơ sở dữ liệu thử; sau đó quyết định cơ chế phiên bản chính sách và lịch chạy purge tự động.
+
+## Sửa CI PR #43 · Thứ tự phát sự kiện và ghi PostgreSQL của lệnh kết thúc
+
+**Nguyên nhân:** Test `test_websocket_flow_ack_without_evidence_ends_timed_out` đọc hàng `commands` ngay sau khi nhận khung WebSocket `timed_out`. Khi ghi PostgreSQL chậm, hàng vẫn là `dispatched`. Đây là **thứ tự thiết kế**, không phải lỗi bền vững: `_mark_terminal` cập nhật projection và phát sự kiện đồng bộ trước mọi `await` lưu trữ (P0-08, mục về điểm phát). Việc lưu trạng thái kết thúc trong `_save_after_side_effect` là ghi "nỗ lực tốt nhất" vì nó không cổng một tác động phụ trên thiết bị. Khung gửi tới thiết bị (`DISPATCHING`) vẫn được lưu bền **trước** khi gửi, và test đã kiểm tra điều đó.
+
+**Tái hiện:** trên PostgreSQL 18 cô lập (cụm dữ liệu tạo mới trong thư mục tạm, cổng 5433, không dùng dịch vụ 5432), thêm độ trễ 0,5 s vào ghi lệnh (plugin chẩn đoán, không nằm trong repo) làm test thất bại đúng như CI: `('dispatched', None, 'ctx-e2e-silent')` thay vì `('timed_out', None, 'ctx-e2e-silent')`.
+
+**Cách sửa:** test chờ đúng trạng thái cuối bằng `_wait()` có giới hạn thời gian (8 s), thay vì đọc một lần. Không dùng `sleep` để che race; mọi assertion về xác minh, tương quan, audit và gửi đúng một lần vẫn giữ nguyên.
+
+**Kết quả đo:** 10/10 lần đạt ở cửa sổ bình thường; 10/10 lần đạt khi có độ trễ 0,5 s; toàn bộ `test_s2_09_e2e_ha.py` (7 test) đạt trên PostgreSQL cô lập.
+
+**Giới hạn còn lại:** sơ đồ trình tự trong `S2-09_HA_RECONNECT_RECOVERY.md` vẽ việc ghi DB trước khi phát sự kiện, khác với mã nguồn và P0-08. Chưa sửa tài liệu này trong đợt này; cần chủ dự án quyết định thứ tự nào là hợp đồng chính thức. Nếu cần bảo đảm bền vững trước khi phát, phải đổi thứ tự trong `_finish`, và việc đó ảnh hưởng thứ tự batch seq của P0-08.
