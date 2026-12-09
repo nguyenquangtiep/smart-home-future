@@ -12,6 +12,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [agent-api.md](api/agent-api.md)
 - [AUTOMATION_ENGINE.md](AUTOMATION_ENGINE.md)
 - [AI_EVALUATION.md](AI_EVALUATION.md)
+- [AI_ACCESS_AND_QUOTA.md](AI_ACCESS_AND_QUOTA.md) — quyền truy cập và hạn mức AI (V5.0.2): sổ hạn mức PostgreSQL, AI cho phiên dùng thử chỉ trên bộ giả lập, cấp tài khoản riêng, công tắc tắt khẩn cấp
 
 ## Trạng thái và bước tiếp
 

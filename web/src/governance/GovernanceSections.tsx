@@ -98,9 +98,12 @@ export function OverviewKpis({ summary }: { summary: GovernanceSummary }) {
         caption={providerCaption(summary)}
       />
       <Kpi
-        label="Độ trễ P95"
-        value={formatMilliseconds(summary.p95_latency_ms)}
-        caption={`P50: ${formatMilliseconds(summary.p50_latency_ms)}`}
+        label="Độ trễ khi gọi nhà cung cấp (P95)"
+        value={formatMilliseconds(summary.provider_p95_latency_ms)}
+        caption={
+          `P50: ${formatMilliseconds(summary.provider_p50_latency_ms)}. Chỉ yêu cầu có gọi nhà cung cấp. ` +
+          `Toàn ứng dụng P95: ${formatMilliseconds(summary.p95_latency_ms)}`
+        }
       />
       <Kpi
         label="Đã thực thi thành công"
@@ -110,7 +113,7 @@ export function OverviewKpis({ summary }: { summary: GovernanceSummary }) {
       <Kpi
         label="Token có báo cáo"
         value={tokenShare === null ? NO_DATA : formatPercent(tokenShare)}
-        caption={`${formatCount(summary.tokens.reported_records)} / ${formatCount(summary.tokens.records)} yêu cầu`}
+        caption={`${formatCount(summary.tokens.reported_records)} / ${formatCount(summary.tokens.records)} lần gọi có câu trả lời`}
       />
     </div>
   );
@@ -165,7 +168,7 @@ export function ModelPanel({ summary }: { summary: GovernanceSummary }) {
     <Panel
       id="models"
       title="Nhà cung cấp, mô hình và token"
-      note="Chỉ gồm yêu cầu có dùng hoặc có thể đã dùng nhà cung cấp; yêu cầu khi AI chưa bật không có dòng. Lần gọi: bản ghi chứng minh đã gọi nhà cung cấp. Token chỉ cộng các giá trị nhà cung cấp đã báo cáo."
+      note="Chỉ gồm yêu cầu có dùng hoặc có thể đã dùng nhà cung cấp; yêu cầu khi AI chưa bật không có dòng. Lần gọi: bản ghi chứng minh đã gọi nhà cung cấp. P50/P95 chỉ tính các lần gọi đó. Token chỉ cộng các giá trị nhà cung cấp đã báo cáo; độ phủ tính trên lần gọi có câu trả lời."
     >
       {summary.models.length === 0 ? (
         <p className="muted small">{NO_DATA}</p>

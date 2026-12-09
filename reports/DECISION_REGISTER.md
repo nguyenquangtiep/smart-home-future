@@ -147,3 +147,15 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | G2-T5 | Backend/Process | Không thêm bảng cơ sở dữ liệu. Kết quả đánh giá là JSON trong repository, có kiểm tra độ tươi. Bảng điều khiển để sau. | Đáp ứng yêu cầu không tạo bảng mới khi không cần thiết; tránh nền tảng quản trị tổng quát. |
 
 Đây là quyết định kỹ thuật trong phạm vi G2, không phải phê duyệt con người. Không tạo phê duyệt tin cậy nào. Việc chấp nhận mức rủi ro còn lại thuộc Giám đốc.
+
+## V5.0.2 — Quyền truy cập và hạn mức AI (2026-12-09)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| Q-T1 | Backend | Sổ hạn mức trong PostgreSQL (migration 0007), giữ chỗ trong giao dịch có khóa tư vấn | Đúng khi đồng thời và khi hai phiên bản ứng dụng chạy cùng lúc; còn sau khởi động lại |
+| Q-T2 | AI | Ngày hạn mức theo giờ Thái Bình Dương, phút là cửa sổ trượt 60 giây | Khớp giờ đặt lại hạn mức ngày của Google; ngân sách phút để biên so với 15 |
+| Q-T3 | Security | Lưu bản băm HMAC của phiên và mạng, không lưu IP thô; từ chối bị đếm gộp | Giảm dữ liệu cá nhân; đợt gửi ồ ạt không làm bảng phình ra |
+| Q-T4 | Security | Không gỡ `refuse_demo_session`; chỉ mở bốn thao tác kế hoạch cho nhà chỉ có bộ giả lập, gắn kế hoạch với phiên | Giữ chính sách cũ, ngăn khách tác động lên kế hoạch của khách khác |
+| Q-T5 | Product | Tài khoản riêng ở nhà giả lập riêng, tạo bằng lệnh khi dịch vụ dừng | Bản ghi của tài khoản riêng không lộ ra bảng quản trị demo |
+
+Đây là quyết định kỹ thuật trong phạm vi V5.0.2. Bật AI thật trên Render là quyết định của Giám đốc, chưa thực hiện.

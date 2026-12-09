@@ -11,7 +11,6 @@ import {
   dateTimeLabel,
   formatCount,
   formatMilliseconds,
-  interactionOutcome,
   providerLabel,
   type GovernanceFilters,
 } from "./format";
@@ -103,7 +102,7 @@ export function InteractionHistory({
                   <td>{dateTimeLabel(item.created_at)}</td>
                   <td>
                     {AI_STATUS_LABEL[item.status]}
-                    {AI_ERROR_OUTCOMES.includes(interactionOutcome(item)) ? <span className="gov-badge gov-badge--error">Lỗi</span> : null}
+                    {AI_ERROR_OUTCOMES.includes(item.outcome) ? <span className="gov-badge gov-badge--error">Lỗi</span> : null}
                   </td>
                   <td>{item.provider === null ? "Không có nhà cung cấp" : providerLabel(item.provider)}</td>
                   <td className="num">{formatMilliseconds(item.latency_ms)}</td>
@@ -183,7 +182,7 @@ export function InteractionDetail({
         </div>
         <div>
           <dt>Phân loại</dt>
-          <dd>{AI_OUTCOME_LABEL[interactionOutcome(interaction)]}</dd>
+          <dd>{AI_OUTCOME_LABEL[interaction.outcome]}</dd>
         </div>
         <div>
           <dt>Mã lỗi</dt>

@@ -1,7 +1,7 @@
 // Display helpers for the AI Governance dashboard. A missing value is always shown as
 // "Chưa có dữ liệu" (no data yet), never as 0, so an empty range cannot look like a healthy one.
 
-import type { AiInteraction, AiInteractionOutcome, AiPlanStatus, StoredPlanStatus } from "../api/types";
+import type { AiInteractionOutcome, AiPlanStatus, StoredPlanStatus } from "../api/types";
 
 export const NO_DATA = "Chưa có dữ liệu";
 
@@ -31,34 +31,6 @@ export const AI_OUTCOME_LABEL: Record<AiInteractionOutcome, string> = {
 
 /** Outcomes shown with an error badge: the provider was called and did not give a usable answer. */
 export const AI_ERROR_OUTCOMES: readonly AiInteractionOutcome[] = ["provider_failure", "invalid_output"];
-
-const ANSWERED_OUTCOME: Partial<Record<AiPlanStatus, AiInteractionOutcome>> = {
-  ready: "planned",
-  needs_confirmation: "planned",
-  rejected: "policy_rejected",
-  clarify: "no_plan",
-  unsupported: "no_plan",
-};
-
-/**
- * Same rules as classify_interaction in smarthome/agent/governance.py: decided from status,
- * error_code and provider together. A provider label alone never proves that a call was made.
- */
-export function interactionOutcome(item: Pick<AiInteraction, "status" | "error_code" | "provider" | "model">): AiInteractionOutcome {
-  const { status, error_code: code, provider } = item;
-  if (status === "llm_unavailable") {
-    if (code === "provider_disabled" && provider === null && item.model === null) return "ai_disabled";
-    if (provider !== null && code !== null && code !== "provider_disabled" && code !== "invalid_output") {
-      return "provider_failure";
-    }
-    return "unknown";
-  }
-  if (status === "invalid_output") {
-    return provider !== null && code === "invalid_output" ? "invalid_output" : "unknown";
-  }
-  if (provider !== null && code === null) return ANSWERED_OUTCOME[status] ?? "unknown";
-  return "unknown";
-}
 
 /** A provider rate, or "not applicable" when no evidenced provider call exists in the range. */
 export function formatProviderRate(rate: number | null, attempts: number): string {

@@ -58,3 +58,7 @@ Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha
 ## G2 — Chất lượng và rủi ro AI (2026-12-09)
 
 Hệ thống đo được kiểm soát AI: 61 kịch bản tiếng Việt, 61/61 đạt, 0 vi phạm bất biến; có sổ 14 rủi ro, bằng chứng kiểm soát và phiên bản chính sách trong bản ghi mới. Chất lượng mô hình AI thật chưa đo. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#g2--chất-lượng-và-rủi-ro-ai--2026-12-09).
+
+## V5.0.2 — Quyền truy cập và hạn mức AI (2026-12-09)
+
+Mỗi lần gọi AI thật phải được giữ chỗ trước trong sổ hạn mức trên PostgreSQL. Phiên dùng thử chỉ dùng AI trên nhà giả lập, với kế hoạch của chính mình. AI thật trên Render vẫn tắt. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v502--quyền-truy-cập-và-hạn-mức-ai--2026-12-09).

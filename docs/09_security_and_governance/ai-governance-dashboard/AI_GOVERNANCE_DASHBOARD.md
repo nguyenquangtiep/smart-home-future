@@ -34,6 +34,8 @@ flowchart LR
 - **Số liệu vận hành** đến từ bản ghi AI và kế hoạch đã lưu, tổng hợp ở máy chủ.
 - **Bằng chứng** (rủi ro, kiểm soát, đánh giá) đến từ tài liệu trong repository, được sao chép thành `web/src/governance/evidence.snapshot.json` bằng `scripts/export_governance_evidence.py`. Một kiểm thử sẽ thất bại nếu bản sao lệch khỏi nguồn.
 
+> **Cập nhật V5.0.2 (2026-12-09), chưa triển khai.** Trang có thêm mục "Hạn mức AI hôm nay" (mục 3.2). Độ trễ khi gọi nhà cung cấp được tách khỏi độ trễ toàn ứng dụng. Phân loại kết quả chỉ còn một nguồn: trường `outcome` do máy chủ trả về. Thay đổi nằm trong nhánh `feat/ai-access-quota-governance`.
+
 ## 3. Định nghĩa chỉ số
 
 | Chỉ số | Cách tính | Khi thiếu dữ liệu |
@@ -44,9 +46,10 @@ flowchart LR
 | Đầu ra không hợp lệ (`invalid_output_rate`) | Bản ghi `invalid_output` (có bằng chứng) chia cho `provider_attempts` | "Không áp dụng" khi `provider_attempts = 0` |
 | AI chưa bật (`ai_disabled_count`) | Bản ghi `ai_disabled`. Không nằm trong mẫu số | 0 |
 | Không đủ bằng chứng (`unknown_outcome_count`) | Bản ghi `unknown`. Vẫn đếm trong tổng, không nằm trong mẫu số | 0 |
-| Độ trễ P50 / P95 | Phân vị theo cách nearest-rank trên mọi yêu cầu | "Chưa có dữ liệu" |
+| Độ trễ khi gọi nhà cung cấp P50 / P95 (`provider_p50_latency_ms`, `provider_p95_latency_ms`, V5.0.2) | Phân vị nearest-rank, chỉ trên bản ghi chứng minh có gọi nhà cung cấp; bỏ bản ghi AI tắt và bản ghi không đủ bằng chứng. Là thời gian của cả yêu cầu lập kế hoạch đối với các bản ghi đó | "Chưa có dữ liệu" khi không có lần gọi |
+| Độ trễ toàn ứng dụng P50 / P95 | Phân vị nearest-rank trên mọi yêu cầu, kể cả khi AI tắt | "Chưa có dữ liệu" |
 | Đã thực thi thành công | Kế hoạch đã lưu có trạng thái `succeeded`, tạo trong khoảng | 0 |
-| Độ phủ token | Bản ghi có đủ token vào và ra / tổng | "Chưa có dữ liệu" |
+| Độ phủ token | Lần gọi có câu trả lời (`planned`, `policy_rejected`, `no_plan`, `invalid_output`) có đủ token vào và ra, chia cho số lần gọi có câu trả lời (V5.0.2; trước đó chia cho mọi bản ghi) | "Chưa có dữ liệu" |
 
 Quy tắc quan trọng:
 
@@ -99,7 +102,11 @@ Ví dụ thực tế: bản demo công khai tắt AI, mỗi yêu cầu tạo m�
 
 **Bản ghi lịch sử:** không sửa hay xóa bản ghi nào. Bản ghi do bộ lập kế hoạch G1 trở về sau ghi (cùng commit tạo migration 0006) đã có `error_code = provider_disabled` hoặc mã lỗi nhà cung cấp, nên phân loại được. Bản ghi thiếu bằng chứng hiện là "Không đủ bằng chứng (bản ghi cũ)".
 
-Giao diện dùng lại cùng quy tắc trong `interactionOutcome` (`web/src/governance/format.ts`) để gắn nhãn "Lỗi" và mục "Phân loại" trong lịch sử. Tổng hợp vẫn chỉ tính ở máy chủ.
+Từ V5.0.2, mỗi bản ghi trong API có trường `outcome` do máy chủ tính (`classify_interaction` trong `agent/interactions.py`). Giao diện dùng trường này để gắn nhãn "Lỗi" và mục "Phân loại" trong lịch sử. Hàm phân loại trùng lặp ở giao diện (`interactionOutcome`) đã bị xóa, nên quy tắc chỉ còn một nơi (kiểm thử `test_api_returns_the_backend_outcome_for_each_record`).
+
+### 3.2. Hạn mức AI hôm nay (V5.0.2)
+
+Mục này đọc `GET /api/v1/homes/{home_id}/ai-quota/summary` (chỉ chủ nhà). Nó hiện trạng thái AI bật/tắt, ngân sách và phần còn lại, lượt gọi trong 60 giây gần nhất, số yêu cầu bị từ chối theo từng giới hạn, token nhà cung cấp báo cáo (tách riêng với token ước tính đã giữ chỗ), độ phủ token và các giới hạn đang cấu hình. Chủ nhà demo chỉ thấy nhóm dùng thử, không thấy mức dùng của tài khoản riêng. Định nghĩa từng chỉ số ở [Quyền truy cập và hạn mức AI](../../06_ai_engineering/AI_ACCESS_AND_QUOTA.md#5-định-nghĩa-chỉ-số); ảnh ở [bằng chứng QA](../../08_quality_assurance/V5_0_2_AI_QUOTA_VERIFICATION.md).
 
 ## 4. Ảnh chụp (dữ liệu tổng hợp)
 
@@ -168,8 +175,8 @@ Các ca đã kiểm: chỉ AI tắt; lỗi nhà cung cấp bằng bản giả t�
 4. **Thời gian lưu chạy thủ công.** Dữ liệu hết hạn chỉ bị xóa khi người vận hành chạy lệnh purge.
 5. **Bằng chứng là tự đánh giá.** Mức rủi ro còn lại và trạng thái kiểm soát là đánh giá trong tài liệu. Chưa có quyết định chấp nhận rủi ro chính thức.
 6. **Chưa có chất lượng mô hình thật.** Kết quả G2 là kiểm thử tất định với nhà cung cấp giả lập. Không được đọc như độ chính xác của Gemini.
-7. **Độ trễ P50/P95 vẫn tính trên mọi yêu cầu**, kể cả yêu cầu khi AI tắt (gần 0 ms). Khi AI tắt, độ trễ không phản ánh thời gian gọi nhà cung cấp. V5.0.1 không đổi chỉ số này để giữ phạm vi sửa lỗi.
-8. **Quy tắc phân loại có hai bản** (máy chủ và giao diện). Hai bản có kiểm thử riêng nhưng không có kiểm thử chéo tự động; khi đổi mã lỗi trong bộ lập kế hoạch phải sửa cả hai.
+7. ~~Độ trễ P50/P95 tính trên mọi yêu cầu.~~ Đã xử lý trong V5.0.2: có thêm độ trễ khi gọi nhà cung cấp. Độ trễ này vẫn là thời gian của cả yêu cầu lập kế hoạch, chưa phải thời gian riêng của lần gọi mạng.
+8. ~~Quy tắc phân loại có hai bản.~~ Đã xử lý trong V5.0.2: chỉ còn bản ở máy chủ (trường `outcome`).
 9. **Chưa chạy trên dữ liệu production.** Phân loại bản ghi đang có trên demo chưa được kiểm tra trực tiếp; kết quả chỉ thấy sau khi triển khai.
 
 ## 8. Bước tiếp theo

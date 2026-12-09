@@ -293,8 +293,8 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
     from smarthome.persistence.scene_store import MemorySceneStore
 
     spy(MemoryPlanStore, "close", "plans.close")
-    # The scene and plan stores are not part of this order check. Keep them in memory so the fake
-    # database address is never dialled; the real stores are covered by the PostgreSQL tests.
+    # The scene, plan, interaction and quota stores stay in memory so the fake database address is
+    # never dialled; the real stores are covered by the PostgreSQL tests.
 
     async def memory_scene_store(_settings: object) -> MemorySceneStore:
         return MemorySceneStore()
@@ -311,7 +311,15 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
 
     monkeypatch.setattr(main_module, "open_scene_store", memory_scene_store)
     monkeypatch.setattr(main_module, "open_plan_store", memory_plan_store)
+    from smarthome.agent.quota import MemoryQuotaStore
+
+    spy(MemoryQuotaStore, "close", "quota.close")
+
+    async def memory_quota_store(_settings: object) -> MemoryQuotaStore:
+        return MemoryQuotaStore()
+
     monkeypatch.setattr(main_module, "open_interaction_store", memory_interaction_store)
+    monkeypatch.setattr(main_module, "open_quota_store", memory_quota_store)
     app = main_module.create_app(settings(database_url="postgresql://u@127.0.0.1:1/x"))
     with TestClient(app):
         journal.entries.clear()
@@ -321,6 +329,7 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
         "ws_auth.stop",
         "streams.drain",
         "realtime.stop",
+        "quota.close",
         "interactions.close",
         "plans.close",
         "control.shutdown",

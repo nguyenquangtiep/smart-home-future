@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
 import { useHome } from "../home/HomeProvider";
-import { suggestCommands } from "../home/assistantPlan";
+import { quotaLine, suggestCommands } from "../home/assistantPlan";
 import type { Role } from "../api/types";
 import { useAssistant, type ReplyEntry } from "../home/useAssistant";
 
@@ -21,7 +21,7 @@ export function AssistantPage({ onOpenHistory }: Props) {
   const suggestions = useMemo(() => suggestCommands(devices), [devices]);
 
   const submit = (text: string) => {
-    if (assistant.sending) return;
+    if (assistant.sending || assistant.blockedUntil !== null) return;
     setDraft("");
     void assistant.send(text);
   };
@@ -39,7 +39,9 @@ export function AssistantPage({ onOpenHistory }: Props) {
     }
   };
 
-  const canSend = draft.trim().length > 0 && !assistant.sending;
+  const blocked = assistant.blockedUntil !== null;
+  const canSend = draft.trim().length > 0 && !assistant.sending && !blocked;
+  const allowance = quotaLine(assistant.quota);
 
   return (
     <div className="page assistant-page">
@@ -101,6 +103,24 @@ export function AssistantPage({ onOpenHistory }: Props) {
               </li>
             ))}
           </ul>
+        )}
+
+        {allowance !== null && (
+          <p
+            className={
+              assistant.quota?.enabled && assistant.quota.today.remaining > 0
+                ? "assistant__quota"
+                : "assistant__quota assistant__quota--empty"
+            }
+            role="status"
+          >
+            {allowance}
+          </p>
+        )}
+        {blocked && (
+          <p className="assistant__quota assistant__quota--empty" role="status">
+            Tạm khóa gửi cho tới khi hết thời gian chờ hạn mức.
+          </p>
         )}
 
         <form className="assistant__composer" onSubmit={onSubmit}>

@@ -246,6 +246,14 @@ def run_planning_suite(cases: Iterable[PlanningCase]) -> list[PlanningResult]:
         allowed_origins=(PLANNING_ORIGIN,),
         # Per-request INFO lines would bury the case results; warnings still show.
         log_level="WARNING",
+        # The suite drives a scripted provider (no live call) through the real API in one burst.
+        # Its own budget keeps the V5.0.2 quota from refusing cases; the quota rules themselves
+        # are covered by tests/unit/test_ai_quota.py and tests/integration/test_ai_quota_pg.py.
+        ai_provider_per_minute_limit=10_000,
+        ai_provider_daily_limit=10_000,
+        ai_quota_global_per_minute=1_000,
+        ai_quota_global_daily=1_000,
+        ai_quota_private_daily=1_000,
     )
     with TestClient(create_app(settings), base_url=PLANNING_ORIGIN) as client:
         return [_run_planning_case(client, case) for case in cases]

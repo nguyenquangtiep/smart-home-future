@@ -4,12 +4,15 @@ Commands:
   status                                   show current and latest schema version
   upgrade [--to N]                         apply pending migrations (back up first)
   downgrade --to N --confirm-data-loss     roll back migrations above N (destroys their data)
-  purge                                    delete finished commands, audit and AI interaction
-                                           records past their retention
+  purge                                    delete finished commands, audit, AI interaction
+                                           and AI quota records past their retention
   seed-demo                                create the simulated demo home (local/test only,
                                            the application must be stopped)
   seed-public-demo                         simulated demo for the public demo (staging only,
                                            SMARTHOME_DEMO_SEED_ENABLED=true, runtime passwords)
+  seed-private-home --home ID --name NAME  separate simulated home for a private account, no
+                                           members (the application must be stopped); then
+                                           create its owner with `python -m smarthome.auth`
 
 Reads the connection string from SMARTHOME_DATABASE_URL (or .env).
 """
@@ -17,14 +20,19 @@ Reads the connection string from SMARTHOME_DATABASE_URL (or .env).
 import argparse
 import asyncio
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from smarthome.core.config import Settings, get_settings
 from smarthome.domain.state import utc_now
 from smarthome.persistence import migrate
 from smarthome.persistence.base import InstanceLockError
 from smarthome.persistence.postgres import PostgresCommandStore, connect
-from smarthome.persistence.seed import SeedRefusedError, seed_demo, seed_public_demo
+from smarthome.persistence.seed import (
+    SeedRefusedError,
+    seed_demo,
+    seed_private_home,
+    seed_public_demo,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("purge")
     sub.add_parser("seed-demo")
     sub.add_parser("seed-public-demo")
+    private = sub.add_parser("seed-private-home")
+    private.add_argument("--home", required=True)
+    private.add_argument("--name", required=True)
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -54,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
                 settings.command_retention_days,
                 settings.audit_retention_days,
                 settings.ai_interaction_retention_days,
+                settings.ai_quota_retention_days,
             )
         )
 
@@ -62,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "seed-public-demo":
         return asyncio.run(_seed_public(settings))
+
+    if args.command == "seed-private-home":
+        return asyncio.run(_seed_private(settings, args.home, args.name))
 
     with connect(dsn) as conn:
         if args.command == "status":
@@ -89,6 +104,19 @@ async def _seed(settings: Settings) -> int:
     return 0
 
 
+async def _seed_private(settings: Settings, home_id: str, name: str) -> int:
+    try:
+        outcome = await seed_private_home(settings, home_id, name)
+    except SeedRefusedError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    except InstanceLockError:
+        print("refusing: the application is running; stop it first", file=sys.stderr)
+        return 2
+    print(f"seed-private-home: {outcome}")
+    return 0
+
+
 async def _seed_public(settings: Settings) -> int:
     try:
         outcome = await seed_public_demo(settings)
@@ -102,7 +130,9 @@ async def _seed_public(settings: Settings) -> int:
     return 0
 
 
-async def _purge(dsn: str, command_days: int, audit_days: int, ai_days: int) -> int:
+async def _purge(
+    dsn: str, command_days: int, audit_days: int, ai_days: int, quota_days: int = 30
+) -> int:
     store = await PostgresCommandStore.open(dsn)
     try:
         now = utc_now()
@@ -112,8 +142,23 @@ async def _purge(dsn: str, command_days: int, audit_days: int, ai_days: int) -> 
     finally:
         await store.close()
     interactions = await _purge_interactions(dsn, now - timedelta(days=ai_days))
-    print(f"purged commands={commands} audit_events={audit} ai_interactions={interactions}")
+    quota = await _purge_quota(dsn, (now - timedelta(days=quota_days)).date())
+    print(
+        f"purged commands={commands} audit_events={audit} ai_interactions={interactions} "
+        f"ai_quota_attempts={quota}"
+    )
     return 0
+
+
+async def _purge_quota(dsn: str, before: date) -> int:
+    """Quota rows of provider days before ``before``; their denial counts go with them."""
+    from smarthome.persistence.ai_quota_store import PostgresQuotaStore
+
+    store = await PostgresQuotaStore.open(dsn)
+    try:
+        return await store.purge(before)
+    finally:
+        await store.close()
 
 
 async def _purge_interactions(dsn: str, older_than: datetime) -> int:

@@ -25,6 +25,8 @@ const EMPTY_SUMMARY: GovernanceSummary = {
   unknown_outcome_count: 0,
   p50_latency_ms: null,
   p95_latency_ms: null,
+  provider_p50_latency_ms: null,
+  provider_p95_latency_ms: null,
   models: [],
   tokens: { records: 0, reported_records: 0, coverage: null, input_tokens: null, output_tokens: null },
   daily: [],
@@ -133,5 +135,23 @@ describe("evidence is labelled with its limits", () => {
     const html = renderToStaticMarkup(<ResidualGrid risks={EVIDENCE.risks} />);
     expect(html).toContain('role="table"');
     expect(html).toContain('role="columnheader"');
+  });
+
+  it("separates provider-attempt latency from application latency", () => {
+    const summary: GovernanceSummary = {
+      ...EMPTY_SUMMARY,
+      total: 3,
+      p50_latency_ms: 2,
+      p95_latency_ms: 900,
+      provider_p50_latency_ms: null,
+      provider_p95_latency_ms: null,
+    };
+    const disabledOnly = renderToStaticMarkup(<OverviewKpis summary={summary} />);
+    expect(disabledOnly).toContain("Độ trễ khi gọi nhà cung cấp (P95)");
+    expect(disabledOnly).toContain("Toàn ứng dụng P95: 900 ms");
+    const called = renderToStaticMarkup(
+      <OverviewKpis summary={{ ...summary, provider_p50_latency_ms: 700, provider_p95_latency_ms: 850 }} />,
+    );
+    expect(called).toContain("850 ms");
   });
 });

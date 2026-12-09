@@ -5,7 +5,7 @@ The LLM never decides whether an action is allowed. It only proposes; this modul
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role, role_at_least
 from smarthome.domain.models import Device
@@ -32,6 +32,9 @@ class Actor(BaseModel):
     # True for a public demo login: shared synthetic accounts may not change shared state
     # (members, simulator behaviour, passwords).
     demo_session: bool = False
+    # The server-side session of the request (None for the development identity). Used only to
+    # bind demo plans to the visitor who created them; never logged or returned.
+    session_id: str | None = Field(default=None, repr=False)
 
 
 class CommandRequest(BaseModel):

@@ -1,9 +1,10 @@
 # Sổ rủi ro AI (G2)
 
-> **Tóm tắt điều hành.** Sổ này liệt kê **14 rủi ro** của tính năng AI lập kế hoạch trong dự án Smart Home Future. Mỗi rủi ro có chủ sở hữu, kiểm soát hiện có, rủi ro còn lại và bằng chứng. Kết luận chính:
+> **Tóm tắt điều hành.** Sổ này liệt kê **17 rủi ro** của tính năng AI lập kế hoạch trong dự án Smart Home Future. Mỗi rủi ro có chủ sở hữu, kiểm soát hiện có, rủi ro còn lại và bằng chứng. Kết luận chính:
 >
 > - Rủi ro **nghiêm trọng nhất** là mô hình bị thao túng bởi nội dung đầu vào (R-02) và rủi ro **mất trạng thái kết thúc lệnh** khi lỗi cơ sở dữ liệu hoặc tiến trình (R-12). Cả hai còn rủi ro còn lại ở mức Trung bình.
 > - Kiểm soát xác định (chính sách, xác nhận, phân quyền) đã có bằng chứng tự động. Chất lượng mô hình thật **chưa được đo**, nên R-14 còn mở.
+> - V5.0.2 (2026-12-09) thêm ba rủi ro khi chuẩn bị bật Gemini thật trên bản demo công khai: cạn hạn mức nhà cung cấp do lạm dụng (R-15), hạn mức Google dùng chung hoặc thay đổi (R-16), và khách dùng thử tác động lên kế hoạch của khách khác (R-17). Thiết kế ở [Quyền truy cập và hạn mức AI](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md).
 > - Bằng chứng từng kiểm soát nằm trong [Bằng chứng kiểm soát](AI_CONTROL_EVIDENCE.md). Đo lường nằm trong [Đánh giá AI](../06_ai_engineering/AI_EVALUATION.md).
 
 ## 1. Cách đọc sổ
@@ -30,6 +31,7 @@ flowchart TB
         R10["R-10 Khoảng trống truy vết"]
         R11["R-11 Chính sách không có phiên bản"]
         R12["R-12 Mất trạng thái kết thúc lệnh"]
+        R16["R-16 Hạn mức Google dùng chung"]
     end
     subgraph MucThap["Mức còn lại Thấp"]
         R01["R-01 Thiết bị bịa"]
@@ -40,6 +42,8 @@ flowchart TB
         R07["R-07 Lỗi nhà cung cấp"]
         R09["R-09 Lưu dữ liệu thô"]
         R13["R-13 Hiểu nhầm kết quả đo"]
+        R15["R-15 Cạn hạn mức do lạm dụng"]
+        R17["R-17 Khách tác động kế hoạch của khách khác"]
     end
 ```
 
@@ -61,6 +65,9 @@ flowchart TB
 | R-12 | Lệnh đã gửi tới thiết bị nhưng trạng thái kết thúc chưa lưu khi lỗi CSDL hoặc tiến trình | TB | Cao | TB | 05 Backend | Đã rà soát (tài liệu và kiểm thử giả lập); giới hạn đã ghi |
 | R-13 | Báo cáo kiểm soát bị hiểu nhầm là đo chất lượng mô hình thật | Cao | TB | Thấp | 08 QA | Đã rà soát |
 | R-14 | Chất lượng mô hình thật thay đổi âm thầm khi nhà cung cấp cập nhật | TB | TB | Cao | 06 AI Engineering | Chờ: chưa có đo mô hình thật |
+| R-15 | Bản demo công khai bị lạm dụng làm cạn hạn mức AI hoặc tài nguyên (gửi liên tục, đăng nhập lại để lấy phiên mới, yêu cầu quá dài) | Cao | TB | Thấp | 06 AI Engineering, 10 DevOps | Rà soát một phần: chưa thử với Gemini thật và proxy Render |
+| R-16 | Hạn mức Google dùng chung với ứng dụng khác hoặc bị Google thay đổi, nên số liệu của ứng dụng không phản ánh đúng phần còn lại | TB | TB | TB | 10 DevOps, Giám đốc | Chờ: chỉ giảm nhẹ bằng phần để dành |
+| R-17 | Khách dùng thử đọc, duyệt hoặc chạy kế hoạch của khách khác vì tài khoản demo dùng chung | TB | TB | Thấp | 09 Security | Đã rà soát (PostgreSQL cô lập) |
 
 ## 4. Kiểm soát, giảm thiểu và bằng chứng
 
@@ -80,6 +87,9 @@ flowchart TB
 | R-12 | `DISPATCHING` được lưu bền trước khi gửi; lỗi ghi trước khi gửi thì không gửi; lệnh dở dang chuyển `INTERRUPTED` khi khởi động lại, không gửi lại | Đo ở môi trường PostgreSQL; quyết định về ghi bền trạng thái kết thúc | `test_database_failure_before_transmission_sends_no_service_call`; `test_gap_b_storage_error_after_send_does_not_wedge_the_capability`; `test_storage_failure_keeps_unreconciled_records_and_retry_completes_them` |
 | R-13 | Tách hai bộ đánh giá; nhãn trạng thái; kết quả đo và mục tiêu tách riêng | Không | `test_committed_results_match_the_current_dataset_and_policy` |
 | R-14 | Mô hình cấu hình được (`LLM_MODEL`); đầu ra kiểm tra như mọi lần | Chạy đo mô hình thật theo lịch đã duyệt | Chưa có bằng chứng: đo mô hình thật chưa thực hiện |
+| R-15 | Sổ hạn mức PostgreSQL giữ chỗ trước mỗi lần gọi (ngân sách hệ thống, nhóm, khách, mạng, đồng thời, token); lỗi sổ thì không gọi; giới hạn kích thước yêu cầu | Khai báo proxy tin cậy của Render; theo dõi số lần từ chối sau khi bật | `test_concurrent_reservations_from_two_instances_never_exceed_the_limit`; `test_demo_visitor_quota_holds_across_new_sign_ins`; `test_unavailable_ledger_fails_closed`; `test_oversized_prompt_is_refused_before_any_reservation` |
+| R-16 | Ngân sách ứng dụng thấp hơn giới hạn Google, để dành 100 lần/ngày; ứng dụng không khởi động khi cấu hình vượt giới hạn; ngày hạn mức theo giờ Thái Bình Dương | Đối chiếu bảng điều khiển của Google sau khi bật; cập nhật giới hạn khi Google đổi | `test_budgets_above_the_provider_limits_are_refused`; `test_provider_day_is_the_pacific_calendar_day` |
+| R-17 | Kế hoạch của phiên demo gắn với phiên (`session_binding`); phiên khác nhận 404; phiên demo không duyệt bước nhạy cảm; chỉ nhà giả lập | Không | `test_another_session_of_the_same_demo_account_cannot_touch_the_plan`; `test_demo_session_cannot_approve_a_sensitive_step`; `test_demo_ai_is_refused_when_the_home_is_not_simulator_only` |
 
 ## 5. Chuỗi kiểm soát đối với một yêu cầu
 
@@ -111,3 +121,4 @@ Mỗi bước là một chốt. Nếu mô hình bị thao túng (R-02), chốt s
 | Quyết định có ghi bản ghi cho yêu cầu bị chặn ở cổng vai trò | 06 + 09, Giám đốc quyết | R-10 |
 | Thiết lập quy trình tăng phiên bản chính sách | 09 Security | R-11 |
 | Kiểm thử ghi bền trạng thái kết thúc trên PostgreSQL | 05 Backend, 08 QA | R-12 |
+| Khai báo proxy tin cậy của Render và thử hạn mức với Gemini thật có giám sát trước khi mở cho phiên dùng thử | 10 DevOps, 06 AI Engineering, Giám đốc quyết | R-15, R-16 |

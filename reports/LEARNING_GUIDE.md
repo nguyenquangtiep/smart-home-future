@@ -406,3 +406,11 @@ Lời giải thích cho các câu hỏi nằm trong [hồ sơ S2-08](../docs/07_
 - **Câu hỏi 2:** Khi mô hình sai, hệ thống có chặn không? Đây là kiểm soát xác định, đo bằng đầu ra giả lập. Đã đo 61/61.
 
 Mẹo: đổi cố ý một kỳ vọng trong `planning_vi.jsonl` rồi chạy `python eval/scripts/run_eval.py`. Bộ đánh giá phải báo FAIL đúng kịch bản đó. Nếu không, bộ đánh giá đang đạt giả.
+
+## Hạn mức AI: giữ chỗ trước, gọi sau (V5.0.2)
+
+- Đếm **sau** khi gọi thì hai yêu cầu đồng thời có thể cùng vượt giới hạn. Giữ chỗ **trước** trong một giao dịch có khóa thì không.
+- Lần gọi lỗi vẫn tốn hạn mức của Google, nên vẫn phải tính.
+- Token ước tính dùng để chặn trước; token nhà cung cấp báo dùng để báo cáo. Đừng trộn hai số này.
+
+Mẹo: chạy `test_concurrent_reservations_from_two_instances_never_exceed_the_limit`, bỏ dòng `pg_advisory_xact_lock` trong `ai_quota_store.py` rồi chạy lại. Kiểm thử thường sẽ thấy số lượt nhận vượt giới hạn.

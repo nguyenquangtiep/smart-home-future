@@ -50,6 +50,14 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V5.0.2 — Quyền truy cập và hạn mức AI — 2026-12-09
+
+- Nhánh `feat/ai-access-quota-governance`, chưa merge, chưa triển khai. AI thật trên Render vẫn tắt; không gọi API AI thật, không đổi CSDL production hay cấu hình Render.
+- Sổ hạn mức PostgreSQL (migration 0007) giữ chỗ trước mỗi lần gọi nhà cung cấp: hệ thống 400/ngày và 10/phút, tài khoản riêng 200/ngày, phiên dùng thử 200/ngày, mỗi khách 10/ngày và 3/phút, 1 lần gọi cùng lúc, để dành 100/ngày. Lỗi sổ thì không gọi.
+- Phiên dùng thử được lập, duyệt và chạy kế hoạch AI chỉ trong nhà giả lập, chỉ kế hoạch của chính phiên, không có bước nhạy cảm. Tài khoản riêng dùng nhà riêng (`seed-private-home`).
+- Bảng quản trị có mục hạn mức; độ trễ khi gọi nhà cung cấp tách khỏi độ trễ toàn ứng dụng; phân loại kết quả chỉ còn ở máy chủ.
+- Kiểm thử: đơn vị 227, PostgreSQL cô lập 94, eval 61/61, web 129, hồi quy 3D PASS. Chi tiết: [thiết kế](../docs/06_ai_engineering/AI_ACCESS_AND_QUOTA.md), [bằng chứng QA](../docs/08_quality_assurance/V5_0_2_AI_QUOTA_VERIFICATION.md).
+
 ## V5.0.1 — Ổn định sau phát hành — 2026-12-09
 
 - Nhánh `fix/v5-post-release-stabilization`, chưa merge, chưa triển khai. Không thêm tính năng, không migration, không đổi CSDL production hay cấu hình Render.

@@ -147,6 +147,9 @@ class StoredPlan(BaseModel):
     executed_at: datetime | None = None
     finished_at: datetime | None = None
     blocked_reason: str | None = None
+    # SHA-256 of the demo session that created the plan (migration 0007); None for private
+    # accounts and older plans. Internal: never part of an API response or the digest.
+    session_binding: str | None = Field(default=None, exclude=True)
 
     @computed_field
     @property
@@ -157,6 +160,23 @@ class StoredPlan(BaseModel):
     @property
     def total(self) -> int:
         return len(self.steps)
+
+
+def session_binding(actor: Actor) -> str | None:
+    """The binding stored with a plan created by a public demo session. Demo accounts are shared
+    by every visitor, so the session, not the account, decides who may act on the plan."""
+    if not actor.demo_session:
+        return None
+    # A demo session always has a server-side session id; a missing one binds to nothing usable.
+    return hashlib.sha256(f"plan-session:{actor.session_id or ''}".encode()).hexdigest()
+
+
+def demo_sensitive() -> PlanError:
+    return PlanError(
+        "DEMO_SENSITIVE_ACTION",
+        "Phiên dùng thử không được duyệt hoặc chạy thao tác cần xác nhận của chủ nhà.",
+        403,
+    )
 
 
 def plan_digest(
@@ -246,6 +266,7 @@ class PlanService:
             steps=list(steps),
             digest=plan_digest(plan_id, actor.home_id, actor.user_id, expires_at, list(steps)),
             results=[PlanStepResult(position=i) for i in range(1, len(steps) + 1)],
+            session_binding=session_binding(actor),
         )
         await self._store.create(plan)
         await self._audit(actor, "plan.created", plan_id=plan.id, steps=len(steps))
@@ -266,6 +287,8 @@ class PlanService:
             raise not_pending()
         if digest != plan.digest:
             raise modified()
+        if actor.demo_session and any(step.needs_confirmation for step in plan.steps):
+            raise demo_sensitive()
         if any(step.needs_confirmation for step in plan.steps) and actor.role is not Role.OWNER:
             raise owner_required()
         approved = plan.model_copy(
@@ -310,6 +333,8 @@ class PlanService:
         plan = await self._expire_if_due(plan)
         if plan.approved_by != actor.user_id:
             raise not_owner()
+        if actor.demo_session and any(step.needs_confirmation for step in plan.steps):
+            raise demo_sensitive()
 
         # Claim the plan once. Only one request can move approved -> executing.
         running = plan.model_copy(
@@ -444,6 +469,12 @@ class PlanService:
             raise forbidden_role()
         plan = await self._store.get(actor.home_id, plan_id)
         if plan is None:
+            raise not_found()
+        # A demo visitor sees only plans of their own session; others look absent (404). A plan
+        # bound to a demo session is likewise invisible to any other session of that account.
+        if plan.session_binding != session_binding(actor) and (
+            actor.demo_session or plan.session_binding is not None
+        ):
             raise not_found()
         return plan
 

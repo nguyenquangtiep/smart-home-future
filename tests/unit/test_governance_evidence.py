@@ -36,11 +36,12 @@ def test_committed_snapshot_matches_the_repository_sources() -> None:
     assert committed == expected, "run: python scripts/export_governance_evidence.py"
 
 
-def test_snapshot_has_fourteen_risks_and_seventeen_controls() -> None:
+def test_snapshot_has_seventeen_risks_and_twenty_controls() -> None:
+    # V5.0.2 added R-15..R-17 and C-18..C-20 (AI quota and demo AI scope).
     committed = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    assert len(committed["risks"]) == 14
-    assert len(committed["controls"]) == 17
-    assert {risk["id"] for risk in committed["risks"]} == {f"R-{n:02d}" for n in range(1, 15)}
+    assert len(committed["risks"]) == 17
+    assert len(committed["controls"]) == 20
+    assert {risk["id"] for risk in committed["risks"]} == {f"R-{n:02d}" for n in range(1, 18)}
 
 
 @pytest.mark.parametrize(

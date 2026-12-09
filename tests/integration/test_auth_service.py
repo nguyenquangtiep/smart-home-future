@@ -116,6 +116,17 @@ def test_cli_create_owner_for_missing_home_creates_nothing(
     assert cli_env.rows(REAL_MEMBERSHIPS) == []
 
 
+def test_cli_create_owner_refuses_the_public_demo_email_domain(
+    cli_env: Stack, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """V5.0.2: such an account would be treated as a shared demo session."""
+    code = cli("create-owner", "--home", "home-demo", "--email", "Me@Demo.Invalid", "--name", "A",
+               "--password-stdin", stdin="a-long-unusual-passphrase\n")  # fmt: skip
+    assert code == 2
+    assert "reserved for the public demo" in capsys.readouterr().err
+    assert cli_env.rows(REAL_USERS) == []
+
+
 def test_cli_create_owner_makes_user_and_membership_together(
     cli_env: Stack, capsys: pytest.CaptureFixture[str]
 ) -> None:

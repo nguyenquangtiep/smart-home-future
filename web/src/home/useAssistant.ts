@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, readErrorDetail } from "../api/client";
-import type { CommandRecord, PlanResult, PlanStepResult, StoredPlan } from "../api/types";
+import type { AssistantQuota, CommandRecord, PlanResult, PlanStepResult, StoredPlan } from "../api/types";
 
 const CLOCK_MS = 15_000;
 const NETWORK_TEXT = "Không kết nối được máy chủ. Hãy thử lại.";
@@ -8,6 +8,15 @@ const UNKNOWN_RESULT_TEXT =
   "Chưa rõ kết quả vì mất kết nối. Mở Lịch sử để kiểm tra trước khi thử lại.";
 
 export type PlanAction = "approve" | "reject" | "execute";
+
+/** Why a planning request got no plan from the server (no PlanResult was returned). */
+export type ReplyFailureKind = "quota_exceeded" | "quota_unavailable" | "too_large" | "error";
+
+export interface ReplyFailure {
+  kind: ReplyFailureKind;
+  /** Seconds the server asked to wait (Retry-After), when it gave one. */
+  retryAfterS: number | null;
+}
 
 export interface UserEntry {
   id: string;
@@ -25,6 +34,8 @@ export interface ReplyEntry {
   commands: Record<string, CommandRecord>;
   pending: PlanAction | null;
   error: string | null;
+  /** Set when the planning request itself was refused or failed; null for a planner reply. */
+  failure: ReplyFailure | null;
 }
 
 export type AssistantEntry = UserEntry | ReplyEntry;
@@ -34,6 +45,10 @@ export interface AssistantState {
   sending: boolean;
   /** Current time, refreshed periodically, so expiry is shown without a reload. */
   now: number;
+  /** The caller's AI allowance, or null until loaded (or when it could not be read). */
+  quota: AssistantQuota | null;
+  /** After a quota refusal, sending stays disabled until this time (ms since epoch). */
+  blockedUntil: number | null;
 }
 
 export interface AssistantActions {
@@ -47,11 +62,33 @@ function failureText(status: number, payload: unknown): string {
   return readErrorDetail(payload)?.message ?? `Lỗi ${status}. Thử lại sau.`;
 }
 
+const FAILURE_BY_CODE: Record<string, ReplyFailureKind> = {
+  AI_QUOTA_EXCEEDED: "quota_exceeded",
+  AI_QUOTA_UNAVAILABLE: "quota_unavailable",
+  AI_REQUEST_TOO_LARGE: "too_large",
+};
+
+/** The failure kind and retry delay of a refused planning request, from the server's answer. */
+export function planFailure(payload: unknown): ReplyFailure {
+  const code = readErrorDetail(payload)?.code;
+  let retry: unknown = null;
+  if (typeof payload === "object" && payload !== null && "detail" in payload) {
+    const detail = payload.detail;
+    if (typeof detail === "object" && detail !== null && "retry_after_s" in detail) retry = detail.retry_after_s;
+  }
+  return {
+    kind: (code !== undefined && FAILURE_BY_CODE[code]) || "error",
+    retryAfterS: typeof retry === "number" && retry > 0 ? retry : null,
+  };
+}
+
 /** Conversation with the planner for one home. Nothing is persisted: a reload starts a new one. */
 export function useAssistant(homeId: string, csrfToken: string): AssistantState & AssistantActions {
   const [entries, setEntries] = useState<AssistantEntry[]>([]);
   const [sending, setSending] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [quota, setQuota] = useState<AssistantQuota | null>(null);
+  const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
   const sendingRef = useRef(false);
   // Keys of actions already in flight. A second click on the same plan is ignored, not queued.
   const inFlight = useRef(new Set<string>());
@@ -61,6 +98,33 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
     return () => clearInterval(timer);
   }, []);
+
+  const loadQuota = async () => {
+    try {
+      const { status, payload } = await apiFetch(`${base}/ai-quota`);
+      setQuota(status === 200 ? (payload as AssistantQuota) : null);
+    } catch {
+      setQuota(null);
+    }
+  };
+
+  useEffect(() => {
+    void loadQuota();
+    // Reload only when the home changes; sending reloads it explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeId]);
+
+  // Re-enable sending as soon as the retry delay ends, not only at the next clock tick.
+  useEffect(() => {
+    if (blockedUntil === null) return;
+    const wait = Math.max(blockedUntil - Date.now(), 0);
+    const timer = setTimeout(() => {
+      setBlockedUntil(null);
+      void loadQuota();
+    }, wait);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blockedUntil]);
 
   const patchReply = (id: string, patch: Partial<Omit<ReplyEntry, "id" | "kind">>) => {
     setEntries((current) =>
@@ -107,7 +171,7 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
   };
 
   /** A reply that carries no plan: the error or the planner's own message. Nothing was stored. */
-  const unplannedReply = (summary: string): ReplyEntry => ({
+  const unplannedReply = (summary: string, failure: ReplyFailure | null = null): ReplyEntry => ({
     id: crypto.randomUUID(),
     kind: "reply",
     result: {
@@ -127,11 +191,13 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     commands: {},
     pending: null,
     error: null,
+    failure,
   });
 
   const send: AssistantActions["send"] = async (text) => {
     const message = text.trim();
     if (!message || sendingRef.current) return;
+    if (blockedUntil !== null && Date.now() < blockedUntil) return;
     sendingRef.current = true;
     setSending(true);
     const userEntry: UserEntry = { id: crypto.randomUUID(), kind: "user", text: message };
@@ -142,13 +208,19 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
         body: { message },
         csrfToken,
       });
-      reply =
-        status === 200
-          ? { id: crypto.randomUUID(), kind: "reply", result: payload as PlanResult, stored: null, commands: {}, pending: null, error: null }
-          : unplannedReply(failureText(status, payload));
+      if (status === 200) {
+        reply = { id: crypto.randomUUID(), kind: "reply", result: payload as PlanResult, stored: null, commands: {}, pending: null, error: null, failure: null };
+      } else {
+        const failure = planFailure(payload);
+        if (failure.kind === "quota_exceeded" && failure.retryAfterS !== null) {
+          setBlockedUntil(Date.now() + failure.retryAfterS * 1000);
+        }
+        reply = unplannedReply(failureText(status, payload), failure);
+      }
     } catch {
-      reply = unplannedReply(NETWORK_TEXT);
+      reply = unplannedReply(NETWORK_TEXT, { kind: "error", retryAfterS: null });
     }
+    void loadQuota();
     setEntries((current) => [...current, userEntry, reply]);
     sendingRef.current = false;
     setSending(false);
@@ -212,6 +284,6 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
       }
     });
 
-  return { entries, sending, now, send, approve, reject, execute };
+  return { entries, sending, now, quota, blockedUntil, send, approve, reject, execute };
 }
 
