@@ -19,7 +19,10 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 MAX_OUTPUT_TOKENS = 1024
 # Used when LLM_MODEL is not set. Model availability and free-tier eligibility change over time:
 # confirm them in Google AI Studio before relying on them (see docs/06_ai_engineering).
-DEFAULT_MODELS: dict[str, str] = {"anthropic": "claude-haiku-5-5", "gemini": "gemini-2.5-flash"}
+DEFAULT_MODELS: dict[str, str] = {
+    "anthropic": "claude-haiku-5-5",
+    "gemini": "gemini-3.5-flash-lite",
+}
 
 
 class LlmError(Exception):

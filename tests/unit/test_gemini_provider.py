@@ -87,12 +87,12 @@ def test_request_sends_the_key_in_a_header_and_asks_for_json(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sent = _script(monkeypatch, _answer(PLAN_JSON))
-    provider = GeminiProvider(KEY, "gemini-2.5-flash", 8.0)
+    provider = GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0)
 
     assert provider.complete("system rules", "household and request") == PLAN_JSON
 
     assert sent["url"] == (
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     )
     assert sent["headers"]["x-goog-api-key"] == KEY
     assert sent["timeout"] == 8.0
@@ -119,7 +119,7 @@ def test_answer_text_skips_thought_summaries(monkeypatch: pytest.MonkeyPatch) ->
         ]
     }
     _script(monkeypatch, reply)
-    assert GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u") == PLAN_JSON
+    assert GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u") == PLAN_JSON
 
 
 # ---- failures are reduced to safe reasons ------------------------------------------------------
@@ -142,7 +142,7 @@ def test_http_errors_map_to_a_safe_reason_without_the_body_or_key(
 ) -> None:
     _script(monkeypatch, _http_error(status))
     with pytest.raises(LlmError) as failure:
-        GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u")
+        GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u")
     assert failure.value.reason == reason
     assert KEY not in str(failure.value)
     assert "echo" not in str(failure.value)
@@ -151,7 +151,7 @@ def test_http_errors_map_to_a_safe_reason_without_the_body_or_key(
 def test_timeout_and_network_errors_are_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     _script(monkeypatch, urllib.error.URLError(f"timed out {KEY}"))
     with pytest.raises(LlmError) as failure:
-        GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u")
+        GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u")
     assert failure.value.reason == "unreachable"
     assert KEY not in str(failure.value)
 
@@ -159,7 +159,7 @@ def test_timeout_and_network_errors_are_unreachable(monkeypatch: pytest.MonkeyPa
 def test_a_socket_timeout_is_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     _script(monkeypatch, TimeoutError("read timed out"))
     with pytest.raises(LlmError) as failure:
-        GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u")
+        GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u")
     assert failure.value.reason == "unreachable"
 
 
@@ -173,7 +173,7 @@ def test_a_body_that_is_not_json_is_an_invalid_response(monkeypatch: pytest.Monk
         lambda request, timeout: BrokenResponse({}),
     )
     with pytest.raises(LlmError) as failure:
-        GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u")
+        GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u")
     assert failure.value.reason == "invalid_response"
 
 
@@ -192,7 +192,7 @@ def test_replies_without_answer_text_are_empty_responses(
 ) -> None:
     _script(monkeypatch, reply)
     with pytest.raises(LlmError) as failure:
-        GeminiProvider(KEY, "gemini-2.5-flash", 8.0).complete("s", "u")
+        GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0).complete("s", "u")
     assert failure.value.reason == "empty_response"
 
 
