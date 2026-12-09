@@ -117,7 +117,7 @@ Bảng dưới là mục lục, không lặp chi tiết cột.
 | `audit_events` | ✅ IMPLEMENTED | `0001` | `seq bigserial`; trigger chặn UPDATE/DELETE trừ `purge`; `home_id NOT NULL` |
 | `homes`, `floors`, `rooms`, `gateway_connections`, `devices`, `device_placements` | ✅ IMPLEMENTED | `0002` · P0-06b | Khóa ngoại tổng hợp; số thực là `double precision` (không phải `real`, để đọc lại đúng giá trị đã ghi); `homes.config_version`; `devices.removed_at` (xóa mềm); `gateway_connections` **chuyển từ P0-09 vào `0002`** vì `Device.gateway` cần ID instance |
 | `users`, `memberships`, `sessions`, `login_attempts`, `auth_events` | ✅ IMPLEMENTED | `0003` · P0-07 | `users.id text`; unique `lower(email)`; `sessions` chỉ lưu SHA-256 token, có `csrf_token`; `auth_events` chỉ ghi thêm |
-| `scenes`, `scene_runs` | ❌ Chưa thiết kế chi tiết | P0-14 | |
+| `scenes`, `scene_runs` | ✅ IMPLEMENTED | `0004` · P0-14 | `scenes` lưu bước (jsonb, 1–20); `scene_runs` lưu ảnh chụp từng bước, chỉ mục duy nhất một phần chặn hai lần chạy cùng cảnh, khóa idempotency; chi tiết [SCENES.md](SCENES.md) |
 | `automations`, `memories`, `energy_samples` | Mức ý tưởng | P1 | |
 | ~~`device_observations`, `device_connectivity`~~ | **Không làm** | — | Trạng thái thiết bị là cache, nguồn đúng là gateway ([HARDENING §2.3](../09_security_and_governance/HARDENING_2026-11.md#23-persistence-và-recovery-issue-04)) |
 

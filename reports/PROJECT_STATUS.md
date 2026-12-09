@@ -50,6 +50,14 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## Cảnh (P0-14) — 2026-12-09
+
+- Đã triển khai: tạo, sửa, xóa, liệt kê và chạy cảnh gồm nhiều bước theo thứ tự; mỗi bước đi qua `ControlService` (chính sách, xác nhận, xác minh). Bước chưa xác minh hoặc bị từ chối → dừng, các bước sau ghi `không chạy`. Lịch sử lần chạy và nhật ký kiểm toán có liên kết tới lệnh. Trang "Cảnh" trên giao diện.
+- Quy tắc, quyền, API, mô hình trạng thái: [SCENES.md](../docs/05_backend/SCENES.md). Migration `0004` đổi phiên bản schema: cơ sở dữ liệu đang ở phiên bản 3 cần sao lưu và nâng cấp trước khi chạy bản này.
+- Kiểm thử: đơn vị 12/12; API 17/17 (ổn định qua 3 lần); PostgreSQL 6/6 trên container cô lập; web 84/84, typecheck và build đạt; trình duyệt 18/18 trên API và Vite cục bộ (chủ nhà, thành viên, khách, đường lỗi, mobile).
+- Ảnh: [docs/08_quality_assurance/assets/scenes/](../docs/08_quality_assurance/assets/scenes/).
+- Chưa làm: CI chưa xác nhận trên commit cuối; chưa kiểm trên Render hay thiết bị thật; chưa có khóa lạc quan khi sửa cảnh; chưa có lịch trình hay trigger (P1-01).
+
 ## Lịch sử lệnh có phân trang — 2026-12-08
 
 - Đã triển khai: endpoint `GET /api/v1/homes/{id}/command-history` (phân trang 10/20/50, tìm kiếm, lọc thiết bị/phòng/trạng thái, khoảng thời gian theo múi giờ nhà, sắp xếp mới/cũ, tổng số). Trang Lịch sử dùng endpoint này, có debounce tìm kiếm, trạng thái tải/lỗi/trống và bố cục thẻ trên điện thoại. Endpoint cũ giữ nguyên.

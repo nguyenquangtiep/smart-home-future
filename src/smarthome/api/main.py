@@ -14,7 +14,17 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from smarthome import __version__
 from smarthome.agent.llm import build_provider
 from smarthome.api.deps import get_graph
-from smarthome.api.routes import agent, auth, health, homes, members, plans, simulator, stream
+from smarthome.api.routes import (
+    agent,
+    auth,
+    health,
+    homes,
+    members,
+    plans,
+    scenes,
+    simulator,
+    stream,
+)
 from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
 from smarthome.api.standby import StartupGate
@@ -33,6 +43,7 @@ from smarthome.bootstrap import (
     open_config_store,
     start_gateways,
 )
+from smarthome.control.scenes import SceneRunStore, SceneService
 from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
 from smarthome.gateway.ha.reload import install_signal_trigger
@@ -60,6 +71,17 @@ async def open_store(settings: Settings) -> CommandStore:
     from smarthome.persistence.postgres import PostgresCommandStore
 
     return await PostgresCommandStore.open(settings.database_url.get_secret_value())
+
+
+async def open_scene_store(settings: Settings) -> SceneRunStore:
+    """Scenes follow the command store: durable with a database, memory without one."""
+    if settings.database_url is None:
+        from smarthome.persistence.scene_store import MemorySceneStore
+
+        return MemorySceneStore()
+    from smarthome.persistence.scene_store import PostgresSceneStore
+
+    return await PostgresSceneStore.open(settings.database_url.get_secret_value())
 
 
 STANDBY_POLL_S = 3.0
@@ -217,6 +239,12 @@ def create_app(
         recovered = await control.recover()  # never resent
         if recovered:
             logger.warning("recovered %d interrupted command(s)", len(recovered))
+        scene_store = await open_scene_store(settings)
+        stack.push_async_callback(scene_store.close)
+        app.state.scenes = SceneService(control, scene_store)
+        interrupted_runs = await app.state.scenes.recover()  # closed, never resumed
+        if interrupted_runs:
+            logger.warning("closed %d interrupted scene run(s)", len(interrupted_runs))
         realtime = await build_realtime(hub, control, store, configs)
         stack.push_async_callback(realtime.stop)
         await hydrate_realtime(realtime)
@@ -307,6 +335,7 @@ def create_app(
     app.include_router(homes.router)
     app.include_router(members.router)
     app.include_router(plans.router)
+    app.include_router(scenes.router)
     app.include_router(stream.router)
     if settings.permissive:
         app.include_router(simulator.router)

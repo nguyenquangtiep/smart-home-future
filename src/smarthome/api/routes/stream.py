@@ -27,6 +27,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass
 
+import anyio
 from fastapi import APIRouter, WebSocket
 from starlette.websockets import WebSocketState
 
@@ -165,7 +166,11 @@ class StreamConnection:
         finally:
             for task in tasks:
                 task.cancel()  # an in-flight send is cancelled here (F7)
-            await asyncio.gather(*tasks, return_exceptions=True)
+            # Cleanup must finish even when this handler is cancelled meanwhile (the shutdown or
+            # the test teardown cancels the scope right after a close): a cancelled gather here
+            # left the handler half-torn-down and the cancellation escaped the handler.
+            with anyio.CancelScope(shield=True):
+                await asyncio.gather(*tasks, return_exceptions=True)
         # Deterministic priority when several finished in the same loop iteration.
         order = ("receiver", "auth", "sender", "subscription")
         finished = sorted(done, key=lambda t: order.index(tasks[t]))

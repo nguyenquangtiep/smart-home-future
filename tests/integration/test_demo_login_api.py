@@ -7,7 +7,7 @@ real device: the demo home is simulated.
 """
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any
@@ -15,7 +15,6 @@ from typing import Any
 import pytest
 from auth_helpers import ORIGIN, SECOND_HOME, Stack, add_second_home, run, settings_for
 from fastapi.testclient import TestClient
-from test_s2_ws_auth_pg import closed_with
 
 from smarthome.api.main import create_app
 from smarthome.api.security import COOKIE_NAME
@@ -263,18 +262,18 @@ def test_role_switch_revokes_the_previous_stream_authorization(demo: DemoWorld) 
     stream = f"/api/v1/homes/{HOME_ID}/stream"
     headers = {"origin": ORIGIN}
     with client.websocket_connect(stream, subprotocols=[SUBPROTOCOL], headers=headers) as ws:
-        assert ws.receive_json()["type"] == "snapshot"
+        assert _receive_frame(ws, [])["type"] == "snapshot"
         switched = client.post(
             "/api/v1/auth/demo-login",
             json={"role": "guest"},
             headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
         )
         assert switched.status_code == 200, switched.text
-        assert closed_with(ws) == (4401, "SESSION_REVOKED")
+        assert _closed_with(ws) == (4401, "SESSION_REVOKED")
     new_cookie = switched.cookies.get(COOKIE_NAME)
     fresh = demo.client(cookie=new_cookie)
     with fresh.websocket_connect(stream, subprotocols=[SUBPROTOCOL], headers=headers) as ws2:
-        assert ws2.receive_json()["type"] == "snapshot"
+        assert _receive_frame(ws2, [])["type"] == "snapshot"
 
 
 def test_a_demo_owner_can_read_but_not_change_shared_members_simulator_or_password(
@@ -331,18 +330,29 @@ TERMINAL_STATUSES = {
 }
 
 
-def _receive_frame(ws: Any, seen: list[str]) -> dict:
-    """One frame with a bounded wait. A hang becomes an assertion that lists the frames seen."""
+def _bounded_receive(receive: Callable[[], dict], seen: list[str]) -> dict:
+    """One WebSocket message with a bounded wait; a hang fails and lists the frames seen."""
     pool = ThreadPoolExecutor(max_workers=1)
-    future = pool.submit(ws.receive_json)
+    future = pool.submit(receive)
     try:
         return future.result(timeout=FRAME_TIMEOUT_S)
     except FutureTimeout:
         raise AssertionError(
-            f"no realtime frame within {FRAME_TIMEOUT_S:.0f} s; frame types seen: {seen}"
+            f"no realtime message within {FRAME_TIMEOUT_S:.0f} s; frame types seen: {seen}"
         ) from None
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _receive_frame(ws: Any, seen: list[str]) -> dict:
+    return _bounded_receive(ws.receive_json, seen)
+
+
+def _closed_with(ws: Any) -> tuple[int, str]:
+    """The close code and reason, read with a bounded wait so a missing close cannot hang."""
+    message = _bounded_receive(ws.receive, [])
+    assert message["type"] == "websocket.close", message
+    return message["code"], message.get("reason", "")
 
 
 def _wait_command_terminal(client: Any, path: str, headers: dict) -> dict:
@@ -374,7 +384,7 @@ def test_guest_stream_carries_device_states_but_never_command_activity(demo: Dem
     with guest_client.websocket_connect(
         stream, subprotocols=[SUBPROTOCOL], headers={"origin": ORIGIN}
     ) as ws:
-        snapshot = ws.receive_json()
+        snapshot = _receive_frame(ws, [])
         assert snapshot["type"] == "snapshot"
         assert snapshot["data"]["active_commands"] == []
         resp = owner_client.post(

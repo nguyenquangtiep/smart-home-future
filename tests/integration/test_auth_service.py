@@ -45,13 +45,14 @@ def test_migration_0003_keeps_older_data_on_downgrade(empty_pg_dsn: str) -> None
         migrate.upgrade(conn, target=2)
         conn.execute("INSERT INTO homes (id, name) VALUES ('h1', 'H')")
         conn.execute("INSERT INTO audit_events (at, home_id, action) VALUES (now(), 'h1', 'a')")
-        assert migrate.upgrade(conn) == [3]
+        # Stop at 0003: this test is about 0003 alone, later migrations are checked elsewhere.
+        assert migrate.upgrade(conn, target=3) == [3]
         conn.execute("INSERT INTO users (id, email, display_name) VALUES ('u', 'a@b.c', 'A')")
         assert migrate.downgrade(conn, 2) == [3]
         assert conn.execute("SELECT to_regclass('users') IS NULL AS gone").fetchone()["gone"]
         assert conn.execute("SELECT count(*) AS n FROM homes").fetchone()["n"] == 1
         assert conn.execute("SELECT count(*) AS n FROM audit_events").fetchone()["n"] == 1
-        assert migrate.upgrade(conn) == [3]
+        assert migrate.upgrade(conn) == [3, 4]
 
 
 def test_auth_events_are_append_only(stack: Stack) -> None:

@@ -327,7 +327,7 @@ button, input, select { font: inherit; color: inherit; }
   .topbar__logout-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .content { padding: var(--space-3); gap: var(--space-4); }
   .nav--bottom {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--border); padding: 4px var(--space-2) calc(4px + env(safe-area-inset-bottom));
   }
   .nav--bottom .nav__item { flex-direction: column; justify-content: center; gap: 2px; font-size: 11px; min-height: 52px; padding: 0; text-align: center; }
@@ -424,3 +424,58 @@ button, input, select { font: inherit; color: inherit; }
   .history-table .button { min-height: 44px; }
   .history-pager .button { min-height: 44px; }
 }
+
+/* Scenes (P0-14). Compact: a list on the left, the selected scene or editor on the right. */
+.scenes-page .page-sub { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; }
+.scenes-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.scenes-list, .scenes-detail { min-width: 0; }
+.scene-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.scene-card { width: 100%; text-align: left; display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); cursor: pointer; font: inherit; color: var(--text); min-height: 44px; }
+.scene-card--active { border-color: var(--primary); background: var(--primary-soft); }
+.scene-card__name { font-weight: 600; font-size: 14px; }
+.scene-card__meta { font-size: 12px; color: var(--text-muted); }
+.scene-card__actions { display: flex; gap: var(--space-2); padding: var(--space-2) 0 0; flex-wrap: wrap; }
+.scene-detail, .scene-editor { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); box-shadow: var(--shadow-card); display: grid; gap: var(--space-3); align-content: start; }
+.scene-detail__title { margin: 0; font-size: 16px; }
+.scene-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.scene-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: center; font-size: 13px; }
+.scene-step__index { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); font-size: 12px; font-weight: 600; }
+.scene-step--row { grid-template-columns: 24px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+.scene-step__number { display: inline-flex; align-items: center; gap: 4px; }
+.scene-step__number input { width: 84px; }
+.scene-step__tools { display: inline-flex; gap: 2px; }
+.scene-step__problem { grid-column: 2 / -1; font-size: 12px; color: var(--danger); }
+.scene-editor__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.run { border: 1px solid var(--border); border-radius: var(--radius-control); padding: var(--space-3); display: grid; gap: var(--space-2); }
+.run--succeeded { border-color: var(--confirmed); }
+.run--stopped, .run--interrupted { border-color: var(--warning); }
+.run__head { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.run__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.run__step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: var(--space-2); align-items: baseline; }
+.run__reason { grid-column: 2 / -1; font-size: 12px; color: var(--text-muted); }
+.run__index { font-weight: 600; color: var(--text-muted); }
+.run__step--succeeded .run__state { color: var(--confirmed); }
+.run__step--stopped .run__state, .run__step--awaiting_confirmation .run__state { color: var(--danger); }
+.run__step--not_run .run__state, .run__step--pending .run__state { color: var(--text-muted); }
+.scene-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.scene-history li { display: flex; justify-content: space-between; gap: var(--space-2); }
+.scene-history__title { font-size: 13px; margin: var(--space-2) 0 var(--space-1); }
+@media (max-width: 719px) {
+  .scenes-layout { grid-template-columns: 1fr; }
+  .scene-step, .scene-step--row { grid-template-columns: 24px minmax(0, 1fr); }
+  .scene-step--row > select, .scene-step--row > .scene-step__number, .scene-step--row > .scene-step__tools { grid-column: 2; }
+  .scene-card { min-height: 44px; }
+  .scene-step__tools button { min-width: 44px; min-height: 44px; }
+}
+
+/* Scenes: rows use the shared button and field styles, the actions sit inside each row. */
+.scene-row { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); display: grid; min-width: 0; }
+.scene-row--active { border-color: var(--primary); background: var(--primary-soft); }
+.scene-row .scene-card { border: 0; background: transparent; box-shadow: none; padding: var(--space-3) var(--space-3) var(--space-2); }
+.scene-row--active .scene-card { background: transparent; }
+.scene-card__actions { display: flex; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); flex-wrap: wrap; }
+.scene-card__actions .button { min-height: 32px; padding: 0 var(--space-3); font-size: 13px; }
+.scene-field { min-height: 36px; min-width: 0; padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); }
+.scene-step__number input.scene-field { width: 84px; }
+.scenes-page .scene-cards > li.scene-row { padding: 0; }
+.scene-step__index { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); }
