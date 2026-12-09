@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     command_retention_days: int = 90
     audit_retention_days: int = 365
+    # AI interaction records (G1). Purged only by `python -m smarthome.persistence purge`.
+    ai_interaction_retention_days: int = Field(default=180, gt=0, le=3650)
 
     # Home Assistant gateway (ADR 0009, LLD P0-09 §7). The token is only read for an enabled
     # gateway whose secret_ref is exactly "SMARTHOME_HA_TOKEN". The URL comes from the database;

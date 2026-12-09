@@ -478,3 +478,80 @@ Sau đó khởi động lại terminal hoặc phiên Claude Code để biến đ
 - Ba test (`test_anthropic_keeps_its_model_and_is_unchanged`, `test_no_key_or_no_provider_disables_live_planning`, `test_provider_is_built_only_when_enabled_and_a_key_is_present`) đọc biến môi trường thật. Khi máy đã đặt khóa và provider, chúng thất bại. Cần sửa test để xóa biến `SMARTHOME_LLM_*` trước khi chạy. Chưa sửa trong lần này vì nằm ngoài phạm vi kiểm chứng trực tiếp.
 - Chưa xác nhận hạn mức gói miễn phí của tài khoản. Chưa đo số lần gọi và tỉ lệ JSON đúng schema trên nhiều lần chạy.
 - Lệnh mở khóa cửa bị từ chối ở bước mô hình (không có bước nào). Lớp kiểm tra xác định vẫn yêu cầu xác nhận cho mở khóa; chưa thử kịch bản mô hình tự đề xuất mở khóa rồi kiểm tra lớp xác định trên dữ liệu thật.
+
+## G1 · Truy vết tương tác AI (sổ đăng ký tương tác AI)
+
+**Tóm tắt:** Mỗi lần lập kế hoạch bằng AI, kể cả lần thất bại, được ghi một bản ghi bền vững gọi là *tương tác AI* (`AiInteraction`). Bản ghi cho biết ai hỏi trong nhà nào, khi nào, nhà cung cấp và mô hình nào trả lời, kết thúc ra sao, mất bao lâu, số token do nhà cung cấp báo cáo, và kết quả kiểm tra xác định cho từng bước. Bản ghi liên kết tới kế hoạch đã lưu qua `plan_id`. Chủ nhà đọc được qua API chỉ đọc có phân trang. Không có bảng điều khiển quản trị, không đánh giá rủi ro mở rộng, và không thay đổi hành vi lập kế hoạch hay thực thi.
+
+**Vì sao cần:** Trước đây, lịch sử AI chỉ có log và các bản ghi kế hoạch. Log không bền và không có số liệu token. Các lần lập kế hoạch thất bại không để lại dấu vết lưu trữ. Không có cách nào trả lời câu hỏi "lần yêu cầu này do mô hình nào xử lý, mất bao lâu, và bước nào bị từ chối vì lý do gì".
+
+**Cách hoạt động:**
+
+```mermaid
+sequenceDiagram
+    participant U as Thành viên
+    participant API as POST /plans
+    participant P as plan_request
+    participant R as Sổ tương tác AI
+    participant S as PlanStore
+    U->>API: Yêu cầu tiếng Việt
+    API->>P: Lập kế hoạch (LLM + kiểm tra xác định)
+    P-->>API: Kết quả + bản ghi tương tác
+    API->>R: record(tương tác) trước khi lưu kế hoạch
+    alt Có thể chạy (ready / needs_confirmation)
+        API->>S: register(kế hoạch)
+        API->>R: attach_plan(tương tác, plan_id)
+    end
+    API-->>U: Kết quả kế hoạch
+```
+
+Thứ tự quan trọng: bản ghi được ghi **trước** khi kế hoạch được lưu. Nếu không ghi được bản ghi, không có kế hoạch nào được lưu và yêu cầu lỗi. Nhờ vậy, không có kế hoạch nào tồn tại mà không có dấu vết.
+
+**Mô hình dữ liệu (`ai_interactions`, migration 0006):**
+
+| Trường | Ý nghĩa | Ghi chú |
+|---|---|---|
+| `id` | Mã tương tác duy nhất | UUID, mỗi yêu cầu một mã |
+| `home_id`, `actor_user_id` | Nhà và người yêu cầu | Chỉ tham chiếu, không có tên hay email |
+| `created_at` | Thời điểm ghi nhận | Đồng hồ của máy chủ |
+| `provider`, `model` | Nhà cung cấp và mô hình | `NULL` khi chưa cấu hình nhà cung cấp |
+| `status` | Trạng thái lập kế hoạch | `ready`, `needs_confirmation`, `rejected`, `clarify`, `unsupported`, `llm_unavailable`, `invalid_output` |
+| `error_code` | Mã lỗi an toàn | Mã lỗi nhà cung cấp hoặc `provider_disabled`, `invalid_output`; `NULL` khi không lỗi |
+| `latency_ms` | Độ trễ phía máy chủ | Đo cả lúc gọi mô hình |
+| `input_tokens`, `output_tokens` | Số token | Lấy từ phản hồi nhà cung cấp; `NULL` nếu không có, không ước lượng |
+| `validation` | Kết quả kiểm tra | Đếm số bước được duyệt, cần xác nhận, bị từ chối, và danh sách mã lý do cố định |
+| `policy_version` | Phiên bản chính sách | Hiện luôn là `unknown`, vì mã nguồn chưa có phiên bản chính sách |
+| `plan_id` | Liên kết tới kế hoạch | Chỉ có khi kế hoạch được lưu; khóa ngoại tới `plans (home_id, id)` |
+
+**Không bao giờ lưu:** nội dung yêu cầu, nội dung trả lời thô của mô hình, khóa API, mã thiết bị, tên thiết bị, hay mô tả bước. Điều này được kiểm tra bằng test: một chuỗi đánh dấu đặt trong yêu cầu, trong phản hồi và khóa giả không xuất hiện trong bản ghi hay trong phản hồi API.
+
+**API chỉ đọc (chỉ chủ nhà):**
+
+- `GET /api/v1/homes/{home_id}/ai-interactions`: danh sách mới nhất trước. Tham số `limit` (1–100, mặc định 20), `status`, `provider`, `cursor`. Phân trang theo khóa (keyset): phản hồi có `next_cursor` để lấy trang kế tiếp; con trỏ sai trả `422 INVALID_CURSOR`.
+- `GET /api/v1/homes/{home_id}/ai-interactions/{id}`: chi tiết một bản ghi; không có thì `404`.
+
+Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quyền thành viên của `ActorDep` kiểm tra nhà trong đường dẫn; mọi truy vấn cũng lọc theo `actor.home_id`.
+
+**Chính sách lưu giữ:** cấu hình `SMARTHOME_AI_INTERACTION_RETENTION_DAYS` (mặc định 180, phải lớn hơn 0 và không quá 3650). **Trạng thái thi hành: chỉ khi vận hành chạy lệnh `python -m smarthome.persistence purge`.** Không có tiến trình tự động. Lệnh này cũng xóa lệnh và nhật ký kiểm toán quá hạn, như trước. Bản ghi chạy trong bộ nhớ (không có cơ sở dữ liệu) mất khi máy chủ dừng, và không có chính sách lưu giữ ở đó.
+
+**Thay đổi nhà cung cấp:** `complete_detailed` trả về `Completion` (văn bản và số token). `complete` giữ nguyên hành vi cũ. Test provider đã được cập nhật.
+
+**Kiểm thử đã chạy:**
+
+- `tests/unit/test_ai_interactions.py`: 20 test đạt. Gồm token Gemini và Anthropic (HTTP được mô phỏng), lỗi 429, phản hồi không phải JSON, không có nhà cung cấp, `clarify` và `unsupported`, mỗi yêu cầu một mã, quyền chủ nhà, phân trang, bộ lọc, con trỏ sai, không lưu dữ liệu nhạy cảm, cô lập nhà trong bộ nhớ, liên kết kế hoạch, purge, cấu hình lưu giữ, và không lưu kế hoạch khi không ghi được bản ghi.
+- Các bộ test LLM, kế hoạch và migration cũ (`test_llm_planning`, `test_plan_execution`, `test_gemini_provider`, `test_migrations_frozen`), cùng `test_environment_gate`, `test_hardening_round2`, `test_docs`: đạt.
+- `ruff check .` và `ruff format --check .`: đạt.
+
+**Chưa kiểm chứng:**
+
+- **Kho PostgreSQL và migration 0006 chưa chạy.** Máy có PostgreSQL 18 lắng nghe ở cổng 5432 nhưng yêu cầu mật khẩu, và biến `SMARTHOME_TEST_DATABASE_URL` không được đặt. Tôi không tìm mật khẩu. Các test trong `tests/integration/test_ai_interactions_pg.py` (4 test: lưu sau khởi động lại, khóa ngoại kế hoạch, cô lập nhà, purge) đều bị bỏ qua. Cần chạy với cơ sở dữ liệu thử trước khi coi là đạt.
+- Không gọi API Gemini thật trong đợt này.
+
+**Giới hạn còn lại:**
+
+- `policy_version` luôn là `unknown`. Cần một cơ chế phiên bản chính sách thật trước khi ghi giá trị khác.
+- Lỗi không lường trước (ngoại lệ không phải lỗi nhà cung cấp) không được ghi bản ghi; yêu cầu trả lỗi máy chủ. Cần xem xét khi có kế hoạch cho nhật ký lỗi.
+- Yêu cầu bị từ chối ngay vì thiếu nội dung (`422`) không tạo bản ghi, vì chưa đến bước lập kế hoạch.
+- Lưu giữ chỉ được thi hành khi có người chạy lệnh purge.
+
+**Bước tiếp theo:** chạy migration 0006 và bốn test PostgreSQL trên cơ sở dữ liệu thử; sau đó quyết định cơ chế phiên bản chính sách và lịch chạy purge tự động.

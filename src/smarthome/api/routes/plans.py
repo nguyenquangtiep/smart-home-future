@@ -74,7 +74,10 @@ async def create_plan(
     _require_member(actor)
     provider = request.app.state.planner_provider
     # The model call can take seconds: keep it off the event loop.
-    result = await run_in_threadpool(plan_request, body.message, actor, control, provider)
+    outcome = await run_in_threadpool(plan_request, body.message, actor, control, provider)
+    result = outcome.result
+    # Recorded before any plan is stored: if the record cannot be written, nothing is stored.
+    await request.app.state.ai_interactions.record(outcome.interaction)
     if not result.can_run:
         return result
     try:
@@ -83,6 +86,9 @@ async def create_plan(
         )
     except PlanError as exc:
         raise _plan_error(exc) from None
+    await request.app.state.ai_interactions.attach_plan(
+        actor.home_id, outcome.interaction.id, result.plan_id
+    )
     return result.model_copy(update={"expires_at": stored.expires_at, "digest": stored.digest})
 
 

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from smarthome.agent.llm import Completion
 from smarthome.api.main import create_app
 from smarthome.control.plans import plan_digest
 from smarthome.core.config import Settings
@@ -32,6 +33,9 @@ class ScriptedProvider:
 
     def __init__(self, reply: str) -> None:
         self._reply = reply
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
+        return Completion(text=self.complete(system, user))
 
     def complete(self, system: str, user: str) -> str:
         return self._reply

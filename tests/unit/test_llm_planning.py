@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from smarthome.agent.llm import AnthropicProvider, LlmError, build_provider
+from smarthome.agent.llm import AnthropicProvider, Completion, LlmError, build_provider
 from smarthome.api.main import create_app
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
@@ -43,6 +43,9 @@ class ScriptedProvider:
     def __init__(self, reply: str | Exception) -> None:
         self._reply = reply
         self.prompts: list[tuple[str, str]] = []
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
+        return Completion(text=self.complete(system, user))
 
     def complete(self, system: str, user: str) -> str:
         self.prompts.append((system, user))

@@ -12,10 +12,12 @@ from fastapi.staticfiles import StaticFiles
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from smarthome import __version__
+from smarthome.agent.interactions import InteractionStore
 from smarthome.agent.llm import build_provider
 from smarthome.api.deps import get_graph
 from smarthome.api.routes import (
     agent,
+    ai_interactions,
     auth,
     health,
     homes,
@@ -83,6 +85,17 @@ async def open_plan_store(settings: Settings) -> PlanStore:
     from smarthome.persistence.plan_store import PostgresPlanStore
 
     return await PostgresPlanStore.open(settings.database_url.get_secret_value())
+
+
+async def open_interaction_store(settings: Settings) -> InteractionStore:
+    """AI interaction records follow the command store: durable with a database, memory without."""
+    if settings.database_url is None:
+        from smarthome.persistence.ai_interaction_store import MemoryInteractionStore
+
+        return MemoryInteractionStore()
+    from smarthome.persistence.ai_interaction_store import PostgresInteractionStore
+
+    return await PostgresInteractionStore.open(settings.database_url.get_secret_value())
 
 
 async def open_scene_store(settings: Settings) -> SceneRunStore:
@@ -260,6 +273,9 @@ def create_app(
         plan_store = await open_plan_store(settings)
         stack.push_async_callback(plan_store.close)
         app.state.plans = PlanService(control, plan_store)
+        interaction_store = await open_interaction_store(settings)
+        stack.push_async_callback(interaction_store.close)
+        app.state.ai_interactions = interaction_store
         interrupted_plans = await app.state.plans.recover()  # closed, never resumed
         if interrupted_plans:
             logger.warning("closed %d interrupted plan run(s)", len(interrupted_plans))
@@ -349,6 +365,7 @@ def create_app(
     app.add_middleware(StartupGate)
     app.include_router(health.router)
     app.include_router(agent.router)
+    app.include_router(ai_interactions.router)
     app.include_router(auth.router)
     app.include_router(homes.router)
     app.include_router(members.router)
