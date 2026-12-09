@@ -2,6 +2,16 @@
 
 Mỗi đợt ghi: thay đổi, lý do, kiểm chứng, phần chưa xong. Mới nhất ở trên.
 
+## 2026-12-09 · V5: kiểm thử trình duyệt đầu cuối và báo cáo quản trị V1.0
+
+**Tóm tắt.** Chạy luồng đầy đủ trên trình duyệt (Playwright) với PostgreSQL 18 cô lập mới tạo, ba tài khoản tổng hợp đăng nhập qua form thật, thiết bị mô phỏng và **Gemini thật** (`gemini-3.5-flash-lite`, gói miễn phí do người dùng xác nhận, 4 lần gọi). Không có lỗi chặn phát hành; không sửa mã sản phẩm.
+
+**Đã làm:** kiểm 12 bước (đăng nhập, yêu cầu đơn và đa thiết bị, duyệt, thực thi, giá trị số trong mô phỏng, WebSocket và 3D không tải lại, lịch sử lệnh, bản ghi AI, audit, phân quyền, bố cục di động); chụp 13 ảnh vào `docs/09_security_and_governance/data-ai-governance/assets/e2e/`; cập nhật báo cáo quản trị lên bản V1.0 hoàn chỉnh (G1–G3, mức trưởng thành, ba loại bằng chứng AI) và sinh lại DOCX, PDF, biểu đồ; cập nhật trạng thái C-06, C-09, C-11, C-15 trong `AI_CONTROL_EVIDENCE.md` và snapshot bảng điều khiển.
+
+**Kiểm chứng:** kiểm thử PostgreSQL tập trung 41 đạt, 0 bỏ qua; vitest quản trị 20 đạt; `test_governance_evidence.py` 8 đạt. Chi tiết: [V5_RELEASE_READINESS.md](../08_quality_assurance/V5_RELEASE_READINESS.md#kiểm-thử-trình-duyệt-đầu-cuối-bổ-sung-2026-12-09).
+
+**Chưa xong:** chất lượng Gemini chưa đo có hệ thống; thiết bị vật lý; production; R-10 và chấp nhận rủi ro vẫn chờ Giám đốc.
+
 ## 2026-12-09 · V5: kiểm thử tích hợp và sẵn sàng phát hành
 
 **Tóm tắt.** Kiểm thử V5 trên PostgreSQL cô lập (127.0.0.1:55432, dữ liệu tổng hợp) với đăng nhập API thật. Báo cáo chi tiết: `docs/08_quality_assurance/V5_RELEASE_READINESS.md`.
