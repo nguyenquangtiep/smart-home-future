@@ -91,8 +91,13 @@ def plan_request(
     household = serialize(household_context(actor, control))
     try:
         raw = provider.complete(SYSTEM_PROMPT, _user_prompt(message, household))
-    except LlmError:
-        logger.warning("PLAN_PROVIDER_FAILED plan_id=%s provider=%s", plan_id, provider_name)
+    except LlmError as failure:
+        logger.warning(
+            "PLAN_PROVIDER_FAILED plan_id=%s provider=%s reason=%s",
+            plan_id,
+            provider_name,
+            failure.reason,
+        )
         return finish(PlanStatus.LLM_UNAVAILABLE, "Không kết nối được trợ lý AI. Thử lại sau.")
 
     try:
