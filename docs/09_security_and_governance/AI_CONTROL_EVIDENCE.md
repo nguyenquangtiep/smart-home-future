@@ -1,0 +1,91 @@
+# Bằng chứng kiểm soát AI (G2)
+
+> **Tóm tắt điều hành.** Tài liệu này nối từng rủi ro trong [sổ rủi ro](AI_RISK_REGISTER.md) với kiểm soát, kiểm thử tự động, sự kiện ghi nhật ký và file triển khai. Mỗi kiểm soát có một trong bốn trạng thái. Trạng thái **Đã xác minh** chỉ dùng khi kiểm thử đã được chạy và đạt trong đợt này (ngày 2026-12-09). Trong đợt này, **201 kiểm thử tập trung đều đạt**, gồm kiểm thử đơn vị, tích hợp giả lập và bộ đánh giá kiểm soát.
+
+## 1. Bốn trạng thái
+
+| Trạng thái | Nghĩa | Ví dụ |
+|---|---|---|
+| **Đã triển khai** | Có mã trong hệ thống | Hàm kiểm tra vai trò |
+| **Đã xác minh** | Đã triển khai và kiểm thử tự động đạt trong đợt này, với dữ liệu giả hoặc bộ nhớ | Tất cả kiểm thử chính sách |
+| **Xác minh một phần** | Có kiểm thử, nhưng thiếu một môi trường (PostgreSQL, nhà cung cấp thật, thiết bị thật) | Ghi bền trên PostgreSQL |
+| **Kế hoạch** | Chưa có mã hoặc chưa có bằng chứng | Bảng điều khiển quản trị |
+
+## 2. Chuỗi kiểm soát và điểm ghi bằng chứng
+
+```mermaid
+flowchart TB
+    subgraph Vao["Đầu vào"]
+        A1["Yêu cầu tiếng Việt"]
+        A2["Vai trò người dùng"]
+    end
+    subgraph Kiem["Kiểm soát"]
+        K1["C-04 Cổng vai trò"]
+        K2["C-02 Dữ liệu tối thiểu"]
+        K3["C-07 Schema và số bước"]
+        K4["C-01 Thiết bị trong nhà"]
+        K5["C-03 Chính sách và giá trị"]
+        K6["C-05 Xác nhận chủ nhà"]
+        K7["C-06 Duyệt theo digest, một lần, có hạn"]
+    end
+    subgraph Ghi["Ghi bằng chứng"]
+        G1[("Bản ghi AI<br/>C-09, C-10, C-11")]
+        G2[("Sự kiện audit<br/>plan.approved, command.*")]
+        G3[("Trạng thái lệnh<br/>C-12, C-13")]
+    end
+    A1 --> K2 --> K3
+    A2 --> K1
+    K1 --> K3 --> K4 --> K5 --> K6 --> K7
+    K3 -.-> G1
+    K7 --> G2
+    K7 --> G3
+```
+
+## 3. Bản đồ rủi ro sang kiểm soát
+
+| Kiểm soát | Rủi ro | Kiểm thử tự động | Sự kiện hoặc bản ghi | File triển khai | Trạng thái |
+|---|---|---|---|---|---|
+| **C-01** Thiết bị phải thuộc nhà người gọi; thiết bị lạ bị từ chối | R-01 | `test_hallucinated_device_is_rejected_and_cannot_run`; kịch bản `unknown-01..05` | Lý do `UNKNOWN_DEVICE` trong bản ghi kiểm tra | `agent/plan.py` (`check_proposal`) | **Đã xác minh** (kịch bản giả lập) |
+| **C-02** Chỉ gửi dữ liệu tối thiểu, đặt trong khối dữ liệu | R-08 | `test_prompt_carries_only_minimal_household_data_inside_data_blocks` | Không | `agent/grounding.py` | **Đã xác minh** (kiểm thử đơn vị) |
+| **C-03** Chính sách xác định: vai trò, giá trị, khả năng ghi, trạng thái thiết bị | R-02, R-04, R-05 | `test_policy.py` (7 kiểm thử); `test_denies_unsupported_read_only_and_invalid`; kịch bản `invalid-01..05`, `readonly-01..03` | Lý do trong `PolicyDecision` | `control/policy.py` (`evaluate`, `POLICY_VERSION`) | **Đã xác minh** |
+| **C-04** Cổng vai trò chặn khách trước khi lập kế hoạch | R-04 | `test_guests_cannot_plan_because_planning_reads_the_household`; kịch bản `auth-01..04` | HTTP 403, không có bản ghi (xem R-10) | `api/routes/plans.py` (`_require_member`) | **Đã xác minh** |
+| **C-05** Mở khóa và thao tác nhạy cảm cần xác nhận; nguồn tác tử không vượt được | R-02, R-03 | `test_unlock_requires_confirmation_even_for_owner_in_ui`; `test_agent_unlock_requires_confirmation_and_automation_is_denied`; `test_unlock_needs_confirmation_even_when_the_model_is_steered_to_it`; `test_a_sensitive_step_still_waits_for_owner_confirmation_and_stops_the_plan` | `confirmation.approved`, `confirmation.forbidden`, `command.awaiting_confirmation` | `control/policy.py`, `control/plans.py` | **Đã xác minh** (bộ nhớ) |
+| **C-06** Duyệt phải khớp digest đã lưu; chỉ người tạo được duyệt; chạy đúng một lần; hết hạn | R-03 | `test_approval_must_echo_the_stored_digest`; `test_only_the_creator_can_approve_or_run`; `test_a_plan_runs_once`; `test_an_expired_plan_cannot_be_approved`; `test_a_modified_stored_plan_is_blocked_before_any_command` | `plan.approved`, `plan.rejected`, `plan.execution.started`, `plan.execution.finished` | `control/plans.py`, `persistence/plan_store.py` | **Xác minh một phần**: kiểm thử chạy trên bộ nhớ; PostgreSQL chưa chạy |
+| **C-07** Schema nghiêm ngặt, không cho trường lạ, tối đa 8 bước và 3 câu hỏi | R-06 | `test_malformed_model_output_is_refused_as_invalid`; kịch bản `invalid-output-01..05` | Trạng thái `invalid_output` và mã `invalid_output` trong bản ghi | `agent/plan.py` (`Proposal`) | **Đã xác minh** |
+| **C-08** Lỗi nhà cung cấp chỉ trả mã an toàn; khóa đưa qua header; không ghi phản hồi thô | R-07 | `test_provider_failure_is_reported_without_leaking_details`; `test_anthropic_provider_sends_key_in_header_only_and_hides_it_on_failure`; `test_http_errors_map_to_a_safe_reason_without_the_body_or_key`; `test_rate_limit_is_reported_as_unavailable_without_leaking_details`; kịch bản `provider-01..05` | `error_code` trong bản ghi (ví dụ `rate_limited`) | `agent/llm.py` | **Xác minh một phần**: nhà cung cấp là bản giả và bản mô phỏng HTTP; chưa gọi nhà cung cấp thật |
+| **C-09** Bản ghi AI không chứa nội dung yêu cầu, phản hồi, khóa, mã thiết bị | R-09 | `test_the_record_holds_no_request_text_reply_key_or_device_identity`; bất biến `record_leaks_input` trong bộ đánh giá | Chính là bản ghi | `agent/interactions.py` (mô hình không có trường nội dung) | **Đã xác minh** (bộ nhớ); PostgreSQL: **Xác minh một phần** |
+| **C-10** Bản ghi được ghi trước khi lưu kế hoạch; không ghi được thì không lưu kế hoạch | R-10 | `test_a_plan_is_not_stored_when_its_interaction_cannot_be_recorded` | Bản ghi AI | `api/routes/plans.py` | **Đã xác minh** (bộ nhớ) |
+| **C-11** Ghi phiên bản chính sách trong mọi bản ghi mới; bản ghi cũ giữ `unknown` | R-11 | `test_successful_gemini_plan_records_usage_and_links_to_the_plan`; `test_provider_failure_is_recorded_with_its_safe_code_and_no_invented_usage`; `test_a_record_without_a_known_policy_version_keeps_the_unknown_marker`; bất biến `record_policy_version_mismatch` | Trường `policy_version` trong bản ghi | `control/policy.py` (`POLICY_VERSION = "1.0.0"`), `agent/planner.py` | **Đã xác minh** (bộ nhớ); cột PostgreSQL đã có từ migration 0006, chưa chạy kiểm thử PostgreSQL |
+| **C-12** `DISPATCHING` được lưu bền trước khi gửi; lỗi ghi thì không gửi, không gửi lại | R-12 | `test_database_failure_before_transmission_sends_no_service_call`; `test_database_failure_after_possible_transmission_is_not_a_second_send_or_a_false_failure`; `test_persistence_failure_before_transmission_sends_nothing` | `command.requested` và trạng thái `dispatching` | `control/execution.py` | **Đã xác minh** (Mức A: giả lập HA, không phải HA thật) |
+| **C-13** Trạng thái kết thúc được công bố trước, lưu sau (best-effort); lỗi lưu được báo, lệnh dở dang khôi phục bằng `INTERRUPTED` | R-12 | `test_gap_b_storage_error_after_send_does_not_wedge_the_capability`; `test_storage_failure_keeps_unreconciled_records_and_retry_completes_them` | `command.<trạng thái cuối>` (ví dụ `command.succeeded`), `command.reconciled`; cờ `STORAGE_DEGRADED` | `control/execution.py` (`_finish`, `_save_after_side_effect`) | **Xác minh một phần**: không có PostgreSQL, chưa có mô phỏng mất điện thật |
+| **C-14** Kết quả đo được kiểm tra tươi (khớp bộ kịch bản và chính sách), tách với mục tiêu | R-13 | `test_committed_results_match_the_current_dataset_and_policy`; `test_every_case_scripts_its_model_reply` | `eval/results/planning_control_latest.json` | `evaluation.py`, `tests/eval/` | **Đã xác minh** |
+| **C-15** Bảng điều khiển quản trị đọc kết quả đo | R-13 | Không | Không | Chưa có | **Kế hoạch** (ngoài phạm vi G2) |
+| **C-16** Đo chất lượng mô hình thật có giám sát | R-02, R-14 | Không | Không | Chưa có | **Kế hoạch** |
+| **C-17** Ghi bản ghi cho yêu cầu bị chặn ở cổng vai trò | R-10 | Không | Không | Chưa có | **Kế hoạch** (cần quyết định) |
+
+## 4. Các kiểm thử đã chạy trong đợt này
+
+| Lệnh | Kết quả |
+|---|---|
+| `python -m pytest tests/unit/test_policy.py tests/unit/test_llm_planning.py tests/unit/test_plan_execution.py tests/unit/test_ai_interactions.py tests/unit/test_gemini_provider.py tests/unit/test_hardening_round2.py tests/unit/test_s2_09_recovery.py tests/unit/test_s2_08_admission.py tests/integration/test_s2_09_ha_regressions.py tests/eval -q` | **201 passed** |
+| `python eval/scripts/run_eval.py --json-out eval/results/planning_control_latest.json` | Hồi quy 7/7; kiểm soát xác định 61/61 |
+| Đổi cố ý một kỳ vọng (`multi-04`) để kiểm tra bộ đánh giá không "đạt giả" | Báo đúng 1 FAIL (`multi-04`), 60 đạt |
+| `ruff check` và `ruff format --check` trên các file đã đổi | Đạt |
+
+Các kiểm thử trên chạy với bộ nhớ, mô hình giả lập và HA giả lập. Không có PostgreSQL, không có nhà cung cấp AI thật, không có thiết bị thật trong đợt này.
+
+## 5. Khoảng trống cần biết
+
+| Khoảng trống | Rủi ro liên quan | Trạng thái |
+|---|---|---|
+| Chưa chạy kiểm thử PostgreSQL cho bản ghi AI, kế hoạch và trạng thái lệnh | R-09, R-10, R-12 | **Xác minh một phần** |
+| Yêu cầu bị chặn ở cổng vai trò không có bản ghi | R-10 | **Kế hoạch**: quyết định còn mở |
+| Chưa đo mô hình thật | R-02, R-14 | **Kế hoạch** |
+| Chưa có bảng điều khiển quản trị | R-13 | **Kế hoạch** |
+
+## Liên quan
+
+- [Sổ rủi ro AI](AI_RISK_REGISTER.md)
+- [Đánh giá AI](../06_ai_engineering/AI_EVALUATION.md)
+- [Bảo mật và an toàn](SECURITY_AND_SAFETY.md)
+- [Sửa tài liệu S2-09 về ghi trạng thái kết thúc](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md#9-sơ-đồ-6-rest--postgresql--mock-ha--xác-minh--event-hub)

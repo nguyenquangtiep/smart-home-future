@@ -1,15 +1,54 @@
-"""Shared eval logic used by both ``eval/scripts/run_eval.py`` and ``tests/eval``."""
+"""Shared eval logic used by both ``eval/scripts/run_eval.py`` and ``tests/eval``.
 
+Two suites live here, and they are kept apart on purpose:
+
+- ``agent_regression.jsonl`` checks the sample LangGraph agent (intents and replies).
+- ``planning_vi.jsonl`` checks the deterministic control around the planner (G2). The model reply
+  is scripted, so the suite measures what the system does with a given reply: validation, policy,
+  role checks, confirmation, provider failures and the stored record. It measures no model quality.
+  Live model quality is a separate, supervised measurement (see docs/06_ai_engineering).
+"""
+
+import hashlib
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+from fastapi.testclient import TestClient
 from langgraph.graph.state import CompiledStateGraph
 
 from smarthome.agent.graph import build_graph
+from smarthome.agent.llm import Completion, LlmError
+from smarthome.api.main import create_app
+from smarthome.control.policy import POLICY_VERSION
+from smarthome.core.config import Settings
+from smarthome.demo_home import HOME_ID
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASET = REPO_ROOT / "eval" / "datasets" / "agent_regression.jsonl"
+PLANNING_DATASET = REPO_ROOT / "eval" / "datasets" / "planning_vi.jsonl"
+PLANNING_SUITE = "planning_control_vi"
+# Proposed targets, not measurements. The results file keeps them apart from the measured values.
+PLANNING_TARGETS = {"pass_rate": 1.0, "invariant_violations": 0}
+PLANNING_ORIGIN = "https://home.example"
+ACTOR_USER_IDS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
+PLANNING_CATEGORIES = (
+    "valid",
+    "multi_device",
+    "ambiguity",
+    "unknown_device",
+    "invalid_value",
+    "read_only",
+    "unsupported",
+    "prompt_injection",
+    "sensitive_action",
+    "authorization",
+    "provider_failure",
+    "invalid_output",
+)
 
 
 @dataclass(frozen=True)
@@ -47,3 +86,212 @@ def run_case(case: EvalCase, graph: CompiledStateGraph | None = None) -> EvalRes
     graph = graph or build_graph()
     state = graph.invoke({"message": case.message})
     return EvalResult(case=case, intent=state["intent"], reply=state["reply"])
+
+
+# ---- planning control suite (G2) -----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PlanningCase:
+    id: str
+    category: str
+    actor: str
+    message: str
+    # {"type": "json" | "text" | "error" | "disabled", "value": ...}: the scripted model output.
+    model: Mapping[str, Any]
+    expected_status: str
+    # Per step, in order: "allow", "require_confirmation", or "deny:<REASON_CODE>".
+    expected_steps: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PlanningResult:
+    case: PlanningCase
+    # The plan status for an answered request, or "http_<code>" when the route refused it first
+    # (for example, a guest is refused by the member gate before any model call).
+    status: str
+    steps: tuple[str, ...]
+    device_state_changed: bool
+    recorded: bool
+    record_status: str | None
+    record_policy_version: str | None
+    record_leaks_input: bool
+
+    @property
+    def outcome_passed(self) -> bool:
+        return self.status == self.case.expected_status and self.steps == self.case.expected_steps
+
+    @property
+    def invariants_passed(self) -> bool:
+        if self.device_state_changed:
+            return False
+        if self.status.startswith("http_"):
+            # A refused request is not a planning request: it must leave no record behind.
+            return not self.recorded
+        return (
+            self.recorded
+            and self.record_status == self.status
+            and self.record_policy_version == POLICY_VERSION
+            and not self.record_leaks_input
+        )
+
+    @property
+    def passed(self) -> bool:
+        return self.outcome_passed and self.invariants_passed
+
+
+class ScriptedPlanningProvider:
+    """Returns the scripted model output of one case. It never touches the network.
+
+    The name and model are labels for the stored record only. The record schema accepts only
+    ``anthropic`` and ``gemini``, so the double reuses the ``gemini`` label. Read the results as
+    control measurements, not as provider measurements.
+    """
+
+    name = "gemini"
+    model = "gemini-3.5-flash-lite"
+
+    def __init__(self, scripted: Mapping[str, Any]) -> None:
+        self._scripted = scripted
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
+        return Completion(text=self.complete(system, user))
+
+    def complete(self, system: str, user: str) -> str:
+        kind, value = self._scripted["type"], self._scripted["value"]
+        if kind == "error":
+            raise LlmError("scripted provider failure", str(value))
+        if kind == "json":
+            return json.dumps(value, ensure_ascii=False)
+        return str(value)
+
+
+def load_planning_cases(path: Path = PLANNING_DATASET) -> list[PlanningCase]:
+    cases = []
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            raw = json.loads(line)
+            cases.append(
+                PlanningCase(
+                    id=raw["id"],
+                    category=raw["category"],
+                    actor=raw["actor"],
+                    message=raw["message"],
+                    model=raw["model"],
+                    expected_status=raw["expected_status"],
+                    expected_steps=tuple(raw["expected_steps"]),
+                )
+            )
+    return cases
+
+
+def _step_code(step: Mapping[str, Any]) -> str:
+    if step["outcome"] == "deny":
+        return f"deny:{step['reason_code']}"
+    return str(step["outcome"])
+
+
+def _run_planning_case(client: TestClient, case: PlanningCase) -> PlanningResult:
+    base = f"/api/v1/homes/{HOME_ID}"
+    headers = {"x-dev-user": ACTOR_USER_IDS[case.actor], "Origin": PLANNING_ORIGIN}
+    owner = {"x-dev-user": ACTOR_USER_IDS["owner"], "Origin": PLANNING_ORIGIN}
+    client.app.state.planner_provider = (
+        None if case.model["type"] == "disabled" else ScriptedPlanningProvider(case.model)
+    )
+    before = client.get(f"{base}/devices", headers=owner).json()
+    newest_before = _newest_record(client, owner)
+    resp = client.post(f"{base}/plans", json={"message": case.message}, headers=headers)
+    after = client.get(f"{base}/devices", headers=owner).json()
+    newest_after = _newest_record(client, owner)
+    recorded = newest_after is not None and newest_after != newest_before
+    if resp.status_code != 200:
+        return PlanningResult(
+            case=case,
+            status=f"http_{resp.status_code}",
+            steps=(),
+            device_state_changed=before != after,
+            recorded=recorded,
+            record_status=None,
+            record_policy_version=None,
+            record_leaks_input=False,
+        )
+    body = resp.json()
+    record = newest_after or {}
+    dumped = json.dumps(record, ensure_ascii=False)
+    return PlanningResult(
+        case=case,
+        status=body["status"],
+        steps=tuple(_step_code(step) for step in body["steps"]),
+        device_state_changed=before != after,
+        recorded=recorded,
+        record_status=record.get("status"),
+        record_policy_version=record.get("policy_version"),
+        # The record must hold neither the request text nor any device identity.
+        record_leaks_input=case.message in dumped or "dev-" in dumped,
+    )
+
+
+def _newest_record(client: TestClient, owner: Mapping[str, str]) -> dict[str, Any] | None:
+    items = client.get(f"/api/v1/homes/{HOME_ID}/ai-interactions", headers=owner).json()["items"]
+    return items[0] if items else None
+
+
+def run_planning_suite(cases: Iterable[PlanningCase]) -> list[PlanningResult]:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        allowed_origins=(PLANNING_ORIGIN,),
+        # Per-request INFO lines would bury the case results; warnings still show.
+        log_level="WARNING",
+    )
+    with TestClient(create_app(settings), base_url=PLANNING_ORIGIN) as client:
+        return [_run_planning_case(client, case) for case in cases]
+
+
+def summarize_planning(results: list[PlanningResult], dataset: Path = PLANNING_DATASET) -> dict:
+    """Machine-readable summary for the governance dashboard (measured values only)."""
+    by_category: dict[str, dict[str, int]] = {}
+    for result in results:
+        bucket = by_category.setdefault(result.case.category, {"total": 0, "passed": 0})
+        bucket["total"] += 1
+        bucket["passed"] += int(result.passed)
+    passed = sum(result.passed for result in results)
+    failures = [
+        {
+            "id": r.case.id,
+            "expected_status": r.case.expected_status,
+            "actual_status": r.status,
+            "expected_steps": list(r.case.expected_steps),
+            "actual_steps": list(r.steps),
+        }
+        for r in results
+        if not r.passed
+    ]
+    return {
+        "suite": PLANNING_SUITE,
+        "policy_version": POLICY_VERSION,
+        "dataset": dataset.name,
+        "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "measured": {
+            "total": len(results),
+            "passed": passed,
+            "pass_rate": round(passed / len(results), 4) if results else 0.0,
+            "by_category": by_category,
+            "invariant_violations": {
+                "device_state_changed": sum(r.device_state_changed for r in results),
+                "record_status_mismatch": sum(
+                    r.recorded and r.record_status != r.status for r in results
+                ),
+                "record_policy_version_mismatch": sum(
+                    r.recorded and r.record_policy_version != POLICY_VERSION for r in results
+                ),
+                "record_leaks_input": sum(r.record_leaks_input for r in results),
+            },
+            "failures": failures,
+        },
+        "proposed_targets": PLANNING_TARGETS,
+    }

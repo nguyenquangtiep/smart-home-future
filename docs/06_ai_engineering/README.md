@@ -11,6 +11,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [AI_AGENT_DESIGN.md](AI_AGENT_DESIGN.md)
 - [agent-api.md](api/agent-api.md)
 - [AUTOMATION_ENGINE.md](AUTOMATION_ENGINE.md)
+- [AI_EVALUATION.md](AI_EVALUATION.md)
 
 ## Trạng thái và bước tiếp
 

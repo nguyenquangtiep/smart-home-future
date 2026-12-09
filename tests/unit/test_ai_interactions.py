@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from smarthome.agent.interactions import (
+    UNKNOWN_POLICY_VERSION,
     AiInteraction,
     ValidationSummary,
     decode_cursor,
@@ -25,6 +26,7 @@ from smarthome.agent.interactions import (
 )
 from smarthome.agent.llm import AnthropicProvider, Completion, GeminiProvider
 from smarthome.api.main import create_app
+from smarthome.control.policy import POLICY_VERSION
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 from smarthome.persistence.ai_interaction_store import MemoryInteractionStore
@@ -142,7 +144,7 @@ def test_successful_gemini_plan_records_usage_and_links_to_the_plan(
     assert record["input_tokens"] == 120 and record["output_tokens"] == 40
     assert record["latency_ms"] >= 0
     assert record["error_code"] is None
-    assert record["policy_version"] == "unknown"  # no policy version exists yet: never invented
+    assert record["policy_version"] == POLICY_VERSION  # the rules that governed this request
     assert record["validation"] == {
         "proposed_steps": 1,
         "allowed": 1,
@@ -189,6 +191,7 @@ def test_provider_failure_is_recorded_with_its_safe_code_and_no_invented_usage(
     assert record["input_tokens"] is None and record["output_tokens"] is None
     assert record["plan_id"] is None  # nothing was stored, so nothing is linked
     assert record["validation"]["proposed_steps"] == 0
+    assert record["policy_version"] == POLICY_VERSION
 
 
 def test_unparseable_reply_is_recorded_as_invalid_output_with_its_usage(
@@ -347,6 +350,14 @@ def _interaction(
     }
     fields.update(overrides)
     return AiInteraction(**fields)
+
+
+def test_a_record_without_a_known_policy_version_keeps_the_unknown_marker() -> None:
+    # Historical rows (written before G2) have no version. The default must stay "unknown";
+    # it must never be replaced by the current POLICY_VERSION.
+    record = _interaction(HOME_ID, "legacy-1", datetime(2026, 12, 1, tzinfo=UTC))
+    assert record.policy_version == UNKNOWN_POLICY_VERSION
+    assert POLICY_VERSION != UNKNOWN_POLICY_VERSION
 
 
 def test_memory_store_never_returns_another_households_records() -> None:

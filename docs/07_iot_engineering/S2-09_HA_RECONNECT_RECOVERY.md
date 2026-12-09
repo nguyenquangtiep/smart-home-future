@@ -2,6 +2,7 @@
 
 
 > **Trạng thái: Level A hoàn tất trên HEAD `0ccc374` (PR #16, chờ merge).** Cập nhật ngày 2026-12-07.
+> - Cập nhật G2 (2026-12-09): đồng bộ tài liệu với hợp đồng P0-08 về thứ tự ghi trạng thái kết thúc (sơ đồ 6 và mục 9.1, giới hạn 6). Mã sản xuất không đổi.
 > - Đã kiểm chứng ở Level A (giả lập cục bộ, không có thiết bị thật): F25–F28; khôi phục lệnh gián đoạn; ghi nhận ACK độc lập; phân loại lỗi dịch vụ HA; cảnh báo realtime qua socket; kiểm thử đầu-cuối PostgreSQL + mock HA + WebSocket mạng; hai gateway HA độc lập với hai mock HA; cách ly giữa nhà HA và nhà mô phỏng qua WebSocket xác thực.
 > - Giới hạn đã ghi nhận, không chặn S2-09: không có trình duyệt thật; không có trigger nạp lại trên Windows; lịch sử revision chỉ tồn tại trong tiến trình; nguyên nhân `test_slow_client_is_cut_with_1013` trên Windows chưa xác định (chuyển sang S2-11); Mức B (Home Assistant thật), Mức C (thiết bị vật lý), M-07-1, M-08, M-09.
 > - P0 giữ 7/18. Không có phê duyệt tin cậy nào được tạo.
@@ -167,11 +168,26 @@ sequenceDiagram
     M-->>K: ACK với context
     M-->>K: state_changed cùng context
     K->>K: xác minh bằng correlation khớp
-    K->>DB: lưu SUCCEEDED (hoặc TIMED_OUT)
-    K->>DB: ghi nhận ACK đúng một lần (command.dispatched hoặc command.acknowledged)
-    K->>H: command.updated và device.view
+    K->>H: command.updated và device.view (công bố trước)
     H-->>C: sự kiện qua stream sản xuất (WebSocket)
+    K->>DB: lưu SUCCEEDED hoặc TIMED_OUT (ghi nỗ lực tốt nhất, sau công bố)
+    K->>DB: ghi nhận ACK đúng một lần (command.dispatched hoặc command.acknowledged)
 ```
+
+### 9.1 Thứ tự ghi trạng thái kết thúc (đồng bộ với P0-08)
+
+Sơ đồ trên đã được sửa ngày 2026-12-09. Phiên bản trước vẽ việc lưu `SUCCEEDED` xảy ra trước khi công bố, không đúng với mã. Hợp đồng đúng là [P0-08, phần điểm phát](../03_architecture/lld/P0-08_REALTIME_WEBSOCKET.md): **ghi bền trước tác động, ghi sau tác động là nỗ lực tốt nhất**.
+
+| Bước | Ghi bền trước tác động? | Nếu ghi lỗi |
+|---|---|---|
+| Lưu `DISPATCHING` | **Có, bắt buộc** | Không gửi frame nào (đã kiểm thử) |
+| Gửi frame tới HA đúng một lần | Không áp dụng | Không gửi lại |
+| Công bố `DISPATCHED`, trạng thái kết thúc (projection và Event Hub) | Không cần cơ sở dữ liệu | Kết quả lệnh không đổi |
+| Lưu `DISPATCHED` và trạng thái kết thúc | Không: nỗ lực tốt nhất | Giữ trong bộ nhớ, báo `STORAGE_DEGRADED`, thử lại sau |
+| Ghi audit `command.dispatched` hoặc `command.<trạng thái cuối>` | Sau khi lưu | Theo cơ chế audit hiện hành |
+
+**Rủi ro còn lại (R-12, xem [sổ rủi ro](../09_security_and_governance/AI_RISK_REGISTER.md)).** Nếu cơ sở dữ liệu lỗi hoặc tiến trình dừng sau khi công bố nhưng trước khi lưu xong, hàng `commands` trong PostgreSQL có thể vẫn ở `DISPATCHED`. Khi khởi động lại, lệnh dở dang được đánh dấu `INTERRUPTED` và **không bao giờ được gửi lại**. Hệ quả: client có thể đã thấy trạng thái kết thúc, còn lịch sử bền không ghi nhận đủ. Đây là hành vi thiết kế hiện tại, không phải lỗi, và đợt G2 không đổi thứ tự sự kiện.
+
 Kiểm thử: `tests/integration/test_s2_09_e2e_ha.py`. Chuỗi đầy đủ chạy qua socket thật (P1): client REST đăng nhập bằng cookie phiên và tiêu đề CSRF (không dùng xác thực phát triển), gửi `POST /commands`, sau đó client WebSocket mạng đọc kết quả từ endpoint stream sản xuất với subprotocol `SUBPROTOCOL`.
 
 Ba ca bắt buộc:
@@ -273,6 +289,7 @@ Giới hạn không chặn S2-09 (ghi nhận để tiếp tục ở các mức s
 3. **Lịch sử revision chỉ tồn tại trong tiến trình.** Khởi động lại xóa lịch sử; không có bảo vệ rollback bền vững.
 4. **Slow-client trên Windows chưa có nguyên nhân gốc.** Đã có bằng chứng xác định đầy đủ (mục 12); điều tra tải chuyển sang S2-11.
 5. **Phân loại lỗi dịch vụ HA là giả định có điều kiện.** Chỉ `invalid_format` và `not_found` là từ chối xác định; các lỗi khác sau điểm truyền là kết quả không chắc chắn. Cần Mức B xác nhận.
+6. **Mất trạng thái kết thúc khi lỗi cơ sở dữ liệu hoặc tiến trình (R-12).** Trạng thái kết thúc được công bố trước và lưu sau theo P0-08 (mục 9.1). Nếu lỗi xảy ra giữa hai bước, lịch sử bền có thể thiếu kết quả cuối; lệnh không được gửi lại. Chưa có kiểm thử trên PostgreSQL thật cho tình huống này trong bộ S2-09.
 6. **Một tham chiếu token HA trong sản phẩm.** Ca đa gateway dùng token kiểm thử được tiêm riêng; sản phẩm không đổi quy tắc secret. Hỗ trợ nhiều tham chiếu token là việc riêng.
 7. **Cảnh báo an toàn chưa được kiểm thử qua socket giữa hai nhà.** Các ca cảnh báo chạy trên một nhà.
 8. **Mức B, Mức C, M-07-1, M-08, M-09** chưa thực hiện; không có kết luận về HA thật, thiết bị thật hay hiệu năng.

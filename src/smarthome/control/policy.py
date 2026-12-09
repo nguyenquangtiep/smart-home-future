@@ -11,6 +11,12 @@ from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role, ro
 from smarthome.domain.models import Device
 from smarthome.domain.state import Connectivity, DeviceView
 
+# Version of the deterministic rules in this module and of ``agent.plan.check_proposal``, which
+# calls ``evaluate``. Bump it whenever a rule can change an outcome (allow, deny, confirmation or
+# reason code). AI interaction records store the version that governed the request (G2). Records
+# written before this constant existed keep the value "unknown": it is never back-filled.
+POLICY_VERSION = "1.0.0"
+
 
 class Origin(StrEnum):
     UI = "ui"  # a person pressed a control

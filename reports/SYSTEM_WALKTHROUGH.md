@@ -140,3 +140,9 @@ Luồng chính: REST (cookie phiên và CSRF) → `ControlService` → bản ghi
 ## Luồng S2-10: kiểm chứng tích hợp và lab Level B (2026-12-07, PARTIAL)
 
 Mức A dùng `MockHA` và PostgreSQL; mức B dùng HA thật qua WSS với CA lab và tài khoản không admin; mức C chờ phần cứng. Sơ đồ lab: mục 4 của [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md).
+
+## Đánh giá AI và kiểm soát (G2)
+
+Khi người dùng nhập yêu cầu, mô hình chỉ đề xuất. Các chốt kiểm soát quyết định: thiết bị phải thuộc nhà người gọi, giá trị phải hợp lệ, vai trò và xác nhận được áp dụng, chủ nhà phải duyệt đúng digest. Mỗi yêu cầu được trả lời ghi một bản ghi AI có `POLICY_VERSION`, không có nội dung yêu cầu.
+
+Bộ đánh giá `planning_vi.jsonl` mô phỏng đầu ra của mô hình để kiểm tra các chốt này (61 kịch bản, 61/61 đạt). Chi tiết: [Đánh giá AI](../docs/06_ai_engineering/AI_EVALUATION.md), [Bằng chứng kiểm soát](../docs/09_security_and_governance/AI_CONTROL_EVIDENCE.md). Chất lượng mô hình thật chưa được đo.
