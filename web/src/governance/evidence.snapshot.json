@@ -202,11 +202,11 @@
       "risks": [
         "R-03"
       ],
-      "tests": "test_approval_must_echo_the_stored_digest; test_only_the_creator_can_approve_or_run; test_a_plan_runs_once; test_an_expired_plan_cannot_be_approved; test_a_modified_stored_plan_is_blocked_before_any_command",
+      "tests": "test_approval_must_echo_the_stored_digest; test_only_the_creator_can_approve_or_run; test_a_plan_runs_once; test_an_expired_plan_cannot_be_approved; test_a_modified_stored_plan_is_blocked_before_any_command; PostgreSQL: test_wrong_digest_cannot_approve_a_plan, test_multi_device_request_runs_every_step_only_after_approval (test_v5_integrated_flow_pg.py), test_plans_pg.py",
       "events": "plan.approved, plan.rejected, plan.execution.started, plan.execution.finished",
       "evidence": "control/plans.py, persistence/plan_store.py",
-      "status": "partial",
-      "status_label": "Xác minh một phần"
+      "status": "verified",
+      "status_label": "Đã xác minh"
     },
     {
       "id": "C-07",
@@ -238,11 +238,11 @@
       "risks": [
         "R-09"
       ],
-      "tests": "test_the_record_holds_no_request_text_reply_key_or_device_identity; bất biến record_leaks_input trong bộ đánh giá",
+      "tests": "test_the_record_holds_no_request_text_reply_key_or_device_identity; bất biến record_leaks_input trong bộ đánh giá; PostgreSQL: test_records_reach_history_audit_and_governance_without_raw_text, test_ai_interactions_pg.py",
       "events": "Chính là bản ghi",
       "evidence": "agent/interactions.py (mô hình không có trường nội dung)",
-      "status": "mixed",
-      "status_label": "Đã xác minh một phần"
+      "status": "verified",
+      "status_label": "Đã xác minh"
     },
     {
       "id": "C-10",
@@ -262,11 +262,11 @@
       "risks": [
         "R-11"
       ],
-      "tests": "test_successful_gemini_plan_records_usage_and_links_to_the_plan; test_provider_failure_is_recorded_with_its_safe_code_and_no_invented_usage; test_a_record_without_a_known_policy_version_keeps_the_unknown_marker; bất biến record_policy_version_mismatch",
+      "tests": "test_successful_gemini_plan_records_usage_and_links_to_the_plan; test_provider_failure_is_recorded_with_its_safe_code_and_no_invented_usage; test_a_record_without_a_known_policy_version_keeps_the_unknown_marker; bất biến record_policy_version_mismatch; PostgreSQL: test_records_reach_history_audit_and_governance_without_raw_text; E2E trình duyệt: policy_version 1.0.0 trên 4 bản ghi Gemini thật",
       "events": "Trường policy_version trong bản ghi",
       "evidence": "control/policy.py (POLICY_VERSION = \"1.0.0\"), agent/planner.py",
-      "status": "mixed",
-      "status_label": "Đã xác minh một phần"
+      "status": "verified",
+      "status_label": "Đã xác minh"
     },
     {
       "id": "C-12",
@@ -310,11 +310,11 @@
       "risks": [
         "R-13"
       ],
-      "tests": "Không",
-      "events": "Không",
-      "evidence": "Chưa có",
-      "status": "planned",
-      "status_label": "Kế hoạch"
+      "tests": "test_ai_governance.py; test_governance_evidence.py; test_owner_summary_matches_the_postgres_rows, test_members_and_guests_cannot_read_governance_data (test_governance_release_pg.py); evidence.test.ts, GovernanceSections.test.tsx",
+      "events": "API ai-interactions/summary (chỉ chủ nhà)",
+      "evidence": "agent/governance.py, web/src/governance/; ảnh E2E trong báo cáo quản trị",
+      "status": "verified",
+      "status_label": "Đã xác minh"
     },
     {
       "id": "C-16",

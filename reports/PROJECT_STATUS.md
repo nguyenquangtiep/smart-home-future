@@ -50,6 +50,13 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V5 — Kiểm thử trình duyệt đầu cuối và báo cáo quản trị V1.0 — 2026-12-09
+
+- Đã kiểm trên trình duyệt (PostgreSQL cô lập, dữ liệu tổng hợp, Gemini thật 4 lần gọi): đăng nhập, lập kế hoạch đơn và đa thiết bị, duyệt, thực thi, WebSocket và 3D, lịch sử, bảng điều khiển quản trị, phân quyền ba vai trò. Không có lỗi chặn phát hành.
+- G1–G3 đã merge; C-06, C-09, C-11, C-15 chuyển sang "Đã xác minh". Báo cáo quản trị V1.0 có ảnh thật.
+- Chưa: đo chất lượng mô hình thật có hệ thống, thiết bị vật lý, production, quyết định R-10 và chấp nhận rủi ro.
+- Tài liệu: [V5_RELEASE_READINESS.md](../docs/08_quality_assurance/V5_RELEASE_READINESS.md), [báo cáo quản trị](../docs/09_security_and_governance/data-ai-governance/DATA_AI_GOVERNANCE_REPORT.md).
+
 ## G2 — Chất lượng và rủi ro AI — 2026-12-09
 
 - Đã triển khai: bộ đánh giá kiểm soát tiếng Việt (61 kịch bản, mô hình giả lập), sổ rủi ro AI (14 rủi ro), bằng chứng kiểm soát, `POLICY_VERSION = "1.0.0"` trong bản ghi AI mới; tài liệu S2-09 đã đồng bộ với P0-08.

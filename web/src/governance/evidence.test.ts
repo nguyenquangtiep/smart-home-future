@@ -14,8 +14,8 @@ describe("governance evidence snapshot", () => {
     const counts = controlCounts(EVIDENCE.controls);
     expect(counts.map((row) => row.status)).toEqual(CONTROL_STATUS_ORDER);
     expect(counts.reduce((sum, row) => sum + row.count, 0)).toBe(EVIDENCE.controls.length);
-    expect(counts.find((row) => row.status === "verified")?.count).toBe(9);
-    expect(counts.find((row) => row.status === "planned")?.count).toBe(3);
+    expect(counts.find((row) => row.status === "verified")?.count).toBe(13);
+    expect(counts.find((row) => row.status === "planned")?.count).toBe(2);
   });
 
   it("counts risks per residual level and totals to all risks", () => {
