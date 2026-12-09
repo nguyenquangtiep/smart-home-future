@@ -2,7 +2,7 @@
 
 > **Tóm tắt.** Agent hiện chỉ là mẫu. Thiết kế: AI chỉ **đề xuất** kế hoạch, policy **quyết định**, người dùng **bấm Chạy**.
 
-**Trạng thái P0-15A (2026-12-09):** đã triển khai API lập kế hoạch và kiểm tra xác định; chưa gọi LLM thật (không có khóa API), chưa có bộ luật dự phòng. Chi tiết và giới hạn: [nhật ký triển khai](../01_project_management/IMPLEMENTATION_LOG.md).
+**Trạng thái P0-15A và P0-15B (2026-12-09):** đã triển khai lập kế hoạch có kiểm tra xác định, lưu kế hoạch chờ duyệt theo digest, duyệt, từ chối và chạy một lần qua `ControlService`; chưa gọi LLM thật (không có khóa API), chưa có bộ luật dự phòng. Chi tiết và giới hạn: [nhật ký triển khai](../01_project_management/IMPLEMENTATION_LOG.md).
 
 **Trạng thái:** agent hiện có (`src/smarthome/agent/`) chỉ là mẫu LangGraph nhận diện chào hỏi bằng từ khóa. Thiết kế dưới đây là
 **Kế hoạch P0-15** (planner) và **P1-04** (memory). Đường điều khiển mà agent sẽ dùng (`ControlService` với

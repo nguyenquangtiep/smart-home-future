@@ -1,16 +1,20 @@
-"""Planning endpoint (P0-15A): natural-language request -> checked device plan. Never executes.
+"""Plan endpoints (P0-15A planning, P0-15B approval and execution). Scoped to one home.
 
-Running a plan is a separate, later step (P0-14/P0-15 run endpoint); this route only previews it.
+Creating a plan only checks it and stores it for approval; nothing runs. The creator approves the
+exact stored plan by echoing its digest, then runs it. Each command still passes the normal policy,
+and sensitive commands still need the owner's confirmation.
 """
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
-from smarthome.agent.plan import PlanResult
+from smarthome.agent.plan import CheckedStep, PlanResult
 from smarthome.agent.planner import plan_request
-from smarthome.api.identity import ActorDep, ControlDep
+from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_session
+from smarthome.control.plans import PlanError, PlanStep, StoredPlan
 from smarthome.control.policy import Actor
 from smarthome.domain.capabilities import Role, role_at_least
 
@@ -29,6 +33,11 @@ class PlanRequest(BaseModel):
         return stripped
 
 
+class ApproveBody(BaseModel):
+    # The digest of the plan as the client saw it. The server compares it with the stored one.
+    digest: Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+
+
 def _require_member(actor: Actor) -> None:
     """Planning reads the household's rooms, devices and states: members and owners only."""
     if not role_at_least(actor.role, Role.MEMBER):
@@ -38,8 +47,25 @@ def _require_member(actor: Actor) -> None:
         )
 
 
+def _plan_error(exc: PlanError) -> HTTPException:
+    return HTTPException(exc.http_status, detail={"code": exc.code, "message": str(exc)})
+
+
+def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
+    return [
+        PlanStep(
+            device_id=step.device_id,
+            device_name=step.device_name or step.device_id,
+            capability=step.capability,
+            value=step.value,
+            needs_confirmation=step.outcome == "require_confirmation",
+        )
+        for step in checked
+    ]
+
+
 @router.post("", response_model=PlanResult)
-def create_plan(
+async def create_plan(
     body: PlanRequest,
     actor: ActorDep,
     control: ControlDep,
@@ -47,4 +73,53 @@ def create_plan(
 ) -> PlanResult:
     _require_member(actor)
     provider = request.app.state.planner_provider
-    return plan_request(body.message, actor, control, provider)
+    # The model call can take seconds: keep it off the event loop.
+    result = await run_in_threadpool(plan_request, body.message, actor, control, provider)
+    if not result.can_run:
+        return result
+    try:
+        stored = await request.app.state.plans.register(
+            actor, result.plan_id, _to_plan_steps(result.steps)
+        )
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+    return result.model_copy(update={"expires_at": stored.expires_at, "digest": stored.digest})
+
+
+@router.get("/{plan_id}", response_model=StoredPlan)
+async def get_plan(plan_id: str, actor: ActorDep, request: Request) -> StoredPlan:
+    try:
+        return await request.app.state.plans.get(actor, plan_id)
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+
+
+@router.post("/{plan_id}/approve", response_model=StoredPlan)
+async def approve_plan(
+    plan_id: str, body: ApproveBody, actor: ActorDep, request: Request
+) -> StoredPlan:
+    refuse_demo_session(actor.demo_session)
+    try:
+        return await request.app.state.plans.approve(actor, plan_id, body.digest)
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+
+
+@router.post("/{plan_id}/reject", response_model=StoredPlan)
+async def reject_plan(plan_id: str, actor: ActorDep, request: Request) -> StoredPlan:
+    refuse_demo_session(actor.demo_session)
+    try:
+        return await request.app.state.plans.reject(actor, plan_id)
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+
+
+@router.post("/{plan_id}/execute", response_model=StoredPlan)
+async def execute_plan(plan_id: str, actor: ActorDep, request: Request) -> StoredPlan:
+    """Run an approved plan. Returns the final record: per-step results, and the reason the run
+    stopped if it did not finish. A plan can be run once."""
+    refuse_demo_session(actor.demo_session)
+    try:
+        return await request.app.state.plans.execute(actor, plan_id)
+    except PlanError as exc:
+        raise _plan_error(exc) from None

@@ -289,14 +289,21 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
     spy(RealtimeService, "stop", "realtime.stop")
     spy(ControlService, "shutdown", "control.shutdown")
     spy(GatewaySupervisor, "stop_all", "gateways.stop_all")
-    # The scene store is not part of this order check. Keep it in memory so the fake database
-    # address is never dialled; the real scene store is covered by test_scenes_pg.py.
+    from smarthome.persistence.plan_store import MemoryPlanStore
     from smarthome.persistence.scene_store import MemorySceneStore
+
+    spy(MemoryPlanStore, "close", "plans.close")
+    # The scene and plan stores are not part of this order check. Keep them in memory so the fake
+    # database address is never dialled; the real stores are covered by the PostgreSQL tests.
 
     async def memory_scene_store(_settings: object) -> MemorySceneStore:
         return MemorySceneStore()
 
+    async def memory_plan_store(_settings: object) -> MemoryPlanStore:
+        return MemoryPlanStore()
+
     monkeypatch.setattr(main_module, "open_scene_store", memory_scene_store)
+    monkeypatch.setattr(main_module, "open_plan_store", memory_plan_store)
     app = main_module.create_app(settings(database_url="postgresql://u@127.0.0.1:1/x"))
     with TestClient(app):
         journal.entries.clear()
@@ -306,6 +313,7 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
         "ws_auth.stop",
         "streams.drain",
         "realtime.stop",
+        "plans.close",
         "control.shutdown",
         "gateways.stop_all",
         "auth.close",

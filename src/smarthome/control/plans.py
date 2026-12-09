@@ -1,0 +1,462 @@
+"""Plan approval and execution (P0-15B).
+
+An LLM plan (P0-15A) becomes a stored ``StoredPlan`` only after the deterministic checks passed.
+A person then approves that exact plan, and only the creator may approve it. Execution is a
+sequence of ordinary commands through ``ControlService``. The model never reaches a gateway, and
+the approval is bound to a digest of the stored steps, so a changed or replayed plan is refused.
+
+Rules enforced here, in order:
+- only the creator can approve, reject or run a plan; a plan is valid only until it expires;
+- approval must present the digest of the stored steps;
+- a plan with a sensitive step needs an owner to approve it, and each such command still needs
+  the owner's confirmation at execution time (the policy engine decides, not this module);
+- running claims the plan once (approved -> executing), so a second request cannot run it again;
+- immediately before running, the digest and every step are checked again; any denial blocks the
+  whole plan before the first command is sent;
+- steps run one after another and the run stops at the first step that is not verified.
+"""
+
+import hashlib
+import json
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from smarthome.control.commands import TERMINAL, CommandStatus
+from smarthome.control.execution import (
+    ControlService,
+    IdempotencyConflictError,
+    NotFoundError,
+    StoreUnavailableError,
+)
+from smarthome.control.policy import Actor, CommandRequest, Outcome, evaluate
+from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
+
+PLAN_TTL = timedelta(minutes=10)
+MAX_STEPS = 8
+# Longer than the verification window of any device profile, as in scenes (P0-14).
+STEP_WAIT_S = 15.0
+
+
+class PlanError(Exception):
+    """A refused plan operation. ``code`` is machine-readable; ``http_status`` maps it to HTTP."""
+
+    def __init__(self, code: str, message: str, http_status: int) -> None:
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
+
+
+def not_found() -> PlanError:
+    return PlanError("NOT_FOUND", "không tìm thấy kế hoạch", 404)
+
+
+def not_owner() -> PlanError:
+    return PlanError(
+        "PLAN_NOT_OWNER", "chỉ người tạo kế hoạch mới được thao tác với kế hoạch này", 403
+    )
+
+
+def owner_required() -> PlanError:
+    return PlanError("OWNER_REQUIRED", "kế hoạch có thao tác nhạy cảm cần chủ nhà duyệt", 403)
+
+
+def forbidden_role() -> PlanError:
+    return PlanError("FORBIDDEN_ROLE", "cần quyền thành viên để thao tác với kế hoạch", 403)
+
+
+def expired() -> PlanError:
+    return PlanError("PLAN_EXPIRED", "kế hoạch đã hết hạn; hãy lập kế hoạch mới", 409)
+
+
+def modified() -> PlanError:
+    return PlanError("PLAN_MODIFIED", "kế hoạch đã thay đổi so với bản đã duyệt", 409)
+
+
+def not_pending() -> PlanError:
+    return PlanError("PLAN_NOT_PENDING", "kế hoạch không ở trạng thái chờ duyệt", 409)
+
+
+def not_approved() -> PlanError:
+    return PlanError("PLAN_NOT_APPROVED", "kế hoạch chưa được duyệt", 409)
+
+
+def already_executed() -> PlanError:
+    return PlanError("PLAN_ALREADY_EXECUTED", "kế hoạch đã được chạy; không chạy lại", 409)
+
+
+def in_progress() -> PlanError:
+    return PlanError("PLAN_IN_PROGRESS", "kế hoạch đang chạy", 409)
+
+
+class PlanStatus(StrEnum):
+    PENDING_APPROVAL = "pending_approval"
+    APPROVED = "approved"  # approved, not yet started; expires if not started in time
+    EXECUTING = "executing"
+    SUCCEEDED = "succeeded"  # every step verified
+    STOPPED = "stopped"  # a step was not verified or needs confirmation; later steps not run
+    BLOCKED = "blocked"  # rechecked just before running: nothing was sent
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    INTERRUPTED = "interrupted"  # backend restarted mid-run; the in-flight step is unknown
+
+
+class StepState(StrEnum):
+    PENDING = "pending"
+    SUCCEEDED = "succeeded"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    STOPPED = "stopped"
+    NOT_RUN = "not_run"
+
+
+class PlanStep(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    device_id: str = Field(min_length=1)
+    device_name: str  # snapshot at planning time, so the record stays readable after renames
+    capability: CapabilityKind
+    value: CommandValue
+    needs_confirmation: bool = False  # the policy said so when the plan was checked
+
+
+class PlanStepResult(BaseModel):
+    position: int
+    status: StepState = StepState.PENDING
+    command_id: str | None = None
+    # A policy reason code, a command status, or NOT_VERIFIED_IN_TIME.
+    reason: str | None = None
+
+
+class StoredPlan(BaseModel):
+    id: str
+    home_id: str
+    status: PlanStatus
+    created_by: str
+    created_at: datetime
+    expires_at: datetime
+    steps: list[PlanStep]
+    digest: str
+    results: list[PlanStepResult] = []
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    rejected_at: datetime | None = None
+    executed_at: datetime | None = None
+    finished_at: datetime | None = None
+    blocked_reason: str | None = None
+
+    @computed_field
+    @property
+    def verified(self) -> int:
+        return sum(1 for result in self.results if result.status is StepState.SUCCEEDED)
+
+    @computed_field
+    @property
+    def total(self) -> int:
+        return len(self.steps)
+
+
+def plan_digest(
+    plan_id: str, home_id: str, created_by: str, expires_at: datetime, steps: list[PlanStep]
+) -> str:
+    """Digest of everything an approval covers: who, where, until when, and each action.
+
+    Expiry is normalised to UTC so the digest is the same after a database round trip. Names,
+    results and timestamps of approval are not part of it: they are not what the person approves.
+    """
+    payload = {
+        "id": plan_id,
+        "home_id": home_id,
+        "created_by": created_by,
+        "expires_at": expires_at.astimezone(UTC).isoformat(),
+        "steps": [
+            {
+                "device_id": step.device_id,
+                "capability": step.capability.value,
+                "value": step.value,
+                "value_type": type(step.value).__name__,
+            }
+            for step in steps
+        ],
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class PlanStore(Protocol):
+    """Persistence port for plans. Memory and PostgreSQL stores implement it."""
+
+    async def create(self, plan: StoredPlan) -> None: ...
+
+    async def get(self, home_id: str, plan_id: str) -> StoredPlan | None: ...
+
+    async def save_if(self, plan: StoredPlan, expected: PlanStatus) -> bool:
+        """Write ``plan`` only if the stored status is still ``expected``. This compare-and-set is
+        what makes approval, the single run and each terminal transition happen once."""
+        ...
+
+    async def interrupt_executing(self, at: datetime) -> list[str]: ...
+
+
+def _settled(status: CommandStatus) -> bool:
+    return status in TERMINAL or status is CommandStatus.AWAITING_CONFIRMATION
+
+
+class PlanService:
+    """Stored plans: create, approve, reject, run. Device changes go only through
+    ``ControlService``."""
+
+    def __init__(
+        self,
+        control: ControlService,
+        store: PlanStore,
+        *,
+        step_wait_s: float = STEP_WAIT_S,
+        new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+    ) -> None:
+        self._control = control
+        self._store = store
+        self._step_wait_s = step_wait_s
+        self._new_id = new_id
+
+    # ---- creation and reading ----------------------------------------------------------
+
+    async def register(self, actor: Actor, plan_id: str, steps: list[PlanStep]) -> StoredPlan:
+        """Store a plan that passed the planning checks. Its steps can no longer be edited."""
+        if not 1 <= len(steps) <= MAX_STEPS:
+            raise PlanError("INVALID_PLAN", f"kế hoạch cần từ 1 đến {MAX_STEPS} bước", 422)
+        now = self._control.now()
+        expires_at = now + PLAN_TTL
+        plan = StoredPlan(
+            id=plan_id,
+            home_id=actor.home_id,
+            status=PlanStatus.PENDING_APPROVAL,
+            created_by=actor.user_id,
+            created_at=now,
+            expires_at=expires_at,
+            steps=list(steps),
+            digest=plan_digest(plan_id, actor.home_id, actor.user_id, expires_at, list(steps)),
+            results=[PlanStepResult(position=i) for i in range(1, len(steps) + 1)],
+        )
+        await self._store.create(plan)
+        await self._audit(actor, "plan.created", plan_id=plan.id, steps=len(steps))
+        return plan
+
+    async def get(self, actor: Actor, plan_id: str) -> StoredPlan:
+        plan = await self._load(actor, plan_id)
+        if plan.created_by != actor.user_id and actor.role is not Role.OWNER:
+            raise not_owner()
+        return plan
+
+    # ---- approval ------------------------------------------------------------------------
+
+    async def approve(self, actor: Actor, plan_id: str, digest: str) -> StoredPlan:
+        plan = await self._load_for_creator(actor, plan_id)
+        plan = await self._expire_if_due(plan)
+        if plan.status is not PlanStatus.PENDING_APPROVAL:
+            raise not_pending()
+        if digest != plan.digest:
+            raise modified()
+        if any(step.needs_confirmation for step in plan.steps) and actor.role is not Role.OWNER:
+            raise owner_required()
+        approved = plan.model_copy(
+            update={
+                "status": PlanStatus.APPROVED,
+                "approved_by": actor.user_id,
+                "approved_at": self._control.now(),
+            }
+        )
+        if not await self._store.save_if(approved, PlanStatus.PENDING_APPROVAL):
+            raise not_pending()
+        await self._audit(actor, "plan.approved", plan_id=plan.id, steps=len(plan.steps))
+        return approved
+
+    async def reject(self, actor: Actor, plan_id: str) -> StoredPlan:
+        plan = await self._load_for_creator(actor, plan_id)
+        if plan.status is not PlanStatus.PENDING_APPROVAL:
+            raise not_pending()
+        rejected = plan.model_copy(
+            update={"status": PlanStatus.REJECTED, "rejected_at": self._control.now()}
+        )
+        if not await self._store.save_if(rejected, PlanStatus.PENDING_APPROVAL):
+            raise not_pending()
+        await self._audit(actor, "plan.rejected", plan_id=plan.id)
+        return rejected
+
+    # ---- execution -----------------------------------------------------------------------
+
+    async def execute(self, actor: Actor, plan_id: str) -> StoredPlan:
+        plan = await self._load_for_creator(actor, plan_id)
+        if plan.status is PlanStatus.EXECUTING:
+            raise in_progress()
+        if plan.status in (
+            PlanStatus.SUCCEEDED,
+            PlanStatus.STOPPED,
+            PlanStatus.BLOCKED,
+            PlanStatus.INTERRUPTED,
+        ):
+            raise already_executed()
+        if plan.status is not PlanStatus.APPROVED:
+            raise not_approved()
+        plan = await self._expire_if_due(plan)
+        if plan.approved_by != actor.user_id:
+            raise not_owner()
+
+        # Claim the plan once. Only one request can move approved -> executing.
+        running = plan.model_copy(
+            update={"status": PlanStatus.EXECUTING, "executed_at": self._control.now()}
+        )
+        if not await self._store.save_if(running, PlanStatus.APPROVED):
+            raise already_executed()
+        await self._audit(actor, "plan.execution.started", plan_id=plan.id, steps=len(plan.steps))
+        try:
+            return await self._run_checked(actor, running)
+        except Exception:
+            # An unexpected failure must not leave the plan locked as executing forever.
+            await self._finish(actor, running, PlanStatus.INTERRUPTED)
+            raise
+
+    async def recover(self) -> list[str]:
+        """Startup: plans still executing were cut off by a restart. The in-flight step is
+        unknown, so they are closed as interrupted and never resumed or resent."""
+        return await self._store.interrupt_executing(self._control.now())
+
+    # ---- internals -----------------------------------------------------------------------
+
+    async def _run_checked(self, actor: Actor, plan: StoredPlan) -> StoredPlan:
+        problems = self._recheck(actor, plan)
+        if problems:
+            # Nothing has been sent yet: the whole plan is blocked, not partly run.
+            for result in plan.results:
+                result.status = StepState.NOT_RUN
+            blocked = plan.model_copy(update={"blocked_reason": ",".join(problems)})
+            await self._finish(actor, blocked, PlanStatus.BLOCKED)
+            if "PLAN_MODIFIED" in problems:
+                raise modified()
+            return blocked
+
+        for index in range(len(plan.steps)):
+            state = await self._run_step(actor, plan, index)
+            if not await self._store.save_if(plan, PlanStatus.EXECUTING):
+                # The stored record was closed elsewhere (for example by a restart): run no more.
+                return plan
+            if state is not StepState.SUCCEEDED:
+                break
+        for result in plan.results:
+            if result.status is StepState.PENDING:
+                result.status = StepState.NOT_RUN
+        succeeded = all(result.status is StepState.SUCCEEDED for result in plan.results)
+        await self._finish(actor, plan, PlanStatus.SUCCEEDED if succeeded else PlanStatus.STOPPED)
+        return plan
+
+    def _recheck(self, actor: Actor, plan: StoredPlan) -> list[str]:
+        """Digest and policy checks against the current home, immediately before running."""
+        expected = plan_digest(plan.id, plan.home_id, plan.created_by, plan.expires_at, plan.steps)
+        if expected != plan.digest:
+            return ["PLAN_MODIFIED"]
+        problems: list[str] = []
+        for step in plan.steps:
+            try:
+                device = self._control.device_in_home(actor.home_id, step.device_id)
+            except NotFoundError:
+                problems.append("DEVICE_NOT_FOUND")
+                continue
+            request = CommandRequest(
+                device_id=step.device_id, capability=step.capability, value=step.value
+            )
+            decision = evaluate(actor, device, request, self._control.view(device))
+            if decision.outcome is Outcome.DENY and decision.reasons:
+                problems.append(decision.reasons[0].code)
+        return problems
+
+    async def _run_step(self, actor: Actor, plan: StoredPlan, index: int) -> StepState:
+        step = plan.steps[index]
+        result = plan.results[index]
+        request = CommandRequest(
+            device_id=step.device_id, capability=step.capability, value=step.value
+        )
+        try:
+            submitted = await self._control.submit_command(
+                actor, request, idempotency_key=f"plan:{plan.id}:{result.position}"
+            )
+        except NotFoundError:
+            return self._stop(result, "DEVICE_NOT_FOUND")
+        except (IdempotencyConflictError, StoreUnavailableError) as exc:
+            return self._stop(result, exc.code)
+        record = submitted.record
+        result.command_id = record.id
+        if not _settled(record.status):
+            record = await self._control.wait_until_terminal(record.id, self._step_wait_s)
+        await self._audit(
+            actor,
+            "plan.step.finished",
+            plan_id=plan.id,
+            position=result.position,
+            command_id=record.id,
+            command_status=record.status.value,
+        )
+        if record.status is CommandStatus.SUCCEEDED:
+            result.status = StepState.SUCCEEDED
+            return result.status
+        if record.status is CommandStatus.AWAITING_CONFIRMATION:
+            result.status = StepState.AWAITING_CONFIRMATION
+            result.reason = "CONFIRMATION_REQUIRED"
+            return result.status
+        if record.status in TERMINAL:
+            return self._stop(
+                result, record.reasons[0].code if record.reasons else record.status.value
+            )
+        return self._stop(result, "NOT_VERIFIED_IN_TIME")
+
+    @staticmethod
+    def _stop(result: PlanStepResult, reason: str) -> StepState:
+        result.status = StepState.STOPPED
+        result.reason = reason
+        return result.status
+
+    async def _finish(self, actor: Actor, plan: StoredPlan, status: PlanStatus) -> None:
+        final = plan.model_copy(update={"status": status, "finished_at": self._control.now()})
+        plan.status = status
+        plan.finished_at = final.finished_at
+        if not await self._store.save_if(final, PlanStatus.EXECUTING):
+            # The stored row is no longer executing (for example it was interrupted by a restart).
+            return
+        await self._audit(
+            actor,
+            "plan.execution.finished",
+            plan_id=plan.id,
+            status=status.value,
+            verified=sum(1 for r in plan.results if r.status is StepState.SUCCEEDED),
+            total=len(plan.steps),
+        )
+
+    async def _load(self, actor: Actor, plan_id: str) -> StoredPlan:
+        if actor.role is Role.GUEST:
+            raise forbidden_role()
+        plan = await self._store.get(actor.home_id, plan_id)
+        if plan is None:
+            raise not_found()
+        return plan
+
+    async def _load_for_creator(self, actor: Actor, plan_id: str) -> StoredPlan:
+        plan = await self._load(actor, plan_id)
+        if plan.created_by != actor.user_id:
+            raise not_owner()
+        return plan
+
+    async def _expire_if_due(self, plan: StoredPlan) -> StoredPlan:
+        """An approval or run must happen before the plan expires. Expiry is recorded, not just
+        checked, so the plan cannot become runnable again."""
+        if plan.status not in (PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED):
+            return plan
+        if self._control.now() < plan.expires_at:
+            return plan
+        expired_plan = plan.model_copy(update={"status": PlanStatus.EXPIRED})
+        await self._store.save_if(expired_plan, plan.status)
+        raise expired()
+
+    async def _audit(self, actor: Actor, action: str, **detail: object) -> None:
+        await self._control.audit_plan(actor, action, detail)

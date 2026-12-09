@@ -43,6 +43,7 @@ from smarthome.bootstrap import (
     open_config_store,
     start_gateways,
 )
+from smarthome.control.plans import PlanService, PlanStore
 from smarthome.control.scenes import SceneRunStore, SceneService
 from smarthome.core.config import Settings, get_settings
 from smarthome.core.logging import configure_logging, get_logger
@@ -71,6 +72,17 @@ async def open_store(settings: Settings) -> CommandStore:
     from smarthome.persistence.postgres import PostgresCommandStore
 
     return await PostgresCommandStore.open(settings.database_url.get_secret_value())
+
+
+async def open_plan_store(settings: Settings) -> PlanStore:
+    """Plans follow the command store: durable with a database, memory without one."""
+    if settings.database_url is None:
+        from smarthome.persistence.plan_store import MemoryPlanStore
+
+        return MemoryPlanStore()
+    from smarthome.persistence.plan_store import PostgresPlanStore
+
+    return await PostgresPlanStore.open(settings.database_url.get_secret_value())
 
 
 async def open_scene_store(settings: Settings) -> SceneRunStore:
@@ -245,6 +257,12 @@ def create_app(
         interrupted_runs = await app.state.scenes.recover()  # closed, never resumed
         if interrupted_runs:
             logger.warning("closed %d interrupted scene run(s)", len(interrupted_runs))
+        plan_store = await open_plan_store(settings)
+        stack.push_async_callback(plan_store.close)
+        app.state.plans = PlanService(control, plan_store)
+        interrupted_plans = await app.state.plans.recover()  # closed, never resumed
+        if interrupted_plans:
+            logger.warning("closed %d interrupted plan run(s)", len(interrupted_plans))
         realtime = await build_realtime(hub, control, store, configs)
         stack.push_async_callback(realtime.stop)
         await hydrate_realtime(realtime)
