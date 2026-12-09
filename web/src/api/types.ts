@@ -334,11 +334,28 @@ export interface GovernanceStatusCount {
   count: number;
 }
 
+/** Mirrors InteractionOutcome in smarthome/agent/governance.py. */
+export type AiInteractionOutcome =
+  | "planned"
+  | "policy_rejected"
+  | "no_plan"
+  | "invalid_output"
+  | "provider_failure"
+  | "ai_disabled"
+  | "unknown";
+
+export interface GovernanceOutcomeCount {
+  outcome: AiInteractionOutcome;
+  count: number;
+}
+
 export interface GovernanceModelUsage {
   provider: string;
   model: string;
   requests: number;
-  errors: number;
+  provider_attempts: number;
+  provider_failures: number;
+  invalid_outputs: number;
   p50_latency_ms: number | null;
   p95_latency_ms: number | null;
 }
@@ -360,8 +377,16 @@ export interface GovernanceSummary {
   ready_count: number;
   stored_plan_count: number;
   stored_plan_outcomes: GovernanceStatusCount[];
-  error_count: number;
-  error_rate: number | null;
+  outcome_counts: GovernanceOutcomeCount[];
+  /** Records that prove a provider was called: the denominator of both provider rates. */
+  provider_attempts: number;
+  provider_failure_count: number;
+  /** null when there was no provider attempt in the range. */
+  provider_failure_rate: number | null;
+  invalid_output_count: number;
+  invalid_output_rate: number | null;
+  ai_disabled_count: number;
+  unknown_outcome_count: number;
   p50_latency_ms: number | null;
   p95_latency_ms: number | null;
   models: GovernanceModelUsage[];

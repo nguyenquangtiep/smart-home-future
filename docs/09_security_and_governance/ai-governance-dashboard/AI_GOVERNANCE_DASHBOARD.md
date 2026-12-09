@@ -4,11 +4,13 @@
 
 Trạng thái: **đã triển khai, đã kiểm thử tự động (giả lập), chưa kiểm chứng trên PostgreSQL và nhà cung cấp AI thật.** Ảnh chụp dùng dữ liệu tổng hợp.
 
+> **Đính chính V5.0.1 (2026-12-09).** Bản V5 tính mọi bản ghi `llm_unavailable` là lỗi nhà cung cấp, kể cả khi AI chưa bật và không có nhà cung cấp nào được gọi. Trên bản demo công khai (AI tắt), thẻ "Lỗi hệ thống" vì vậy hiện 100%. Từ V5.0.1, mỗi bản ghi được phân loại theo bằng chứng (mục 3.1). Tỷ lệ lỗi nhà cung cấp chỉ chia cho các lần gọi nhà cung cấp có bằng chứng, và hiện "Không áp dụng" khi không có lần gọi nào. Thay đổi nằm trong nhánh `fix/v5-post-release-stabilization`, **chưa triển khai** lên demo.
+
 ## 1. Mục đích và phạm vi
 
 | Câu hỏi của chủ nhà | Trả lời trên trang |
 |---|---|
-| AI có hoạt động ổn định không? | Lỗi hệ thống, độ trễ P50/P95, biểu đồ theo ngày |
+| AI có hoạt động ổn định không? | Lỗi nhà cung cấp (từ V5.0.1; trước đó là "Lỗi hệ thống"), độ trễ P50/P95, biểu đồ theo ngày |
 | AI đề xuất gì và kế hoạch đã chạy chưa? | Kết quả đề xuất và trạng thái kế hoạch đã lưu, tách hai nhóm |
 | Mô hình nào đã trả lời, tốn bao nhiêu token? | Bảng nhà cung cấp và mô hình, độ phủ báo cáo token |
 | Kiểm soát an toàn có được kiểm thử không? | Kết quả đánh giá G2, bảng kiểm soát và trạng thái xác minh |
@@ -38,7 +40,10 @@ flowchart LR
 |---|---|---|
 | Yêu cầu AI | Số bản ghi trong khoảng | 0 |
 | Kế hoạch sẵn sàng | Bản ghi có kết quả `ready` | 0 |
-| Lỗi hệ thống | Bản ghi `llm_unavailable` hoặc `invalid_output` chia cho tổng | "Chưa có dữ liệu" |
+| Lỗi nhà cung cấp (`provider_failure_rate`) | Bản ghi `provider_failure` chia cho số lần gọi nhà cung cấp có bằng chứng (`provider_attempts`, xem mục 3.1) | "Không áp dụng" khi `provider_attempts = 0` |
+| Đầu ra không hợp lệ (`invalid_output_rate`) | Bản ghi `invalid_output` (có bằng chứng) chia cho `provider_attempts` | "Không áp dụng" khi `provider_attempts = 0` |
+| AI chưa bật (`ai_disabled_count`) | Bản ghi `ai_disabled`. Không nằm trong mẫu số | 0 |
+| Không đủ bằng chứng (`unknown_outcome_count`) | Bản ghi `unknown`. Vẫn đếm trong tổng, không nằm trong mẫu số | 0 |
 | Độ trễ P50 / P95 | Phân vị theo cách nearest-rank trên mọi yêu cầu | "Chưa có dữ liệu" |
 | Đã thực thi thành công | Kế hoạch đã lưu có trạng thái `succeeded`, tạo trong khoảng | 0 |
 | Độ phủ token | Bản ghi có đủ token vào và ra / tổng | "Chưa có dữ liệu" |
@@ -46,9 +51,55 @@ flowchart LR
 Quy tắc quan trọng:
 
 - `ready` nghĩa là mọi bước đủ điều kiện. Chưa chắc đã chạy. Chỉ trạng thái kế hoạch đã lưu `succeeded` cho biết đã thực thi.
-- Yêu cầu bị từ chối, cần làm rõ hay ngoài khả năng thiết bị **không** tính là lỗi. Đó là kết quả hợp lệ.
+- Yêu cầu bị từ chối, cần làm rõ hay ngoài khả năng thiết bị **không** tính là lỗi. Đó là kết quả hợp lệ, nhưng vẫn là một lần gọi nhà cung cấp nên nằm trong mẫu số.
+- Chỉ số "Lỗi hệ thống" cũ (`error_count`, `error_rate`) đã bị bỏ khỏi API vì không phân biệt được AI tắt với lỗi nhà cung cấp. Cột "Lỗi" trong bảng mô hình được thay bằng "Lần gọi", "Lỗi nhà cung cấp" và "Đầu ra sai". Yêu cầu khi AI chưa bật không dùng nhà cung cấp hay mô hình nào, nên không có dòng trong bảng này.
 - Token chỉ cộng các giá trị nhà cung cấp báo cáo. Trang hiển thị độ phủ để không đọc thiếu thành đầy đủ.
 - Bản ghi cũ không có phiên bản chính sách được giữ là `unknown`. Không suy đoán.
+
+### 3.1. Phân loại kết quả theo bằng chứng (V5.0.1)
+
+**Vấn đề:** trạng thái `llm_unavailable` có hai nghĩa. Bộ lập kế hoạch (`agent/planner.py`) dùng nó cả khi chưa cấu hình nhà cung cấp lẫn khi gọi nhà cung cấp thất bại. Chỉ nhìn trạng thái thì không biết có lần gọi nào hay không.
+
+**Cách giải quyết:** hàm `classify_interaction` (`agent/governance.py`) xét đồng thời `status`, `error_code` và `provider`, đúng theo các mẫu mà bộ lập kế hoạch ghi. Nhãn nhà cung cấp một mình **không** chứng minh đã có lần gọi. Bản ghi không khớp chính xác một mẫu thì là `unknown`, không bị đoán sang nhóm khác. Không cần migration: các trường cần thiết đã có từ migration 0006.
+
+| Kết quả (`outcome`) | Điều kiện trên bản ghi | Có lần gọi nhà cung cấp? |
+|---|---|---|
+| `planned` | `ready` hoặc `needs_confirmation`, có `provider`, `error_code` rỗng | Có |
+| `policy_rejected` | `rejected`, có `provider`, `error_code` rỗng | Có |
+| `no_plan` | `clarify` hoặc `unsupported`, có `provider`, `error_code` rỗng | Có |
+| `invalid_output` | `invalid_output`, có `provider`, `error_code = invalid_output` | Có |
+| `provider_failure` | `llm_unavailable`, có `provider`, `error_code` là mã lỗi nhà cung cấp (ví dụ `rate_limited`, `unreachable`) | Có |
+| `ai_disabled` | `llm_unavailable`, `provider` và `model` rỗng, `error_code = provider_disabled` | Không |
+| `unknown` | Mọi trường hợp khác, ví dụ `llm_unavailable` không có `error_code` | Không rõ, nên không tính |
+
+```mermaid
+flowchart TD
+  A[Bản ghi AI] --> B{status}
+  B -- llm_unavailable --> C{error_code = provider_disabled, không có provider?}
+  C -- Có --> D[ai_disabled: không tính vào mẫu số]
+  C -- Không --> E{Có provider và mã lỗi nhà cung cấp?}
+  E -- Có --> F[provider_failure: tử số và mẫu số]
+  E -- Không --> U[unknown: không tính vào mẫu số]
+  B -- invalid_output --> G{Có provider và error_code = invalid_output?}
+  G -- Có --> H[invalid_output: mẫu số]
+  G -- Không --> U
+  B -- ready, needs_confirmation, rejected, clarify, unsupported --> I{Có provider, error_code rỗng?}
+  I -- Có --> J[planned, policy_rejected hoặc no_plan: mẫu số]
+  I -- Không --> U
+```
+
+**Công thức:**
+
+- `provider_attempts` = số bản ghi `planned` + `policy_rejected` + `no_plan` + `invalid_output` + `provider_failure`.
+- `provider_failure_rate` = `provider_failure` / `provider_attempts`; `null` khi `provider_attempts = 0`.
+- `invalid_output_rate` = `invalid_output` / `provider_attempts`; `null` khi `provider_attempts = 0`.
+- Tổng các `outcome_counts` luôn bằng `total`.
+
+Ví dụ thực tế: bản demo công khai tắt AI, mỗi yêu cầu tạo một bản ghi `ai_disabled`. Thẻ hiện "Không áp dụng" kèm "AI chưa bật: n", thay vì "Lỗi hệ thống 100%".
+
+**Bản ghi lịch sử:** không sửa hay xóa bản ghi nào. Bản ghi do bộ lập kế hoạch G1 trở về sau ghi (cùng commit tạo migration 0006) đã có `error_code = provider_disabled` hoặc mã lỗi nhà cung cấp, nên phân loại được. Bản ghi thiếu bằng chứng hiện là "Không đủ bằng chứng (bản ghi cũ)".
+
+Giao diện dùng lại cùng quy tắc trong `interactionOutcome` (`web/src/governance/format.ts`) để gắn nhãn "Lỗi" và mục "Phân loại" trong lịch sử. Tổng hợp vẫn chỉ tính ở máy chủ.
 
 ## 4. Ảnh chụp (dữ liệu tổng hợp)
 
@@ -66,6 +117,8 @@ Quy tắc quan trọng:
 
 Ảnh chụp dùng môi trường cục bộ và dữ liệu tổng hợp. Chúng sẽ được đưa vào báo cáo V1.0 khi cập nhật; báo cáo DOCX và PDF hiện tại **chưa** được tạo lại.
 
+Các ảnh trên chụp trước V5.0.1 nên vẫn hiện thẻ "Lỗi hệ thống" và cột "Lỗi" cũ. Chưa chụp lại; báo cáo quản trị cũng chưa tạo lại.
+
 ## 5. Trạng thái triển khai
 
 | Hạng mục | Trạng thái | Bằng chứng |
@@ -81,6 +134,7 @@ Quy tắc quan trọng:
 | Lưu PostgreSQL cho đếm kế hoạch theo trạng thái | **Chưa kiểm chứng** (chỉ có bản bộ nhớ) | cần kiểm thử PostgreSQL |
 | Chạy trên nhà cung cấp AI thật | **Không áp dụng**, không gọi API AI thật | — |
 | Tự động xóa dữ liệu hết hạn | **Chưa triển khai**, chạy thủ công | `persistence purge` |
+| Phân loại kết quả theo bằng chứng, tỷ lệ lỗi nhà cung cấp (V5.0.1) | Đã triển khai, đã kiểm thử; **chưa triển khai lên demo** | `test_classification_follows_the_records_the_planner_writes`, `test_mixed_outcomes_use_only_evidenced_attempts_as_denominator`, `test_planner_records_flow_into_the_right_outcomes`; `test_owner_summary_matches_the_postgres_rows` |
 
 ## 6. Kiểm thử đã chạy
 
@@ -95,6 +149,17 @@ Quy tắc quan trọng:
 
 **Không chạy:** kiểm thử PostgreSQL, kiểm thử đầu cuối với đăng nhập thật, kiểm thử bằng nhà cung cấp AI thật. Lệnh kiểm thử Mermaid toàn repository không chạy cục bộ; CI sẽ kiểm tra.
 
+**Đợt V5.0.1 (2026-12-09):**
+
+| Nhóm | Kết quả |
+|---|---|
+| Python tập trung | `test_ai_governance`, `test_ai_interactions`, `test_llm_planning`, `test_governance_evidence`: 80 passed |
+| PostgreSQL 18 cô lập (cụm tạm cục bộ, dữ liệu tổng hợp, đã xóa sau khi chạy) | `test_governance_release_pg`, `test_v5_integrated_flow_pg`, `test_ai_interactions_pg`: 14 passed |
+| Web | `vitest` cho `src/governance`, `src/twin`, `src/components`: 63 passed; `tsc --noEmit`: đạt |
+| Trình duyệt (bản cục bộ, AI tắt) | Thẻ hiện "Không áp dụng", biểu đồ kết quả hiện "AI chưa bật: 1", lịch sử không gắn nhãn "Lỗi" |
+
+Các ca đã kiểm: chỉ AI tắt; lỗi nhà cung cấp bằng bản giả tất định (`LlmError`); đầu ra không hợp lệ; gọi thành công; kết quả trộn; dữ liệu rỗng; bản ghi lịch sử thiếu bằng chứng; cô lập hộ gia đình; chỉ chủ nhà. Không gọi API AI thật.
+
 ## 7. Giới hạn còn lại
 
 1. **Đăng nhập trong ảnh chụp là giả lập.** Môi trường cục bộ không có tài khoản đăng nhập; ảnh chụp dùng phiên tổng hợp, còn dữ liệu đến từ API thật.
@@ -103,6 +168,9 @@ Quy tắc quan trọng:
 4. **Thời gian lưu chạy thủ công.** Dữ liệu hết hạn chỉ bị xóa khi người vận hành chạy lệnh purge.
 5. **Bằng chứng là tự đánh giá.** Mức rủi ro còn lại và trạng thái kiểm soát là đánh giá trong tài liệu. Chưa có quyết định chấp nhận rủi ro chính thức.
 6. **Chưa có chất lượng mô hình thật.** Kết quả G2 là kiểm thử tất định với nhà cung cấp giả lập. Không được đọc như độ chính xác của Gemini.
+7. **Độ trễ P50/P95 vẫn tính trên mọi yêu cầu**, kể cả yêu cầu khi AI tắt (gần 0 ms). Khi AI tắt, độ trễ không phản ánh thời gian gọi nhà cung cấp. V5.0.1 không đổi chỉ số này để giữ phạm vi sửa lỗi.
+8. **Quy tắc phân loại có hai bản** (máy chủ và giao diện). Hai bản có kiểm thử riêng nhưng không có kiểm thử chéo tự động; khi đổi mã lỗi trong bộ lập kế hoạch phải sửa cả hai.
+9. **Chưa chạy trên dữ liệu production.** Phân loại bản ghi đang có trên demo chưa được kiểm tra trực tiếp; kết quả chỉ thấy sau khi triển khai.
 
 ## 8. Bước tiếp theo
 

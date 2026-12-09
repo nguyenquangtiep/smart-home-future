@@ -82,3 +82,13 @@ IMPLEMENTATION_LOG.
 ## 8. Khả năng độc lập
 
 Mô hình 3D chạy được khi agent lỗi hoặc gateway mất kết nối: nó vẫn hiển thị cấu trúc nhà và đánh dấu thiết bị offline.
+
+## 9. Lớp gắn nhãn 3D và lỗi `removeChild` (V5.0.1, 2026-12-09)
+
+**Hiện tượng:** trên demo công khai, mở trang 3D rồi đổi vai trò demo (hoặc đăng xuất) làm console báo `NotFoundError: Failed to execute 'removeChild' on 'Node'`. Đổi vai trò khi chưa mở 3D thì không lỗi. Giao diện vẫn chạy tiếp.
+
+**Nguyên nhân gốc (đã tái hiện):** mỗi `Html` của drei tạo một React root riêng và gắn phần tử của nó vào `events.connected` của R3F. Đổi phiên làm cả cây giao diện unmount (cây được khóa theo CSRF token). Trong lúc R3F gỡ canvas, `events.connected` bị xóa, `Html` chạy lại effect gắn kết và gỡ phần tử của nó **hai lần**; lần thứ hai ném lỗi. Bản build phát triển của React còn báo "Attempted to synchronously unmount a root while React was already rendering".
+
+**Cách sửa:** `HouseScene` tạo một lớp cố định `div.stage__labels` (kích thước 0, không chặn thao tác trên canvas) và truyền `portal={labelLayer}` cho mọi `Html`. Đích gắn không còn đổi trong lúc gỡ canvas, nên mỗi phần tử chỉ bị gỡ một lần.
+
+**Kiểm chứng:** trang tái hiện tối giản báo 3/3 lỗi khi không có `portal` và 0/3 khi có. Trên bản cục bộ của ứng dụng: không có bản sửa thì đổi vai trò sau khi mở 3D vẫn lỗi; có bản sửa thì đổi vai trò và đăng xuất đều không lỗi; 10 điểm điều khiển vẫn đúng vị trí và bấm được. Kiểm thử hồi quy: `web/src/twin/HouseScene.test.ts` (kiểm tra mã nguồn) và `web/qa/session-switch-3d.mjs` (trình duyệt, chưa chạy vì máy này chưa cài `playwright-core`). Chưa triển khai lên demo.

@@ -163,6 +163,11 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const hotspotNodes = useRef(new Map<string, HTMLElement>());
   const roomLabelNodes = useRef(new Map<string, HTMLElement>());
+  // Every drei Html mounts into this fixed element instead of its default target. The default comes
+  // from R3F's events.connected, which R3F clears while it tears the canvas down; Html then re-ran
+  // its mount effect and removed its element twice ("removeChild ... not a child of this node")
+  // whenever the whole session view unmounted, for example on a demo role switch or sign-out.
+  const labelLayer = useRef<HTMLDivElement>(null!);
   const placed = devices.filter((d) => d.placement !== null);
   const priority = useMemo(() => {
     const ranks = new Map<string, number>();
@@ -175,6 +180,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
   }, [devices, selectedId]);
 
   return (
+    <>
     <Canvas
       camera={{ position: [12, 12, 14], fov: FOV_DEGREES, near: 0.1, far: 100 }}
       frameloop={active ? "always" : "never"}
@@ -212,7 +218,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
           return (
             // Labels sit at floor level, 60% of the way into each room: clear of the bed, the sofa and the
             // water heater in the bedroom corner, so no hotspot is covered on the phone view.
-            <Html key={room.id} position={[x + w / 2, 0.2, z + d * 0.6]} center zIndexRange={[10, 0]}>
+            <Html key={room.id} position={[x + w / 2, 0.2, z + d * 0.6]} center zIndexRange={[10, 0]} portal={labelLayer}>
               <button
                 ref={(element) => {
                   if (element !== null) roomLabelNodes.current.set(room.id, element);
@@ -242,6 +248,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
               position={[anchor[0], anchor[1] + HOTSPOT_LIFT, anchor[2]]}
               center
               zIndexRange={selected ? [40, 31] : [30, 20]}
+              portal={labelLayer}
             >
               <button
                 ref={(element) => {
@@ -280,5 +287,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
         maxPolarAngle={1.45}
       />
     </Canvas>
+    <div ref={labelLayer} className="stage__labels" />
+    </>
   );
 }

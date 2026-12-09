@@ -218,6 +218,8 @@ button, input, select { font: inherit; color: inherit; }
 /* Clean architectural view: the building alone, without hotspots or room labels. */
 .stage__canvas--clean .hotspot, .stage__canvas--clean .room-label { display: none; }
 .stage__canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+/* Fixed mount point for the 3D labels and hotspots (drei Html). Zero size, so it never blocks the canvas. */
+.stage__labels { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .stage__plan { padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface-2); border: 1px solid var(--border); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--text-muted); }
 .legend__item { display: inline-flex; align-items: center; gap: var(--space-2); }

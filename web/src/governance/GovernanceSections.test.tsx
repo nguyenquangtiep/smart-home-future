@@ -4,7 +4,7 @@ import type { GovernanceSummary } from "../api/types";
 import { ControlPanel, EvaluationPanel, ModelPanel, OverviewKpis, PolicyPanel, RiskPanel } from "./GovernanceSections";
 import { ResidualGrid } from "./charts";
 import { EVIDENCE } from "./evidence";
-import { NO_DATA } from "./format";
+import { NOT_APPLICABLE, NO_DATA } from "./format";
 
 const EMPTY_SUMMARY: GovernanceSummary = {
   from_date: null,
@@ -15,8 +15,14 @@ const EMPTY_SUMMARY: GovernanceSummary = {
   ready_count: 0,
   stored_plan_count: 0,
   stored_plan_outcomes: [],
-  error_count: 0,
-  error_rate: null,
+  outcome_counts: [],
+  provider_attempts: 0,
+  provider_failure_count: 0,
+  provider_failure_rate: null,
+  invalid_output_count: 0,
+  invalid_output_rate: null,
+  ai_disabled_count: 0,
+  unknown_outcome_count: 0,
   p50_latency_ms: null,
   p95_latency_ms: null,
   models: [],
@@ -45,6 +51,61 @@ describe("empty operational data never shows as zero", () => {
     expect(html).toContain("Không xác định (bản ghi cũ)");
     expect(html).toContain("Thủ công");
     expect(html).toContain("180 ngày");
+  });
+});
+
+const outcomes = (counts: Partial<Record<string, number>>): GovernanceSummary["outcome_counts"] =>
+  (["planned", "policy_rejected", "no_plan", "invalid_output", "provider_failure", "ai_disabled", "unknown"] as const).map(
+    (outcome) => ({ outcome, count: counts[outcome] ?? 0 }),
+  );
+
+describe("provider error rate counts only evidenced provider calls", () => {
+  it("shows not applicable, not an error rate, when AI is disabled", () => {
+    const summary: GovernanceSummary = {
+      ...EMPTY_SUMMARY,
+      total: 3,
+      outcome_counts: outcomes({ ai_disabled: 3 }),
+      ai_disabled_count: 3,
+    };
+    const html = renderToStaticMarkup(<OverviewKpis summary={summary} />);
+    expect(html).toContain("Lỗi nhà cung cấp");
+    expect(html).toContain(NOT_APPLICABLE);
+    expect(html).toContain("AI chưa bật: 3");
+    expect(html).not.toContain("100%");
+    expect(html).not.toContain("Lỗi hệ thống");
+  });
+
+  it("shows numerator and denominator for mixed outcomes", () => {
+    const summary: GovernanceSummary = {
+      ...EMPTY_SUMMARY,
+      total: 8,
+      outcome_counts: outcomes({ planned: 1, policy_rejected: 1, no_plan: 1, invalid_output: 1, provider_failure: 1, ai_disabled: 2, unknown: 1 }),
+      provider_attempts: 5,
+      provider_failure_count: 1,
+      provider_failure_rate: 0.2,
+      invalid_output_count: 1,
+      invalid_output_rate: 0.2,
+      ai_disabled_count: 2,
+      unknown_outcome_count: 1,
+    };
+    const html = renderToStaticMarkup(<OverviewKpis summary={summary} />);
+    expect(html).toContain(">20%<");
+    expect(html).toContain("1 / 5 lần gọi nhà cung cấp");
+    expect(html).toContain("không đủ bằng chứng: 1");
+  });
+
+  it("shows a zero rate when every provider call succeeded", () => {
+    const summary: GovernanceSummary = {
+      ...EMPTY_SUMMARY,
+      total: 2,
+      outcome_counts: outcomes({ planned: 2 }),
+      provider_attempts: 2,
+      provider_failure_rate: 0,
+      invalid_output_rate: 0,
+    };
+    const html = renderToStaticMarkup(<OverviewKpis summary={summary} />);
+    expect(html).toContain(">0%<");
+    expect(html).not.toContain(NOT_APPLICABLE);
   });
 });
 
