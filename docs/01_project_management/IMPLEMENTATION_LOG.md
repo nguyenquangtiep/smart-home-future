@@ -569,6 +569,14 @@ Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quy�
 **Giới hạn còn lại:** sơ đồ trình tự trong `S2-09_HA_RECONNECT_RECOVERY.md` vẽ việc ghi DB trước khi phát sự kiện, khác với mã nguồn và P0-08. Chưa sửa tài liệu này trong đợt này; cần chủ dự án quyết định thứ tự nào là hợp đồng chính thức. Nếu cần bảo đảm bền vững trước khi phát, phải đổi thứ tự trong `_finish`, và việc đó ảnh hưởng thứ tự batch seq của P0-08.
 
 
+## Báo cáo Quản trị Dữ liệu và AI (2026-12-09)
+
+**Tóm tắt.** Tạo báo cáo tổng hợp quản trị dữ liệu và AI tại `docs/09_security_and_governance/data-ai-governance/`. Nguồn chính là Markdown; DOCX và PDF được sinh bằng `scripts/build_governance_report.py` từ cùng nguồn, biểu đồ lấy số liệu từ sổ rủi ro, bằng chứng kiểm soát và kết quả đánh giá. Chỉ là tài liệu, không đổi mã ứng dụng.
+
+**Đã làm:** báo cáo 12 mục (quản trị dữ liệu, quản trị AI, rủi ro, đánh giá, kiểm soát, giám sát, mức trưởng thành, lộ trình); đối chiếu 4 khung tham chiếu bằng nguồn công khai; ghi rõ trạng thái đã xác minh, một phần, đề xuất và chưa triển khai. G3 được đánh dấu chờ, chưa có ảnh dashboard.
+
+**Giới hạn:** không phải chứng nhận hay tuân thủ; vai trò quản trị dữ liệu chưa được bổ nhiệm; mức trưởng thành là tự đánh giá; chất lượng mô hình thật chưa đo; log chi tiết PostgreSQL của CI chưa được xem từng kiểm thử.
+
 ## G2 — Chất lượng và rủi ro AI (2026-12-09)
 
 **Tóm tắt.** Đợt G2 đo kiểm soát AI bằng bộ kịch bản tiếng Việt, lập sổ rủi ro, gắn phiên bản chính sách vào bản ghi mới và đồng bộ tài liệu S2-09 với hợp đồng P0-08. Không gọi API mô hình thật. Không đổi thứ tự sự kiện sản xuất.
