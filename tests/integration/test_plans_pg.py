@@ -15,6 +15,7 @@ import pytest
 from auth_helpers import SECOND_HOME, Stack, add_second_home
 from test_auth_api import PASSWORDS, World, email_of
 
+from smarthome.agent.llm import Completion
 from smarthome.control.plans import PlanStatus, PlanStep, PlanStepResult, StoredPlan, plan_digest
 from smarthome.demo_home import HOME_ID
 from smarthome.persistence.plan_store import PostgresPlanStore
@@ -26,8 +27,12 @@ LIGHT_OFF = {"device_id": "dev-living-light", "capability": "on_off", "value": F
 
 
 class ScriptedProvider:
-    name = "scripted"
-    model = "scripted-model"
+    # Production provider metadata: the registry accepts only anthropic or gemini.
+    name = "gemini"
+    model = "gemini-3.5-flash-lite"
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
+        return Completion(text=self.complete(system, user))
 
     def complete(self, system: str, user: str) -> str:
         return json.dumps({"status": "plan", "summary": "Thử", "steps": [LIGHT_OFF]})

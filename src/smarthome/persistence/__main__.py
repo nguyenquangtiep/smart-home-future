@@ -4,7 +4,8 @@ Commands:
   status                                   show current and latest schema version
   upgrade [--to N]                         apply pending migrations (back up first)
   downgrade --to N --confirm-data-loss     roll back migrations above N (destroys their data)
-  purge                                    delete finished commands and audit past retention
+  purge                                    delete finished commands, audit and AI interaction
+                                           records past their retention
   seed-demo                                create the simulated demo home (local/test only,
                                            the application must be stopped)
   seed-public-demo                         simulated demo for the public demo (staging only,
@@ -16,7 +17,7 @@ Reads the connection string from SMARTHOME_DATABASE_URL (or .env).
 import argparse
 import asyncio
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from smarthome.core.config import Settings, get_settings
 from smarthome.domain.state import utc_now
@@ -48,7 +49,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "purge":
         return asyncio.run(
-            _purge(dsn, settings.command_retention_days, settings.audit_retention_days)
+            _purge(
+                dsn,
+                settings.command_retention_days,
+                settings.audit_retention_days,
+                settings.ai_interaction_retention_days,
+            )
         )
 
     if args.command == "seed-demo":
@@ -96,17 +102,28 @@ async def _seed_public(settings: Settings) -> int:
     return 0
 
 
-async def _purge(dsn: str, command_days: int, audit_days: int) -> int:
+async def _purge(dsn: str, command_days: int, audit_days: int, ai_days: int) -> int:
     store = await PostgresCommandStore.open(dsn)
     try:
         now = utc_now()
         commands, audit = await store.purge(
             now - timedelta(days=command_days), now - timedelta(days=audit_days)
         )
-        print(f"purged commands={commands} audit_events={audit}")
     finally:
         await store.close()
+    interactions = await _purge_interactions(dsn, now - timedelta(days=ai_days))
+    print(f"purged commands={commands} audit_events={audit} ai_interactions={interactions}")
     return 0
+
+
+async def _purge_interactions(dsn: str, older_than: datetime) -> int:
+    from smarthome.persistence.ai_interaction_store import PostgresInteractionStore
+
+    store = await PostgresInteractionStore.open(dsn)
+    try:
+        return await store.purge(older_than)
+    finally:
+        await store.close()
 
 
 if __name__ == "__main__":

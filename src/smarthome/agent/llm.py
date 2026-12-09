@@ -9,6 +9,7 @@ output is untrusted until ``smarthome.agent.planner`` validates it. Errors are r
 import json
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from smarthome.core.config import Settings
@@ -37,11 +38,25 @@ class LlmError(Exception):
         self.reason = reason
 
 
+@dataclass(frozen=True)
+class Completion:
+    """The text of one reply and the token counts the provider reported (None when not reported).
+
+    Token counts are metadata for traceability. They are never estimated from the text.
+    """
+
+    text: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
 class LlmProvider(Protocol):
     name: str
     model: str
 
     def complete(self, system: str, user: str) -> str: ...
+
+    def complete_detailed(self, system: str, user: str) -> Completion: ...
 
 
 class AnthropicProvider:
@@ -55,6 +70,9 @@ class AnthropicProvider:
         self._timeout_s = timeout_s
 
     def complete(self, system: str, user: str) -> str:
+        return self.complete_detailed(system, user).text
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
         body = json.dumps(
             {
                 "model": self.model,
@@ -86,7 +104,12 @@ class AnthropicProvider:
         )
         if not text:
             raise LlmError("provider returned no text")
-        return text
+        usage = payload.get("usage") if isinstance(payload, dict) else None
+        return Completion(
+            text=text,
+            input_tokens=_count(usage, "input_tokens"),
+            output_tokens=_count(usage, "output_tokens"),
+        )
 
 
 class GeminiProvider:
@@ -100,6 +123,9 @@ class GeminiProvider:
         self._timeout_s = timeout_s
 
     def complete(self, system: str, user: str) -> str:
+        return self.complete_detailed(system, user).text
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
         body = json.dumps(
             {
                 "systemInstruction": {"parts": [{"text": system}]},
@@ -130,7 +156,20 @@ class GeminiProvider:
         text = _gemini_text(payload)
         if not text:
             raise LlmError("provider returned no text", "empty_response")
-        return text
+        usage = payload.get("usageMetadata") if isinstance(payload, dict) else None
+        return Completion(
+            text=text,
+            input_tokens=_count(usage, "promptTokenCount"),
+            output_tokens=_count(usage, "candidatesTokenCount"),
+        )
+
+
+def _count(usage: Any, key: str) -> int | None:
+    """A non-negative token count from a provider usage object, or None when absent or odd."""
+    value = usage.get(key) if isinstance(usage, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
 
 
 def _gemini_http_error(status: int) -> LlmError:

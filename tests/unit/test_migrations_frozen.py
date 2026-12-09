@@ -26,12 +26,13 @@ def test_migration_0001_is_unchanged(name: str, digest: str) -> None:
 
 def test_migrations_are_contiguous_and_reversible() -> None:
     migrations = discover()
-    assert [m.version for m in migrations] == [1, 2, 3, 4, 5]
+    assert [m.version for m in migrations] == [1, 2, 3, 4, 5, 6]
     assert [m.name for m in migrations] == [
         "commands_audit",
         "home_config",
         "auth",
         "scenes",
         "plans",
+        "ai_interactions",
     ]
     assert all(m.down_sql.strip() for m in migrations)

@@ -302,8 +302,16 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
     async def memory_plan_store(_settings: object) -> MemoryPlanStore:
         return MemoryPlanStore()
 
+    from smarthome.persistence.ai_interaction_store import MemoryInteractionStore
+
+    spy(MemoryInteractionStore, "close", "interactions.close")
+
+    async def memory_interaction_store(_settings: object) -> MemoryInteractionStore:
+        return MemoryInteractionStore()
+
     monkeypatch.setattr(main_module, "open_scene_store", memory_scene_store)
     monkeypatch.setattr(main_module, "open_plan_store", memory_plan_store)
+    monkeypatch.setattr(main_module, "open_interaction_store", memory_interaction_store)
     app = main_module.create_app(settings(database_url="postgresql://u@127.0.0.1:1/x"))
     with TestClient(app):
         journal.entries.clear()
@@ -313,6 +321,7 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
         "ws_auth.stop",
         "streams.drain",
         "realtime.stop",
+        "interactions.close",
         "plans.close",
         "control.shutdown",
         "gateways.stop_all",

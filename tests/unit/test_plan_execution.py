@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from smarthome.agent.llm import Completion
 from smarthome.api.main import create_app
 from smarthome.control.plans import plan_digest
 from smarthome.core.config import Settings
@@ -27,11 +28,14 @@ EXAMPLE = "Tắt đèn phòng khách và đặt điều hòa phòng ngủ ở 26
 
 
 class ScriptedProvider:
-    name = "scripted"
-    model = "scripted-model"
+    name = "gemini"
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, reply: str) -> None:
         self._reply = reply
+
+    def complete_detailed(self, system: str, user: str) -> Completion:
+        return Completion(text=self.complete(system, user))
 
     def complete(self, system: str, user: str) -> str:
         return self._reply
@@ -282,6 +286,21 @@ def test_a_sensitive_step_still_waits_for_owner_confirmation_and_stops_the_plan(
     commands = _commands(client)
     assert len(commands) == 1
     assert commands[0].status.value == "awaiting_confirmation"  # the lock has not moved
+
+
+def test_a_model_proposed_unlock_before_a_safe_step_stops_the_plan_and_runs_nothing_after(
+    client: TestClient,
+) -> None:
+    # The model may put the unlock first and a harmless step after it; the stop must cover both.
+    plan = _create(client, [FRONT_LOCK_OPEN, LIVING_LIGHT_ON], user=OWNER)
+    _approve(client, plan, user=OWNER)
+
+    body = _execute(client, plan["plan_id"], user=OWNER).json()
+    assert body["status"] == "stopped"
+    assert [r["status"] for r in body["results"]] == ["awaiting_confirmation", "not_run"]
+    commands = _commands(client)
+    assert [c.device_id for c in commands] == ["dev-front-lock"]
+    assert commands[0].status.value == "awaiting_confirmation"
 
 
 # ---- partial failure ---------------------------------------------------------------------------
