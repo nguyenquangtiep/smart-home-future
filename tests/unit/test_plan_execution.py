@@ -284,6 +284,21 @@ def test_a_sensitive_step_still_waits_for_owner_confirmation_and_stops_the_plan(
     assert commands[0].status.value == "awaiting_confirmation"  # the lock has not moved
 
 
+def test_a_model_proposed_unlock_before_a_safe_step_stops_the_plan_and_runs_nothing_after(
+    client: TestClient,
+) -> None:
+    # The model may put the unlock first and a harmless step after it; the stop must cover both.
+    plan = _create(client, [FRONT_LOCK_OPEN, LIVING_LIGHT_ON], user=OWNER)
+    _approve(client, plan, user=OWNER)
+
+    body = _execute(client, plan["plan_id"], user=OWNER).json()
+    assert body["status"] == "stopped"
+    assert [r["status"] for r in body["results"]] == ["awaiting_confirmation", "not_run"]
+    commands = _commands(client)
+    assert [c.device_id for c in commands] == ["dev-front-lock"]
+    assert commands[0].status.value == "awaiting_confirmation"
+
+
 # ---- partial failure ---------------------------------------------------------------------------
 
 
