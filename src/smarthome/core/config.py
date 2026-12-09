@@ -40,6 +40,31 @@ class Settings(BaseSettings):
     # Empty means the provider's default model (agent/llm.py DEFAULT_MODELS).
     llm_model: str | None = None
     llm_timeout_s: float = Field(default=8.0, gt=0, le=30)
+    # AI provider quota (V5.0.2, agent/quota.py). Application budgets sit below the provider
+    # limits the owner confirmed for the Google project (free tier, shared by every application
+    # of that project, may change): 15 requests/minute, 250,000 tokens/minute, 500 requests/day.
+    # The daily reserve is left outside the application for other users of the same project.
+    ai_provider_daily_limit: int = Field(default=500, ge=1)
+    ai_provider_per_minute_limit: int = Field(default=15, ge=1)
+    ai_provider_tokens_per_minute: int = Field(default=250_000, ge=1)
+    ai_quota_reserved_daily: int = Field(default=100, ge=0)
+    ai_quota_global_daily: int = Field(default=400, ge=1)
+    ai_quota_global_per_minute: int = Field(default=10, ge=1)
+    ai_quota_private_daily: int = Field(default=200, ge=0)
+    ai_quota_demo_daily: int = Field(default=200, ge=0)
+    ai_quota_demo_visitor_daily: int = Field(default=10, ge=0)
+    ai_quota_demo_visitor_per_minute: int = Field(default=3, ge=0)
+    ai_quota_concurrency: int = Field(default=1, ge=1, le=4)
+    # Estimated tokens reserved per rolling minute (reported counts replace the estimate).
+    ai_quota_tokens_per_minute: int = Field(default=200_000, ge=1)
+    # Request-size guard: system prompt + household data + request, in characters.
+    ai_max_prompt_chars: int = Field(default=40_000, ge=1_000, le=200_000)
+    # The provider day: Google resets per-day limits at midnight Pacific time.
+    ai_quota_timezone: str = "America/Los_Angeles"
+    # HMAC key for the session and network digests in the quota ledger. Required whenever live
+    # AI is enabled outside local/test, so digests stay stable across restarts and instances.
+    ai_quota_key: SecretStr | None = None
+    ai_quota_retention_days: int = Field(default=30, gt=0, le=365)
 
     # Legacy (S2-05): the gateway of each device comes from the database configuration
     # (GatewayConnection.kind); this value is kept for compatibility and never overrides it.
@@ -99,7 +124,7 @@ class Settings(BaseSettings):
             raise ValueError("llm_model must be a plain model identifier")
         return value
 
-    @field_validator("display_timezone")
+    @field_validator("display_timezone", "ai_quota_timezone")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
         try:
@@ -111,6 +136,7 @@ class Settings(BaseSettings):
     @field_validator(
         "database_url",
         "llm_api_key",
+        "ai_quota_key",
         "ha_token",
         "demo_owner_password",
         "demo_member_password",
@@ -229,7 +255,41 @@ class Settings(BaseSettings):
                 "SMARTHOME_ARGON2_MAX_PENDING must be >= SMARTHOME_ARGON2_MAX_CONCURRENT"
             )
         self._check_demo_login()
+        self._check_ai_quota()
         return self
+
+    @property
+    def live_ai_configured(self) -> bool:
+        return self.llm_provider != "none" and self.llm_api_key is not None
+
+    def _check_ai_quota(self) -> None:
+        if self.ai_quota_global_daily + self.ai_quota_reserved_daily > self.ai_provider_daily_limit:
+            raise ConfigError(
+                "SMARTHOME_AI_QUOTA_GLOBAL_DAILY + SMARTHOME_AI_QUOTA_RESERVED_DAILY must not "
+                "exceed SMARTHOME_AI_PROVIDER_DAILY_LIMIT"
+            )
+        if self.ai_quota_global_per_minute > self.ai_provider_per_minute_limit:
+            raise ConfigError(
+                "SMARTHOME_AI_QUOTA_GLOBAL_PER_MINUTE must not exceed the provider minute limit"
+            )
+        if self.ai_quota_tokens_per_minute > self.ai_provider_tokens_per_minute:
+            raise ConfigError(
+                "SMARTHOME_AI_QUOTA_TOKENS_PER_MINUTE must not exceed the provider token limit"
+            )
+        if max(self.ai_quota_private_daily, self.ai_quota_demo_daily) > self.ai_quota_global_daily:
+            raise ConfigError("an AI pool budget must not exceed SMARTHOME_AI_QUOTA_GLOBAL_DAILY")
+        if self.ai_quota_demo_visitor_daily > self.ai_quota_demo_daily:
+            raise ConfigError(
+                "SMARTHOME_AI_QUOTA_DEMO_VISITOR_DAILY must not exceed "
+                "SMARTHOME_AI_QUOTA_DEMO_DAILY"
+            )
+        key = self.ai_quota_key
+        if key is not None and len(key.get_secret_value()) < 32:
+            raise ConfigError("SMARTHOME_AI_QUOTA_KEY must be at least 32 characters")
+        if self.live_ai_configured and not self.permissive and key is None:
+            raise ConfigError(
+                "SMARTHOME_AI_QUOTA_KEY is required when live AI is enabled outside local/test"
+            )
 
     def _check_demo_login(self) -> None:
         if not self.demo_login_enabled:

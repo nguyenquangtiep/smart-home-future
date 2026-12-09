@@ -62,6 +62,9 @@ flowchart TB
 | **C-15** Bảng điều khiển quản trị đọc kết quả đo | R-13 | `test_ai_governance.py`; `test_governance_evidence.py`; `test_owner_summary_matches_the_postgres_rows`, `test_members_and_guests_cannot_read_governance_data` (`test_governance_release_pg.py`); `evidence.test.ts`, `GovernanceSections.test.tsx` | API `ai-interactions/summary` (chỉ chủ nhà) | `agent/governance.py`, `web/src/governance/`; ảnh E2E trong báo cáo quản trị | **Đã xác minh** (G3, PR #46; E2E trình duyệt 2026-12-09) |
 | **C-16** Đo chất lượng mô hình thật có giám sát | R-02, R-14 | Không | Không | Chưa có | **Kế hoạch** |
 | **C-17** Ghi bản ghi cho yêu cầu bị chặn ở cổng vai trò | R-10 | Không | Không | Chưa có | **Kế hoạch** (cần quyết định) |
+| **C-18** Sổ hạn mức giữ chỗ trước mỗi lần gọi nhà cung cấp; tính cả lần lỗi; lỗi sổ thì không gọi | R-15 | `test_ai_quota.py` (38 kiểm thử); PostgreSQL: `test_concurrent_reservations_from_two_instances_never_exceed_the_limit`, `test_counters_survive_a_restart`, `test_exact_daily_boundary_and_reset_on_postgres` | Bảng `ai_quota_attempts`, bộ đếm `ai_quota_denials`, nhật ký `AI_QUOTA_DENIED` | `agent/quota.py`, `persistence/ai_quota_store.py`, migration 0007 | **Xác minh một phần**: bộ nhớ và PostgreSQL cô lập; chưa thử với Gemini thật |
+| **C-19** Ngân sách ứng dụng thấp hơn giới hạn Google và có phần để dành; cấu hình vượt giới hạn bị từ chối khi khởi động | R-16 | `test_default_budgets_match_the_confirmed_free_tier_with_a_reserve`; `test_budgets_above_the_provider_limits_are_refused`; `test_live_ai_outside_local_test_needs_a_quota_key` | `ConfigError` khi khởi động | `core/config.py` (`_check_ai_quota`) | **Xác minh một phần**: không thấy được mức dùng của ứng dụng khác trong cùng dự án Google |
+| **C-20** AI cho phiên dùng thử chỉ trong nhà giả lập, chỉ kế hoạch của chính phiên, không có bước nhạy cảm | R-17 | `test_another_session_of_the_same_demo_account_cannot_touch_the_plan`; `test_demo_session_cannot_approve_a_sensitive_step`; `test_demo_ai_is_refused_when_the_home_is_not_simulator_only`; `test_private_owner_uses_ai_in_a_home_demo_accounts_never_see` | `plans.session_binding`; HTTP 404/403 | `api/routes/plans.py` (`_allow_demo_simulator_only`), `control/plans.py` | **Đã xác minh** (PostgreSQL cô lập, 2026-12-09) |
 
 ## 4. Các kiểm thử đã chạy trong đợt này
 
@@ -78,6 +81,8 @@ Các kiểm thử trên chạy với bộ nhớ, mô hình giả lập và HA gi
 
 **Cập nhật V5.0.1 (2026-12-09), chưa triển khai:** C-15 có thêm bằng chứng cho tính đúng của chỉ số. Yêu cầu khi AI chưa bật không còn bị tính là lỗi nhà cung cấp; tỷ lệ lỗi chỉ chia cho các lần gọi nhà cung cấp có bằng chứng (định nghĩa ở [bảng điều khiển](ai-governance-dashboard/AI_GOVERNANCE_DASHBOARD.md#31-phân-loại-kết-quả-theo-bằng-chứng-v501)). Kiểm thử: `test_ai_governance.py` (31 ca, có bản giả nhà cung cấp tất định) và `test_governance_release_pg.py` trên PostgreSQL 18 cô lập. Trạng thái C-15 trong bảng không đổi.
 
+**Cập nhật V5.0.2 (2026-12-09), chưa triển khai:** thêm C-18, C-19, C-20 cho hạn mức AI và AI của phiên dùng thử ([thiết kế](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md)). C-15 có thêm bằng chứng: độ trễ khi gọi nhà cung cấp được tách khỏi độ trễ toàn ứng dụng, và phân loại kết quả chỉ còn một nguồn ở máy chủ (`outcome` trong API). Kiểm thử: `test_ai_governance.py` (36), `test_ai_quota.py` (38), `test_ai_quota_pg.py` (16, PostgreSQL 18 cô lập). Không gọi API AI thật.
+
 ## 5. Khoảng trống cần biết
 
 | Khoảng trống | Rủi ro liên quan | Trạng thái |
@@ -85,6 +90,7 @@ Các kiểm thử trên chạy với bộ nhớ, mô hình giả lập và HA gi
 | Bản ghi AI và kế hoạch trên PostgreSQL đã kiểm (đợt V5); lỗi CSDL khi ghi trạng thái kết thúc trên PostgreSQL chưa kiểm | R-12 | **Xác minh một phần** |
 | Yêu cầu bị chặn ở cổng vai trò không có bản ghi | R-10 | **Kế hoạch**: quyết định còn mở |
 | Chưa đo chất lượng mô hình thật (chỉ có 4 lần gọi Gemini thật trong E2E, không phải phép đo) | R-02, R-14 | **Kế hoạch** |
+| Hạn mức AI chưa được thử với Gemini thật và proxy Render; giới hạn mạng phụ thuộc `SMARTHOME_TRUSTED_PROXY_IPS` | R-15, R-16 | **Xác minh một phần** |
 
 ## Liên quan
 

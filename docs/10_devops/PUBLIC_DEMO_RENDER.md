@@ -86,3 +86,13 @@ Chưa kiểm được trên Docker vì máy không có daemon Docker. Build Dock
 - **Cơ sở dữ liệu miễn phí** hết hạn sau 30 ngày. Dữ liệu demo có thể seed lại.
 - **Tài nguyên.** 512 MB RAM và 0,1 CPU: một worker, không có tác vụ nền nặng. Lần khởi động đầu có thể chậm.
 - **Chưa kiểm:** trình duyệt trên địa chỉ công khai thực tế (xem trạng thái ở báo cáo).
+
+## 6. Bật AI thật (V5.0.2, chưa thực hiện)
+
+AI thật trên bản demo vẫn **tắt** (`SMARTHOME_LLM_PROVIDER=none`). Từ V5.0.2, mọi lần gọi nhà cung cấp phải được giữ chỗ trong sổ hạn mức PostgreSQL (migration 0007). Khi chủ dự án quyết định bật, làm theo [Quyền truy cập và hạn mức AI, mục 7](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md#7-cấu-hình-render-an-toàn-khi-được-duyệt-bật-ai), tóm tắt:
+
+1. Đặt `SMARTHOME_AI_QUOTA_KEY` (secret, tối thiểu 32 ký tự). Thiếu khóa thì ứng dụng không khởi động khi AI bật.
+2. Khai báo `SMARTHOME_TRUSTED_PROXY_IPS`. Nếu thiếu, mọi khách dùng chung một giới hạn mạng: cả bản demo chỉ có 10 lượt mỗi ngày.
+3. Cuối cùng mới đặt nhà cung cấp, mô hình và khóa API (secret), và kiểm tra cả nhóm biến môi trường liên kết.
+
+Công tắc tắt khẩn cấp: đặt lại `SMARTHOME_LLM_PROVIDER=none` rồi khởi động lại. Không hạ cấp riêng ứng dụng khi CSDL đã ở lược đồ 7.

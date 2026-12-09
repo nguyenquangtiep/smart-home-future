@@ -13,9 +13,10 @@ are never estimated or filled with a guess.
 import base64
 import binascii
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from smarthome.agent.plan import PlanStatus
 
@@ -24,6 +25,70 @@ from smarthome.agent.plan import PlanStatus
 UNKNOWN_POLICY_VERSION = "unknown"
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+# Error codes the planner writes that are not a provider failure reason.
+NO_PROVIDER_CODE = "provider_disabled"  # no provider configured, so none was called
+INVALID_OUTPUT_CODE = "invalid_output"  # the provider answered, but not in the plan schema
+
+
+class InteractionOutcome(StrEnum):
+    """What a record shows happened, judged only from the fields the planner wrote.
+
+    ``llm_unavailable`` alone does not say whether a provider was called: the planner uses it both
+    when no provider is configured and when the call failed. The outcome is decided from the status
+    together with ``error_code`` and ``provider``. A record whose fields do not match exactly one of
+    the patterns the planner writes is ``unknown``; it is never guessed into another class.
+    """
+
+    PLANNED = "planned"  # ready or needs_confirmation: the provider answered with a usable plan
+    POLICY_REJECTED = "policy_rejected"  # the provider answered; the policy denied a step
+    NO_PLAN = "no_plan"  # the provider answered validly but proposed nothing (clarify, unsupported)
+    INVALID_OUTPUT = "invalid_output"  # the provider answered, but not in the plan schema
+    PROVIDER_FAILURE = "provider_failure"  # the provider was called and returned no answer
+    AI_DISABLED = "ai_disabled"  # no provider configured, so none was called
+    UNKNOWN = "unknown"  # not enough evidence to classify (for example older or partial records)
+
+
+# Outcomes that prove a provider was called. Only these form the provider-rate denominator.
+PROVIDER_ATTEMPT_OUTCOMES = frozenset(
+    {
+        InteractionOutcome.PLANNED,
+        InteractionOutcome.POLICY_REJECTED,
+        InteractionOutcome.NO_PLAN,
+        InteractionOutcome.INVALID_OUTPUT,
+        InteractionOutcome.PROVIDER_FAILURE,
+    }
+)
+# Provider attempts that returned an answer, so a token report was possible.
+ANSWERED_OUTCOMES = PROVIDER_ATTEMPT_OUTCOMES - {InteractionOutcome.PROVIDER_FAILURE}
+# Codes the planner writes for outcomes that are not a provider failure reason.
+_NON_PROVIDER_CODES = frozenset({NO_PROVIDER_CODE, INVALID_OUTPUT_CODE})
+_ANSWERED = {
+    PlanStatus.READY: InteractionOutcome.PLANNED,
+    PlanStatus.NEEDS_CONFIRMATION: InteractionOutcome.PLANNED,
+    PlanStatus.REJECTED: InteractionOutcome.POLICY_REJECTED,
+    PlanStatus.CLARIFY: InteractionOutcome.NO_PLAN,
+    PlanStatus.UNSUPPORTED: InteractionOutcome.NO_PLAN,
+}
+
+
+def classify_interaction(item: "AiInteraction") -> InteractionOutcome:
+    """Classify one record from evidence. A provider label alone never proves a call was made."""
+    status, code, provider = item.status, item.error_code, item.provider
+    if status is PlanStatus.LLM_UNAVAILABLE:
+        if code == NO_PROVIDER_CODE and provider is None and item.model is None:
+            return InteractionOutcome.AI_DISABLED
+        # The planner writes a provider failure reason only after it called a configured provider.
+        if provider is not None and code is not None and code not in _NON_PROVIDER_CODES:
+            return InteractionOutcome.PROVIDER_FAILURE
+        return InteractionOutcome.UNKNOWN
+    if status is PlanStatus.INVALID_OUTPUT:
+        if provider is not None and code == INVALID_OUTPUT_CODE:
+            return InteractionOutcome.INVALID_OUTPUT
+        return InteractionOutcome.UNKNOWN
+    # A parsed answer from a configured provider: the planner writes no error code for these.
+    if provider is not None and code is None:
+        return _ANSWERED[status]
+    return InteractionOutcome.UNKNOWN
 
 
 class ValidationSummary(BaseModel):
@@ -59,6 +124,12 @@ class AiInteraction(BaseModel):
     policy_version: str = UNKNOWN_POLICY_VERSION
     # Set only when the plan was stored for approval; links to the approval and execution records.
     plan_id: str | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def outcome(self) -> InteractionOutcome:
+        """The one authoritative classification. Clients show it; they never re-derive it."""
+        return classify_interaction(self)
 
 
 class AiInteractionPage(BaseModel):

@@ -645,3 +645,12 @@ Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quy�
 
 **Giới hạn còn lại:** độ trễ P50/P95 vẫn tính cả yêu cầu khi AI tắt; quy tắc phân loại có hai bản (máy chủ, giao diện) không có kiểm thử chéo; ảnh chụp và báo cáo quản trị chưa cập nhật; chưa kiểm trên dữ liệu production.
 
+## V5.0.2 — Quyền truy cập và hạn mức AI (2026-12-09)
+
+**Tóm tắt.** Chuẩn bị cho việc bật Gemini thật có kiểm soát trên bản demo công khai, nhưng không bật. Nhánh `feat/ai-access-quota-governance`, chưa triển khai.
+
+- *Vì sao:* gói miễn phí của Google (15 yêu cầu/phút, 250.000 token/phút, 500 yêu cầu/ngày, dùng chung theo dự án) có thể bị một khách duy nhất dùng hết.
+- *Đã làm:* `agent/quota.py` (giới hạn, quyết định thuần, `QuotaService`, `BudgetedProvider` cho phép đúng một lần gọi có giữ chỗ), `persistence/ai_quota_store.py` (khóa `pg_advisory_xact_lock`), migration 0007 (`ai_quota_attempts`, `ai_quota_denials`, `plans.session_binding`), API `GET /ai-quota` và `/ai-quota/summary`, thông báo 429/503/413 tiếng Việt, ngoại lệ hẹp `_allow_demo_simulator_only`, gắn kế hoạch với phiên demo, lệnh `seed-private-home`, `create-owner` từ chối đuôi email demo. Quản trị: `outcome` do máy chủ tính, độ trễ khi gọi nhà cung cấp, độ phủ token theo lần gọi có câu trả lời. Giao diện: dòng hạn mức trong trợ lý, trạng thái tắt, hết hạn mức và lỗi nhà cung cấp, khóa gửi trong thời gian chờ, mục hạn mức trên bảng quản trị.
+- *Đánh đổi:* đếm theo hàng trong một bảng, khóa tư vấn toàn cục; đơn giản và đúng với lưu lượng demo, không dành cho tải lớn. Không có proxy tin cậy thì mọi khách dùng chung một giới hạn mạng (chặt hơn, nhưng an toàn).
+- *Kiểm thử:* đơn vị 227, PostgreSQL 18 cô lập 94 (gồm `test_ai_quota_pg.py` 16), eval 61/61 (bộ đánh giá có ngân sách riêng vì gửi 61 yêu cầu liên tiếp), web 129, `tsc`, build, ruff; hồi quy 3D `session-switch-3d.mjs` PASS.
+- *Giới hạn:* chưa gọi Gemini thật; chưa kiểm sau proxy Render; dự án Google dùng chung; purge thủ công. Chi tiết: [AI_ACCESS_AND_QUOTA.md](../06_ai_engineering/AI_ACCESS_AND_QUOTA.md).

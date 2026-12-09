@@ -1,7 +1,6 @@
 import { Check, Clock, Play, ShieldAlert, X } from "lucide-react";
 import type { CheckedStep, CommandRecord, PlanStepResult, Role, StoredPlanStep } from "../api/types";
 import {
-  PLAN_CHECK_LABEL,
   PLAN_STATUS_LABEL,
   STEP_OUTCOME_LABEL,
   availableActions,
@@ -9,6 +8,7 @@ import {
   formatExpiry,
   isExpired,
   planOutcome,
+  replyHeadline,
   stepStateLabel,
   stepTone,
   type PlanView,
@@ -44,7 +44,7 @@ interface Props {
 /** One planned action set, shown as a card. Nothing here changes a device: buttons only send
  *  approve, reject or execute requests, and the server re-checks everything. */
 export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onOpenHistory }: Props) {
-  const { result, stored, pending, error } = entry;
+  const { result, stored, pending, error, failure } = entry;
   const expiresAt = stored?.expires_at ?? result.expires_at;
   const expired = expiresAt !== null && isExpired(expiresAt, now);
   // Before approval the plan is pending with the steps as checked; after it, the stored record.
@@ -55,8 +55,9 @@ export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onO
   };
   const actions = availableActions(view, role, now);
   const ownerNeeded = !canApprove(role, view.steps) && role !== "owner";
-  const headline = stored ? PLAN_STATUS_LABEL[stored.status] : PLAN_CHECK_LABEL[result.status];
-  const tone: Tone = stored ? planOutcome(stored).tone : result.can_run ? "info" : "neutral";
+  const [replyLabel, replyTone] = replyHeadline(result, failure);
+  const headline = stored ? PLAN_STATUS_LABEL[stored.status] : replyLabel;
+  const tone: Tone = stored ? planOutcome(stored).tone : replyTone;
   const outcome = stored ? planOutcome(stored) : null;
   const busy = pending !== null;
   const hasPlan = result.can_run && result.digest !== null;

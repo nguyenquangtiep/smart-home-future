@@ -12,75 +12,20 @@ language model: offline evaluation results live in the evaluation report, not he
 import math
 from collections import Counter
 from datetime import UTC, date
-from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from smarthome.agent.interactions import AiInteraction
+from smarthome.agent.interactions import (
+    ANSWERED_OUTCOMES,
+    PROVIDER_ATTEMPT_OUTCOMES,
+    AiInteraction,
+    InteractionOutcome,
+    classify_interaction,
+)
 from smarthome.agent.plan import PlanStatus
-from smarthome.agent.planner import INVALID_OUTPUT_CODE, NO_PROVIDER_CODE
 
 UNKNOWN_LABEL = "unknown"
-
-
-class InteractionOutcome(StrEnum):
-    """What a record shows happened, judged only from the fields the planner wrote.
-
-    ``llm_unavailable`` alone does not say whether a provider was called: the planner uses it both
-    when no provider is configured and when the call failed. The outcome is decided from the status
-    together with ``error_code`` and ``provider``. A record whose fields do not match exactly one of
-    the patterns the planner writes is ``unknown``; it is never guessed into another class.
-    """
-
-    PLANNED = "planned"  # ready or needs_confirmation: the provider answered with a usable plan
-    POLICY_REJECTED = "policy_rejected"  # the provider answered; the policy denied a step
-    NO_PLAN = "no_plan"  # the provider answered validly but proposed nothing (clarify, unsupported)
-    INVALID_OUTPUT = "invalid_output"  # the provider answered, but not in the plan schema
-    PROVIDER_FAILURE = "provider_failure"  # the provider was called and returned no answer
-    AI_DISABLED = "ai_disabled"  # no provider configured, so none was called
-    UNKNOWN = "unknown"  # not enough evidence to classify (for example older or partial records)
-
-
-# Outcomes that prove a provider was called. Only these form the provider-rate denominator.
-PROVIDER_ATTEMPT_OUTCOMES = frozenset(
-    {
-        InteractionOutcome.PLANNED,
-        InteractionOutcome.POLICY_REJECTED,
-        InteractionOutcome.NO_PLAN,
-        InteractionOutcome.INVALID_OUTPUT,
-        InteractionOutcome.PROVIDER_FAILURE,
-    }
-)
-# Codes the planner writes for outcomes that are not a provider failure reason.
-_NON_PROVIDER_CODES = frozenset({NO_PROVIDER_CODE, INVALID_OUTPUT_CODE})
-_ANSWERED = {
-    PlanStatus.READY: InteractionOutcome.PLANNED,
-    PlanStatus.NEEDS_CONFIRMATION: InteractionOutcome.PLANNED,
-    PlanStatus.REJECTED: InteractionOutcome.POLICY_REJECTED,
-    PlanStatus.CLARIFY: InteractionOutcome.NO_PLAN,
-    PlanStatus.UNSUPPORTED: InteractionOutcome.NO_PLAN,
-}
-
-
-def classify_interaction(item: AiInteraction) -> InteractionOutcome:
-    """Classify one record from evidence. A provider label alone never proves a call was made."""
-    status, code, provider = item.status, item.error_code, item.provider
-    if status is PlanStatus.LLM_UNAVAILABLE:
-        if code == NO_PROVIDER_CODE and provider is None and item.model is None:
-            return InteractionOutcome.AI_DISABLED
-        # The planner writes a provider failure reason only after it called a configured provider.
-        if provider is not None and code is not None and code not in _NON_PROVIDER_CODES:
-            return InteractionOutcome.PROVIDER_FAILURE
-        return InteractionOutcome.UNKNOWN
-    if status is PlanStatus.INVALID_OUTPUT:
-        if provider is not None and code == INVALID_OUTPUT_CODE:
-            return InteractionOutcome.INVALID_OUTPUT
-        return InteractionOutcome.UNKNOWN
-    # A parsed answer from a configured provider: the planner writes no error code for these.
-    if provider is not None and code is None:
-        return _ANSWERED[status]
-    return InteractionOutcome.UNKNOWN
 
 
 class StatusCount(BaseModel):
@@ -100,6 +45,7 @@ class ModelUsage(BaseModel):
     provider_attempts: int
     provider_failures: int
     invalid_outputs: int
+    # Over this group's provider attempts only.
     p50_latency_ms: int | None
     p95_latency_ms: int | None
 
@@ -109,6 +55,7 @@ class TokenUsage(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    # Answered provider attempts (the coverage denominator) and those with both counts reported.
     records: int
     reported_records: int
     coverage: float | None
@@ -160,8 +107,14 @@ class GovernanceSummary(BaseModel):
     invalid_output_rate: float | None
     ai_disabled_count: int
     unknown_outcome_count: int
+    # Application latency: every record, including disabled AI and unknown records.
     p50_latency_ms: int | None
     p95_latency_ms: int | None
+    # Provider-attempt latency: only records that prove a provider was called. Disabled AI and
+    # unknown records are excluded. It is the whole planning request of those records, not the
+    # network call alone (the registry has no separate provider timer).
+    provider_p50_latency_ms: int | None
+    provider_p95_latency_ms: int | None
     models: list[ModelUsage]
     tokens: TokenUsage
     daily: list[DailyCount]
@@ -191,7 +144,10 @@ def _model_usage(
         groups.setdefault(key, []).append(item)
     usage = []
     for (provider, model), group in groups.items():
-        latencies = sorted(item.latency_ms for item in group)
+        # Provider latency: only records that prove a call; unknown records are left out.
+        latencies = sorted(
+            item.latency_ms for item in group if outcomes[item.id] in PROVIDER_ATTEMPT_OUTCOMES
+        )
         kinds = Counter(outcomes[item.id] for item in group)
         usage.append(
             ModelUsage(
@@ -208,16 +164,21 @@ def _model_usage(
     return sorted(usage, key=lambda row: (-row.requests, row.provider, row.model))
 
 
-def _token_usage(items: list[AiInteraction]) -> TokenUsage:
+def _token_usage(items: list[AiInteraction], outcomes: dict[str, InteractionOutcome]) -> TokenUsage:
+    """Token counts the provider reported. Coverage is measured over answered provider attempts
+    only: a disabled request, a failed call or an unknown record cannot carry a provider report."""
+    answered = [item for item in items if outcomes[item.id] in ANSWERED_OUTCOMES]
     reported = [
-        item for item in items if item.input_tokens is not None and item.output_tokens is not None
+        item
+        for item in answered
+        if item.input_tokens is not None and item.output_tokens is not None
     ]
-    input_total = [item.input_tokens for item in items if item.input_tokens is not None]
-    output_total = [item.output_tokens for item in items if item.output_tokens is not None]
+    input_total = [item.input_tokens for item in answered if item.input_tokens is not None]
+    output_total = [item.output_tokens for item in answered if item.output_tokens is not None]
     return TokenUsage(
-        records=len(items),
+        records=len(answered),
         reported_records=len(reported),
-        coverage=len(reported) / len(items) if items else None,
+        coverage=len(reported) / len(answered) if answered else None,
         input_tokens=sum(input_total) if input_total else None,
         output_tokens=sum(output_total) if output_total else None,
     )
@@ -242,6 +203,9 @@ def summarize(
     failures = by_outcome[InteractionOutcome.PROVIDER_FAILURE]
     invalid = by_outcome[InteractionOutcome.INVALID_OUTPUT]
     latencies = sorted(item.latency_ms for item in items)
+    provider_latencies = sorted(
+        item.latency_ms for item in items if outcomes[item.id] in PROVIDER_ATTEMPT_OUTCOMES
+    )
     daily = Counter(item.created_at.astimezone(UTC).date() for item in items)
     versions = Counter(item.policy_version for item in items)
     return GovernanceSummary(
@@ -268,8 +232,10 @@ def summarize(
         unknown_outcome_count=by_outcome[InteractionOutcome.UNKNOWN],
         p50_latency_ms=percentile(latencies, 50),
         p95_latency_ms=percentile(latencies, 95),
+        provider_p50_latency_ms=percentile(provider_latencies, 50),
+        provider_p95_latency_ms=percentile(provider_latencies, 95),
         models=_model_usage(items, outcomes),
-        tokens=_token_usage(items),
+        tokens=_token_usage(items, outcomes),
         daily=[DailyCount(day=day, count=count) for day, count in sorted(daily.items())],
         policy_versions=[
             PolicyVersionCount(policy_version=version, count=count)

@@ -538,3 +538,62 @@ def test_summary_never_contains_raw_text_or_identifiers(client: TestClient) -> N
     serialized = str(body)
     for forbidden in ("actor_user_id", "device", "prompt", "reply", "message", "api_key"):
         assert forbidden not in serialized
+
+
+# ---- V5.0.2: provider latency, token coverage and the authoritative outcome --------------------
+
+
+def _slow(item: AiInteraction, latency_ms: int) -> AiInteraction:
+    return item.model_copy(update={"latency_ms": latency_ms})
+
+
+def test_provider_latency_excludes_disabled_and_unknown_records() -> None:
+    items = [
+        _slow(_disabled(1), 1),
+        _slow(_disabled(2), 2),
+        _record(3, latency_ms=900),
+        _slow(_provider_failure(4), 8000),
+        _record(5, provider=None, latency_ms=3),  # no evidence: unknown
+    ]
+    summary = _summarize(items)
+    # Application latency still covers every record.
+    assert (summary.p50_latency_ms, summary.p95_latency_ms) == (3, 8000)
+    assert (summary.provider_p50_latency_ms, summary.provider_p95_latency_ms) == (900, 8000)
+    [model] = [row for row in summary.models if row.provider == "gemini"]
+    assert (model.p50_latency_ms, model.p95_latency_ms) == (900, 8000)
+
+
+def test_provider_latency_is_null_when_ai_was_only_disabled() -> None:
+    summary = _summarize([_slow(_disabled(1), 1), _slow(_disabled(2), 2)])
+    assert summary.p50_latency_ms == 1
+    assert summary.provider_p50_latency_ms is None and summary.provider_p95_latency_ms is None
+
+
+def test_token_coverage_counts_only_answered_provider_attempts() -> None:
+    items = [
+        _disabled(1),
+        _provider_failure(2),
+        _record(3, input_tokens=100, output_tokens=20),
+        _record(4, input_tokens=100, output_tokens=None),  # partial report
+    ]
+    tokens = _summarize(items).tokens
+    assert (tokens.records, tokens.reported_records) == (2, 1)
+    assert tokens.coverage == pytest.approx(0.5)
+    assert tokens.input_tokens == 200 and tokens.output_tokens == 20
+
+
+def test_token_coverage_is_null_without_answered_attempts() -> None:
+    tokens = _summarize([_disabled(1), _provider_failure(2)]).tokens
+    assert tokens.records == 0 and tokens.coverage is None
+
+
+def test_api_returns_the_backend_outcome_for_each_record(client: TestClient) -> None:
+    _seed(client, _disabled(1), _provider_failure(2), _record(3, provider=None))
+    items = client.get(REGISTRY, headers=OWNER).json()["items"]
+    assert {item["id"]: item["outcome"] for item in items} == {
+        _disabled(1).id: "ai_disabled",
+        _provider_failure(2).id: "provider_failure",
+        _record(3).id: "unknown",
+    }
+    detail = client.get(f"{REGISTRY}/{_record(3).id}", headers=OWNER).json()
+    assert detail["outcome"] == "unknown"

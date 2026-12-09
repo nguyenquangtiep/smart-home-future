@@ -146,3 +146,7 @@ Mức A dùng `MockHA` và PostgreSQL; mức B dùng HA thật qua WSS với CA 
 Khi người dùng nhập yêu cầu, mô hình chỉ đề xuất. Các chốt kiểm soát quyết định: thiết bị phải thuộc nhà người gọi, giá trị phải hợp lệ, vai trò và xác nhận được áp dụng, chủ nhà phải duyệt đúng digest. Mỗi yêu cầu được trả lời ghi một bản ghi AI có `POLICY_VERSION`, không có nội dung yêu cầu.
 
 Bộ đánh giá `planning_vi.jsonl` mô phỏng đầu ra của mô hình để kiểm tra các chốt này (61 kịch bản, 61/61 đạt). Chi tiết: [Đánh giá AI](../docs/06_ai_engineering/AI_EVALUATION.md), [Bằng chứng kiểm soát](../docs/09_security_and_governance/AI_CONTROL_EVIDENCE.md). Chất lượng mô hình thật chưa được đo.
+
+## Hạn mức AI (V5.0.2)
+
+Trước khi gửi yêu cầu tới nhà cung cấp AI, máy chủ giữ chỗ một lượt trong bảng `ai_quota_attempts`. Giao dịch này lấy khóa và kiểm mọi giới hạn: hệ thống, nhóm (riêng hoặc dùng thử), khách, mạng, số lần gọi cùng lúc, token. Hết lượt thì trả 429 kèm thời gian chờ và không gọi. Gọi xong (kể cả khi lỗi), lượt được đánh dấu hoàn tất cùng số token nhà cung cấp báo. Kế hoạch của phiên dùng thử mang bản băm của phiên, nên phiên khác không duyệt được. Chi tiết: [Quyền truy cập và hạn mức AI](../docs/06_ai_engineering/AI_ACCESS_AND_QUOTA.md).

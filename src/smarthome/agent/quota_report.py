@@ -1,0 +1,239 @@
+"""What the AI Assistant and the Governance Dashboard show about the AI quota (V5.0.2).
+
+Two views, both built only from the quota ledger (no request text, no raw identifiers):
+
+* ``assistant_view``: the caller's own allowance. A demo visitor sees their visitor allowance; a
+  private account sees the private pool. ``remaining`` is the smallest of every budget that would
+  apply to the caller's next request, so it can be lower than ``limit - used``.
+* ``summary_view``: the owner's dashboard section. A private owner sees the whole system; a demo
+  owner sees only the demo pool, never private usage or the system totals that include it.
+"""
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from smarthome.agent.quota import (
+    MINUTE,
+    STALE_IN_FLIGHT,
+    Attempt,
+    AttemptState,
+    DenialCount,
+    QuotaLimits,
+    QuotaPool,
+    QuotaSubject,
+    QuotaWindow,
+)
+
+
+class Allowance(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    limit: int
+    used: int
+    remaining: int
+
+
+class AssistantQuota(BaseModel):
+    enabled: bool
+    pool: QuotaPool
+    day: date
+    resets_at: datetime
+    timezone: str
+    today: Allowance
+    minute: Allowance
+    in_flight: bool
+
+
+class PoolQuota(BaseModel):
+    pool: QuotaPool
+    daily: Allowance
+    # Ledger states today: in flight, called (answered or failed), reserved but never called.
+    in_flight: int
+    completed: int
+    released: int
+    denied: int
+    # Token counts. The estimate is what was reserved before each call; the reported counts are
+    # what the provider returned, only for calls that reported both.
+    estimated_tokens: int
+    reported_attempts: int
+    reported_input_tokens: int
+    reported_output_tokens: int
+    token_reporting_coverage: float | None
+
+
+class SystemQuota(BaseModel):
+    daily: Allowance
+    minute: Allowance
+    tokens_minute: Allowance
+
+
+class DeniedCount(BaseModel):
+    pool: QuotaPool
+    scope: str
+    count: int
+
+
+class ConfiguredLimits(BaseModel):
+    provider_daily: int
+    provider_per_minute: int
+    provider_tokens_per_minute: int
+    reserved_daily: int
+    global_daily: int
+    global_per_minute: int
+    private_daily: int
+    demo_daily: int
+    visitor_daily: int
+    visitor_per_minute: int
+    concurrency: int
+    tokens_per_minute: int
+    max_prompt_chars: int
+
+
+class QuotaSummary(BaseModel):
+    enabled: bool
+    visibility: Literal["system", "demo"]
+    day: date
+    resets_at: datetime
+    timezone: str
+    system: SystemQuota | None
+    pools: list[PoolQuota]
+    denied: list[DeniedCount]
+    provider_attempts: int
+    limits: ConfiguredLimits
+
+
+def _allowance(limit: int, used: int, remaining: int | None = None) -> Allowance:
+    left = max(limit - used, 0) if remaining is None else max(min(remaining, limit - used), 0)
+    return Allowance(limit=limit, used=used, remaining=left)
+
+
+def _counted(rows: list[Attempt]) -> list[Attempt]:
+    return [row for row in rows if row.counted]
+
+
+def assistant_view(
+    *,
+    enabled: bool,
+    subject: QuotaSubject,
+    limits: QuotaLimits,
+    window: QuotaWindow,
+    now: datetime,
+    rows: list[Attempt],
+) -> AssistantQuota:
+    counted = _counted(rows)
+    today = [row for row in counted if row.quota_day == window.day]
+    minute = [row for row in counted if row.created_at > now - MINUTE]
+    pool_left = limits.pool_daily(subject.pool) - sum(1 for r in today if r.pool is subject.pool)
+    system_day_left = limits.global_daily - len(today)
+    system_minute_left = limits.global_per_minute - len(minute)
+
+    def mine(row: Attempt) -> bool:
+        return row.subject_key == subject.subject_key
+
+    def network(row: Attempt) -> bool:
+        return subject.network_key is not None and row.network_key == subject.network_key
+
+    if subject.pool is QuotaPool.DEMO:
+        used_day = max(sum(1 for r in today if mine(r)), sum(1 for r in today if network(r)))
+        used_minute = max(sum(1 for r in minute if mine(r)), sum(1 for r in minute if network(r)))
+        day = _allowance(limits.visitor_daily, used_day, min(pool_left, system_day_left))
+        per_minute = _allowance(limits.visitor_per_minute, used_minute, system_minute_left)
+    else:
+        used_day = limits.private_daily - pool_left
+        day = _allowance(limits.private_daily, used_day, system_day_left)
+        per_minute = _allowance(limits.global_per_minute, len(minute))
+    busy = any(
+        mine(row) and row.state is AttemptState.IN_FLIGHT and row.created_at > now - STALE_IN_FLIGHT
+        for row in counted
+    )
+    return AssistantQuota(
+        enabled=enabled,
+        pool=subject.pool,
+        day=window.day,
+        resets_at=window.resets_at,
+        timezone=limits.timezone,
+        today=day if enabled else _allowance(day.limit, day.used, 0),
+        minute=per_minute if enabled else _allowance(per_minute.limit, per_minute.used, 0),
+        in_flight=busy,
+    )
+
+
+def _pool_quota(
+    pool: QuotaPool, limits: QuotaLimits, today: list[Attempt], denied: list[DenialCount]
+) -> PoolQuota:
+    rows = [row for row in today if row.pool is pool]
+    states = {state: sum(1 for row in rows if row.state is state) for state in AttemptState}
+    called = [row for row in rows if row.state is AttemptState.COMPLETED]
+    reported = [row for row in called if row.reported]
+    return PoolQuota(
+        pool=pool,
+        daily=_allowance(limits.pool_daily(pool), sum(1 for row in rows if row.counted)),
+        in_flight=states[AttemptState.IN_FLIGHT],
+        completed=states[AttemptState.COMPLETED],
+        released=states[AttemptState.RELEASED],
+        denied=sum(item.count for item in denied if item.pool is pool),
+        estimated_tokens=sum(row.estimated_tokens for row in rows if row.counted),
+        reported_attempts=len(reported),
+        reported_input_tokens=sum(row.input_tokens or 0 for row in reported),
+        reported_output_tokens=sum(row.output_tokens or 0 for row in reported),
+        token_reporting_coverage=len(reported) / len(called) if called else None,
+    )
+
+
+def summary_view(
+    *,
+    enabled: bool,
+    include_private: bool,
+    limits: QuotaLimits,
+    window: QuotaWindow,
+    now: datetime,
+    rows: list[Attempt],
+    denied: list[DenialCount],
+) -> QuotaSummary:
+    today = [row for row in rows if row.quota_day == window.day]
+    pools = [QuotaPool.PRIVATE, QuotaPool.DEMO] if include_private else [QuotaPool.DEMO]
+    visible_denied = [item for item in denied if item.pool in pools]
+    system = None
+    if include_private:
+        counted = _counted(rows)
+        minute = [row for row in counted if row.created_at > now - MINUTE]
+        used_today = sum(1 for row in counted if row.quota_day == window.day)
+        system = SystemQuota(
+            daily=_allowance(limits.global_daily, used_today),
+            minute=_allowance(limits.global_per_minute, len(minute)),
+            tokens_minute=_allowance(
+                limits.tokens_per_minute, sum(row.budget_tokens() for row in minute)
+            ),
+        )
+    pool_rows = [_pool_quota(pool, limits, today, visible_denied) for pool in pools]
+    return QuotaSummary(
+        enabled=enabled,
+        visibility="system" if include_private else "demo",
+        day=window.day,
+        resets_at=window.resets_at,
+        timezone=limits.timezone,
+        system=system,
+        pools=pool_rows,
+        denied=[
+            DeniedCount(pool=item.pool, scope=item.scope.value, count=item.count)
+            for item in visible_denied
+        ],
+        provider_attempts=sum(pool.completed + pool.in_flight for pool in pool_rows),
+        limits=ConfiguredLimits(
+            provider_daily=limits.provider_daily,
+            provider_per_minute=limits.provider_per_minute,
+            provider_tokens_per_minute=limits.provider_tokens_per_minute,
+            reserved_daily=limits.reserved_daily,
+            global_daily=limits.global_daily,
+            global_per_minute=limits.global_per_minute,
+            private_daily=limits.private_daily,
+            demo_daily=limits.demo_daily,
+            visitor_daily=limits.visitor_daily,
+            visitor_per_minute=limits.visitor_per_minute,
+            concurrency=limits.concurrency,
+            tokens_per_minute=limits.tokens_per_minute,
+            max_prompt_chars=limits.max_prompt_chars,
+        ),
+    )

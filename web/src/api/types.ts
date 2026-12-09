@@ -322,6 +322,8 @@ export interface AiInteraction {
   validation: AiValidationSummary;
   policy_version: string;
   plan_id: string | null;
+  /** The backend's authoritative classification. The UI shows it and never re-derives it. */
+  outcome: AiInteractionOutcome;
 }
 
 export interface AiInteractionPage {
@@ -334,7 +336,7 @@ export interface GovernanceStatusCount {
   count: number;
 }
 
-/** Mirrors InteractionOutcome in smarthome/agent/governance.py. */
+/** InteractionOutcome in smarthome/agent/interactions.py (computed by the backend). */
 export type AiInteractionOutcome =
   | "planned"
   | "policy_rejected"
@@ -387,8 +389,12 @@ export interface GovernanceSummary {
   invalid_output_rate: number | null;
   ai_disabled_count: number;
   unknown_outcome_count: number;
+  /** Application latency: every record, including disabled AI. */
   p50_latency_ms: number | null;
   p95_latency_ms: number | null;
+  /** Provider-attempt latency: only records that prove a provider call; null without any. */
+  provider_p50_latency_ms: number | null;
+  provider_p95_latency_ms: number | null;
   models: GovernanceModelUsage[];
   tokens: GovernanceTokenUsage;
   daily: { day: string; count: number }[];
@@ -397,3 +403,70 @@ export interface GovernanceSummary {
   retention_enforcement: "manual";
 }
 
+
+// ---- AI quota (V5.0.2) ------------------------------------------------------------------------
+
+export type QuotaPool = "private" | "demo";
+
+export interface QuotaAllowance {
+  limit: number;
+  used: number;
+  /** The smallest of every budget that applies to the next request; may be below limit - used. */
+  remaining: number;
+}
+
+/** GET /ai-quota: the caller's own allowance, for the AI Assistant. */
+export interface AssistantQuota {
+  enabled: boolean;
+  pool: QuotaPool;
+  day: string;
+  resets_at: string;
+  timezone: string;
+  today: QuotaAllowance;
+  minute: QuotaAllowance;
+  in_flight: boolean;
+}
+
+export interface PoolQuota {
+  pool: QuotaPool;
+  daily: QuotaAllowance;
+  in_flight: number;
+  completed: number;
+  released: number;
+  denied: number;
+  estimated_tokens: number;
+  reported_attempts: number;
+  reported_input_tokens: number;
+  reported_output_tokens: number;
+  token_reporting_coverage: number | null;
+}
+
+export interface QuotaLimits {
+  provider_daily: number;
+  provider_per_minute: number;
+  provider_tokens_per_minute: number;
+  reserved_daily: number;
+  global_daily: number;
+  global_per_minute: number;
+  private_daily: number;
+  demo_daily: number;
+  visitor_daily: number;
+  visitor_per_minute: number;
+  concurrency: number;
+  tokens_per_minute: number;
+  max_prompt_chars: number;
+}
+
+/** GET /ai-quota/summary (owners). A demo owner gets visibility "demo" and no system totals. */
+export interface QuotaSummary {
+  enabled: boolean;
+  visibility: "system" | "demo";
+  day: string;
+  resets_at: string;
+  timezone: string;
+  system: { daily: QuotaAllowance; minute: QuotaAllowance; tokens_minute: QuotaAllowance } | null;
+  pools: PoolQuota[];
+  denied: { pool: QuotaPool; scope: string; count: number }[];
+  provider_attempts: number;
+  limits: QuotaLimits;
+}

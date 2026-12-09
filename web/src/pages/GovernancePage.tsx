@@ -5,6 +5,7 @@ import { EVIDENCE } from "../governance/evidence";
 import { EMPTY_FILTERS, NO_DATA, rangeError, type GovernanceFilters } from "../governance/format";
 import { useGovernanceSummary } from "../governance/useGovernanceData";
 import { InteractionHistory } from "../governance/InteractionHistory";
+import { QuotaPanel } from "../governance/QuotaPanel";
 import {
   ActivityPanel,
   ControlPanel,
@@ -94,6 +95,8 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
           <ModelPanel summary={summary.data} />
         </>
       ) : null}
+
+      <QuotaPanel homeId={home.id} reloadKey={reloadKey} />
 
       <InteractionHistory
         homeId={home.id}

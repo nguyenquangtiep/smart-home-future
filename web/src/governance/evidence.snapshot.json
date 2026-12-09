@@ -130,6 +130,33 @@
       "residual": "Cao",
       "owner": "06 AI Engineering",
       "review_status": "Chờ: chưa có đo mô hình thật"
+    },
+    {
+      "id": "R-15",
+      "description": "Bản demo công khai bị lạm dụng làm cạn hạn mức AI hoặc tài nguyên (gửi liên tục, đăng nhập lại để lấy phiên mới, yêu cầu quá dài)",
+      "likelihood": "Cao",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "06 AI Engineering, 10 DevOps",
+      "review_status": "Rà soát một phần: chưa thử với Gemini thật và proxy Render"
+    },
+    {
+      "id": "R-16",
+      "description": "Hạn mức Google dùng chung với ứng dụng khác hoặc bị Google thay đổi, nên số liệu của ứng dụng không phản ánh đúng phần còn lại",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "TB",
+      "owner": "10 DevOps, Giám đốc",
+      "review_status": "Chờ: chỉ giảm nhẹ bằng phần để dành"
+    },
+    {
+      "id": "R-17",
+      "description": "Khách dùng thử đọc, duyệt hoặc chạy kế hoạch của khách khác vì tài khoản demo dùng chung",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "09 Security",
+      "review_status": "Đã rà soát (PostgreSQL cô lập)"
     }
   ],
   "controls": [
@@ -340,6 +367,42 @@
       "evidence": "Chưa có",
       "status": "planned",
       "status_label": "Kế hoạch"
+    },
+    {
+      "id": "C-18",
+      "description": "Sổ hạn mức giữ chỗ trước mỗi lần gọi nhà cung cấp; tính cả lần lỗi; lỗi sổ thì không gọi",
+      "risks": [
+        "R-15"
+      ],
+      "tests": "test_ai_quota.py (38 kiểm thử); PostgreSQL: test_concurrent_reservations_from_two_instances_never_exceed_the_limit, test_counters_survive_a_restart, test_exact_daily_boundary_and_reset_on_postgres",
+      "events": "Bảng ai_quota_attempts, bộ đếm ai_quota_denials, nhật ký AI_QUOTA_DENIED",
+      "evidence": "agent/quota.py, persistence/ai_quota_store.py, migration 0007",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-19",
+      "description": "Ngân sách ứng dụng thấp hơn giới hạn Google và có phần để dành; cấu hình vượt giới hạn bị từ chối khi khởi động",
+      "risks": [
+        "R-16"
+      ],
+      "tests": "test_default_budgets_match_the_confirmed_free_tier_with_a_reserve; test_budgets_above_the_provider_limits_are_refused; test_live_ai_outside_local_test_needs_a_quota_key",
+      "events": "ConfigError khi khởi động",
+      "evidence": "core/config.py (_check_ai_quota)",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-20",
+      "description": "AI cho phiên dùng thử chỉ trong nhà giả lập, chỉ kế hoạch của chính phiên, không có bước nhạy cảm",
+      "risks": [
+        "R-17"
+      ],
+      "tests": "test_another_session_of_the_same_demo_account_cannot_touch_the_plan; test_demo_session_cannot_approve_a_sensitive_step; test_demo_ai_is_refused_when_the_home_is_not_simulator_only; test_private_owner_uses_ai_in_a_home_demo_accounts_never_see",
+      "events": "plans.session_binding; HTTP 404/403",
+      "evidence": "api/routes/plans.py (_allow_demo_simulator_only), control/plans.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
     }
   ],
   "evaluation": {

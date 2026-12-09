@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import TextIO
 
 from smarthome.auth import passwords
+from smarthome.auth.demo_login import DEMO_EMAIL_DOMAIN
 from smarthome.auth.service import email_digest
 from smarthome.auth.store import (
     EmailInUseError,
@@ -80,6 +81,10 @@ def main(
         print("SMARTHOME_DATABASE_URL is not set", file=sys.stderr)
         return 2
     dsn = settings.database_url.get_secret_value()
+    if args.command == "create-owner" and args.email.strip().lower().endswith(DEMO_EMAIL_DOMAIN):
+        # Such an account would be treated as a shared public demo session (is_demo_identity).
+        print("refusing: that email domain is reserved for the public demo", file=sys.stderr)
+        return 2
     password: str | None = None
     if args.command in {"create-owner", "set-password"}:
         password = _read_password(args.password_stdin, stdin or sys.stdin, prompt, args.email)

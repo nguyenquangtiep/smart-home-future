@@ -39,6 +39,7 @@ async def current_actor(
         role=member.role,
         origin=Origin.UI,
         demo_session=is_demo_identity(principal.email, principal.dev),
+        session_id=principal.session_id,
     )
 
 

@@ -3,9 +3,11 @@
 // Never write "thất bại" for a step whose result is unknown: use "Chưa xác minh".
 
 import type {
+  AssistantQuota,
   CommandStatus,
   DeviceView,
   PlanCheckStatus,
+  PlanResult,
   PlanStepResult,
   PlanStepState,
   Role,
@@ -27,6 +29,38 @@ export const PLAN_CHECK_LABEL: Record<PlanCheckStatus, string> = {
   llm_unavailable: "Trợ lý AI chưa sẵn sàng",
   invalid_output: "Không đọc được kế hoạch",
 };
+
+const FAILURE_HEADLINE: Record<"quota_exceeded" | "quota_unavailable" | "too_large" | "error", [string, Tone]> = {
+  quota_exceeded: ["Đã hết lượt AI", "warning"],
+  quota_unavailable: ["Chưa kiểm tra được hạn mức AI", "warning"],
+  too_large: ["Yêu cầu quá dài", "warning"],
+  error: ["Không gửi được yêu cầu", "danger"],
+};
+
+/**
+ * Headline of a reply that has no stored plan yet. A refused request (no PlanResult from the
+ * server) shows why; an unavailable planner says whether AI is off or the provider failed. The
+ * planner sets ``provider`` only when a provider was configured and called.
+ */
+export function replyHeadline(
+  result: Pick<PlanResult, "status" | "provider" | "can_run">,
+  failure: { kind: keyof typeof FAILURE_HEADLINE } | null,
+): [string, Tone] {
+  if (failure !== null) return FAILURE_HEADLINE[failure.kind];
+  if (result.status === "llm_unavailable") {
+    return result.provider === null ? ["AI chưa bật", "neutral"] : ["Lỗi nhà cung cấp AI", "danger"];
+  }
+  if (result.status === "invalid_output") return [PLAN_CHECK_LABEL.invalid_output, "danger"];
+  return [PLAN_CHECK_LABEL[result.status], result.can_run ? "info" : "neutral"];
+}
+
+/** One line about the caller's AI allowance for the assistant, or null when nothing is known. */
+export function quotaLine(quota: AssistantQuota | null): string | null {
+  if (quota === null) return null;
+  if (!quota.enabled) return "AI đang tắt: yêu cầu không được gửi tới nhà cung cấp.";
+  const who = quota.pool === "demo" ? "lượt dùng thử" : "lượt AI";
+  return `Còn ${quota.today.remaining}/${quota.today.limit} ${who} hôm nay · tối đa ${quota.minute.limit} lượt/phút`;
+}
 
 export const STEP_OUTCOME_LABEL: Record<StepOutcome, string> = {
   allow: "Được phép",

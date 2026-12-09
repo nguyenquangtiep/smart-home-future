@@ -14,10 +14,12 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from smarthome import __version__
 from smarthome.agent.interactions import InteractionStore
 from smarthome.agent.llm import build_provider
+from smarthome.agent.quota import QuotaLimits, QuotaService, QuotaStore, quota_key
 from smarthome.api.deps import get_graph
 from smarthome.api.routes import (
     agent,
     ai_interactions,
+    ai_quota,
     auth,
     health,
     homes,
@@ -96,6 +98,18 @@ async def open_interaction_store(settings: Settings) -> InteractionStore:
     from smarthome.persistence.ai_interaction_store import PostgresInteractionStore
 
     return await PostgresInteractionStore.open(settings.database_url.get_secret_value())
+
+
+async def open_quota_store(settings: Settings) -> QuotaStore:
+    """The AI quota ledger follows the command store: durable with a database, memory without
+    (local development only; its counters are lost on restart)."""
+    if settings.database_url is None:
+        from smarthome.agent.quota import MemoryQuotaStore
+
+        return MemoryQuotaStore()
+    from smarthome.persistence.ai_quota_store import PostgresQuotaStore
+
+    return await PostgresQuotaStore.open(settings.database_url.get_secret_value())
 
 
 async def open_scene_store(settings: Settings) -> SceneRunStore:
@@ -277,6 +291,11 @@ def create_app(
         interaction_store = await open_interaction_store(settings)
         stack.push_async_callback(interaction_store.close)
         app.state.ai_interactions = interaction_store
+        quota_store = await open_quota_store(settings)
+        stack.push_async_callback(quota_store.close)
+        app.state.quota = QuotaService(
+            quota_store, QuotaLimits.from_settings(settings), key=quota_key(settings)
+        )
         interrupted_plans = await app.state.plans.recover()  # closed, never resumed
         if interrupted_plans:
             logger.warning("closed %d interrupted plan run(s)", len(interrupted_plans))
@@ -367,6 +386,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(agent.router)
     app.include_router(ai_interactions.router)
+    app.include_router(ai_quota.router)
     app.include_router(auth.router)
     app.include_router(homes.router)
     app.include_router(members.router)
