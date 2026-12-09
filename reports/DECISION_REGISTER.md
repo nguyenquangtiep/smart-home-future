@@ -135,3 +135,15 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | S210-T3 | Backend | Ca quyền người phê duyệt dùng thiết bị công suất cao có quyền tối thiểu thành viên; không nới quy tắc xác nhận | Kiểm đúng cửa sổ xác nhận nơi quyền bị thu hồi | Đã chạy cục bộ 3/3 lần; cần đối chiếu CI |
 
 Đây là quyết định kỹ thuật trong phạm vi S2-08. Không có phê duyệt con người mới. Hồ sơ tin cậy pilot, thử Level B/C và mọi lệnh vật lý vẫn cần chủ dự án và quy trình kiểm định an toàn. [Hồ sơ S2-08](../docs/07_iot_engineering/S2-08_HA_DISPATCH_VERIFICATION.md).
+
+## Quyết định kỹ thuật G2 — 2026-12-09
+
+| ID | Bộ phận | Quyết định | Lý do và đánh đổi |
+|---|---|---|---|
+| G2-T1 | QA/AI | Tách hai loại đánh giá: kiểm soát xác định (đầu ra mô hình giả lập, đã đo) và chất lượng LLM thật (chưa đo). Mục tiêu mô hình là đề xuất, không phải kết quả. | Không gọi API trong đợt này. Đầu ra giả không chứng minh được chất lượng mô hình, nên không được dùng để kết luận như vậy. |
+| G2-T2 | Backend/Security | `POLICY_VERSION = "1.0.0"` là hằng số trong code, ghi vào mọi bản ghi AI mới. Bản ghi cũ giữ `unknown`. Không sửa migration 0006. | Không bịa metadata lịch sử. Đánh đổi: phải tăng phiên bản thủ công khi đổi quy tắc; có rủi ro R-11. |
+| G2-T3 | Backend | Không đổi cổng vai trò. Khách bị chặn HTTP 403 trước khi lập kế hoạch và không có bản ghi. Đưa vào rủi ro R-10 để chờ quyết định. | Giữ nguyên kiểm soát đã có. Ghi bản ghi cho yêu cầu bị chặn là thay đổi hành vi cần quyết định riêng. |
+| G2-T4 | Backend/IoT | Sửa tài liệu S2-09 theo P0-08: công bố trạng thái kết thúc trước, lưu sau (best-effort). Không đổi `_finish`. Ghi rủi ro còn lại R-12. | Hợp đồng P0-08 đã có; sửa mã sẽ đổi thứ tự batch seq nên nằm ngoài phạm vi G2. |
+| G2-T5 | Backend/Process | Không thêm bảng cơ sở dữ liệu. Kết quả đánh giá là JSON trong repository, có kiểm tra độ tươi. Bảng điều khiển để sau. | Đáp ứng yêu cầu không tạo bảng mới khi không cần thiết; tránh nền tảng quản trị tổng quát. |
+
+Đây là quyết định kỹ thuật trong phạm vi G2, không phải phê duyệt con người. Không tạo phê duyệt tin cậy nào. Việc chấp nhận mức rủi ro còn lại thuộc Giám đốc.

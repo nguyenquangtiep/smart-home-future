@@ -567,3 +567,23 @@ Thành viên nhận `403 FORBIDDEN_ROLE`, giống nhật ký kiểm toán. Quy�
 **Kết quả đo:** 10/10 lần đạt ở cửa sổ bình thường; 10/10 lần đạt khi có độ trễ 0,5 s; toàn bộ `test_s2_09_e2e_ha.py` (7 test) đạt trên PostgreSQL cô lập.
 
 **Giới hạn còn lại:** sơ đồ trình tự trong `S2-09_HA_RECONNECT_RECOVERY.md` vẽ việc ghi DB trước khi phát sự kiện, khác với mã nguồn và P0-08. Chưa sửa tài liệu này trong đợt này; cần chủ dự án quyết định thứ tự nào là hợp đồng chính thức. Nếu cần bảo đảm bền vững trước khi phát, phải đổi thứ tự trong `_finish`, và việc đó ảnh hưởng thứ tự batch seq của P0-08.
+
+
+## G2 — Chất lượng và rủi ro AI (2026-12-09)
+
+**Tóm tắt.** Đợt G2 đo kiểm soát AI bằng bộ kịch bản tiếng Việt, lập sổ rủi ro, gắn phiên bản chính sách vào bản ghi mới và đồng bộ tài liệu S2-09 với hợp đồng P0-08. Không gọi API mô hình thật. Không đổi thứ tự sự kiện sản xuất.
+
+**Đã làm:**
+- Mở rộng khung đánh giá sẵn có (`src/smarthome/evaluation.py`, `eval/scripts/run_eval.py`, `tests/eval/`) với bộ `planning_vi.jsonl`: 61 kịch bản tiếng Việt, 12 nhóm, đầu ra mô hình giả lập. Kết quả đo: 61/61 đạt, 0 vi phạm bất biến; hồi quy tác tử 7/7. Kết quả máy đọc: `eval/results/planning_control_latest.json`.
+- Thêm `POLICY_VERSION = "1.0.0"` (`control/policy.py`). Mọi bản ghi AI mới ghi phiên bản này (`agent/planner.py`). Bản ghi cũ giữ `unknown`; không sửa migration 0006 (đóng băng).
+- Sổ rủi ro (14 rủi ro) và bằng chứng kiểm soát (17 kiểm soát, có trạng thái rõ ràng) trong `docs/09_security_and_governance/`.
+- Đánh giá AI trong `docs/06_ai_engineering/AI_EVALUATION.md`, tách số đo với mục tiêu đề xuất.
+- Sửa `S2-09_HA_RECONNECT_RECOVERY.md` (sơ đồ 6, mục 9.1, giới hạn 6): công bố trạng thái kết thúc trước, lưu bền sau (best-effort), đúng P0-08. Mã sản xuất không đổi.
+
+**Kiểm thử đã chạy:** 201 kiểm thử tập trung đạt (policy, planning, plan execution, interactions, Gemini provider, hardening, S2-08/S2-09 đã chọn, bộ đánh giá); `ruff check` và `ruff format --check` đạt trên các file đã đổi.
+
+**Giới hạn còn lại:**
+- Chưa đo chất lượng mô hình thật. Mục tiêu trong `AI_EVALUATION.md` mục 5 là đề xuất, chưa phải kết quả.
+- Chưa chạy kiểm thử PostgreSQL cho bản ghi AI, kế hoạch và trạng thái kết thúc lệnh (không có cơ sở dữ liệu kiểm thử được phép trong đợt này).
+- Khách bị chặn ở cổng vai trò (HTTP 403) không có bản ghi AI. Quyết định còn mở (R-10).
+- Chưa có bảng điều khiển quản trị (ngoài phạm vi G2).

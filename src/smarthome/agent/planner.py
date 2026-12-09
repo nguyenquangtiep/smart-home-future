@@ -20,7 +20,7 @@ from smarthome.agent.interactions import AiInteraction, ValidationSummary
 from smarthome.agent.llm import Completion, LlmError, LlmProvider
 from smarthome.agent.plan import CheckedStep, PlanResult, PlanStatus, Proposal, check_proposal
 from smarthome.control.execution import ControlService
-from smarthome.control.policy import Actor, Outcome
+from smarthome.control.policy import POLICY_VERSION, Actor, Outcome
 from smarthome.core.logging import get_logger
 
 logger = get_logger("agent.planner")
@@ -132,6 +132,9 @@ def plan_request(
             input_tokens=completion.input_tokens if completion else None,
             output_tokens=completion.output_tokens if completion else None,
             validation=_validation_summary(steps),
+            # The rules in force for this request. On a provider failure no step was checked,
+            # so the version says which rules would have applied, not that they ran.
+            policy_version=POLICY_VERSION,
         )
         return PlanOutcome(result=result, interaction=interaction)
 

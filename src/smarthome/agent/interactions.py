@@ -19,7 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from smarthome.agent.plan import PlanStatus
 
-# No policy version exists in the code yet. Recording a made-up value would be fabricated metadata.
+# Stored for records whose policy version cannot be established (all rows written before G2).
+# New records carry ``control.policy.POLICY_VERSION``. Never fill this value in retroactively.
 UNKNOWN_POLICY_VERSION = "unknown"
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100

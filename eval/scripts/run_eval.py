@@ -1,24 +1,35 @@
-"""Run the agent over a JSONL dataset and print passed/total.
+"""Run the evaluation suites and print passed/total for each.
 
-Exit code is 0 only when every case passes.
+Suites:
+- agent regression (``agent_regression.jsonl``): the sample LangGraph agent.
+- planning control (``planning_vi.jsonl``): deterministic control around the planner, with
+  scripted model output. No live LLM is called, and this suite does not measure model quality.
 
-Usage: python eval/scripts/run_eval.py [--dataset PATH]
+Exit code is 0 only when every case of every suite passes.
+
+Usage: python eval/scripts/run_eval.py [--dataset PATH] [--planning-dataset PATH]
+                                       [--json-out PATH]
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from smarthome.agent.graph import build_graph
-from smarthome.evaluation import DEFAULT_DATASET, load_cases, run_case
+from smarthome.evaluation import (
+    DEFAULT_DATASET,
+    PLANNING_DATASET,
+    load_cases,
+    load_planning_cases,
+    run_case,
+    run_planning_suite,
+    summarize_planning,
+)
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
-    args = parser.parse_args(argv)
-
-    cases = load_cases(args.dataset)
+def _run_regression(dataset: Path) -> bool:
+    cases = load_cases(dataset)
     graph = build_graph()
     results = [run_case(case, graph) for case in cases]
 
@@ -32,8 +43,45 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     passed = sum(r.passed for r in results)
-    print(f"\n{passed}/{len(results)} cases passed")
-    return 0 if results and passed == len(results) else 1
+    print(f"\n{passed}/{len(results)} agent regression cases passed\n")
+    return bool(results) and passed == len(results)
+
+
+def _run_planning(dataset: Path, json_out: Path | None) -> bool:
+    results = run_planning_suite(load_planning_cases(dataset))
+
+    for r in results:
+        status = "PASS" if r.passed else "FAIL"
+        print(f"[{status}] {r.case.id}: status={r.status} steps={list(r.steps)}")
+        if not r.passed:
+            print(
+                f"       expected status={r.case.expected_status} "
+                f"steps={list(r.case.expected_steps)}"
+            )
+
+    summary = summarize_planning(results, dataset)
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"wrote {json_out}")
+    passed = summary["measured"]["passed"]
+    total = summary["measured"]["total"]
+    print(f"\n{passed}/{total} planning control cases passed")
+    return bool(results) and passed == total
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    parser.add_argument("--planning-dataset", type=Path, default=PLANNING_DATASET)
+    parser.add_argument("--json-out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    regression_ok = _run_regression(args.dataset)
+    planning_ok = _run_planning(args.planning_dataset, args.json_out)
+    return 0 if regression_ok and planning_ok else 1
 
 
 if __name__ == "__main__":

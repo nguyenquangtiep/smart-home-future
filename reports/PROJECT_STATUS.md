@@ -50,6 +50,14 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## G2 — Chất lượng và rủi ro AI — 2026-12-09
+
+- Đã triển khai: bộ đánh giá kiểm soát tiếng Việt (61 kịch bản, mô hình giả lập), sổ rủi ro AI (14 rủi ro), bằng chứng kiểm soát, `POLICY_VERSION = "1.0.0"` trong bản ghi AI mới; tài liệu S2-09 đã đồng bộ với P0-08.
+- Đo được: kiểm soát xác định 61/61 đạt, 0 vi phạm bất biến; hồi quy tác tử 7/7 ([kết quả](../eval/results/planning_control_latest.json)). Đã chạy 201 kiểm thử tập trung trên bộ nhớ và giả lập.
+- Chưa đo: chất lượng mô hình AI thật (không gọi API trong đợt này). Mục tiêu trong [AI_EVALUATION.md](../docs/06_ai_engineering/AI_EVALUATION.md) là đề xuất.
+- Chưa làm: kiểm thử PostgreSQL cho bản ghi AI và trạng thái lệnh; bản ghi cho khách bị chặn (R-10); bảng điều khiển quản trị.
+- Tài liệu: [Sổ rủi ro AI](../docs/09_security_and_governance/AI_RISK_REGISTER.md), [Bằng chứng kiểm soát](../docs/09_security_and_governance/AI_CONTROL_EVIDENCE.md), [quyết định G2](DECISION_REGISTER.md).
+
 ## Cảnh (P0-14) — 2026-12-09
 
 - Đã triển khai: tạo, sửa, xóa, liệt kê và chạy cảnh gồm nhiều bước theo thứ tự; mỗi bước đi qua `ControlService` (chính sách, xác nhận, xác minh). Bước chưa xác minh hoặc bị từ chối → dừng, các bước sau ghi `không chạy`. Lịch sử lần chạy và nhật ký kiểm toán có liên kết tới lệnh. Trang "Cảnh" trên giao diện.

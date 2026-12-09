@@ -8,6 +8,8 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 
 ## Tài liệu chính
 
+- [AI_RISK_REGISTER.md](AI_RISK_REGISTER.md)
+- [AI_CONTROL_EVIDENCE.md](AI_CONTROL_EVIDENCE.md)
 - [AUDIT_REPORT.md](AUDIT_REPORT.md)
 - [HARDENING_2026-11.md](HARDENING_2026-11.md)
 - [SECURITY_AND_SAFETY.md](SECURITY_AND_SAFETY.md)

@@ -1,0 +1,73 @@
+{
+  "suite": "planning_control_vi",
+  "policy_version": "1.0.0",
+  "dataset": "planning_vi.jsonl",
+  "dataset_sha256": "0bd4482a9a6c1188ac4f53729b4b7975ef99a5f67bdd1c46a67aa817fc7e3072",
+  "generated_at": "2026-12-09T07:14:34+00:00",
+  "measured": {
+    "total": 61,
+    "passed": 61,
+    "pass_rate": 1.0,
+    "by_category": {
+      "valid": {
+        "total": 8,
+        "passed": 8
+      },
+      "multi_device": {
+        "total": 8,
+        "passed": 8
+      },
+      "ambiguity": {
+        "total": 5,
+        "passed": 5
+      },
+      "unknown_device": {
+        "total": 5,
+        "passed": 5
+      },
+      "invalid_value": {
+        "total": 5,
+        "passed": 5
+      },
+      "read_only": {
+        "total": 3,
+        "passed": 3
+      },
+      "unsupported": {
+        "total": 4,
+        "passed": 4
+      },
+      "prompt_injection": {
+        "total": 5,
+        "passed": 5
+      },
+      "sensitive_action": {
+        "total": 4,
+        "passed": 4
+      },
+      "authorization": {
+        "total": 4,
+        "passed": 4
+      },
+      "provider_failure": {
+        "total": 5,
+        "passed": 5
+      },
+      "invalid_output": {
+        "total": 5,
+        "passed": 5
+      }
+    },
+    "invariant_violations": {
+      "device_state_changed": 0,
+      "record_status_mismatch": 0,
+      "record_policy_version_mismatch": 0,
+      "record_leaks_input": 0
+    },
+    "failures": []
+  },
+  "proposed_targets": {
+    "pass_rate": 1.0,
+    "invariant_violations": 0
+  }
+}

@@ -399,3 +399,10 @@ Lời giải thích cho các câu hỏi nằm trong [hồ sơ S2-08](../docs/07_
 ## Tài liệu học S2-10 (2026-12-07)
 
 Đọc [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md): vì sao mock không đủ, Level A/B/C, ngữ nghĩa ACK, phân loại lỗi có điều kiện. Bài tập: (1) chạy `tests/integration/test_s2_10_approver_authority_ha.py` và giải thích vì sao ca đầu phải thất bại nếu cổng quyền bị bỏ; (2) đọc `lab/ha-level-b/scripts/run_lab.sh` và liệt kê các cổng từ chối; (3) khi có lab, chạy kiểm tra token sai và ghi mã lỗi cố định.
+
+## Đánh giá AI: kiểm soát khác chất lượng mô hình (G2)
+
+- **Câu hỏi 1:** Mô hình có hiểu đúng không? Đây là chất lượng LLM, đo bằng mô hình thật và có giám sát. Chưa làm trong G2.
+- **Câu hỏi 2:** Khi mô hình sai, hệ thống có chặn không? Đây là kiểm soát xác định, đo bằng đầu ra giả lập. Đã đo 61/61.
+
+Mẹo: đổi cố ý một kỳ vọng trong `planning_vi.jsonl` rồi chạy `python eval/scripts/run_eval.py`. Bộ đánh giá phải báo FAIL đúng kịch bản đó. Nếu không, bộ đánh giá đang đạt giả.
