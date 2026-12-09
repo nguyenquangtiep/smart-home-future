@@ -1,11 +1,12 @@
-import { Box, History, House, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { Box, History, House, LayoutDashboard, ListChecks, type LucideIcon } from "lucide-react";
 
-export type Tab = "home" | "model" | "rooms" | "commands";
+export type Tab = "home" | "model" | "rooms" | "scenes" | "commands";
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Tổng quan", icon: LayoutDashboard },
   { id: "model", label: "Mô hình 3D", icon: Box },
   { id: "rooms", label: "Phòng", icon: House },
+  { id: "scenes", label: "Cảnh", icon: ListChecks },
   { id: "commands", label: "Lịch sử", icon: History },
 ];
 

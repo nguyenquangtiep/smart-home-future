@@ -3,7 +3,7 @@
 > **Tóm tắt.** **Chưa triển khai.** Phần đã có: automation không thể thực hiện thao tác cần xác nhận. Thiết kế phân xử xung đột
 > dành cho P1.
 
-**Trạng thái:** thiết kế. Scene là **P0-14**; rule, conflict engine và tối ưu là **P1-01, P1-02**. Phần nền đã có: mọi lệnh
+**Trạng thái:** Scene (**P0-14**) đã triển khai, xem [SCENES.md](../05_backend/SCENES.md); rule, conflict engine và tối ưu là **P1-01, P1-02**, còn ở mức thiết kế. Phần nền đã có: mọi lệnh
 của automation đi qua `ControlService` với `Origin.AUTOMATION`, và policy đã **cấm automation thực hiện thao tác cần xác
 nhận** (`test_agent_unlock_requires_confirmation_and_automation_is_denied`).
 

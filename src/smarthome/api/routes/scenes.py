@@ -1,0 +1,125 @@
+"""Scene endpoints (P0-14). Scoped to one home; every change goes through ``SceneService``.
+
+Who may do what: everyone in the home lists scenes (guests included, like the device list).
+Only owners create, edit or delete them, and demo sessions never change shared definitions.
+Members and owners run a scene; each step still passes the normal command policy. Run history
+is household activity, so guests do not see it.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel, Field
+
+from smarthome.api.identity import ActorDep, refuse_demo_session
+from smarthome.control.scenes import (
+    MAX_NAME_LENGTH,
+    MAX_STEPS,
+    Scene,
+    SceneError,
+    SceneRun,
+    SceneRunResult,
+    SceneService,
+    SceneStep,
+)
+
+router = APIRouter(prefix="/api/v1/homes/{home_id}", tags=["scenes"])
+
+
+class SceneBody(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+    steps: list[SceneStep] = Field(min_length=1, max_length=MAX_STEPS)
+
+
+def _scene_error(exc: SceneError) -> HTTPException:
+    return HTTPException(exc.http_status, detail={"code": exc.code, "message": str(exc)})
+
+
+def _service(request: Request) -> SceneService:
+    service: SceneService = request.app.state.scenes
+    return service
+
+
+@router.get("/scenes", response_model=list[Scene])
+async def list_scenes(request: Request, actor: ActorDep) -> list[Scene]:
+    return await _service(request).list_scenes(actor)
+
+
+@router.post("/scenes", response_model=Scene, status_code=status.HTTP_201_CREATED)
+async def create_scene(request: Request, body: SceneBody, actor: ActorDep) -> Scene:
+    refuse_demo_session(actor.demo_session)
+    try:
+        return await _service(request).create_scene(actor, body.name, body.steps)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+
+
+@router.get("/scenes/{scene_id}", response_model=Scene)
+async def get_scene(request: Request, scene_id: str, actor: ActorDep) -> Scene:
+    try:
+        return await _service(request).get_scene(actor, scene_id)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+
+
+@router.put("/scenes/{scene_id}", response_model=Scene)
+async def update_scene(request: Request, scene_id: str, body: SceneBody, actor: ActorDep) -> Scene:
+    refuse_demo_session(actor.demo_session)
+    try:
+        return await _service(request).update_scene(actor, scene_id, body.name, body.steps)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+
+
+@router.delete("/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_scene(request: Request, scene_id: str, actor: ActorDep) -> Response:
+    refuse_demo_session(actor.demo_session)
+    try:
+        await _service(request).delete_scene(actor, scene_id)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/scenes/{scene_id}/runs",
+    response_model=SceneRun,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def run_scene(
+    request: Request,
+    scene_id: str,
+    actor: ActorDep,
+    response: Response,
+    idempotency_key: Annotated[str | None, Header(max_length=128)] = None,
+) -> SceneRun:
+    """Start a run. 202 means the steps are being processed; poll ``GET /scene-runs/{id}``
+    until the status is final. A repeated ``Idempotency-Key`` returns the original run."""
+    try:
+        result: SceneRunResult = await _service(request).execute(actor, scene_id, idempotency_key)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+    if result.replayed:
+        response.headers["Idempotent-Replayed"] = "true"
+    return result.run
+
+
+@router.get("/scene-runs", response_model=list[SceneRun])
+async def list_runs(
+    request: Request,
+    actor: ActorDep,
+    scene_id: Annotated[str | None, Query(max_length=128)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> list[SceneRun]:
+    try:
+        return await _service(request).list_runs(actor, scene_id, limit)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+
+
+@router.get("/scene-runs/{run_id}", response_model=SceneRun)
+async def get_run(request: Request, run_id: str, actor: ActorDep) -> SceneRun:
+    try:
+        return await _service(request).get_run(actor, run_id)
+    except SceneError as exc:
+        raise _scene_error(exc) from None

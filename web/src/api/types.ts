@@ -166,3 +166,46 @@ export interface SessionResponse {
   homes: SessionHome[];
   csrf_token: string;
 }
+
+export interface SceneStep {
+  device_id: string;
+  capability: CapabilityKind;
+  value: CommandValue;
+}
+
+export interface Scene {
+  id: string;
+  home_id: string;
+  name: string;
+  steps: SceneStep[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type SceneStepStatus = "pending" | "succeeded" | "awaiting_confirmation" | "stopped" | "not_run";
+
+export type SceneRunStatus = "running" | "succeeded" | "stopped" | "interrupted";
+
+export interface SceneRunStep extends SceneStep {
+  position: number;
+  device_name: string;
+  status: SceneStepStatus;
+  command_id: string | null;
+  reason: string | null;
+}
+
+export interface SceneRun {
+  id: string;
+  home_id: string;
+  scene_id: string;
+  scene_name: string;
+  status: SceneRunStatus;
+  actor_id: string;
+  origin: string;
+  idempotency_key: string | null;
+  steps: SceneRunStep[];
+  started_at: string;
+  finished_at: string | null;
+  verified: number;
+  total: number;
+}

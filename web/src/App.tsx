@@ -9,6 +9,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 const ModelPage = lazy(() => import("./pages/ModelPage").then((module) => ({ default: module.ModelPage })));
 import { RoomsPage } from "./pages/RoomsPage";
 import { CommandsPage } from "./pages/CommandsPage";
+import { ScenesPage } from "./pages/ScenesPage";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
@@ -120,6 +121,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
             </div>
           )}
           {tab === "rooms" && <RoomsPage />}
+          {tab === "scenes" && <ScenesPage />}
           {tab === "commands" && role !== "guest" && <CommandsPage />}
         </main>
       </div>

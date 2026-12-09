@@ -59,7 +59,7 @@ P0-17 cần 07 và 16. ✅ đạt · 📐 có LLD.*
 | P0-11 | Web app: đăng nhập, dashboard, điều khiển, xác nhận | `web/` | 07, 08 | Cao | L | **Đã triển khai** (V4, đăng nhập demo một chạm bật trên Render từ `167138d`); chưa nghiệm thu chủ sản phẩm; đăng nhập thật trên Render chưa kiểm |
 | P0-12 | Digital Twin 3D cơ bản (VIEW) | `web/src/twin` | 11 | Cao | L | **Đã triển khai** (V4, kiến trúc thủ tục, GLB đồ nội thất CC0); FPS trên GPU thật chưa đo, chưa nghiệm thu thẩm mỹ |
 | P0-13 | Liên kết, kéo thả vị trí thiết bị (EDIT cơ bản) | `web/twin`, API layout | 12, 06b | Trung bình | M | Chưa làm |
-| P0-14 | Scene nhiều thiết bị (chạy tuần tự, dừng khi chưa xác minh) | `control/scenes.py` | 03; **cần LLD** (API plan/scene, bảng) | Cao | M | Chưa làm |
+| P0-14 | Scene nhiều thiết bị (chạy tuần tự, dừng khi chưa xác minh) | `control/scenes.py` | 03; LLD: [SCENES.md](../05_backend/SCENES.md) | Cao | M | Đã triển khai và kiểm (nhánh `feat/scene-management`); chờ PR và duyệt |
 | P0-15 | AI Agent v1: kế hoạch có cấu trúc, fallback theo luật | `agent` | 14, 05 | Cao | L | Chưa làm |
 | P0-16 | Observability: log có cấu trúc, đo độ trễ p95, health gateway | `core`, `api` | 03, 09 | Trung bình | S | Chưa làm |
 | P0-17 | Triển khai local-first theo [DEPLOYMENT](../10_devops/DEPLOYMENT.md): Compose + Postgres + migrate + proxy, backup | deploy | 06b, 07, 16; ADR 0008 | Cao | M | Chưa làm |
@@ -117,7 +117,7 @@ Bố cục theo wireframe v2 và [VISUAL_DESIGN_STANDARD.md §4](../04_ui_ux_and
 **P0-13.** Chế độ EDIT tách khỏi VIEW (phải bật rõ ràng, chỉ owner); kéo thả marker, lưu placement qua API; hoàn tác trước
 khi lưu. *Test:* API placement, E2E kéo thả.
 
-**P0-14.** Scene là danh sách bước; chạy tuần tự qua `ControlService`; bước chưa xác minh → dừng, các bước sau `not_run`;
+**P0-14.** Scene là danh sách bước; chạy tuần tự qua `ControlService`; bước chưa xác minh → dừng, các bước sau `not_run`; chi tiết và kiểm chứng: [SCENES.md](../05_backend/SCENES.md);
 kết quả từng bước. *Test:* unit với simulator silent ở bước giữa.
 
 **P0-15.** Hiểu các câu mẫu trong PRD; ra kế hoạch dạng JSON đúng schema; validate theo capability trước khi hiện; không có
