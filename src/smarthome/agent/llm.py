@@ -48,6 +48,8 @@ class Completion:
     text: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # The model version the provider reports for this reply (None when not reported).
+    model_version: str | None = None
 
 
 class LlmProvider(Protocol):
@@ -157,10 +159,12 @@ class GeminiProvider:
         if not text:
             raise LlmError("provider returned no text", "empty_response")
         usage = payload.get("usageMetadata") if isinstance(payload, dict) else None
+        version = payload.get("modelVersion") if isinstance(payload, dict) else None
         return Completion(
             text=text,
             input_tokens=_count(usage, "promptTokenCount"),
             output_tokens=_count(usage, "candidatesTokenCount"),
+            model_version=version if isinstance(version, str) and len(version) <= 64 else None,
         )
 
 

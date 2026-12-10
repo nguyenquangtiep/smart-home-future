@@ -52,6 +52,15 @@ PLAN_JSON = json.dumps(
         "steps": [{"device_id": "dev-living-light", "capability": "on_off", "value": False}],
     }
 )
+# The simulated living light starts off, so a reply that turns it off is already satisfied and
+# is answered, not planned. Plan tests therefore ask for a change that is actually needed.
+PLAN_ON_JSON = json.dumps(
+    {
+        "status": "plan",
+        "summary": "Bật đèn phòng khách.",
+        "steps": [{"device_id": "dev-living-light", "capability": "on_off", "value": True}],
+    }
+)
 
 
 class FakeResponse:
@@ -282,8 +291,8 @@ def gemini_client() -> Iterator[TestClient]:
 def test_planning_endpoint_returns_a_checked_plan_from_a_gemini_reply(
     gemini_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _script(monkeypatch, _answer(PLAN_JSON))
-    resp = gemini_client.post(PLANS, json={"message": "Tắt đèn phòng khách."}, headers=MEMBER)
+    _script(monkeypatch, _answer(PLAN_ON_JSON))
+    resp = gemini_client.post(PLANS, json={"message": "Bật đèn phòng khách."}, headers=MEMBER)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["status"] == "ready"

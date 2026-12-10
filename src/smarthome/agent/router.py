@@ -53,6 +53,7 @@ TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
 ALREADY_SATISFIED = "ALREADY_SATISFIED"
 ADVICE_REQUEST = "ADVICE_REQUEST"
+FUTURE_REFINEMENT = "FUTURE_REFINEMENT"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 
 
@@ -204,6 +205,10 @@ _ADVICE_REQUEST = re.compile(
     r"\bnên\b|\b(được không|có được|thế nào|làm sao|có cần|cần không|ổn không)\b"
 )
 _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
+# A follow-up that drops or excludes something from an earlier future intent ("không cần bật đèn").
+_EXCLUSION = re.compile(r"\b(không cần|không muốn|bỏ|thôi|khỏi)\b")
+# An explicit request to act now. Only this (or a present arrival) ends a future intent.
+_NOW_MARKER = re.compile(r"\b(bây giờ|ngay bây giờ|lúc này|ngay lập tức)\b")
 _DEFAULT_DELTA = {
     CapabilityKind.TARGET_TEMPERATURE: 1.0,
     CapabilityKind.BRIGHTNESS: 10.0,
@@ -384,8 +389,31 @@ class _Router:
         body = expression.rest if expression else text
         if temporal is None and _CONDITIONAL.search(body):
             temporal = Temporal(kind="future")
-        if _PRESENT_ARRIVAL.search(body):
+        inherited = False
+        if _PRESENT_ARRIVAL.search(body) or _NOW_MARKER.search(body):
             temporal = None
+        elif (
+            temporal is None
+            and self.context.temporal is not None
+            and self.context.temporal.kind == "future"
+        ):
+            # A follow-up ("để 25 độ", "không cần bật đèn") refines an earlier future intent,
+            # so it stays advisory. Only an explicit "bây giờ" makes it runnable.
+            temporal = self.context.temporal
+            inherited = True
+        if inherited and _EXCLUSION.search(body):
+            # Dropping a device from a plan needs the conversation, so the model answers it; the
+            # planner keeps the result advisory because the temporal intent is inherited.
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    FUTURE_REFINEMENT,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
 
         if self.context.intent == "goal" and self.context.goal:
             refined = self._refine_goal(body, temporal)

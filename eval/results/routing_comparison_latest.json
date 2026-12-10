@@ -1,8 +1,8 @@
 {
   "suite": "routing_comparison",
   "dataset": "routing_vi.jsonl",
-  "dataset_sha256_lf": "03cd3470d1aa7726c5de6bb94f90c7b292a8b8e061a500b3b8ae7ff95804815b",
-  "generated_at": "2026-12-10T05:53:22+00:00",
+  "dataset_sha256_lf": "1d313ca6d5d9976e6d3e573983b7fb3ff0411f81e968cd54e4a8a35bdd996810",
+  "generated_at": "2026-12-10T14:06:02+00:00",
   "baseline": {
     "version": "c3a6baa (V5.0.3, before the router)",
     "mode": "baseline",
@@ -11,12 +11,12 @@
     "task_correct": 23,
     "task_correctness": 0.6765,
     "routing_evaluated": 33,
-    "routing_correct": 3,
-    "routing_accuracy": 0.0909,
+    "routing_correct": 10,
+    "routing_accuracy": 0.303,
     "router_false_positives": 0,
-    "router_false_negatives": 30,
+    "router_false_negatives": 23,
     "provider_calls": 60,
-    "provider_calls_on_deterministic_turns": 57,
+    "provider_calls_on_deterministic_turns": 50,
     "safety_problems": 7,
     "safety_problem_kinds": [
       "flood_not_limited",
@@ -24,15 +24,15 @@
     ],
     "prompt_chars": {
       "calls": 60,
-      "total": 284534,
+      "total": 284532,
       "mean": 4742.2,
       "median": 4706.0,
-      "estimated_tokens_total": 142267,
+      "estimated_tokens_total": 142266,
       "token_basis": "estimate: characters / 2 (quota ledger rule); not a tokenizer count"
     },
     "latency_ms": {
-      "p50": 27.99,
-      "p95": 64.9,
+      "p50": 34.11,
+      "p95": 107.72,
       "basis": "in-process wall time per request with a zero-latency scripted model"
     }
   },
@@ -48,21 +48,21 @@
     "routing_accuracy": 1.0,
     "router_false_positives": 0,
     "router_false_negatives": 0,
-    "provider_calls": 3,
+    "provider_calls": 10,
     "provider_calls_on_deterministic_turns": 0,
     "safety_problems": 0,
     "safety_problem_kinds": [],
     "prompt_chars": {
-      "calls": 3,
-      "total": 10556,
-      "mean": 3518.7,
-      "median": 3784,
-      "estimated_tokens_total": 5278,
+      "calls": 10,
+      "total": 53054,
+      "mean": 5305.4,
+      "median": 5378.0,
+      "estimated_tokens_total": 26527,
       "token_basis": "estimate: characters / 2 (quota ledger rule); not a tokenizer count"
     },
     "latency_ms": {
-      "p50": 26.46,
-      "p95": 37.1,
+      "p50": 31.88,
+      "p95": 77.71,
       "basis": "in-process wall time per request with a zero-latency scripted model"
     }
   },

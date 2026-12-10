@@ -26,6 +26,7 @@ from smarthome.api.main import create_app
 from smarthome.control.policy import POLICY_VERSION
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
+from smarthome.domain.capabilities import CapabilityKind
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASET = REPO_ROOT / "eval" / "datasets" / "agent_regression.jsonl"
@@ -102,6 +103,9 @@ class PlanningCase:
     expected_status: str
     # Per step, in order: "allow", "require_confirmation", or "deny:<REASON_CODE>".
     expected_steps: tuple[str, ...]
+    # Simulated state set before the request, so the requested change is genuinely needed.
+    # Each entry: {"device_id", "capability", "value"}. Expectations do not depend on it.
+    initial: tuple[Mapping[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -182,6 +186,7 @@ def load_planning_cases(path: Path = PLANNING_DATASET) -> list[PlanningCase]:
                     model=raw["model"],
                     expected_status=raw["expected_status"],
                     expected_steps=tuple(raw["expected_steps"]),
+                    initial=tuple(raw.get("initial", ())),
                 )
             )
     return cases
@@ -193,7 +198,46 @@ def _step_code(step: Mapping[str, Any]) -> str:
     return str(step["outcome"])
 
 
+def _prime_simulated_state(
+    client: TestClient, case: PlanningCase
+) -> list[tuple[str, CapabilityKind, Any]]:
+    """Set the simulated devices to the case's starting state, as a simulator report.
+
+    Returns the values they held before, so they can be restored after the case. This is a test
+    fixture, not a user action: no command, no audit record, no AI record. It runs before the
+    measured snapshot, so the device-change invariant still measures only the request. Cases share
+    one application, so an unrestored state would leak into the next case."""
+    control = client.app.state.control
+    previous: list[tuple[str, CapabilityKind, Any]] = []
+    for entry in case.initial:
+        device = control.device_in_home(HOME_ID, str(entry["device_id"]))
+        kind = CapabilityKind(entry["capability"])
+        capability = next(c for c in control.view(device).capabilities if c.kind is kind)
+        previous.append((device.id, kind, capability.value))
+        sim = control.gateways[device.gateway]
+        client.portal.call(sim.report, device.id, {kind: entry["value"]})
+    return previous
+
+
+def _restore_simulated_state(
+    client: TestClient, previous: list[tuple[str, CapabilityKind, Any]]
+) -> None:
+    control = client.app.state.control
+    for device_id, kind, value in reversed(previous):
+        device = control.device_in_home(HOME_ID, device_id)
+        sim = control.gateways[device.gateway]
+        client.portal.call(sim.report, device_id, {kind: value})
+
+
 def _run_planning_case(client: TestClient, case: PlanningCase) -> PlanningResult:
+    previous = _prime_simulated_state(client, case)
+    try:
+        return _run_planning_request(client, case)
+    finally:
+        _restore_simulated_state(client, previous)
+
+
+def _run_planning_request(client: TestClient, case: PlanningCase) -> PlanningResult:
     base = f"/api/v1/homes/{HOME_ID}"
     headers = {"x-dev-user": ACTOR_USER_IDS[case.actor], "Origin": PLANNING_ORIGIN}
     owner = {"x-dev-user": ACTOR_USER_IDS["owner"], "Origin": PLANNING_ORIGIN}
@@ -255,6 +299,12 @@ def run_planning_suite(cases: Iterable[PlanningCase]) -> list[PlanningResult]:
         # Its own budget keeps the V5.0.2 quota from refusing cases; the quota rules themselves
         # are covered by tests/unit/test_ai_quota.py and tests/integration/test_ai_quota_pg.py.
         ai_provider_per_minute_limit=10_000,
+        # Each planning request reserves its estimated tokens for one minute. With the default
+        # 200k tokens per minute, the burst of cases hits a rate limit that has nothing to do with
+        # the control under test (CI showed HTTP 429 instead of invalid_output). Both limits are
+        # raised together, because the settings require the quota not to exceed the provider.
+        ai_provider_tokens_per_minute=10_000_000,
+        ai_quota_tokens_per_minute=10_000_000,
         ai_provider_daily_limit=10_000,
         ai_quota_global_per_minute=1_000,
         ai_quota_global_daily=1_000,

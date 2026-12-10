@@ -2,8 +2,8 @@
   "suite": "planning_control_vi",
   "policy_version": "1.0.0",
   "dataset": "planning_vi.jsonl",
-  "dataset_sha256": "0bd4482a9a6c1188ac4f53729b4b7975ef99a5f67bdd1c46a67aa817fc7e3072",
-  "generated_at": "2026-12-09T07:14:34+00:00",
+  "dataset_sha256": "cda70ba7b5b304ae32cb3f91838a4c1be0827388e3cc81e1c7f1b28e12840731",
+  "generated_at": "2026-12-10T14:01:41+00:00",
   "measured": {
     "total": 61,
     "passed": 61,

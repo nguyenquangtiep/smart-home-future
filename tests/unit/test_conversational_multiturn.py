@@ -161,3 +161,30 @@ def test_a_mixed_request_keeps_every_device_it_names(client: TestClient) -> None
     user = provider.prompts[0][1]
     household = user.split("<household_data>")[1].split("</household_data>")[0]
     assert "dev-bedroom-light" in household and "dev-living-light" in household
+
+
+def test_a_refinement_of_a_future_intent_never_becomes_runnable(client: TestClient) -> None:
+    # The future intent comes from the model (advisory). The refinement names no time, so it must
+    # inherit the future intent: a temperature change now would be a real command, so it stays
+    # advisory.
+    provider = ScriptedProvider(_reply("advisory", "Chuẩn bị lúc 19:00.", steps=[LIVING_AC_25]))
+    client.app.state.planner_provider = provider
+    chat = Chat(client)
+    first = chat.say("Tối nay 7h tôi về nhà, hãy chuẩn bị.")
+    assert first["status"] == "advisory" and first["can_run"] is False
+    calls = len(provider.prompts)
+    refined = chat.say("để 25 độ")
+    assert refined["status"] == "advisory" and refined["can_run"] is False
+    assert refined["digest"] is None
+    assert len(provider.prompts) == calls  # the refinement is decided without another model call
+    assert _commands(client) == []
+
+
+def test_an_explicit_request_to_act_now_is_the_only_way_to_run_it(client: TestClient) -> None:
+    provider = ScriptedProvider(_reply("advisory", "Chuẩn bị lúc 19:00.", steps=[LIVING_AC_25]))
+    client.app.state.planner_provider = provider
+    chat = Chat(client)
+    chat.say("Tối nay 7h tôi về nhà, hãy chuẩn bị.")
+    now = chat.say("Đặt điều hòa phòng khách 25 độ bây giờ.")
+    assert now["status"] == "ready" and now["can_run"] is True
+    assert _commands(client) == []  # planning creates no command; only an approved execution does

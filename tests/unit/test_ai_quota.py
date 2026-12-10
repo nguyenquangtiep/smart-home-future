@@ -483,10 +483,25 @@ def client() -> Iterator[TestClient]:
         yield c
 
 
-def _ask(client: TestClient, headers: dict[str, str] = OWNER) -> Any:
+def _ask(
+    client: TestClient, headers: dict[str, str] = OWNER, message: str = "tắt đèn phòng khách"
+) -> Any:
     return client.post(
-        f"{H}/plans", json={"message": "tắt đèn phòng khách"}, headers={**headers, "Origin": ORIGIN}
+        f"{H}/plans", json={"message": message}, headers={**headers, "Origin": ORIGIN}
     )
+
+
+# The simulated living light starts off: a reply that turns it off is already satisfied, so the
+# request that must end in a runnable plan asks for the change that is actually needed.
+_PLAN_ON_REPLY = json.dumps(
+    {
+        "status": "plan",
+        "summary": "Bật đèn",
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "on_off", "value": True, "why": "x"}
+        ],
+    }
+)
 
 
 def test_disabled_ai_reserves_nothing(client: TestClient) -> None:
@@ -497,9 +512,9 @@ def test_disabled_ai_reserves_nothing(client: TestClient) -> None:
 
 
 def test_each_planning_request_reserves_one_attempt(client: TestClient) -> None:
-    client.app.state.planner_provider = FakeProvider(LlmError("x", "unavailable"), _PLAN_REPLY)
+    client.app.state.planner_provider = FakeProvider(LlmError("x", "unavailable"), _PLAN_ON_REPLY)
     assert _ask(client).json()["status"] == "llm_unavailable"
-    assert _ask(client).json()["status"] == "ready"
+    assert _ask(client, OWNER, "bật đèn phòng khách").json()["status"] == "ready"
     rows = _rows(client.app.state.quota)
     assert [row.state for row in rows] == [AttemptState.COMPLETED] * 2
     body = client.get(f"{H}/ai-quota", headers=OWNER).json()
