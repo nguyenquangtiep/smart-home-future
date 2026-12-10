@@ -1,6 +1,6 @@
 # Kiểm chứng V6: trợ lý hội thoại (nhánh `feat/intelligent-home-agent`)
 
-> **Trạng thái tổng quát: chưa sẵn sàng sản xuất.** Các kiểm thử xác định và kiểm thử với provider giả đều đạt. Chất lượng suy luận của mô hình thật **chưa được kiểm chứng**, vì chưa có khóa Gemini được ủy quyền. Kiểm thử trên trình duyệt chưa thực hiện.
+> **Trạng thái tổng quát: chưa sẵn sàng sản xuất.** Các kiểm thử xác định, kiểm thử với provider giả và kiểm thử trình duyệt (mô phỏng) đều đạt ở phạm vi đã nêu. Chất lượng suy luận của mô hình thật **chưa được kiểm chứng** vì chưa có khóa Gemini được ủy quyền. Đây là **điều kiện chặn phát hành**.
 
 ## 1. Tóm tắt điều hành
 
@@ -12,7 +12,7 @@
 | Bộ đánh giá 57 hội thoại: V6 so với V5.0.5 | V6 **57/57**; V5.0.5 **34/57** | Provider giả, cùng kịch bản |
 | Đánh giá mô hình thật | **Chưa chạy** (không có khóa được ủy quyền) | Chờ |
 | Kiểm thử PostgreSQL liên quan | **44/44 đạt** trên cơ sở dữ liệu cô lập | Tích hợp |
-| Kiểm thử trình duyệt, ảnh desktop/mobile | **Chưa thực hiện** | Chờ |
+| Kiểm thử trình duyệt, ảnh desktop/mobile | Đạt ở 10 kịch bản, với phản hồi **mô phỏng** | Trình duyệt + provider giả |
 
 ## 2. Luồng quyết định
 
@@ -129,6 +129,47 @@ Lý do:
 6. **Trạng thái không rõ hoặc cũ** chưa có bộ đánh giá riêng trên đường mô hình; chỉ có kiểm thử đơn vị cho kiểm tra trạng thái.
 7. **Hỏi lại nhiều lượt** chỉ có kiểm thử với kịch bản cố định.
 
+## 8A. Kiểm chứng trình duyệt (đợt cuối, mô phỏng)
+
+> Mọi câu trả lời của trợ lý trong ảnh dưới đây là **phản hồi mô phỏng**: provider giả trả kịch bản cố định, không phải Gemini. Ảnh chứng minh bố cục và luồng giao diện, không chứng minh chất lượng mô hình.
+
+**Môi trường:** máy chủ HTTPS cục bộ cổng 8443 (provider mô phỏng) và 8444 (không có AI), mỗi máy một cơ sở dữ liệu PostgreSQL cô lập (`v6verify`, `v6verify2`) trên cụm cổng 55432 chỉ dùng cho kiểm thử. Nhà mô phỏng `home-demo`. Trình duyệt chấp nhận chứng chỉ tự ký của máy cục bộ. Không có thiết bị thật, không gọi Gemini, không truy cập production.
+
+| Kịch bản | Desktop 1440×900 | Điện thoại 390×844 | Kết quả |
+|---|---|---|---|
+| Trả lời tự nhiên không có kế hoạch ("Tôi thấy nóng quá.") | `01` | `01` | Đạt: một đoạn văn, không thẻ, không nhãn kỹ thuật |
+| Kế hoạch ba thiết bị có bước nhạy cảm | `02` | `02` | Đạt: thẻ gọn, bình nóng lạnh "Cần bạn xác nhận", hai bước còn lại "Được phép" |
+| Hộp thoại xác nhận nhạy cảm | `03` | — | Đạt: hiện đúng thiết bị, nút "Xác nhận và thực hiện" |
+| Thực hiện sau xác nhận | `04` | — | Đạt: yêu cầu thực thi gửi `confirm_sensitive: true`; "3/3 bước đã xác minh" |
+| Đã đúng sẵn ("Tắt đèn phòng khách", đèn đã tắt) | `05` | — | Đạt: không có lệnh POST nào được gửi, không có tiến trình giả |
+| Tư vấn tương lai ("Tối nay 7h…") | `06` | — | Đạt: nhãn "Gợi ý cho sau, chưa thực hiện", không nút thực hiện |
+| Câu hỏi làm rõ ("Nên mở rèm không?") | `07` | — | Đạt: một câu hỏi, không có kế hoạch |
+| Khôi phục trạng thái thiết bị | `08` | — | Đạt: bình nóng lạnh, đèn phòng ngủ, TV đều về "Tắt" |
+| Nhà cung cấp không khả dụng | `09` (cổng 8444) | — | Đạt: "Yêu cầu này cần trợ lý AI, hiện chưa bật…", lệnh đơn giản vẫn chạy |
+| Menu "Thêm" và thanh điều hướng | — | `03` | Không tràn ngang (0 px). Nhãn "Tổng quan" và "Mô hình 3D" bị xuống dòng |
+
+Ảnh: `docs/08_quality_assurance/assets/v6-conversation/desktop/` và `.../mobile/`.
+
+**Chưa kiểm chứng trên trình duyệt trong đợt này:** hết hạn mức trên giao diện (đã kiểm chứng ở mức API bằng bộ đánh giá: HTTP 429), luồng thành viên gửi yêu cầu và chủ nhà duyệt (đã kiểm chứng ở V5.0.4, không chạy lại), vai trò khách, và cuộn khung trò chuyện khi nhiều tin nhắn.
+
+**Lỗi tìm thấy trong quá trình kiểm thử:**
+1. *Lỗi harness, không phải sản phẩm:* mô phỏng khớp từ khóa trên toàn bộ prompt (gồm lịch sử hội thoại), nên câu "Nên mở rèm không?" nhận lại câu trả lời của lượt trước. Đã đo lại trong ngữ cảnh mới; kết quả đúng ở `07`. Harness cần sửa trước khi dùng cho kịch bản nhiều lượt.
+2. *Lỗi giao diện nhỏ, chưa sửa:* nhãn thanh điều hướng điện thoại "Tổng quan" và "Mô hình 3D" bị xuống dòng. Không ảnh hưởng chức năng; cần chỉnh CSS riêng.
+
+## 8B. Kiểm tra an toàn bổ sung (commit `74197d8`)
+
+Tệp: `tests/unit/test_v6_safety_gaps.py`. Trước khi sửa, một test tìm ra lỗ hổng thật: thiết bị có **kết nối không rõ** vẫn được coi là đã đúng trạng thái. Đã sửa ở `domain/satisfaction.py`: chỉ thiết bị trực tuyến với số đọc tin cậy mới được bỏ qua.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Offline, kết nối không rõ, số đọc cũ, số đọc không rõ trong đề xuất LLM | Không coi là đã đúng; bước được giữ |
+| Lệnh đang chờ trên cùng khả năng | Không coi là đã đúng |
+| Khách yêu cầu hành động đã đúng sẵn | Bị từ chối, không trở thành trả lời vô hại |
+| Bước đã đúng sẵn trong kế hoạch LLM | Không được lưu; duyệt và thực thi không gửi lệnh khóa cửa |
+| Phản hồi `advisory` có bước bị từ chối | Không chạy được, không có digest, không có lệnh |
+
+**Quyết định về điều khiển trực tiếp:** giữ nguyên như đã ghi ở mục 6.1 (ngoại lệ có chủ đích, không mở rộng API, không migration trong bản phát hành này).
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:
@@ -141,7 +182,8 @@ python eval/scripts/run_conversation_eval.py --repo . --provider gemini --budget
 
 ## 10. Bước tiếp theo
 
-1. Có khóa được ủy quyền: chạy 12 yêu cầu đầu, báo cáo số token thật và kết quả theo từng nhóm.
-2. Kiểm thử trình duyệt desktop và mobile, kèm ảnh, với provider giả được ghi rõ là phản hồi mô phỏng.
-3. Quyết định riêng về điều khiển trực tiếp (mục 6.1).
-4. Sau đó mới cân nhắc mở PR.
+1. **Điều kiện chặn phát hành:** có khóa được ủy quyền, chạy tối đa 12 yêu cầu theo mục 9, báo cáo token thật và kết quả theo nhóm.
+2. Sửa harness mô phỏng để khớp câu hiện tại, không khớp toàn bộ prompt.
+3. Kiểm thử trình duyệt còn thiếu: hết hạn mức, khách, thành viên và chủ nhà trên cùng một trình duyệt.
+4. Sửa nhãn điều hướng điện thoại bị xuống dòng.
+5. Quyết định riêng về điều khiển trực tiếp (mục 6.1).
