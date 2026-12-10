@@ -14,7 +14,8 @@ TRUSTED_STATES = frozenset({DisplayStatus.CONFIRMED, DisplayStatus.SIMULATED})
 def requested_state_holds(view: DeviceView, kind: CapabilityKind, value: CommandValue) -> bool:
     """True only when the device is online, its reading for ``kind`` is trusted and equal to
     ``value``, and no command for that capability is still in progress."""
-    if view.connectivity is Connectivity.OFFLINE:
+    # Only a device known to be online can be judged: offline and unknown connectivity both fail.
+    if view.connectivity is not Connectivity.ONLINE:
         return False
     capability = next((cap for cap in view.capabilities if cap.kind is kind), None)
     if capability is None or capability.status not in TRUSTED_STATES:
