@@ -343,7 +343,8 @@ def summarize_planning(results: list[PlanningResult], dataset: Path = PLANNING_D
         "suite": PLANNING_SUITE,
         "policy_version": POLICY_VERSION,
         "dataset": dataset.name,
-        "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+        # Hash the LF-normalized content: Windows checkouts may store the file with CRLF.
+        "dataset_sha256": hashlib.sha256(dataset.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "measured": {
             "total": len(results),

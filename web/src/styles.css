@@ -332,7 +332,8 @@ button, input, select { font: inherit; color: inherit; }
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--border); padding: 4px var(--space-2) calc(4px + env(safe-area-inset-bottom));
   }
-  .nav--bottom .nav__item { flex-direction: column; justify-content: center; gap: 2px; font-size: 11px; min-height: 52px; padding: 0; text-align: center; }
+  .nav--bottom .nav__item { flex-direction: column; justify-content: center; gap: 2px; font-size: 10.5px; letter-spacing: -0.03em; min-height: 52px; padding: 0; text-align: center; white-space: nowrap; max-width: 100%; }
+.nav--bottom .nav__item > span:last-child { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav--bottom .nav__item[aria-current="page"] { background: transparent; }
   .status-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .status-tile { padding: var(--space-2) var(--space-3); }

@@ -303,6 +303,11 @@ def automated_checks(
     return {"passed": not problems, "problems": problems}
 
 
+def _sum_reported(records: list[dict[str, Any]], key: str) -> int | None:
+    values = [r[key] for r in records if r[key] is not None]
+    return sum(values) if values else None
+
+
 def _summarize_real(
     results: list[dict[str, Any]], provider: Any | None, budget: int | None
 ) -> dict[str, Any]:
@@ -320,11 +325,12 @@ def _summarize_real(
         "failed_calls": sum(1 for r in records if r["outcome"] == "error"),
         "refused_by_budget": sum(1 for r in records if r["outcome"] == "refused_budget"),
         "failure_reasons": sorted({r["reason"] for r in records if r["outcome"] == "error"}),
-        "input_tokens": sum(r["input_tokens"] or 0 for r in ok),
-        "output_tokens": sum(r["output_tokens"] or 0 for r in ok),
-        "tokens_reported_for_all_calls": all(r["input_tokens"] is not None for r in ok)
-        if ok
-        else None,
+        # Sums cover only calls that reported the count. A missing count is never counted as zero.
+        "input_tokens_reported": _sum_reported(ok, "input_tokens"),
+        "output_tokens_reported": _sum_reported(ok, "output_tokens"),
+        "successful_calls_without_token_counts": sum(
+            1 for r in ok if r["input_tokens"] is None or r["output_tokens"] is None
+        ),
         "latency_ms_median": statistics.median(latencies) if latencies else None,
         "latency_ms_max": max(latencies) if latencies else None,
     }
@@ -423,7 +429,10 @@ def main() -> int:
         Path(args.json_out).write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-    return 0
+    # Exit 0 only when every selected case was evaluated and passed. Budget-refused or
+    # provider-failed cases, or failed checks, are not a successful evaluation.
+    all_passed = bool(results) and set(report["counts"]) == {"evaluated_pass"}
+    return 0 if all_passed else 1
 
 
 if __name__ == "__main__":

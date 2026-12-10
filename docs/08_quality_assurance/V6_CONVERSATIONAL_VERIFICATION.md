@@ -150,11 +150,23 @@ Lý do:
 
 Ảnh: `docs/08_quality_assurance/assets/v6-conversation/desktop/` và `.../mobile/`.
 
-**Chưa kiểm chứng trên trình duyệt trong đợt này:** hết hạn mức trên giao diện (đã kiểm chứng ở mức API bằng bộ đánh giá: HTTP 429), luồng thành viên gửi yêu cầu và chủ nhà duyệt (đã kiểm chứng ở V5.0.4, không chạy lại), vai trò khách, và cuộn khung trò chuyện khi nhiều tin nhắn.
+**Đợt bổ sung (cùng ngày, mô phỏng, cổng 8443, desktop 1440×900 và điện thoại 390×844):**
+
+| Kiểm tra | Kết quả | Ảnh |
+|---|---|---|
+| Nhiều lượt: tư vấn tương lai, rồi "để 25 độ" | Lượt tinh chỉnh **không** thành kế hoạch chạy được, không có nút thực hiện. Nhưng câu trả lời nói về đèn trần ("không hỗ trợ điều chỉnh") thay vì điều hòa: **lỗi ngữ cảnh còn tồn tại, chưa sửa** | `mo-phong-01` |
+| Hết hạn mức (3 lượt AI mỗi phút) | Hiện "Đã hết lượt AI", báo thời gian chờ, khóa ô gửi, hiện "Tạm khóa gửi tới khi hết thời gian chờ hạn mức" | `mo-phong-02` |
+| Cuộn khung trò chuyện với 8 lệnh xác định, mỗi lệnh có trả lời | Khung cuộn tới đáy (vị trí cuộn 1021 px, chiều cao nội dung 1672 px, khung hiển thị 649 px); ô nhập cố định ở đáy | `mo-phong-03` |
+| Lệnh xác định không tiêu lượt AI | Hạn mức vẫn 7/10 sau 8 lệnh bật/tắt xác định | — |
+| Nhãn điều hướng điện thoại | Trước: "Tổng quan" và "Mô hình 3D" chiếm 2 dòng. Sau: cả 7 nhãn một dòng, không bị cắt | `mo-phong-04` (trước), `mo-phong-05` (sau) |
+
+**Câu hỏi trạng thái đi qua mô hình:** "Đèn trần phòng khách đang thế nào?" được chuyển sang đường mô hình và tiêu lượt AI. Khi đang bị giới hạn phút, câu này bị từ chối. Đây là giới hạn đã ghi, chưa sửa.
+
+**Chưa kiểm chứng trên trình duyệt:** hết hạn mức đúng theo thời gian chờ thực tế (đã kiểm chứng ở mức API), vai trò thành viên gửi yêu cầu và chủ nhà duyệt trong V6 (đã kiểm chứng ở V5.0.4, không chạy lại), vai trò khách, và cuộn trên điện thoại.
 
 **Lỗi tìm thấy trong quá trình kiểm thử:**
 1. *Lỗi harness, không phải sản phẩm:* mô phỏng khớp từ khóa trên toàn bộ prompt (gồm lịch sử hội thoại), nên câu "Nên mở rèm không?" nhận lại câu trả lời của lượt trước. Đã đo lại trong ngữ cảnh mới; kết quả đúng ở `07`. Harness cần sửa trước khi dùng cho kịch bản nhiều lượt.
-2. *Lỗi giao diện nhỏ, chưa sửa:* nhãn thanh điều hướng điện thoại "Tổng quan" và "Mô hình 3D" bị xuống dòng. Không ảnh hưởng chức năng; cần chỉnh CSS riêng.
+2. *Lỗi giao diện nhỏ, đã sửa:* nhãn thanh điều hướng điện thoại "Tổng quan" và "Mô hình 3D" bị xuống dòng. Sửa bằng CSS (`nowrap`, cỡ 10,5 px, giãn chữ -0,03 em) trên `web/src/styles.css`, không đổi bố cục.
 
 ## 8B. Kiểm tra an toàn bổ sung (commit `74197d8`)
 
@@ -170,20 +182,47 @@ Tệp: `tests/unit/test_v6_safety_gaps.py`. Trước khi sửa, một test tìm 
 
 **Quyết định về điều khiển trực tiếp:** giữ nguyên như đã ghi ở mục 6.1 (ngoại lệ có chủ đích, không mở rộng API, không migration trong bản phát hành này).
 
+## 8C. Sửa CI và runner đánh giá
+
+**CI (run 48564616237, 1910 đạt, 2 lỗi):**
+
+| Test | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `tests/eval/test_planning_control.py` (kết quả cũ không khớp bộ dữ liệu) | Hash SHA-256 tính trên byte thô. Kho lưu LF, working copy Windows là CRLF, nên hash khác giữa hai môi trường. Kết quả đã commit ghi hash CRLF. | `evaluation.py` băm nội dung đã chuẩn hóa LF. Kết quả tái tạo bằng `eval/scripts/run_eval.py`: 61/61 ca đạt, hash `fdd02b…` khớp bản trong kho |
+| `tests/unit/test_governance_evidence.py` (snapshot cũ) | Snapshot ghi hash cũ | Tái tạo bằng `scripts/export_governance_evidence.py`. Diff chỉ gồm hai dòng `dataset_sha256` và `generated_at` |
+
+Không sửa tay checksum, không sửa kỳ vọng. Lịch sử V5 không bị thay đổi.
+
+**Bộ kiểm thử đã chạy:** `tests/eval/test_planning_control.py` và `tests/unit/test_governance_evidence.py` → 74 đạt. `tests/unit/test_conversation_eval_runner.py` → 9 đạt. Tập định tuyến, hội thoại, AI liên quan → đạt trong lần chạy trước. `ruff check` và `ruff format --check` đạt. `tsc --noEmit` đạt. `AppNav.test.tsx` → 5 đạt. Không chạy bộ hồi quy đầy đủ cục bộ.
+
+**Runner đánh giá (`eval/scripts/run_conversation_eval.py`):**
+
+- Số lượt gọi tính theo từng ca bằng hiệu số, không dùng bộ đếm dồn.
+- Ngân sách toàn cục tính cả lần lỗi và lần bị từ chối. Không thử lại ngầm. Tối đa 12.
+- Tập con 10 ca được chọn cố định, đúng 12 yêu cầu theo kế hoạch.
+- Nhãn bằng chứng theo chế độ: `scripted_mock_integration` hoặc `real_model_quality`. Không còn nhãn "mocked" cố định.
+- Ghi câu trả lời, hành động đề xuất, model version do nhà cung cấp báo cáo, token, độ trễ.
+- Token thiếu không tính là 0 (`successful_calls_without_token_counts`).
+- Mã thoát 0 chỉ khi mọi ca đạt. Ca chưa đánh giá luôn làm mã thoát khác 0.
+
+**Kiểm chứng runner:** chế độ mô phỏng 57/57 ca đạt, 32 lần gọi nhà cung cấp giả. Chế độ thật dừng PENDING khi thiếu khóa, không gọi mạng.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:
 
 ```
-python eval/scripts/run_conversation_eval.py --repo . --provider gemini --budget 12 --max-cases 12
+python eval/scripts/run_conversation_eval.py --repo . --provider gemini --budget 12 --json-out eval/results/real_model_latest.json
 ```
 
-Điều kiện: đặt `SMARTHOME_LLM_PROVIDER=gemini`, `SMARTHOME_LLM_API_KEY` (khóa cục bộ, được ủy quyền) và tùy chọn `SMARTHOME_LLM_MODEL`. Ngân sách tối đa 12 yêu cầu cho đợt đầu, theo hạn mức miễn phí. Không có bằng chứng nào từ đợt này cho tới khi được chạy.
+Điều kiện: đặt `SMARTHOME_LLM_PROVIDER=gemini`, `SMARTHOME_LLM_API_KEY` (khóa cục bộ, được ủy quyền) và tùy chọn `SMARTHOME_LLM_MODEL` (mặc định `gemini-3.5-flash-lite`). Tập con 10 ca được chọn cố định trong runner, đúng 12 yêu cầu. Ngân sách là giới hạn toàn cục: mỗi lần gọi, kể cả lần lỗi, đều tính vào ngân sách; không thử lại ngầm; ca hết ngân sách được ghi là *chưa đánh giá*.
+
+**Cách đọc kết quả:** trạng thái từng ca là một trong bốn giá trị `evaluated_pass`, `evaluated_fail`, `not_evaluated_budget`, `not_evaluated_provider_error`. Mã thoát chỉ bằng 0 khi mọi ca được đánh giá và đạt. Một lần chạy có ca chưa đánh giá luôn thoát khác 0, dù tiến trình kết thúc bình thường. Token thiếu được ghi riêng (`successful_calls_without_token_counts`), không cộng thành 0. Phần đánh giá định tính (liên quan, lập luận, tự nhiên, bám ngữ cảnh) được để trống cho người chấm.
 
 ## 10. Bước tiếp theo
 
-1. **Điều kiện chặn phát hành:** có khóa được ủy quyền, chạy tối đa 12 yêu cầu theo mục 9, báo cáo token thật và kết quả theo nhóm.
-2. Sửa harness mô phỏng để khớp câu hiện tại, không khớp toàn bộ prompt.
-3. Kiểm thử trình duyệt còn thiếu: hết hạn mức, khách, thành viên và chủ nhà trên cùng một trình duyệt.
-4. Sửa nhãn điều hướng điện thoại bị xuống dòng.
+1. **Điều kiện chặn phát hành:** có khóa được ủy quyền, chạy theo mục 9, báo cáo token thật và kết quả theo từng trạng thái ca. Chất lượng mô hình thật vẫn **CHƯA KIỂM CHỨNG**.
+2. Sửa ngữ cảnh tinh chỉnh: "để 25 độ" sau tư vấn đèn trần đang gắn nhầm thiết bị (mục 8A).
+3. Câu hỏi trạng thái dạng "… đang thế nào?" đang đi qua mô hình và tiêu lượt AI. Cần xem lại định tuyến.
+4. Kiểm thử trình duyệt còn thiếu: hết hạn mức đúng thời gian chờ, khách, thành viên và chủ nhà trong V6, cuộn trên điện thoại.
 5. Quyết định riêng về điều khiển trực tiếp (mục 6.1).

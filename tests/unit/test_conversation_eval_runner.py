@@ -140,3 +140,32 @@ def test_the_real_subset_is_explicit_and_matches_the_dataset() -> None:
     assert len(ids) <= runner.MAX_REAL_BUDGET
     with pytest.raises(SystemExit):
         runner.select_cases(runner.load_cases(DATASET), ["no-such-case"])
+
+
+def test_a_missing_token_count_is_not_reported_as_zero() -> None:
+    runner = _runner()
+    recording = runner.RecordingProvider(FakeGemini(ANSWER), budget=3)
+    recording.records = [
+        {"outcome": "ok", "input_tokens": None, "output_tokens": None, "latency_ms": 5},
+        {"outcome": "ok", "input_tokens": 40, "output_tokens": 7, "latency_ms": 9},
+    ]
+    summary = runner._summarize_real([{"provider_records": recording.records}], recording, 3)
+    assert summary["input_tokens_reported"] == 40
+    assert summary["output_tokens_reported"] == 7
+    assert summary["successful_calls_without_token_counts"] == 1
+
+
+def test_an_unevaluated_run_does_not_exit_successfully(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _runner()
+    monkeypatch.setenv("SMARTHOME_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("SMARTHOME_LLM_API_KEY", "not-a-real-key-for-tests")
+    # A budget of zero refuses every call through the production RecordingProvider path, so each
+    # selected case is not evaluated. The process must not report success for that run.
+    monkeypatch.setattr(
+        runner, "real_provider", lambda budget: runner.RecordingProvider(FakeGemini(), budget=0)
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_conversation_eval.py", "--repo", str(ROOT), "--provider", "gemini", "--budget", "1"],
+    )
+    assert runner.main() == 1
