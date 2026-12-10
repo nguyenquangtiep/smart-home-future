@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     ai_quota_concurrency: int = Field(default=1, ge=1, le=4)
     # Estimated tokens reserved per rolling minute (reported counts replace the estimate).
     ai_quota_tokens_per_minute: int = Field(default=200_000, ge=1)
+    # V5.0.3 deterministic intent router: simple Vietnamese requests are planned by rules, with no
+    # provider call. Off sends every request to the provider (planning-control evaluation only).
+    ai_intent_router_enabled: bool = True
+    # Planning requests per minute, independent of the provider quota: deterministic requests do
+    # not reserve AI quota, so they are limited here, per user (or demo visitor) and per network.
+    ai_plan_requests_per_minute: int = Field(default=20, ge=1, le=1_000)
+    ai_plan_requests_per_minute_network: int = Field(default=60, ge=1, le=10_000)
     # Request-size guard: system prompt + household data + request, in characters.
     ai_max_prompt_chars: int = Field(default=40_000, ge=1_000, le=200_000)
     # The provider day: Google resets per-day limits at midnight Pacific time.

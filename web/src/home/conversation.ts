@@ -42,6 +42,7 @@ export function assistantTurnText(entry: ConversationReplyEntry): string | null 
   const parts: string[] = [];
   if (result.summary) parts.push(result.summary);
   if (result.questions.length > 0) parts.push(result.questions.join(" "));
+  if (result.details && result.details.length > 0) parts.push(result.details.join(" "));
   if (result.steps.length > 0) {
     const steps = result.steps.map(
       (step) =>

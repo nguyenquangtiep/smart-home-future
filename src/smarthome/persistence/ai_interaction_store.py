@@ -12,7 +12,8 @@ from psycopg.types.json import Jsonb
 from smarthome.agent.interactions import AiInteraction, ValidationSummary
 from smarthome.persistence.pgconn import Conn, PgConnection
 
-AI_SCHEMA_VERSION = 6
+# 8: route and guardrail codes (V5.0.3). The store refuses to start on an older schema.
+AI_SCHEMA_VERSION = 8
 
 
 def _sort_key(item: AiInteraction) -> tuple[datetime, str]:
@@ -102,6 +103,8 @@ def _interaction_from_row(row: dict[str, Any]) -> AiInteraction:
         validation=ValidationSummary.model_validate(row["validation"]),
         policy_version=row["policy_version"],
         plan_id=row["plan_id"],
+        route=row["route"],
+        guardrail_codes=list(row["guardrail_codes"] or []),
     )
 
 
@@ -134,6 +137,8 @@ class PostgresInteractionStore:
             Jsonb(interaction.validation.model_dump(mode="json")),
             interaction.policy_version,
             interaction.plan_id,
+            interaction.route,
+            Jsonb(list(interaction.guardrail_codes)),
         )
         await self._pg.run(lambda conn: conn.execute(_INSERT_SQL, params))
 
@@ -198,12 +203,13 @@ class PostgresInteractionStore:
 
 _COLUMNS = (
     "id, home_id, actor_user_id, created_at, provider, model, status, error_code, latency_ms, "
-    "input_tokens, output_tokens, validation, policy_version, plan_id"
+    "input_tokens, output_tokens, validation, policy_version, plan_id, route, guardrail_codes"
 )
 _INSERT_SQL = """
 INSERT INTO ai_interactions (id, home_id, actor_user_id, created_at, provider, model, status,
-    error_code, latency_ms, input_tokens, output_tokens, validation, policy_version, plan_id)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    error_code, latency_ms, input_tokens, output_tokens, validation, policy_version, plan_id,
+    route, guardrail_codes)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 _ATTACH_SQL = "UPDATE ai_interactions SET plan_id = %s WHERE home_id = %s AND id = %s"
 _SELECT_ONE_SQL = f"SELECT {_COLUMNS} FROM ai_interactions WHERE home_id = %s AND id = %s"

@@ -44,6 +44,8 @@ flowchart TB
         R13["R-13 Hiểu nhầm kết quả đo"]
         R15["R-15 Cạn hạn mức do lạm dụng"]
         R17["R-17 Khách tác động kế hoạch của khách khác"]
+        R18["R-18 Quy tắc hiểu sai hoặc chạy ý định tương lai"]
+        R19["R-19 Ngữ cảnh hội thoại bị giả mạo"]
     end
 ```
 
@@ -68,6 +70,8 @@ flowchart TB
 | R-15 | Bản demo công khai bị lạm dụng làm cạn hạn mức AI hoặc tài nguyên (gửi liên tục, đăng nhập lại để lấy phiên mới, yêu cầu quá dài) | Cao | TB | Thấp | 06 AI Engineering, 10 DevOps | Rà soát một phần: chưa thử với Gemini thật và proxy Render |
 | R-16 | Hạn mức Google dùng chung với ứng dụng khác hoặc bị Google thay đổi, nên số liệu của ứng dụng không phản ánh đúng phần còn lại | TB | TB | TB | 10 DevOps, Giám đốc | Chờ: chỉ giảm nhẹ bằng phần để dành |
 | R-17 | Khách dùng thử đọc, duyệt hoặc chạy kế hoạch của khách khác vì tài khoản demo dùng chung | TB | TB | Thấp | 09 Security | Đã rà soát (PostgreSQL cô lập) |
+| R-18 | Bộ định tuyến quy tắc (V5.0.3) hiểu sai câu tiếng Việt, hoặc biến một ý định cho tương lai thành kế hoạch chạy ngay | TB | TB | Thấp | 06 AI Engineering | Rà soát một phần: 34 lượt đánh giá có kịch bản, chưa có dữ liệu người dùng thật |
+| R-19 | Ngữ cảnh hội thoại do trình duyệt gửi lên bị giả mạo, phát lại sang phiên hoặc nhà khác, hoặc chứa chỉ dẫn độc hại | TB | Cao | Thấp | 09 Security, 06 AI Engineering | Đã rà soát (bộ nhớ và PostgreSQL cô lập) |
 
 ## 4. Kiểm soát, giảm thiểu và bằng chứng
 
@@ -89,6 +93,8 @@ flowchart TB
 | R-14 | Mô hình cấu hình được (`LLM_MODEL`); đầu ra kiểm tra như mọi lần | Chạy đo mô hình thật theo lịch đã duyệt | Chưa có bằng chứng: đo mô hình thật chưa thực hiện |
 | R-15 | Sổ hạn mức PostgreSQL giữ chỗ trước mỗi lần gọi (ngân sách hệ thống, nhóm, khách, mạng, đồng thời, token); lỗi sổ thì không gọi; giới hạn kích thước yêu cầu | Khai báo proxy tin cậy của Render; theo dõi số lần từ chối sau khi bật | `test_concurrent_reservations_from_two_instances_never_exceed_the_limit`; `test_demo_visitor_quota_holds_across_new_sign_ins`; `test_unavailable_ledger_fails_closed`; `test_oversized_prompt_is_refused_before_any_reservation` |
 | R-16 | Ngân sách ứng dụng thấp hơn giới hạn Google, để dành 100 lần/ngày; ứng dụng không khởi động khi cấu hình vượt giới hạn; ngày hạn mức theo giờ Thái Bình Dương | Đối chiếu bảng điều khiển của Google sau khi bật; cập nhật giới hạn khi Google đổi | `test_budgets_above_the_provider_limits_are_refused`; `test_provider_day_is_the_pacific_calendar_day` |
+| R-18 | Định tuyến thận trọng: phủ định, mâu thuẫn, câu ghép và thiếu phòng thì hỏi lại hoặc chuyển cho AI; ý định tương lai chỉ là gợi ý không lưu, không chạy; đề xuất do quy tắc tạo đi qua cùng chính sách và cùng bước xác nhận | Thu thập câu người dùng thật (đã ẩn danh) để mở rộng bộ đánh giá | `test_intent_router.py`; `test_routing_eval.py`; `eval/results/routing_comparison_latest.json` |
+| R-19 | Ngữ cảnh có cấu trúc được ký HMAC theo nhà và phiên, kiểm tra lại với thiết bị thật của nhà; không có trường văn bản tự do; lượt hội thoại đáng ngờ bị bỏ khỏi prompt | Không | `test_forged_context_is_discarded`; `test_context_replayed_by_another_user_is_discarded`; PostgreSQL: `test_context_of_one_demo_session_is_refused_in_another` |
 | R-17 | Kế hoạch của phiên demo gắn với phiên (`session_binding`); phiên khác nhận 404; phiên demo không duyệt bước nhạy cảm; chỉ nhà giả lập | Không | `test_another_session_of_the_same_demo_account_cannot_touch_the_plan`; `test_demo_session_cannot_approve_a_sensitive_step`; `test_demo_ai_is_refused_when_the_home_is_not_simulator_only` |
 
 ## 5. Chuỗi kiểm soát đối với một yêu cầu

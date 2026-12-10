@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PlanResult, StoredPlan } from "../api/types";
 import { MAX_HISTORY_CHARS, MAX_TURN_CHARS, MAX_TURNS, assistantTurnText, buildHistory, type ConversationEntry } from "./conversation";
-import { isWithdrawable, supersede, type AssistantEntry, type ReplyEntry } from "./useAssistant";
+import { isWithdrawable, latestContext, planFailure, supersede, type AssistantEntry, type ReplyEntry } from "./useAssistant";
+import { replyHeadline, temporalLabel } from "./assistantPlan";
 import { isNearBottom } from "./chatScroll";
 import { fillHeight } from "./useViewportFill";
 
@@ -118,5 +119,38 @@ describe("chat scrolling", () => {
     expect(fillHeight({ top: 120, viewportHeight: 900, viewportOffsetTop: 0, layoutHeight: 900, trailing: 24 })).toBe(756);
     // Never collapses below a usable height.
     expect(fillHeight({ top: 700, viewportHeight: 800, viewportOffsetTop: 0, layoutHeight: 800, trailing: 84 })).toBe(280);
+  });
+});
+
+describe("structured context and advisory replies (V5.0.3)", () => {
+  const signed = { context: { intent: "control", missing: ["room"] }, context_token: "c".repeat(64) };
+
+  it("echoes the context of the latest answered turn and nothing after a new conversation", () => {
+    const user: AssistantEntry = { id: "u1", kind: "user", text: "Bật điều hòa" };
+    const first = reply(result({ plan_id: "a", ...signed }));
+    const failed = reply(result({ plan_id: "b" }), { failure: { kind: "error", retryAfterS: null } });
+    expect(latestContext([user, first, failed])).toEqual(signed);
+    expect(latestContext([])).toBeNull();
+    // A reply without a signed context (an older server) sends none.
+    expect(latestContext([reply(result({ plan_id: "c" }))])).toBeNull();
+  });
+
+  it("labels advisory replies with their time and never as runnable", () => {
+    const advisory = result({ status: "advisory", can_run: false, temporal: { kind: "future", at: "19:00", day: "today", in_minutes: null } });
+    expect(temporalLabel(advisory.temporal)).toBe("19:00 hôm nay");
+    expect(temporalLabel({ kind: "future", at: null, day: null, in_minutes: 30 })).toBe("sau 30 phút");
+    expect(temporalLabel(null)).toBeNull();
+    expect(replyHeadline(advisory, null)).toEqual(["Gợi ý cho sau, chưa thực hiện", "info"]);
+    expect(isWithdrawable(reply(advisory))).toBe(false);
+  });
+
+  it("includes status answers in the history text", () => {
+    const answered = result({ status: "answered", questions: [], summary: "Trạng thái hiện tại:", details: ["Điều hòa phòng khách: đang tắt."] });
+    expect(assistantTurnText(reply(answered))).toContain("Điều hòa phòng khách: đang tắt.");
+  });
+
+  it("reads the request rate limit with its retry delay", () => {
+    const payload = { detail: { code: "PLAN_RATE_LIMITED", message: "Gửi quá nhanh", retry_after_s: 12 } };
+    expect(planFailure(payload)).toEqual({ kind: "rate_limited", retryAfterS: 12 });
   });
 });

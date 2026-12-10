@@ -98,3 +98,16 @@ Nhãn luôn có chữ và ký hiệu, không chỉ dựa vào màu.
 Phê duyệt hay từ chối đều qua hộp thoại xác nhận. Trang có trạng thái đang tải, trống, lỗi và thông báo khi yêu cầu vừa hết hạn hoặc đã được xử lý ở nơi khác (`409`). Danh sách làm mới theo sự kiện realtime của lệnh, khi nạp lại và mỗi 30 giây. Trang Lịch sử không còn nút duyệt, chỉ có liên kết "Mở Phê duyệt".
 
 **Kiểm tra:** `web/qa/v5-0-3-chat-approvals.mjs` (25 kiểm tra, desktop 1440×900 và di động 390×844). Ảnh: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](../../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#3-ảnh-chụp).
+
+### V5.0.3 phần hai: thẻ gợi ý, câu trả lời trạng thái và nhãn định tuyến
+
+| Loại trả lời | Cách hiển thị | Nút thực hiện |
+|---|---|---|
+| Kế hoạch do quy tắc tạo | Thẻ kế hoạch như cũ, thêm nhãn "Không dùng lượt AI" | Có ("Xác nhận và thực hiện") |
+| Đề xuất theo mục tiêu ("Tôi thấy nóng quá") | Nhãn "Đề xuất theo nhu cầu", dòng giải thích lý do chọn phòng | Có, nếu policy cho phép |
+| Gợi ý cho sau ("Tối nay 7h tôi về") | Tiêu đề "Gợi ý cho sau, chưa thực hiện"; nhãn thời điểm kèm "Chưa hẹn giờ, không tự thực hiện"; từng bước ghi "Sẽ kiểm tra lại khi thực hiện" | Không |
+| Trả lời trạng thái | Tiêu đề "Trạng thái hiện tại", mỗi thiết bị một dòng | Không |
+| Gửi quá nhanh | Tiêu đề "Gửi quá nhanh"; khung soạn tin tạm khóa tới hết thời gian chờ | Không |
+
+Trang gửi lại `context` và `context_token` của câu trả lời gần nhất; "Cuộc trò chuyện mới" xóa cả hai. Ảnh 12–16 trong [hồ sơ kiểm chứng](../../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#5-phần-hai-định-tuyến-lai-ngữ-cảnh-có-cấu-trúc-và-guardrail-2026-12-10).
+

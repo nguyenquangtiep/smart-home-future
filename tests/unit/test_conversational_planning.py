@@ -20,6 +20,14 @@ from smarthome.api.main import create_app
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 
+# These tests exercise the model path: the V5.0.3 deterministic router is off, so every
+# request reaches the scripted provider, and the per-minute request limit is lifted.
+MODEL_PATH = {
+    "ai_intent_router_enabled": False,
+    "ai_plan_requests_per_minute": 1_000,
+    "ai_plan_requests_per_minute_network": 10_000,
+}
+
 ORIGIN = "https://home.example"
 BASE = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{BASE}/plans"
@@ -87,7 +95,11 @@ def _ac_planner(prompt: str) -> dict[str, Any]:
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     settings = Settings(
-        _env_file=None, environment="test", dev_identity_enabled=True, allowed_origins=(ORIGIN,)
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        **MODEL_PATH,
+        allowed_origins=(ORIGIN,),
     )
     with TestClient(create_app(settings), base_url=ORIGIN) as c:
         yield c
@@ -171,7 +183,7 @@ def test_cancellation_plans_nothing_and_stores_no_plan(client: TestClient) -> No
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["cancelled"] is True
-    assert body["status"] == "unsupported" and body["can_run"] is False
+    assert body["status"] == "cancelled" and body["can_run"] is False
     assert body["steps"] == [] and body["digest"] is None
     assert client.get(f"{PLANS}/{body['plan_id']}", headers=OWNER).status_code == 404
 
@@ -228,6 +240,7 @@ def test_history_counts_toward_the_prompt_size_limit() -> None:
         _env_file=None,
         environment="test",
         dev_identity_enabled=True,
+        **MODEL_PATH,
         allowed_origins=(ORIGIN,),
         ai_max_prompt_chars=6_000,
     )

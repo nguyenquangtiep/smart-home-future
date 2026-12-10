@@ -6,6 +6,7 @@ or timestamps. The data is the actor's own home only; other homes never reach th
 """
 
 import json
+from collections.abc import Collection
 
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor
@@ -42,11 +43,27 @@ def _device(view: DeviceView, capabilities: list[dict[str, object]]) -> dict[str
     }
 
 
-def household_context(actor: Actor, control: ControlService) -> dict[str, object]:
-    """Rooms and devices of the actor's home, reduced to the fields a plan needs."""
+def household_context(
+    actor: Actor,
+    control: ControlService,
+    *,
+    room_ids: Collection[str] = (),
+    device_types: Collection[str] = (),
+) -> dict[str, object]:
+    """Rooms and devices of the actor's home, reduced to the fields a plan needs.
+
+    ``room_ids`` and ``device_types`` (V5.0.3) keep only the devices a request is about, so the
+    prompt stays small. When the selection would leave no device, the whole home is used."""
     home = control.home(actor.home_id)
     devices = []
-    for device in control.home_devices(actor.home_id):
+    candidates = list(control.home_devices(actor.home_id))
+    selected = [
+        d
+        for d in candidates
+        if (not room_ids or d.room_id in room_ids)
+        and (not device_types or d.type.value in device_types)
+    ]
+    for device in selected or candidates:
         view = control.view(device)
         views_by_kind = {cap.kind: cap for cap in view.capabilities}
         capabilities = [
@@ -59,6 +76,8 @@ def household_context(actor: Actor, control: ControlService) -> dict[str, object
     }
 
 
-def serialize(context: dict[str, object]) -> str:
-    """JSON text for the prompt. Ensure-ascii off keeps Vietnamese names readable."""
-    return json.dumps(context, ensure_ascii=False, sort_keys=True)
+def serialize(context: dict[str, object], *, compact: bool = False) -> str:
+    """JSON text for the prompt. Ensure-ascii off keeps Vietnamese names readable. ``compact``
+    (V5.0.3) drops the spaces after separators, which the model does not need."""
+    separators = (",", ":") if compact else None
+    return json.dumps(context, ensure_ascii=False, sort_keys=True, separators=separators)

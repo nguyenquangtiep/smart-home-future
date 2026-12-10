@@ -28,10 +28,25 @@ export const PLAN_CHECK_LABEL: Record<PlanCheckStatus, string> = {
   unsupported: "Ngoài khả năng của hệ thống",
   llm_unavailable: "Trợ lý AI chưa sẵn sàng",
   invalid_output: "Không đọc được kế hoạch",
+  advisory: "Gợi ý cho sau, chưa thực hiện",
+  answered: "Trạng thái hiện tại",
+  cancelled: "Đã hủy yêu cầu",
 };
 
-const FAILURE_HEADLINE: Record<"quota_exceeded" | "quota_unavailable" | "too_large" | "error", [string, Tone]> = {
+/** "19:00 hôm nay", "06:00 ngày mai", "sau 30 phút": when an advisory reply is meant for. */
+export function temporalLabel(temporal: PlanResult["temporal"]): string | null {
+  if (!temporal || temporal.kind !== "future") return null;
+  if (temporal.in_minutes !== null) return `sau ${temporal.in_minutes} phút`;
+  if (temporal.at === null) return "lúc khác";
+  return `${temporal.at} ${temporal.day === "tomorrow" ? "ngày mai" : "hôm nay"}`;
+}
+
+const FAILURE_HEADLINE: Record<
+  "quota_exceeded" | "quota_unavailable" | "too_large" | "rate_limited" | "error",
+  [string, Tone]
+> = {
   quota_exceeded: ["Đã hết lượt AI", "warning"],
+  rate_limited: ["Gửi quá nhanh", "warning"],
   quota_unavailable: ["Chưa kiểm tra được hạn mức AI", "warning"],
   too_large: ["Yêu cầu quá dài", "warning"],
   error: ["Không gửi được yêu cầu", "danger"],
@@ -53,6 +68,7 @@ export function replyHeadline(
     return result.provider === null ? ["AI chưa bật", "neutral"] : ["Lỗi nhà cung cấp AI", "danger"];
   }
   if (result.status === "invalid_output") return [PLAN_CHECK_LABEL.invalid_output, "danger"];
+  if (result.status === "advisory" || result.status === "answered") return [PLAN_CHECK_LABEL[result.status], "info"];
   return [planCheckLabel(result.status, role), result.can_run ? "info" : "neutral"];
 }
 

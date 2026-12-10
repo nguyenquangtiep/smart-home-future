@@ -65,4 +65,12 @@ Mỗi lần gọi AI thật phải được giữ chỗ trước trong sổ hạ
 
 ## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận (2026-12-10)
 
-Trợ lý hiểu được câu trả lời ngắn và câu sửa dựa vào các lượt trước, mà server không lưu hội thoại. Chủ nhà không còn phải chờ duyệt lệnh của chính mình; yêu cầu nhạy cảm của thành viên vào trung tâm "Phê duyệt". Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v503--hội-thoại-nhiều-lượt-và-trải-nghiệm-xác-nhận--2026-12-10).
+Trợ lý hiểu được câu trả lời ngắn và câu sửa dựa vào các lượt trước, mà server không lưu hội thoại. Chủ nhà không còn phải chờ duyệt lệnh của chính mình; yêu cầu nhạy cảm của thành viên vào trung tâm "Phê duyệt".
+
+Phần hai thêm định tuyến lai:
+- Câu rõ ràng ("Tắt hết đèn", "Điều hòa đang bật không?") được xử lý bằng quy tắc, không tốn lượt AI.
+- Câu mơ hồ được hỏi lại.
+- Câu ghép được chuyển cho AI.
+- "Tối nay 7h tôi về" chỉ nhận gợi ý, không có gì tự chạy.
+
+Mọi đề xuất, từ quy tắc hay từ AI, vẫn qua cùng policy và cùng bước xác nhận. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v503--hội-thoại-nhiều-lượt-và-trải-nghiệm-xác-nhận--2026-12-10).

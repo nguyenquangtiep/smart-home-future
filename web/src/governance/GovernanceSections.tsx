@@ -3,6 +3,7 @@ import type { GovernanceSummary, StoredPlanStatus } from "../api/types";
 import { BarList, DailyBars, ResidualGrid, type BarRow } from "./charts";
 import {
   AI_OUTCOME_LABEL,
+  GUARDRAIL_LABEL,
   NO_DATA,
   STORED_PLAN_LABEL,
   dateTimeLabel,
@@ -372,6 +373,57 @@ export function ControlPanel({ controls }: { controls: ControlRow[] }) {
           </tbody>
         </table>
       </div>
+    </Panel>
+  );
+}
+
+export function RoutingPanel({ summary }: { summary: GovernanceSummary }) {
+  const routing = summary.routing;
+  if (!routing) return null;
+  return (
+    <Panel
+      id="routing"
+      title="Định tuyến và guardrail"
+      note="Yêu cầu xử lý bằng quy tắc không gọi nhà cung cấp AI nên không được tính là lượt gọi hay lỗi nhà cung cấp. Không lưu nội dung hội thoại."
+    >
+      <dl className="gov-facts">
+        <div>
+          <dt>Xử lý bằng quy tắc</dt>
+          <dd>{formatCount(routing.deterministic_count)}</dd>
+        </div>
+        <div>
+          <dt>Chuyển cho AI</dt>
+          <dd>{formatCount(routing.llm_count)}</dd>
+        </div>
+        <div>
+          <dt>Kế hoạch thực hiện được / gợi ý cho sau</dt>
+          <dd>
+            {formatCount(routing.executable_plan_count)} / {formatCount(routing.advisory_count)}
+          </dd>
+        </div>
+        <div>
+          <dt>Trả lời trạng thái / hỏi lại / hủy</dt>
+          <dd>
+            {formatCount(routing.answered_count)} / {formatCount(routing.clarify_count)} /{" "}
+            {formatCount(routing.cancelled_count)}
+          </dd>
+        </div>
+        <div>
+          <dt>Độ trễ xử lý bằng quy tắc (p50 / p95)</dt>
+          <dd>
+            {formatMilliseconds(routing.deterministic_p50_latency_ms)} /{" "}
+            {formatMilliseconds(routing.deterministic_p95_latency_ms)}
+          </dd>
+        </div>
+      </dl>
+      <h3 className="gov-subtitle">Guardrail đã kích hoạt</h3>
+      <BarList
+        rows={routing.guardrails.map((row) => ({
+          label: `${GUARDRAIL_LABEL[row.code] ?? row.code} (${row.code})`,
+          value: row.count,
+        }))}
+        ariaLabel="Số lần kích hoạt theo mã guardrail"
+      />
     </Panel>
   );
 }

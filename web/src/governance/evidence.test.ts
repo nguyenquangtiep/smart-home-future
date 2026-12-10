@@ -6,16 +6,16 @@ const rawSnapshot = (): typeof snapshot => structuredClone(snapshot);
 
 describe("governance evidence snapshot", () => {
   it("holds the register and control counts the report describes", () => {
-    // V5.0.2 added R-15..R-17 and C-18..C-20.
-    expect(EVIDENCE.risks).toHaveLength(17);
-    expect(EVIDENCE.controls).toHaveLength(20);
+    // V5.0.2 added R-15..R-17 and C-18..C-20; V5.0.3 added R-18, R-19 and C-21..C-24.
+    expect(EVIDENCE.risks).toHaveLength(19);
+    expect(EVIDENCE.controls).toHaveLength(24);
   });
 
   it("counts controls per status in display order and totals to all controls", () => {
     const counts = controlCounts(EVIDENCE.controls);
     expect(counts.map((row) => row.status)).toEqual(CONTROL_STATUS_ORDER);
     expect(counts.reduce((sum, row) => sum + row.count, 0)).toBe(EVIDENCE.controls.length);
-    expect(counts.find((row) => row.status === "verified")?.count).toBe(14);
+    expect(counts.find((row) => row.status === "verified")?.count).toBe(16);
     expect(counts.find((row) => row.status === "planned")?.count).toBe(2);
   });
 

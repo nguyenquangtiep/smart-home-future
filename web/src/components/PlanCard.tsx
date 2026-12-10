@@ -8,6 +8,7 @@ import {
   planActions,
   planOutcome,
   replyHeadline,
+  temporalLabel,
   stepOutcomeLabel,
   stepStateLabel,
   stepTone,
@@ -80,12 +81,36 @@ export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistor
         )}
       </header>
 
+      {(result.route === "deterministic" || result.recommendation || result.status === "advisory") && (
+        <p className="plan-card__tags">
+          {result.status === "advisory" && (
+            <span className="plan-card__tag plan-card__tag--advisory">
+              {temporalLabel(result.temporal) ? `${temporalLabel(result.temporal)} · ` : ""}Chưa hẹn giờ, không tự thực hiện
+            </span>
+          )}
+          {result.recommendation && <span className="plan-card__tag">Đề xuất theo nhu cầu</span>}
+          {result.route === "deterministic" && (
+            <span className="plan-card__tag" title="Yêu cầu được xử lý bằng quy tắc, không gọi AI">
+              Không dùng lượt AI
+            </span>
+          )}
+        </p>
+      )}
+
       <p className="plan-card__summary">{result.summary}</p>
 
       {result.questions.length > 0 && (
         <ul className="plan-card__questions" aria-label="Câu hỏi cần trả lời">
           {result.questions.map((question) => (
             <li key={question}>{question}</li>
+          ))}
+        </ul>
+      )}
+
+      {result.details && result.details.length > 0 && (
+        <ul className="plan-card__details">
+          {result.details.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
       )}
@@ -102,7 +127,12 @@ export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistor
                 />
               ))
             : result.steps.map((step, index) => (
-                <CheckedStepRow key={`${step.device_id}-${index}`} step={step} role={role} />
+                <CheckedStepRow
+                  key={`${step.device_id}-${index}`}
+                  step={step}
+                  role={role}
+                  advisory={result.status === "advisory"}
+                />
               ))}
         </ol>
       )}
@@ -188,7 +218,7 @@ export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistor
   );
 }
 
-function CheckedStepRow({ step, role }: { step: CheckedStep; role: Role }) {
+function CheckedStepRow({ step, role, advisory }: { step: CheckedStep; role: Role; advisory: boolean }) {
   const reason = step.outcome === "deny" ? reasonText(step.reason_code ?? "", step.reason_message ?? undefined) : null;
   return (
     <li className="plan-step">
@@ -198,9 +228,14 @@ function CheckedStepRow({ step, role }: { step: CheckedStep; role: Role }) {
           {CAPABILITY_LABEL[step.capability]}: <strong>{formatValue(step.capability, step.value)}</strong>
         </span>
       </div>
-      <span className={`plan-step__badge plan-step__badge--${step.outcome}`}>
-        {stepOutcomeLabel(step.outcome, role)}
-      </span>
+      {advisory && step.outcome !== "deny" ? (
+        // A recommendation for later is checked again when it is actually requested.
+        <span className="plan-step__badge">Sẽ kiểm tra lại khi thực hiện</span>
+      ) : (
+        <span className={`plan-step__badge plan-step__badge--${step.outcome}`}>
+          {stepOutcomeLabel(step.outcome, role)}
+        </span>
+      )}
       {reason !== null && <p className="plan-step__reason">{reason}</p>}
     </li>
   );

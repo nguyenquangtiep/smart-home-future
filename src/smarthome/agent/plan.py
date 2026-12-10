@@ -8,9 +8,11 @@ here touches a device: a plan is only a preview that a person may later run.
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device
@@ -24,8 +26,7 @@ class ProposalStatus(StrEnum):
     PLAN = "plan"
     CLARIFY = "clarify"
     UNSUPPORTED = "unsupported"
-    # The latest turn withdraws the request ("thôi", "hủy"). No step; recorded as unsupported
-    # because the registry's status set (migration 0006) has no separate value for it.
+    # The latest turn withdraws the request ("thôi", "hủy"). No step.
     CANCEL = "cancel"
 
 
@@ -37,6 +38,10 @@ class PlanStatus(StrEnum):
     UNSUPPORTED = "unsupported"  # the request is outside what devices can do here
     LLM_UNAVAILABLE = "llm_unavailable"  # no provider configured, or the call failed
     INVALID_OUTPUT = "invalid_output"  # the model's answer did not match the schema
+    # V5.0.3 (migration 0008). None of these can be run.
+    ADVISORY = "advisory"  # a recommendation for later (a future or conditional intent)
+    ANSWERED = "answered"  # an informational reply, such as current device status
+    CANCELLED = "cancelled"  # the person withdrew the request
 
 
 class ProposedStep(BaseModel):
@@ -87,6 +92,20 @@ class PlanResult(BaseModel):
     # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned; the
     # client then withdraws any plan of the conversation still waiting for approval.
     cancelled: bool = False
+    # V5.0.3. How the request was handled: by the deterministic router (no model call) or the model.
+    route: Literal["deterministic", "llm"] | None = None
+    # Extra lines: device status answers, notes about skipped devices, advisory explanations.
+    details: list[str] = Field(default_factory=list)
+    # A goal-oriented recommendation (present goals are runnable plans; future ones advisory).
+    recommendation: bool = False
+    # The temporal intent; ``future`` is never executed now.
+    temporal: Temporal | None = None
+    # Fixed guardrail codes applied to this request (for example TEMPORAL_ADVISORY).
+    guardrails: list[str] = Field(default_factory=list)
+    # Structured context for the next turn, and its signature binding it to this household and
+    # session. The client sends both back unchanged; anything else is discarded.
+    context: ConversationContext = EMPTY_CONTEXT
+    context_token: str | None = None
 
 
 UNKNOWN_DEVICE_MESSAGE = "Không tìm thấy thiết bị này trong nhà của bạn."
@@ -120,7 +139,9 @@ def check_proposal(
     if proposal.status is ProposalStatus.CLARIFY:
         questions = proposal.questions or ["Bạn muốn điều khiển thiết bị nào?"]
         return PlanStatus.CLARIFY, [], questions
-    if proposal.status in (ProposalStatus.UNSUPPORTED, ProposalStatus.CANCEL) or not proposal.steps:
+    if proposal.status is ProposalStatus.CANCEL:
+        return PlanStatus.CANCELLED, [], []
+    if proposal.status is ProposalStatus.UNSUPPORTED or not proposal.steps:
         return PlanStatus.UNSUPPORTED, [], []
 
     # The policy sees the request as coming from the agent: agent proposals never bypass the

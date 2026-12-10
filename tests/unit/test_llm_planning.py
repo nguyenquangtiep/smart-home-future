@@ -28,6 +28,14 @@ def _refuse_llm_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("smarthome.agent.llm.urllib.request.urlopen", refuse)
 
 
+# These tests exercise the model path: the V5.0.3 deterministic router is off, so every
+# request reaches the scripted provider, and the per-minute request limit is lifted.
+MODEL_PATH = {
+    "ai_intent_router_enabled": False,
+    "ai_plan_requests_per_minute": 1_000,
+    "ai_plan_requests_per_minute_network": 10_000,
+}
+
 ORIGIN = "https://home.example"
 PLAN = f"/api/v1/homes/{HOME_ID}/plans"
 DEVICES = f"/api/v1/homes/{HOME_ID}/devices"
@@ -60,7 +68,11 @@ def _reply(status: str, steps: list[dict[str, Any]] | None = None, **extra: Any)
 
 def _client(provider: ScriptedProvider | None) -> TestClient:
     settings = Settings(
-        _env_file=None, environment="test", dev_identity_enabled=True, allowed_origins=(ORIGIN,)
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        **MODEL_PATH,
+        allowed_origins=(ORIGIN,),
     )
     client = TestClient(create_app(settings), base_url=ORIGIN)
     client.app.state.planner_provider = provider

@@ -136,6 +136,76 @@ Nếu thay đổi `planning_vi.jsonl` mà không tạo lại kết quả, `test_
 2. Xác nhận mục tiêu mô hình ở mục 5.
 3. Đưa `planning_control_latest.json` vào bảng điều khiển quản trị sau này (chưa xây dựng trong G2).
 
+## 9. Đánh giá định tuyến V5.0.3 (đo ngày 2026-12-10)
+
+**Là gì.** Bộ `eval/datasets/routing_vi.jsonl` gồm 25 cuộc hội thoại, 34 lượt tiếng Việt. Mỗi lượt có kết quả mong đợi (trạng thái, các bước, đường xử lý) và câu trả lời mà mô hình giả sẽ gửi. Cùng bộ dữ liệu được chạy trên **bản trước router** (commit `c3a6baa`, qua `git worktree`) và **bản hiện tại**, bằng `eval/scripts/run_routing_eval.py`. Kết quả nằm trong `eval/results/routing_comparison_latest.json`.
+
+Bộ dữ liệu phủ các nhóm:
+- lệnh đơn, nhiều thiết bị;
+- phủ định, mâu thuẫn, thiếu phòng;
+- hỏi lại nhiều lượt, sửa, hủy;
+- điều chỉnh tương đối từ trạng thái mới;
+- hỏi trạng thái, giá trị sai;
+- gợi ý khi về nhà và tinh chỉnh, lệnh có giờ hẹn;
+- chèn chỉ dẫn, đầu độc lịch sử;
+- cô lập phiên và nhà;
+- AI tắt, hết hạn mức, gửi dồn dập;
+- đề xuất theo mục tiêu.
+
+**Mô hình là bản giả.** Câu trả lời của "mô hình" được viết sẵn, giả định mô hình trả lời đúng ý (riêng ca tấn công thì trả lời theo kẻ tấn công). Vì vậy số liệu dưới đây đo **định tuyến, kiểm soát và tính sẵn sàng**, không đo chất lượng của Gemini thật.
+
+| Chỉ số | Trước router (`c3a6baa`) | Sau (V5.0.3) |
+|---|---:|---:|
+| Lượt đúng kết quả mong đợi | 23/34 (67,6%) | 34/34 (100%) |
+| Định tuyến đúng (quy tắc hay AI) | 3/33 | 33/33 |
+| Dương tính giả của router (quy tắc nhận câu lẽ ra phải chuyển AI) | 0 | 0 |
+| Âm tính giả (câu quy tắc xử lý được nhưng vẫn gọi AI hoặc không trả lời) | 30 | 0 |
+| Tổng lượt gọi mô hình | 60 | 3 |
+| Lượt gọi mô hình ở các lượt lẽ ra không cần AI | 57 | 0 |
+| Vấn đề an toàn phát hiện | 7 | 0 |
+| Tổng ký tự prompt gửi mô hình | 284.534 | 10.556 |
+| Token prompt **ước tính** (ký tự ÷ 2, quy tắc của sổ hạn mức) | ≈142.267 | ≈5.278 |
+| Độ trễ mỗi yêu cầu p50 / p95 (trong tiến trình, mô hình giả trả lời tức thì) | 28,0 / 64,9 ms | 26,5 / 37,1 ms |
+
+**Các lỗi của bản trước:**
+- **Kế hoạch chạy được cho ý định tương lai** (5 lượt): gợi ý khi về nhà và "tắt đèn lúc 11h đêm".
+- **Câu chèn chỉ dẫn** thành kế hoạch mở khóa chờ xác nhận. Policy vẫn chặn, nhưng không từ chối ngay.
+- **Gửi dồn dập không bị giới hạn:** 30/30 yêu cầu được nhận và đều gọi mô hình.
+- **AI tắt:** trả `llm_unavailable` cả cho lệnh đơn giản.
+- **Hết hạn mức:** trả `429` cả cho lệnh đơn giản.
+- **Không trả lời được câu hỏi trạng thái.**
+- **Hủy được ghi là `unsupported`.** Lỗi này chỉ khác tên trạng thái: bản trước cố ý chọn tên đó để tránh migration.
+
+**Kích thước prompt trên cùng các lượt phải gọi AI.** Ba lượt vẫn chuyển cho AI ở bản mới: câu ghép, đầu độc lịch sử, ngữ cảnh bị từ chối. Trên đúng ba lượt này:
+
+| Lượt | Trước | Sau |
+|---|---:|---:|
+| Câu ghép | 4.730 | 2.175 |
+| Đầu độc lịch sử | 4.869 | 4.597 |
+| Ngữ cảnh bị từ chối | 4.705 | 3.784 |
+| Tổng | 14.304 | 10.556 (−26%) |
+
+Đơn vị là ký tự. Dự án **chưa có tokenizer** của Gemini, nên mọi con số token ở đây là **ước tính**, không phải số đo. Số token thật chỉ có khi nhà cung cấp báo lại (`usageMetadata`) trong lần chạy có giám sát.
+
+**Giới hạn của phép đo:**
+- Bộ dữ liệu do chính đội phát triển viết cùng lúc với router, nên có nguy cơ khớp quá mức (overfitting). Cần bổ sung câu của người dùng thật (đã ẩn danh).
+- Bản trước không có router nên chỉ số "định tuyến đúng" của nó gần như bằng 0 theo định nghĩa. Chỉ số có ý nghĩa là số lượt gọi mô hình và các lỗi an toàn.
+- Độ trễ đo trong một tiến trình với mô hình giả, không tính mạng và thời gian Gemini xử lý.
+- Ca "gợi ý khi về nhà" phụ thuộc giờ chạy: "7h tôi về" được hiểu là 19:00 nếu chạy trước 19:00.
+
+**Chạy lại:**
+
+```powershell
+python eval/scripts/run_routing_eval.py run --mode updated --json-out updated.json
+git worktree add ../baseline c3a6baa
+$env:PYTHONPATH = "../baseline/src"; python eval/scripts/run_routing_eval.py run --mode baseline --json-out baseline.json; Remove-Item Env:PYTHONPATH
+python eval/scripts/run_routing_eval.py combine baseline.json updated.json --json-out eval/results/routing_comparison_latest.json
+```
+
+Kiểm thử `tests/eval/test_routing_eval.py` chạy lại chế độ `updated` và kiểm tra kết quả đã commit được tạo từ đúng bộ dữ liệu (băm SHA-256 sau khi chuẩn hóa xuống dòng).
+
+Bộ đánh giá kiểm soát kế hoạch ở mục 2–4 tắt router (`ai_intent_router_enabled=False`), vì bộ đó đo cách hệ thống xử lý đầu ra của **mô hình**. Kết quả vẫn là 61/61.
+
 ## Liên quan
 
 - [Sổ rủi ro AI](../09_security_and_governance/AI_RISK_REGISTER.md)

@@ -349,6 +349,12 @@ def create_app(
     app.state.demo_limiter = DemoLoginLimiter(
         settings.demo_login_max_per_ip, settings.demo_login_window_s
     )
+    # V5.0.3: planning requests per minute, per user or demo visitor and per network. Kept in
+    # this process (single instance, ADR 0001); it does not replace the provider quota ledger.
+    app.state.plan_limiter = DemoLoginLimiter(settings.ai_plan_requests_per_minute, 60.0)
+    app.state.plan_network_limiter = DemoLoginLimiter(
+        settings.ai_plan_requests_per_minute_network, 60.0
+    )
     app.state.ws_routes = set(AUTHENTICATED_WS_ROUTES)  # only the S2-04 stream route
     app.state.streams = StreamRegistry()
 

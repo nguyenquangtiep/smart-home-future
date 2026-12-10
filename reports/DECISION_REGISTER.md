@@ -168,6 +168,19 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | C-T2 | Security | Lịch sử là dữ liệu không tin cậy, không mang quyền; mọi bước đi qua policy như yêu cầu mới | Lượt giả mạo không thể "cho phép" thao tác nhạy cảm |
 | C-T3 | Security | Chủ nhà tự xác nhận lệnh nhạy cảm qua API xác nhận có sẵn; không đổi policy (`POLICY_VERSION` 1.0.0) | Policy vốn cho phép; lỗi nằm ở giao diện. Giữ nguyên claim một lần, hạn dùng, kiểm tra lại |
 | C-T4 | Security | `confirm_sensitive` khi chạy kế hoạch chỉ cho chủ nhà không phải phiên demo; không chuyển kế hoạch của thành viên cho chủ nhà | Giữ hạn chế demo và quyền sở hữu kế hoạch; tránh chuyển quyền ngầm |
-| C-T5 | Backend | Hủy yêu cầu ghi là `unsupported` kèm cờ `cancelled`, không thêm migration | Ràng buộc `CHECK` của `ai_interactions` chưa có "cancelled"; không đáng một migration |
+| C-T5 | Backend | Hủy yêu cầu ghi là `unsupported` kèm cờ `cancelled`, không thêm migration | Ràng buộc `CHECK` của `ai_interactions` chưa có "cancelled"; không đáng một migration. **Đã được thay bằng C-T10** |
 
 Bằng chứng: [kiểm chứng V5.0.3](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).
+
+### V5.0.3 phần hai — Định tuyến lai, ngữ cảnh có cấu trúc và guardrail (2026-12-10)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T6 | AI | Bộ định tuyến quy tắc chạy trước AI; câu phủ định, mâu thuẫn, câu ghép hoặc thiếu thông tin thì hỏi lại hoặc chuyển cho AI, không đoán; không dùng mô hình để phân loại | Câu đơn giản không tốn lượt AI và vẫn chạy khi AI tắt; khi nghi ngờ thì an toàn hơn là thông minh |
+| C-T7 | Security | Đề xuất của quy tắc dùng chung `check_proposal`, policy engine và bước xác nhận với đề xuất của AI; policy không đổi (`1.0.0`) | Không có đường tắt mới quanh policy |
+| C-T8 | Security | Ngữ cảnh có cấu trúc do client giữ, ký HMAC theo nhà và phiên, re-ground mỗi lượt, không có trường văn bản tự do | Server vẫn không lưu hội thoại; client không giả mạo hay phát lại được ngữ cảnh sang phiên khác |
+| C-T9 | AI | Ý định tương lai chỉ là gợi ý (`advisory`): không lưu, không digest, không chạy; không làm bộ hẹn giờ | Tránh thực hiện sai thời điểm; bộ hẹn giờ nằm ngoài phạm vi |
+| C-T10 | Backend | Thêm migration 0008: cột `route`, `guardrail_codes`, trạng thái `advisory`, `answered`, `cancelled`; thay C-T5 | Không có cột đánh dấu đường xử lý thì không tách được yêu cầu do quy tắc xử lý với lượt gọi nhà cung cấp; sổ quản trị sẽ đếm sai |
+| C-T11 | Security | Giới hạn số yêu cầu lập kế hoạch/phút theo người (20) và theo mạng (60), trong bộ nhớ, độc lập với hạn mức AI | Yêu cầu do quy tắc xử lý không tốn hạn mức AI nên cần một giới hạn riêng; đủ cho một instance, chưa chia sẻ giữa nhiều instance |
+
+Bằng chứng: [kiểm chứng V5.0.3, mục 5](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#5-phần-hai-định-tuyến-lai-ngữ-cảnh-có-cấu-trúc-và-guardrail-2026-12-10), [đánh giá định tuyến](../docs/06_ai_engineering/AI_EVALUATION.md#9-đánh-giá-định-tuyến-v503-đo-ngày-2026-12-10).

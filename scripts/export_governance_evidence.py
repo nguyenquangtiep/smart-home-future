@@ -29,8 +29,8 @@ EVAL_RESULTS = ROOT / "eval" / "results" / "planning_control_latest.json"
 SNAPSHOT = ROOT / "web" / "src" / "governance" / "evidence.snapshot.json"
 
 LEVELS = ("Thấp", "TB", "Cao")
-EXPECTED_RISKS = 17  # V5.0.2 added R-15..R-17
-EXPECTED_CONTROLS = 20  # V5.0.2 added C-18..C-20
+EXPECTED_RISKS = 19  # V5.0.2 added R-15..R-17; V5.0.3 added R-18, R-19
+EXPECTED_CONTROLS = 24  # V5.0.2 added C-18..C-20; V5.0.3 added C-21..C-24
 # Stable text labels; the dashboard shows these, never the raw register wording.
 CONTROL_STATUS_LABELS = {
     "verified": "Đã xác minh",

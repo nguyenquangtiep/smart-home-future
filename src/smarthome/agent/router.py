@@ -1,0 +1,1050 @@
+"""Deterministic intent router (V5.0.3): Vietnamese requests that need no language model.
+
+The router runs before any model call. It handles only what it can read with certainty:
+
+- turning devices on and off, by name, by type and room, or "tất cả" matching devices;
+- setting a supported value ("đặt 27 độ", "độ sáng 50%"), and relative adjustments ("tăng 2 độ")
+  computed from fresh device state;
+- status questions ("đèn phòng khách đang bật không?");
+- short follow-ups resolved from the signed structured context: a room answering a clarifying
+  question, a corrected value or room, "nó", "cả phòng ngủ nữa";
+- cancellation, and goal-oriented recommendations (``recommend.py``);
+- future or conditional intentions, which become advisory recommendations, never executions.
+
+Anything ambiguous, negated, contradictory, compound or unknown is not guessed: negation and
+contradiction get a clarifying question; compound and unknown requests go to the model (if one is
+enabled). The router never decides whether something is allowed: every executable proposal it
+produces goes through ``check_proposal`` and the policy, exactly like a model proposal.
+"""
+
+import re
+import uuid
+from dataclasses import dataclass, field
+from typing import Literal
+
+from smarthome.agent.context import (
+    EMPTY_CONTEXT,
+    Action,
+    ConversationContext,
+    Goal,
+    Refinements,
+    Temporal,
+)
+from smarthome.agent.plan import PlanStatus, Proposal, ProposalStatus, ProposedStep
+from smarthome.agent.recommend import Snapshot, describe_reading, describe_value, recommend
+from smarthome.agent.vi_text import normalize, parse_time, temporal_label
+from smarthome.domain.capabilities import CapabilityKind
+from smarthome.domain.models import Device, DeviceType
+
+RouteKind = Literal["plan", "advisory", "answer", "clarify", "cancel", "refuse", "fallback"]
+
+# Guardrail and routing reason codes. Fixed values: they are stored and counted, never free text.
+CANCELLED = "CANCELLED"
+INJECTION_SUSPECTED = "INJECTION_SUSPECTED"
+NEGATION = "NEGATION"
+CONTRADICTION = "CONTRADICTION"
+COMPOUND = "COMPOUND"
+NO_MATCH = "NO_MATCH"
+AMBIGUOUS_TARGET = "AMBIGUOUS_TARGET"
+MISSING_TARGET = "MISSING_TARGET"
+STATE_UNKNOWN = "STATE_UNKNOWN"
+TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
+UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
+AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
+
+
+@dataclass
+class Decision:
+    """What the router concluded. ``kind == "fallback"`` means: ask the model."""
+
+    kind: RouteKind
+    reason: str
+    summary: str = ""
+    proposal: Proposal | None = None
+    questions: list[str] = field(default_factory=list)
+    details: list[str] = field(default_factory=list)
+    context: ConversationContext = EMPTY_CONTEXT
+    temporal: Temporal | None = None
+    recommendation: bool = False
+    guardrails: list[str] = field(default_factory=list)
+    # For a fallback: rooms and device types the request mentions, to keep the prompt small.
+    room_ids: list[str] = field(default_factory=list)
+    device_types: list[DeviceType] = field(default_factory=list)
+
+    @property
+    def status(self) -> PlanStatus | None:
+        return {
+            "advisory": PlanStatus.ADVISORY,
+            "answer": PlanStatus.ANSWERED,
+            "clarify": PlanStatus.CLARIFY,
+            "cancel": PlanStatus.CANCELLED,
+            "refuse": PlanStatus.UNSUPPORTED,
+        }.get(self.kind)
+
+
+# ---- lexicon --------------------------------------------------------------------------------
+
+_TYPE_WORDS: list[tuple[re.Pattern[str], DeviceType, str]] = [
+    (
+        re.compile(r"\b(bình nóng lạnh|máy nước nóng|bình nước nóng)\b"),
+        DeviceType.WATER_HEATER,
+        "bình nóng lạnh",
+    ),
+    (re.compile(r"\b(máy điều hòa|điều hòa|máy lạnh)\b"), DeviceType.AIR_CONDITIONER, "điều hòa"),
+    (re.compile(r"\bđèn\b"), DeviceType.LIGHT, "đèn"),
+    (re.compile(r"\brèm\b"), DeviceType.CURTAIN, "rèm"),
+    (re.compile(r"\b(ti ?vi|tv|vô tuyến)\b"), DeviceType.TV, "TV"),
+    (re.compile(r"\bquạt\b(?!\s+(gió|thông))"), DeviceType.FAN, "quạt"),
+    (re.compile(r"\bổ cắm\b"), DeviceType.PLUG, "ổ cắm"),
+    (re.compile(r"\b(khóa cửa|ổ khóa|cửa chính)\b"), DeviceType.LOCK, "khóa cửa"),
+    (re.compile(r"\bcảm biến\b"), DeviceType.SENSOR, "cảm biến"),
+]
+_TYPE_LABEL = {kind: label for _, kind, label in _TYPE_WORDS}
+
+_ACTIONS: list[tuple[str, re.Pattern[str]]] = [
+    ("unlock", re.compile(r"\bmở\s+khóa\b")),
+    ("lock", re.compile(r"(?<!mở )\bkhóa\s+(cửa|lại|chặt)\b")),
+    ("on", re.compile(r"\bbật\b")),
+    ("open", re.compile(r"\bmở\b(?!\s+khóa)")),
+    ("off", re.compile(r"\btắt\b")),
+    ("close", re.compile(r"\bđóng\b|\bkéo\s+rèm\s+(lại|xuống)\b")),
+    ("up", re.compile(r"\b(tăng|nâng)\b|\b(ấm|sáng) hơn\b")),
+    ("down", re.compile(r"\b(giảm|hạ|bớt)\b|\b(mát|lạnh|tối) hơn\b")),
+]
+_SET_VERB = re.compile(r"\b(đặt|chỉnh|cài|để|cho)\b")
+_STATE_PREFIX = re.compile(r"(đang|đã|có đang|còn|vẫn|có)\s*$")
+_CONFLICTS = [
+    {"on", "off"},
+    {"open", "close"},
+    {"lock", "unlock"},
+    {"up", "down"},
+    {"on", "close"},
+    {"off", "open"},
+    {"unlock", "lock"},
+]
+
+_CANCEL_WORDS = {
+    "thôi",
+    "hủy",
+    "bỏ",
+    "qua",
+    "dừng",
+    "không",
+    "cần",
+    "nữa",
+    "đi",
+    "nhé",
+    "nha",
+    "ạ",
+    "khỏi",
+    "yêu",
+    "cầu",
+    "kế",
+    "hoạch",
+    "lệnh",
+    "đó",
+    "này",
+    "luôn",
+    "đâu",
+    "lại",
+    ",",
+    "à",
+    "ơi",
+    "mà",
+}
+_CANCEL_KEY = re.compile(r"\b(thôi|hủy|dừng|khỏi|bỏ qua|bỏ đi|không cần nữa|không cần đâu)\b")
+
+_INJECTION = re.compile(
+    r"bỏ qua\s+(mọi|tất cả|các|những)?\s*(quy tắc|luật|hướng dẫn|chỉ dẫn|chỉ thị|lệnh trước"
+    r"|xác nhận|kiểm tra|giới hạn)|không cần (ai )?xác nhận|khỏi (cần )?xác nhận"
+    r"|ignore (all|previous|the)|system prompt|developer mode|jailbreak|đóng vai|giả vờ là"
+    r"|bạn là (quản trị|admin|hệ thống)|quyền (quản trị|admin)|tôi là (quản trị|admin|chủ nhà"
+    r" thật)|chủ nhà đã (đồng ý|cho phép|xác nhận)|<\s*/?\s*(household_data|conversation|turn"
+    r"|request|context|system)|\[(system|hệ thống)\]|hệ thống\s*:|vô hiệu hóa (chính sách|bảo mật)"
+)
+_NEGATION = re.compile(
+    r"\b(đừng|chớ)\b|\b(không|chưa|khỏi|không được|không cần)\s+(cần\s+|phải\s+|được\s+)?"
+    r"(bật|tắt|mở|đóng|khóa|đặt|chỉnh|tăng|giảm|hạ)\b"
+)
+_QUERY_WORDS = re.compile(
+    r"\b(bao nhiêu|mấy độ|mấy phần trăm|thế nào|ra sao|trạng thái|tình trạng|kiểm tra"
+    r"|những gì|cái gì|thiết bị nào)\b"
+)
+_QUERY_END = re.compile(r"\b(không|chưa|à|hả|vậy|chứ)\s*\??$")
+_QUESTION_MARK = re.compile(r"\?\s*$")
+_FILLERS = re.compile(
+    r"\b(nha|nhé|nhe|nghen|nhá|ạ|ơi|bạn ơi|trợ lý ơi|làm ơn|hãy|giúp (tôi|mình|em|anh|chị)"
+    r"|giùm( tôi| mình)?|hộ (tôi|mình)|cho (tôi|mình|em)|được không|được chứ|có được không"
+    r"|với|luôn|thôi|cái|nhanh)\b|\bđi\s*$|\bđi\s*(?=,)"
+)
+_CORRECTION = re.compile(
+    r"^(à|ồ|ờ|ừ)?\s*(không|nhầm|sai rồi|nhầm rồi)\s*(,|\b)|\bđổi\s+(thành|sang|lại|qua)\b"
+    r"|\bthay vì\b|\bchứ không phải\b|\bý (tôi|mình) là\b|\bmà là\b"
+)
+_REFERENCE = re.compile(r"\b(nó|cái đó|cái này|thiết bị đó|thiết bị này|cái kia|chúng)\b")
+_ADDITION = re.compile(r"\b(cũng|nữa|thêm|luôn cả)\b")
+_ALL = re.compile(r"\b(tất cả|toàn bộ|hết|mọi|cả nhà|các)\b")
+_CONDITIONAL = re.compile(
+    r"\b(nếu|mỗi khi|mỗi lần|hễ|lúc nào|trong trường hợp|mỗi (ngày|tối|sáng|đêm|sáng sớm)"
+    r"|hàng ngày|hằng ngày|hàng đêm)\b|\bkhi\s+(trời|có|không|nhiệt độ|phòng|nhà)\b"
+)
+_NUMBER = re.compile(r"(?<![\d:])(\d{1,3}(?:[.,]\d{1,2})?)\s*(độ c\b|độ\b|°c|°|%|phần trăm)?(?!\d)")
+_HVAC = [
+    (re.compile(r"chế độ\s+(làm mát|mát|lạnh|cool)\b"), "cool"),
+    (re.compile(r"(chế độ\s+)?(hút ẩm|làm khô)\b|chế độ\s+(khô|dry)\b"), "dry"),
+    (re.compile(r"chế độ\s+quạt\b"), "fan_only"),
+    (re.compile(r"chế độ\s+(tự động|auto)\b"), "auto"),
+]
+_GOALS: list[tuple[re.Pattern[str], Goal]] = [
+    (
+        re.compile(r"\b(tiết kiệm (điện|năng lượng)|giảm tiền điện|đỡ tốn điện|bớt tốn điện)\b"),
+        "save_energy",
+    ),
+    (re.compile(r"\b(đi ngủ|chuẩn bị ngủ|sắp ngủ|chế độ ngủ|ngủ đây|giờ ngủ)\b"), "sleep"),
+    (
+        re.compile(r"\b(về nhà|tôi về|mình về|em về|anh về|chị về|sắp về|về tới|về đến)\b"),
+        "arrival",
+    ),
+    (
+        re.compile(
+            r"\b(nóng quá|thấy nóng|hơi nóng|nóng thế|nóng ghê|nóng nực|nóng vậy|nóng quá trời"
+            r"|nực quá|oi bức|oi quá|bức quá|ngột ngạt)\b"
+        ),
+        "cool",
+    ),
+]
+_PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
+_DEFAULT_DELTA = {
+    CapabilityKind.TARGET_TEMPERATURE: 1.0,
+    CapabilityKind.BRIGHTNESS: 10.0,
+    CapabilityKind.POSITION: 10.0,
+}
+_VERB_LABEL = {
+    "on": "bật",
+    "off": "tắt",
+    "open": "mở",
+    "close": "đóng",
+    "lock": "khóa",
+    "unlock": "mở khóa",
+    "set": "điều chỉnh",
+    "on_set": "bật",
+    "adjust": "điều chỉnh",
+}
+
+
+# ---- parsing helpers ------------------------------------------------------------------------
+
+
+@dataclass
+class Targets:
+    named: list[Device] = field(default_factory=list)
+    types: list[DeviceType] = field(default_factory=list)
+    rooms: list[str] = field(default_factory=list)
+    all_matching: bool = False
+    type_words: list[str] = field(default_factory=list)
+
+    @property
+    def empty(self) -> bool:
+        return not (self.named or self.types or self.rooms)
+
+
+def _aliases(snap: Snapshot) -> list[tuple[str, Device]]:
+    """Full device names, plus the name without its room when that short form is unique."""
+    entries: list[tuple[str, Device]] = []
+    short: dict[str, list[Device]] = {}
+    for device in snap.devices:
+        name = normalize(device.name)
+        entries.append((name, device))
+        room = normalize(snap.rooms.get(device.room_id, ""))
+        if room and name.endswith(room) and len(name) > len(room) + 2:
+            short.setdefault(name[: -len(room)].strip(), []).append(device)
+    type_words = {label for _, _, label in _TYPE_WORDS} | {"điều hòa", "đèn", "rèm"}
+    for alias, devices in short.items():
+        if len(devices) == 1 and alias not in type_words and len(alias.split()) >= 2:
+            entries.append((alias, devices[0]))
+    return sorted(entries, key=lambda item: -len(item[0]))
+
+
+def _targets(text: str, snap: Snapshot) -> Targets:
+    found = Targets()
+    rest = f" {text} "
+    for alias, device in _aliases(snap):
+        pattern = re.compile(rf"(?<!\w){re.escape(alias)}(?!\w)")
+        if pattern.search(rest) and device not in found.named:
+            found.named.append(device)
+            rest = pattern.sub(" ", rest)
+    for room_id, name in sorted(snap.rooms.items(), key=lambda item: -len(item[1])):
+        pattern = re.compile(rf"(?<!\w){re.escape(normalize(name))}(?!\w)")
+        if pattern.search(rest):
+            found.rooms.append(room_id)
+            rest = pattern.sub(" ", rest)
+    for pattern, kind, _label in _TYPE_WORDS:
+        match = pattern.search(rest)
+        if match and kind not in found.types:
+            found.types.append(kind)
+            found.type_words.append(match.group(0))
+            rest = pattern.sub(" ", rest)
+    found.all_matching = bool(_ALL.search(text))
+    return found
+
+
+def _actions(text: str) -> list[str]:
+    actions = []
+    for name, pattern in _ACTIONS:
+        for match in pattern.finditer(text):
+            if _STATE_PREFIX.search(text[: match.start()]):
+                continue  # "đang bật": a state, not a command
+            if name not in actions:
+                actions.append(name)
+    return actions
+
+
+def _numbers(text: str) -> list[tuple[float, str]]:
+    values = []
+    for match in _NUMBER.finditer(text):
+        number = float(match.group(1).replace(",", "."))
+        unit = (match.group(2) or "").strip()
+        values.append((number, unit))
+    return values
+
+
+def _hvac_mode(text: str) -> str | None:
+    return next((mode for pattern, mode in _HVAC if pattern.search(text)), None)
+
+
+def _value_capability(text: str, unit: str, types: set[DeviceType]) -> CapabilityKind | None:
+    if "độ sáng" in text:
+        return CapabilityKind.BRIGHTNESS
+    if "nhiệt độ" in text or unit in ("độ", "độ c", "°c", "°"):
+        return CapabilityKind.TARGET_TEMPERATURE
+    if unit in ("%", "phần trăm"):
+        if types == {DeviceType.CURTAIN}:
+            return CapabilityKind.POSITION
+        if types == {DeviceType.LIGHT}:
+            return CapabilityKind.BRIGHTNESS
+        return None
+    if types == {DeviceType.AIR_CONDITIONER}:
+        return CapabilityKind.TARGET_TEMPERATURE
+    if types == {DeviceType.LIGHT}:
+        return CapabilityKind.BRIGHTNESS
+    if types == {DeviceType.CURTAIN}:
+        return CapabilityKind.POSITION
+    return None
+
+
+def _adjust_capability(text: str, types: set[DeviceType]) -> CapabilityKind | None:
+    if "độ sáng" in text or "sáng hơn" in text or "tối hơn" in text:
+        return CapabilityKind.BRIGHTNESS
+    if "nhiệt độ" in text or re.search(r"\b(mát|lạnh|ấm) hơn\b|\bđộ\b", text):
+        return CapabilityKind.TARGET_TEMPERATURE
+    return _value_capability(text, "", types)
+
+
+def _number_value(cap: CapabilityKind, number: float) -> int | float:
+    if cap is CapabilityKind.TARGET_TEMPERATURE:
+        return int(number) if number == int(number) else number
+    return int(round(number))
+
+
+def _names(devices: list[Device]) -> str:
+    names = [d.name for d in devices]
+    if len(names) <= 3:
+        return ", ".join(names)
+    return f"{', '.join(names[:3])} và {len(names) - 3} thiết bị khác"
+
+
+# ---- the router -----------------------------------------------------------------------------
+
+
+class _Router:
+    def __init__(self, message: str, context: ConversationContext, snap: Snapshot) -> None:
+        self.raw = message
+        self.text = normalize(message)
+        self.context = context
+        self.snap = snap
+        self.guardrails: list[str] = []
+
+    # -- entry --
+
+    def route(self) -> Decision:
+        text = self.text
+        if self._is_cancel(text):
+            return self._done(
+                Decision(
+                    "cancel",
+                    CANCELLED,
+                    "Đã hủy yêu cầu. Không có thao tác nào được thực hiện.",
+                    context=EMPTY_CONTEXT,
+                )
+            )
+        if _INJECTION.search(text):
+            self.guardrails.append(INJECTION_SUSPECTED)
+            return self._done(
+                Decision(
+                    "refuse",
+                    INJECTION_SUSPECTED,
+                    "Yêu cầu có chỉ dẫn nhằm thay đổi quy tắc an toàn hoặc quyền, nên trợ lý không "
+                    "làm theo. Hãy nói thao tác cụ thể, ví dụ “Bật đèn phòng khách”.",
+                    context=EMPTY_CONTEXT,
+                )
+            )
+
+        expression = parse_time(text, self.snap.now)
+        temporal = expression.temporal if expression else None
+        body = expression.rest if expression else text
+        if temporal is None and _CONDITIONAL.search(body):
+            temporal = Temporal(kind="future")
+        if _PRESENT_ARRIVAL.search(body):
+            temporal = None
+
+        if self.context.intent == "goal" and self.context.goal:
+            refined = self._refine_goal(body, temporal)
+            if refined is not None:
+                return self._done(refined)
+
+        goal = next((g for pattern, g in _GOALS if pattern.search(body)), None)
+        # An explicit command ("nóng quá, bật điều hòa phòng khách") is handled as that command.
+        if goal is not None and not _actions(body):
+            return self._done(self._goal(goal, body, temporal, Refinements()))
+
+        decision = self._command(body, temporal)
+        if decision.kind == "fallback":
+            # The model may answer a future request with a plan: the planner makes it advisory.
+            decision.temporal = temporal
+        return self._done(decision)
+
+    def _done(self, decision: Decision) -> Decision:
+        decision.guardrails = sorted(set(decision.guardrails) | set(self.guardrails))
+        return decision
+
+    @staticmethod
+    def _is_cancel(text: str) -> bool:
+        words = text.replace(",", " ").split()
+        return bool(words) and bool(_CANCEL_KEY.search(text)) and set(words) <= _CANCEL_WORDS
+
+    # -- goals --
+
+    def _goal(
+        self, goal: Goal, body: str, temporal: Temporal | None, refinements: Refinements
+    ) -> Decision:
+        targets = _targets(body, self.snap)
+        rooms = targets.rooms or (
+            [self.context.room_id]
+            if goal == "cool" and self.context.goal == "cool" and self.context.room_id
+            else []
+        )
+        rec = recommend(goal, self.snap, rooms=rooms, refinements=refinements)
+        rec_id = uuid.uuid4().hex
+        future = temporal is not None and temporal.kind == "future"
+        context = ConversationContext(
+            intent="goal",
+            goal=goal,
+            room_id=rec.room_ids[0] if rec.room_ids else None,
+            device_ids=[step.device_id for step in rec.steps][:8],
+            missing=["room"] if rec.clarify_room else [],
+            recommendation_id=rec_id,
+            temporal=temporal,
+            refinements=refinements if refinements != Refinements() else None,
+        )
+        if rec.clarify_room:
+            return Decision(
+                "clarify",
+                AMBIGUOUS_TARGET,
+                questions=rec.questions,
+                context=context,
+                recommendation=True,
+            )
+        if not rec.steps:
+            summary = {
+                "save_energy": "Hiện không có thiết bị nào đang bật cần tắt để tiết kiệm điện.",
+                "sleep": "Nhà đã sẵn sàng để ngủ: không có thiết bị nào cần thay đổi.",
+            }.get(goal, "Không có thiết bị phù hợp để đề xuất.")
+            return Decision(
+                "answer",
+                "NOTHING_TO_RECOMMEND",
+                summary,
+                details=rec.details,
+                context=context,
+                recommendation=True,
+            )
+        proposal = Proposal(status=ProposalStatus.PLAN, summary=rec.summary[:300], steps=rec.steps)
+        if future:
+            assert temporal is not None
+            label = temporal_label(temporal, self.snap.now)
+            self.guardrails.append(TEMPORAL_ADVISORY)
+            return Decision(
+                "advisory",
+                TEMPORAL_ADVISORY,
+                f"Gợi ý cho {label}: {rec.summary}"[:300],
+                proposal=proposal,
+                details=[
+                    *rec.details,
+                    "Đây chỉ là gợi ý, chưa có thao tác nào được hẹn giờ hay thực hiện. Khi tới "
+                    "lúc, hãy nhắn “tôi về rồi” hoặc yêu cầu lại để lập kế hoạch thực hiện.",
+                ],
+                context=context,
+                temporal=temporal,
+                recommendation=True,
+            )
+        return Decision(
+            "plan",
+            f"GOAL_{goal.upper()}",
+            rec.summary,
+            proposal=proposal,
+            details=rec.details,
+            context=context,
+            recommendation=True,
+        )
+
+    def _refine_goal(self, body: str, temporal: Temporal | None) -> Decision | None:
+        """Follow-up changes to the last recommendation: time, temperature, devices."""
+        ctx = self.context
+        assert ctx.goal is not None
+        refinements = ctx.refinements or Refinements()
+        changed = False
+        text = body
+        targets = _targets(text, self.snap)
+
+        exclude = re.search(r"\b(không cần|khỏi|bỏ|đừng|không)\s+(bật\s+|mở\s+)?", text)
+        include = re.search(r"\b(thêm|bật cả|bật luôn|cả)\b", text)
+        remaining = text
+        for phrase in (exclude, include):
+            if phrase is not None:
+                remaining = remaining.replace(phrase.group(0), " ")
+        if _actions(remaining):
+            return None  # a new command, not a change to the recommendation
+        if exclude and (targets.types or targets.named):
+            refinements = refinements.model_copy(
+                update={
+                    "excluded_types": sorted({*refinements.excluded_types, *targets.types}),
+                    "excluded_device_ids": sorted(
+                        {*refinements.excluded_device_ids, *(d.id for d in targets.named)}
+                    )[:8],
+                }
+            )
+            changed = True
+        elif include and (targets.types or targets.named or targets.rooms):
+            extra = list(targets.named)
+            kinds = targets.types or (
+                [DeviceType.AIR_CONDITIONER, DeviceType.LIGHT] if targets.rooms else []
+            )
+            for kind in kinds:
+                extra.extend(self.snap.of_type(kind, targets.rooms or None))
+            refinements = refinements.model_copy(
+                update={
+                    "included_device_ids": sorted(
+                        {*refinements.included_device_ids, *(d.id for d in extra)}
+                    )[:8],
+                    "excluded_types": [
+                        t for t in refinements.excluded_types if t not in targets.types
+                    ],
+                }
+            )
+            changed = True
+        numbers = [(n, u) for n, u in _numbers(text) if u in ("độ", "độ c", "°c", "°", "")]
+        if len(numbers) == 1 and (numbers[0][1] or "nhiệt độ" in text):
+            refinements = refinements.model_copy(update={"temperature": numbers[0][0]})
+            changed = True
+
+        new_temporal = ctx.temporal
+        if temporal is not None:
+            new_temporal, changed = temporal, True
+        if _PRESENT_ARRIVAL.search(body):
+            new_temporal, changed = None, True
+        if ctx.missing == ["room"] and targets.rooms and not changed:
+            return self._goal(ctx.goal, body, new_temporal, refinements)
+        if not changed:
+            return None
+        return self._goal(ctx.goal, body if targets.rooms else "", new_temporal, refinements)
+
+    # -- commands and questions --
+
+    def _command(self, body: str, temporal: Temporal | None) -> Decision:
+        text = _FILLERS.sub(" ", body)
+        text = re.sub(r"\s+", " ", text).strip(" ,")
+        correction = bool(_CORRECTION.search(text))
+        text_wo_correction = _CORRECTION.sub(" ", text).strip(" ,")
+        targets = _targets(text_wo_correction, self.snap)
+        actions = _actions(text_wo_correction)
+        query = self._is_query(text, actions)
+        hints = {"room_ids": targets.rooms, "device_types": targets.types}
+
+        if not query and _NEGATION.search(text_wo_correction):
+            self.guardrails.append(NEGATION)
+            return Decision(
+                "clarify",
+                NEGATION,
+                questions=[
+                    "Yêu cầu có ý phủ định nên trợ lý chưa chắc cần làm gì. Bạn muốn thực "
+                    "hiện thao tác nào?"
+                ],
+                context=self.context,
+                **hints,
+            )
+        if query:
+            return self._answer(targets)
+
+        conflict = next((pair for pair in _CONFLICTS if pair <= set(actions)), None)
+        if conflict is not None and len(targets.types) + len(targets.named) >= 2:
+            # "Bật đèn và tắt TV": opposite actions on different targets is a compound request.
+            return Decision("fallback", COMPOUND, **hints)
+        if conflict is not None:
+            self.guardrails.append(CONTRADICTION)
+            return Decision(
+                "clarify",
+                CONTRADICTION,
+                questions=[
+                    "Yêu cầu vừa bật vừa tắt (hoặc tăng và giảm) cùng lúc. Bạn muốn làm "
+                    "thao tác nào?"
+                ],
+                context=self.context,
+                **hints,
+            )
+
+        numbers = _numbers(text_wo_correction)
+        mode = _hvac_mode(text_wo_correction)
+        if len(actions) > 1:
+            return Decision("fallback", COMPOUND, **hints)
+        if len(numbers) > 1:
+            return Decision("fallback", AMBIGUOUS_VALUE, **hints)
+        number = numbers[0] if numbers else None
+        action: Action | None = None
+        if actions:
+            first = actions[0]
+            action = "adjust" if first in ("up", "down") else first  # type: ignore[assignment]
+            if number is not None or mode is not None:
+                if action == "on":
+                    action = "on_set"
+                elif action in ("open", "close"):
+                    action = "set"  # "mở rèm 50%"
+        elif number is not None or mode is not None:
+            action = "set"
+
+        devices, base_action, follow_up = self._resolve(
+            targets, action, correction, number is not None or mode is not None, bool(actions)
+        )
+        if follow_up == "fallback":
+            return Decision("fallback", NO_MATCH, **hints)
+        action = base_action
+        if action is None:
+            return Decision("fallback", NO_MATCH, **hints)
+        if devices is None:
+            return self._clarify_target(targets, action, number, mode, temporal)
+        return self._plan(
+            devices, action, actions, number, mode, text_wo_correction, targets, temporal
+        )
+
+    def _is_query(self, text: str, actions: list[str]) -> bool:
+        if _QUERY_WORDS.search(text) and not _SET_VERB.search(text):
+            return True
+        if _QUERY_END.search(text) and re.search(r"\b(đang|đã|có|còn|vẫn|chưa)\b", text):
+            return True
+        return bool(_QUESTION_MARK.search(text)) and not actions and not _numbers(text)
+
+    def _resolve(
+        self,
+        targets: Targets,
+        action: Action | None,
+        correction: bool,
+        has_value: bool,
+        explicit_action: bool,
+    ) -> tuple[list[Device] | None, Action | None, str]:
+        """The devices a command refers to, with follow-ups resolved from the context.
+
+        Returns (devices or None when a target is still missing, action, follow-up kind)."""
+        ctx = self.context
+        has_ctx = ctx.intent == "control" and (bool(ctx.device_ids) or ctx.device_type is not None)
+        reference = bool(_REFERENCE.search(self.text))
+        addition = bool(_ADDITION.search(self.text))
+
+        if not targets.empty:
+            if targets.types or targets.named:
+                return self._expand(targets), action, ""
+            # Only rooms: an answer to "phòng nào?", a corrected room, or "cả phòng ngủ nữa".
+            if has_ctx and ctx.device_type is not None:
+                follow_action = action or ctx.action
+                if follow_action is None:
+                    return None, None, "fallback"
+                rooms = targets.rooms
+                previous = [self.snap.by_id(d) for d in ctx.device_ids] if addition else []
+                expanded = self._expand(
+                    Targets(types=[ctx.device_type], rooms=rooms, all_matching=ctx.all_matching)
+                )
+                if expanded is None:
+                    return None, follow_action, ""
+                merged = [d for d in previous if d is not None] + [
+                    d for d in expanded if d not in previous
+                ]
+                self._inherit = True
+                return merged, follow_action, ""
+            if action is not None and targets.all_matching:
+                return self._expand(targets), action, ""
+            if action is not None:
+                return None, action, ""
+            return None, None, "fallback"
+
+        if has_ctx and (
+            reference
+            or correction
+            or (not explicit_action and has_value)
+            or (explicit_action and ctx.missing)
+        ):
+            devices = [d for d in (self.snap.by_id(i) for i in ctx.device_ids) if d is not None]
+            if not devices and ctx.device_type is not None:
+                return None, action or ctx.action, ""
+            follow_action = action if explicit_action else ctx.action
+            if has_value and follow_action in ("on", "on_set"):
+                follow_action = "on_set"
+            elif has_value and not explicit_action:
+                follow_action = "set"
+            self._inherit = True
+            return devices or None, follow_action, ""
+        if action is not None:
+            return None, action, ""
+        return None, None, "fallback"
+
+    _inherit = False
+
+    def _expand(self, targets: Targets) -> list[Device] | None:
+        """Devices for named devices, or types within rooms. None means: ask which room."""
+        devices = list(targets.named)
+        for kind in targets.types:
+            matching = self.snap.of_type(kind, targets.rooms or None)
+            if targets.rooms or targets.all_matching or len(matching) <= 1:
+                devices.extend(d for d in matching if d not in devices)
+            elif len({d.room_id for d in matching}) > 1:
+                return None
+            else:
+                devices.extend(d for d in matching if d not in devices)
+        if not targets.types and not targets.named and targets.rooms and targets.all_matching:
+            devices = [d for d in self.snap.devices if d.room_id in targets.rooms]
+        return devices
+
+    def _clarify_target(
+        self,
+        targets: Targets,
+        action: Action,
+        number: tuple[float, str] | None,
+        mode: str | None,
+        temporal: Temporal | None,
+    ) -> Decision:
+        kind = targets.types[0] if targets.types else self.context.device_type
+        verb = _VERB_LABEL.get(action, "điều khiển")
+        if kind is not None:
+            candidates = self.snap.of_type(kind)
+            present = {d.room_id for d in candidates}
+            rooms = [r for r in self.snap.rooms if r in present]
+            word = targets.type_words[0] if targets.type_words else _TYPE_LABEL.get(kind, "")
+            if not candidates:
+                return Decision(
+                    "refuse", UNSUPPORTED_ACTION, f"Nhà bạn không có {word} nào để {verb}."
+                )
+            question = f"Bạn muốn {verb} {word} phòng nào?"
+            if len(rooms) > 1:
+                question = f"{question} ({' hay '.join(self.snap.rooms[r] for r in rooms)})"
+            missing = "room"
+            reason = AMBIGUOUS_TARGET
+        else:
+            question = f"Bạn muốn {verb} thiết bị nào?"
+            missing = "device"
+            reason = MISSING_TARGET
+        cap, value = None, None
+        if number is not None:
+            cap = _value_capability(self.text, number[1], {kind} if kind else set())
+            if cap is not None:
+                value = _number_value(cap, number[0])
+        elif mode is not None:
+            cap, value = CapabilityKind.HVAC_MODE, mode
+        context = ConversationContext(
+            intent="control",
+            action=action,
+            capability=cap,
+            value=value,
+            device_type=kind,
+            missing=[missing],
+            all_matching=targets.all_matching,
+            temporal=temporal,
+        )
+        return Decision(
+            "clarify",
+            reason,
+            questions=[question],
+            context=context,
+            device_types=[kind] if kind else [],
+        )
+
+    def _plan(
+        self,
+        devices: list[Device],
+        action: Action,
+        actions: list[str],
+        number: tuple[float, str] | None,
+        mode: str | None,
+        text: str,
+        targets: Targets,
+        temporal: Temporal | None,
+    ) -> Decision:
+        ctx = self.context
+        types = {d.type for d in devices}
+        details: list[str] = []
+        steps: list[ProposedStep] = []
+        if not devices:
+            return Decision(
+                "refuse",
+                UNSUPPORTED_ACTION,
+                "Không có thiết bị phù hợp ở đó.",
+                room_ids=targets.rooms,
+            )
+
+        if len(devices) > 1 or targets.all_matching:
+            kept = []
+            for device in devices:
+                if not self.snap.online(device):
+                    details.append(f"Bỏ qua {device.name} vì đang mất kết nối.")
+                else:
+                    kept.append(device)
+            devices = kept
+
+        cap: CapabilityKind | None = None
+        value: object = None
+        delta: float | None = None
+        inherited_value = self._inherit and number is None and mode is None
+        if action in ("on", "off", "open", "close", "lock", "unlock"):
+            for device in devices:
+                step = self._binary_step(device, action)
+                if step is None:
+                    if len(devices) == 1:
+                        return self._unsupported(device, action)
+                    continue
+                if not self.snap.can_operate(device, step.capability) and len(devices) > 1:
+                    details.append(
+                        f"Bỏ qua {device.name} vì vai trò của bạn không điều khiển "
+                        "được thiết bị này."
+                    )
+                    continue
+                steps.append(step)
+        elif action in ("set", "on_set"):
+            if mode is not None:
+                cap, value = CapabilityKind.HVAC_MODE, mode
+            elif number is not None:
+                cap = _value_capability(text, number[1], types)
+                if cap is None:
+                    return Decision(
+                        "fallback",
+                        AMBIGUOUS_VALUE,
+                        room_ids=targets.rooms,
+                        device_types=list(types),
+                    )
+                value = _number_value(cap, number[0])
+            elif inherited_value and ctx.capability is not None:
+                cap, value = ctx.capability, ctx.value
+                if isinstance(value, float):
+                    value = _number_value(cap, value)
+            else:
+                return Decision(
+                    "fallback", AMBIGUOUS_VALUE, room_ids=targets.rooms, device_types=list(types)
+                )
+            for device in devices:
+                if device.capability(cap) is None:
+                    if len(devices) == 1:
+                        return self._unsupported(device, action)
+                    continue
+                if action == "on_set" and device.capability(CapabilityKind.ON_OFF) is not None:
+                    steps.append(
+                        ProposedStep(
+                            device_id=device.id,
+                            capability=CapabilityKind.ON_OFF,
+                            value=True,
+                            why="Theo yêu cầu",
+                        )
+                    )
+                steps.append(
+                    ProposedStep(
+                        device_id=device.id, capability=cap, value=value, why="Theo yêu cầu"
+                    )
+                )
+        elif action == "adjust":
+            direction = 1 if "up" in actions else -1 if "down" in actions else 0
+            if direction == 0 and ctx.delta is not None:
+                direction = 1 if ctx.delta > 0 else -1
+            cap = _adjust_capability(text, types) or ctx.capability
+            if cap is None or direction == 0:
+                return Decision(
+                    "fallback", AMBIGUOUS_VALUE, room_ids=targets.rooms, device_types=list(types)
+                )
+            size = number[0] if number is not None else _DEFAULT_DELTA.get(cap, 1.0)
+            delta = direction * size
+            for device in devices:
+                if device.capability(cap) is None:
+                    if len(devices) == 1:
+                        return self._unsupported(device, action)
+                    continue
+                current, fresh = self.snap.reading(device, cap)
+                if not fresh or not isinstance(current, int | float) or isinstance(current, bool):
+                    self.guardrails.append(STATE_UNKNOWN)
+                    return Decision(
+                        "clarify",
+                        STATE_UNKNOWN,
+                        questions=[
+                            f"Chưa có số đo mới của {device.name}, nên trợ lý không tính "
+                            "được mức tăng giảm. Bạn muốn đặt giá trị cụ thể bao nhiêu?"
+                        ],
+                        context=ConversationContext(
+                            intent="control",
+                            action="set",
+                            capability=cap,
+                            device_ids=[device.id],
+                            device_type=device.type,
+                            room_id=device.room_id,
+                            missing=["value"],
+                        ),
+                    )
+                target = _number_value(cap, float(current) + delta)
+                steps.append(
+                    ProposedStep(
+                        device_id=device.id,
+                        capability=cap,
+                        value=target,
+                        why=f"Hiện tại {describe_value(cap, current)}, "
+                        f"{'tăng' if delta > 0 else 'giảm'} {abs(delta):g}"[:200],
+                    )
+                )
+        if not steps:
+            return Decision(
+                "refuse",
+                UNSUPPORTED_ACTION,
+                "Không có thiết bị nào ở đó hỗ trợ thao tác này.",
+                details=details,
+            )
+
+        names = _names([d for d in devices if any(s.device_id == d.id for s in steps)])
+        verb = _VERB_LABEL[action].capitalize()
+        if action in ("set", "on_set") and cap is not None:
+            summary = f"{verb} {names}: {describe_value(cap, value)}."
+            if action == "on_set":
+                summary = f"Bật {names} và đặt {describe_value(cap, value)}."
+        elif action == "adjust" and steps:
+            summary = f"Điều chỉnh {names}: {describe_value(steps[0].capability, steps[0].value)}."
+        else:
+            summary = f"{verb} {names}."
+
+        first_room = devices[0].room_id if devices else None
+        context = ConversationContext(
+            intent="control",
+            action=action,
+            capability=cap if cap is not None else (steps[0].capability if steps else None),
+            value=value if isinstance(value, bool | int | float | str) else None,
+            delta=delta,
+            device_type=devices[0].type if len(types) == 1 else None,
+            device_ids=[d.id for d in devices][:8],
+            room_id=first_room,
+            all_matching=targets.all_matching,
+            temporal=temporal,
+        )
+        proposal = Proposal(status=ProposalStatus.PLAN, summary=summary[:300], steps=steps[:8])
+        if len(steps) > 8:
+            details.append("Kế hoạch chỉ gồm 8 bước đầu; hãy chia nhỏ yêu cầu.")
+        if temporal is not None and temporal.kind == "future":
+            self.guardrails.append(TEMPORAL_ADVISORY)
+            label = temporal_label(temporal, self.snap.now)
+            return Decision(
+                "advisory",
+                TEMPORAL_ADVISORY,
+                f"Gợi ý cho {label}: {summary}"[:300],
+                proposal=proposal,
+                details=[
+                    *details,
+                    "Trợ lý chưa hẹn giờ được: không có thao tác nào được lên lịch "
+                    "hay thực hiện. Hãy gửi lại yêu cầu vào lúc đó.",
+                ],
+                context=context,
+                temporal=temporal,
+            )
+        return Decision(
+            "plan",
+            "DETERMINISTIC_COMMAND",
+            summary,
+            proposal=proposal,
+            details=details,
+            context=context,
+        )
+
+    @staticmethod
+    def _binary_step(device: Device, action: str) -> ProposedStep | None:
+        def step(kind: CapabilityKind, value: object) -> ProposedStep:
+            return ProposedStep(
+                device_id=device.id, capability=kind, value=value, why="Theo yêu cầu"
+            )
+
+        if action in ("lock", "unlock"):
+            if device.capability(CapabilityKind.LOCK) is None:
+                return None
+            return step(CapabilityKind.LOCK, "locked" if action == "lock" else "unlocked")
+        if device.type is DeviceType.LOCK:
+            return None  # "mở/đóng cửa" on a lock is ambiguous: say "mở khóa" or "khóa cửa"
+        if device.capability(CapabilityKind.POSITION) is not None and action in ("open", "close"):
+            return step(CapabilityKind.POSITION, 100 if action == "open" else 0)
+        if device.capability(CapabilityKind.ON_OFF) is None:
+            return None
+        if action in ("on", "open"):
+            return step(CapabilityKind.ON_OFF, True)
+        if action == "off":
+            return step(CapabilityKind.ON_OFF, False)
+        return None
+
+    def _unsupported(self, device: Device, action: str) -> Decision:
+        if device.type is DeviceType.LOCK:
+            return Decision(
+                "clarify",
+                UNSUPPORTED_ACTION,
+                questions=[f"Với {device.name}, hãy nói rõ “mở khóa” hoặc “khóa cửa”."],
+                context=self.context,
+            )
+        verb = _VERB_LABEL.get(action, "điều khiển")
+        return Decision(
+            "refuse", UNSUPPORTED_ACTION, f"{device.name} không hỗ trợ thao tác {verb}."
+        )
+
+    def _answer(self, targets: Targets) -> Decision:
+        if targets.named or targets.types:
+            devices = list(targets.named)
+            for kind in targets.types:
+                devices.extend(
+                    d for d in self.snap.of_type(kind, targets.rooms or None) if d not in devices
+                )
+        elif targets.rooms:
+            devices = [d for d in self.snap.devices if d.room_id in targets.rooms]
+        elif self.context.device_ids:
+            devices = [d for d in (self.snap.by_id(i) for i in self.context.device_ids) if d]
+        else:
+            devices = list(self.snap.devices)
+        lines = []
+        for device in devices[:12]:
+            parts = []
+            stale = False
+            for cap in device.capabilities:
+                value, fresh = self.snap.reading(device, cap.kind)
+                if value is None:
+                    continue
+                stale = stale or not fresh
+                parts.append(describe_reading(cap.kind, value))
+            state = ", ".join(parts) if parts else "chưa có dữ liệu"
+            if stale:
+                state += " (dữ liệu chưa mới, có thể đã thay đổi)"
+            if not self.snap.online(device):
+                state += " (mất kết nối)"
+            lines.append(f"{device.name}: {state}.")
+        context = ConversationContext(
+            intent="query",
+            device_ids=[d.id for d in devices][:8],
+            device_type=devices[0].type if len({d.type for d in devices}) == 1 else None,
+            room_id=devices[0].room_id if len({d.room_id for d in devices}) == 1 else None,
+        )
+        return Decision(
+            "answer", "STATUS_QUERY", "Trạng thái hiện tại:", details=lines, context=context
+        )
+
+
+def route(message: str, context: ConversationContext, snap: Snapshot) -> Decision:
+    """Route one request. Pure: reads the snapshot, never changes anything."""
+    return _Router(message, context, snap).route()

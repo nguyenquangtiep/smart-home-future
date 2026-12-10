@@ -45,6 +45,9 @@ class InteractionOutcome(StrEnum):
     INVALID_OUTPUT = "invalid_output"  # the provider answered, but not in the plan schema
     PROVIDER_FAILURE = "provider_failure"  # the provider was called and returned no answer
     AI_DISABLED = "ai_disabled"  # no provider configured, so none was called
+    # V5.0.3: handled by the deterministic router. No provider was called, so these are never
+    # provider attempts or provider failures.
+    DETERMINISTIC = "deterministic"
     UNKNOWN = "unknown"  # not enough evidence to classify (for example older or partial records)
 
 
@@ -68,12 +71,20 @@ _ANSWERED = {
     PlanStatus.REJECTED: InteractionOutcome.POLICY_REJECTED,
     PlanStatus.CLARIFY: InteractionOutcome.NO_PLAN,
     PlanStatus.UNSUPPORTED: InteractionOutcome.NO_PLAN,
+    # A model answer turned into an advisory recommendation or a cancellation.
+    PlanStatus.ADVISORY: InteractionOutcome.NO_PLAN,
+    PlanStatus.CANCELLED: InteractionOutcome.NO_PLAN,
 }
 
 
 def classify_interaction(item: "AiInteraction") -> InteractionOutcome:
     """Classify one record from evidence. A provider label alone never proves a call was made."""
     status, code, provider = item.status, item.error_code, item.provider
+    if item.route == "deterministic":
+        # The router writes neither a provider nor a model nor token counts.
+        if provider is None and item.model is None and item.input_tokens is None:
+            return InteractionOutcome.DETERMINISTIC
+        return InteractionOutcome.UNKNOWN
     if status is PlanStatus.LLM_UNAVAILABLE:
         if code == NO_PROVIDER_CODE and provider is None and item.model is None:
             return InteractionOutcome.AI_DISABLED
@@ -86,7 +97,7 @@ def classify_interaction(item: "AiInteraction") -> InteractionOutcome:
             return InteractionOutcome.INVALID_OUTPUT
         return InteractionOutcome.UNKNOWN
     # A parsed answer from a configured provider: the planner writes no error code for these.
-    if provider is not None and code is None:
+    if provider is not None and code is None and status in _ANSWERED:
         return _ANSWERED[status]
     return InteractionOutcome.UNKNOWN
 
@@ -124,6 +135,12 @@ class AiInteraction(BaseModel):
     policy_version: str = UNKNOWN_POLICY_VERSION
     # Set only when the plan was stored for approval; links to the approval and execution records.
     plan_id: str | None = None
+    # V5.0.3 (migration 0008). None on records written before it: never filled in afterwards.
+    route: Literal["deterministic", "llm"] | None = None
+    # Fixed guardrail codes applied to the request, sorted. Never free text.
+    guardrail_codes: list[Annotated[str, Field(pattern=r"^[A-Z_]{1,40}$")]] = Field(
+        default_factory=list, max_length=16
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property

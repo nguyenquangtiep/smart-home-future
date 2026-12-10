@@ -84,6 +84,41 @@ class OutcomeCount(BaseModel):
     count: int
 
 
+class RouteCount(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    # "deterministic", "llm", or "unknown" for records written before V5.0.3.
+    route: str
+    count: int
+
+
+class GuardrailCount(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    code: str
+    count: int
+
+
+class RoutingSummary(BaseModel):
+    """V5.0.3: how requests were handled. Deterministic requests never count as provider
+    attempts or provider failures; their latency is the whole request, with no provider call."""
+
+    model_config = ConfigDict(frozen=True)
+
+    routes: list[RouteCount]
+    deterministic_count: int
+    llm_count: int
+    # Runnable plans (ready or needs_confirmation) versus advisory recommendations for later.
+    executable_plan_count: int
+    advisory_count: int
+    answered_count: int
+    clarify_count: int
+    cancelled_count: int
+    guardrails: list[GuardrailCount]
+    deterministic_p50_latency_ms: int | None
+    deterministic_p95_latency_ms: int | None
+
+
 class GovernanceSummary(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -120,6 +155,7 @@ class GovernanceSummary(BaseModel):
     daily: list[DailyCount]
     policy_versions: list[PolicyVersionCount]
     retention_days: int
+    routing: RoutingSummary
     # The purge runs only when an operator runs the persistence purge command. Nothing schedules it.
     retention_enforcement: Literal["manual"] = "manual"
 
@@ -184,6 +220,31 @@ def _token_usage(items: list[AiInteraction], outcomes: dict[str, InteractionOutc
     )
 
 
+def _routing(items: list[AiInteraction], by_status: Counter[PlanStatus]) -> RoutingSummary:
+    routes = Counter(item.route or UNKNOWN_LABEL for item in items)
+    guardrails = Counter(code for item in items for code in item.guardrail_codes)
+    deterministic = sorted(item.latency_ms for item in items if item.route == "deterministic")
+    return RoutingSummary(
+        routes=[
+            RouteCount(route=name, count=routes.get(name, 0))
+            for name in ("deterministic", "llm", UNKNOWN_LABEL)
+        ],
+        deterministic_count=routes.get("deterministic", 0),
+        llm_count=routes.get("llm", 0),
+        executable_plan_count=by_status.get(PlanStatus.READY, 0)
+        + by_status.get(PlanStatus.NEEDS_CONFIRMATION, 0),
+        advisory_count=by_status.get(PlanStatus.ADVISORY, 0),
+        answered_count=by_status.get(PlanStatus.ANSWERED, 0),
+        clarify_count=by_status.get(PlanStatus.CLARIFY, 0),
+        cancelled_count=by_status.get(PlanStatus.CANCELLED, 0),
+        guardrails=[
+            GuardrailCount(code=code, count=count) for code, count in sorted(guardrails.items())
+        ],
+        deterministic_p50_latency_ms=percentile(deterministic, 50),
+        deterministic_p95_latency_ms=percentile(deterministic, 95),
+    )
+
+
 def summarize(
     items: list[AiInteraction],
     *,
@@ -242,4 +303,5 @@ def summarize(
             for version, count in sorted(versions.items())
         ],
         retention_days=retention_days,
+        routing=_routing(items, by_status),
     )

@@ -13,7 +13,7 @@ const APPROVAL_UNKNOWN_TEXT =
 export type PlanAction = "run" | "reject";
 
 /** Why a planning request got no plan from the server (no PlanResult was returned). */
-export type ReplyFailureKind = "quota_exceeded" | "quota_unavailable" | "too_large" | "error";
+export type ReplyFailureKind = "quota_exceeded" | "quota_unavailable" | "too_large" | "rate_limited" | "error";
 
 export interface ReplyFailure {
   kind: ReplyFailureKind;
@@ -79,7 +79,21 @@ const FAILURE_BY_CODE: Record<string, ReplyFailureKind> = {
   AI_QUOTA_EXCEEDED: "quota_exceeded",
   AI_QUOTA_UNAVAILABLE: "quota_unavailable",
   AI_REQUEST_TOO_LARGE: "too_large",
+  PLAN_RATE_LIMITED: "rate_limited",
 };
+
+/**
+ * The structured context of the latest answered turn, as the server signed it. The server checks
+ * the signature and re-grounds it; the client only echoes it. A new conversation has none.
+ */
+export function latestContext(entries: AssistantEntry[]): Pick<PlanResult, "context" | "context_token"> | null {
+  for (const entry of [...entries].reverse()) {
+    if (entry.kind !== "reply" || entry.failure !== null) continue;
+    const { context, context_token } = entry.result;
+    return context && context_token ? { context, context_token } : null;
+  }
+  return null;
+}
 
 /** The failure kind and retry delay of a refused planning request, from the server's answer. */
 export function planFailure(payload: unknown): ReplyFailure {
@@ -257,19 +271,20 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     const userEntry: UserEntry = { id: crypto.randomUUID(), kind: "user", text: message };
     // The user's turn shows at once; the reply follows. The history is what came before it.
     const history = buildHistory(entriesRef.current);
+    const context = latestContext(entriesRef.current);
     setEntries((current) => [...current, userEntry]);
     let answer: ReplyEntry;
     try {
       const { status, payload } = await apiFetch(`${base}/plans`, {
         method: "POST",
-        body: history.length > 0 ? { message, history } : { message },
+        body: { message, ...(history.length > 0 ? { history } : {}), ...(context ?? {}) },
         csrfToken,
       });
       if (status === 200) {
         answer = reply(payload as PlanResult);
       } else {
         const failure = planFailure(payload);
-        if (failure.kind === "quota_exceeded" && failure.retryAfterS !== null) {
+        if ((failure.kind === "quota_exceeded" || failure.kind === "rate_limited") && failure.retryAfterS !== null) {
           setBlockedUntil(Date.now() + failure.retryAfterS * 1000);
         }
         answer = unplannedReply(failureText(status, payload), failure);

@@ -6,7 +6,14 @@ thực hiện" action and runs only after the approval succeeded). Each command 
 policy, and sensitive commands still need the owner's confirmation: an owner may give it for their
 own plan with ``confirm_sensitive`` after an explicit dialog (V5.0.3).
 
-Planning may carry the earlier turns of the conversation (``history``), bounded in count and size.
+Planning may carry the earlier turns of the conversation (``history``), bounded in count and size,
+and the structured context of the previous reply (``context`` with its ``context_token``). The
+context is signed for this household and session: a context replayed from another visitor, account
+or household is discarded, and a valid one is re-grounded against the current home (V5.0.3).
+
+Simple requests are planned by the deterministic router with no provider call. Every planning
+request, deterministic or not, counts against a per-minute request limit of its own
+(``PLAN_RATE_LIMITED``), independent of the provider quota.
 
 Live provider calls are reserved in the AI quota ledger first (V5.0.2, agent/quota.py); a refused
 reservation answers 429 with a retry delay and no provider call is made.
@@ -16,6 +23,7 @@ verifies to be simulator-only, only for plans of their own session, and never a 
 the owner's confirmation. Every other demo write stays refused (``refuse_demo_session``).
 """
 
+import hashlib
 from typing import Annotated
 
 from anyio import from_thread
@@ -23,10 +31,11 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from smarthome.agent.context import EMPTY_CONTEXT, ContextSigner, ConversationContext, ground
 from smarthome.agent.conversation import MAX_TURNS, Turn, check_history
 from smarthome.agent.llm import Completion, LlmProvider
 from smarthome.agent.plan import CheckedStep, PlanResult
-from smarthome.agent.planner import plan_request
+from smarthome.agent.planner import CONTEXT_REGROUNDED, CONTEXT_REJECTED, plan_request
 from smarthome.agent.quota import (
     Attempt,
     BudgetedProvider,
@@ -51,6 +60,9 @@ class PlanRequest(BaseModel):
     # Earlier turns of the same conversation (V5.0.3), kept by the client and bounded here. They
     # are untrusted context for the model only; the server stores and logs none of them.
     history: Annotated[list[Turn], Field(default_factory=list, max_length=MAX_TURNS)]
+    # The structured context returned with the previous reply, and its signature (V5.0.3).
+    context: ConversationContext | None = None
+    context_token: Annotated[str | None, Field(default=None, pattern=r"^[0-9a-f]{64}$")] = None
 
     @field_validator("message")
     @classmethod
@@ -122,6 +134,57 @@ def _budgeted(
     )
 
 
+def _binding(actor: Actor) -> str:
+    """What a context is bound to: the server-side session, or the user without one."""
+    return f"session:{actor.session_id}" if actor.session_id else f"user:{actor.user_id}"
+
+
+def _signer(request: Request) -> ContextSigner:
+    return ContextSigner(request.app.state.quota.key)
+
+
+def _limit_key(kind: str, value: str) -> str:
+    return hashlib.sha256(f"plan-rate|{kind}|{value}".encode()).hexdigest()[:32]
+
+
+def _check_rate(actor: Actor, request: Request) -> None:
+    """Planning requests per minute, deterministic or not, per user (or visitor) and network."""
+    state = request.app.state
+    waits = [
+        state.plan_limiter.retry_after_s(_limit_key("subject", _binding(actor))),
+        state.plan_network_limiter.retry_after_s(
+            _limit_key("network", client_ip(request) or "unknown")
+        ),
+    ]
+    wait = max((w for w in waits if w is not None), default=None)
+    if wait is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "PLAN_RATE_LIMITED",
+                "message": "Bạn gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại.",
+                "retry_after_s": wait,
+            },
+            headers={"Retry-After": str(wait)},
+        )
+
+
+def _verified_context(
+    body: "PlanRequest", actor: Actor, control: ControlService, request: Request
+) -> tuple[ConversationContext, list[str]]:
+    """The client's context if it was issued to this household and session, re-grounded."""
+    if body.context is None:
+        return EMPTY_CONTEXT, []
+    if not _signer(request).verify(
+        body.context, body.context_token, actor.home_id, _binding(actor)
+    ):
+        return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+    devices = control.home_devices(actor.home_id)
+    rooms = {room.id for room in control.home(actor.home_id).rooms}
+    cleaned, dropped = ground(body.context, {d.id for d in devices}, rooms)
+    return cleaned, [CONTEXT_REGROUNDED] if dropped else []
+
+
 def _plan_error(exc: PlanError) -> HTTPException:
     return HTTPException(exc.http_status, detail={"code": exc.code, "message": str(exc)})
 
@@ -148,13 +211,25 @@ async def create_plan(
 ) -> PlanResult:
     _require_member(actor)
     _allow_demo_simulator_only(actor, control)
+    _check_rate(actor, request)
+    context, guardrails = _verified_context(body, actor, control, request)
     provider = request.app.state.planner_provider
     if provider is not None:
         provider = _budgeted(provider, request.app.state.quota, actor, request)
+    settings = request.app.state.settings
     try:
         # The model call can take seconds: keep it off the event loop.
         outcome = await run_in_threadpool(
-            plan_request, body.message, actor, control, provider, body.history
+            lambda: plan_request(
+                body.message,
+                actor,
+                control,
+                provider,
+                body.history,
+                context=context,
+                guardrails=guardrails,
+                use_router=settings.ai_intent_router_enabled,
+            )
         )
     except QuotaExceededError as denied:
         raise quota_exceeded(denied) from None
@@ -163,6 +238,8 @@ async def create_plan(
     except RequestTooLargeError:
         raise request_too_large() from None
     result = outcome.result
+    token = _signer(request).sign(result.context, actor.home_id, _binding(actor))
+    result = result.model_copy(update={"context_token": token})
     # Recorded before any plan is stored: if the record cannot be written, nothing is stored.
     await request.app.state.ai_interactions.record(outcome.interaction)
     if not result.can_run:

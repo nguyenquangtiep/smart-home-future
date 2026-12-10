@@ -530,6 +530,10 @@ button, input, select { font: inherit; color: inherit; }
 .plan-card__expiry--expired { color: var(--danger); font-weight: 600; }
 .plan-card__summary { margin: 0; font-size: 15px; }
 .plan-card__questions { margin: 0; padding-left: var(--space-5); font-size: 14px; }
+.plan-card__details { margin: 0; padding-left: var(--space-5); font-size: 14px; color: var(--text-muted, inherit); }
+.plan-card__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.plan-card__tag { font-size: 12px; line-height: 1.4; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border, #d0d5dd); }
+.plan-card__tag--advisory { border-color: var(--info, #2e6bd8); color: var(--info, #2e6bd8); font-weight: 600; }
 .plan-card__outcome { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-size: 14px; }
 .plan-card__error { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--surface-2); color: var(--danger); font-size: 14px; }
 .plan-card__actions { display: grid; gap: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-3); }
