@@ -17,8 +17,8 @@ Rules enforced here, in order:
 - an owner running their own plan may confirm its sensitive steps explicitly
   (``confirm_sensitive``, V5.0.3). Each such step is still submitted as an ordinary command, waits
   for confirmation, and is then confirmed through ``ControlService.confirm`` with every check of
-  the approval centre (live owner role, single-use claim, expiry, policy re-run). Members and
-  demo sessions cannot use it.
+  the approval centre (live owner role, single-use claim, expiry, policy re-run). Members cannot
+  use it. A demo owner may, for their own visitor's plan, exactly like a private owner (V5.0.4).
 """
 
 import hashlib
@@ -39,7 +39,7 @@ from smarthome.control.execution import (
     NotFoundError,
     StoreUnavailableError,
 )
-from smarthome.control.policy import Actor, CommandRequest, Outcome, evaluate
+from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
 
 PLAN_TTL = timedelta(minutes=10)
@@ -169,20 +169,10 @@ class StoredPlan(BaseModel):
 
 
 def session_binding(actor: Actor) -> str | None:
-    """The binding stored with a plan created by a public demo session. Demo accounts are shared
-    by every visitor, so the session, not the account, decides who may act on the plan."""
-    if not actor.demo_session:
-        return None
-    # A demo session always has a server-side session id; a missing one binds to nothing usable.
-    return hashlib.sha256(f"plan-session:{actor.session_id or ''}".encode()).hexdigest()
-
-
-def demo_sensitive() -> PlanError:
-    return PlanError(
-        "DEMO_SENSITIVE_ACTION",
-        "Phiên dùng thử không được duyệt hoặc chạy thao tác cần xác nhận của chủ nhà.",
-        403,
-    )
+    """The binding stored with a plan created by a demo session: the visitor it acts for. Demo
+    accounts are shared by every visitor, so the visitor, not the account, decides who may act on
+    the plan."""
+    return binding_of(actor)
 
 
 def plan_digest(
@@ -293,8 +283,6 @@ class PlanService:
             raise not_pending()
         if digest != plan.digest:
             raise modified()
-        if actor.demo_session and any(step.needs_confirmation for step in plan.steps):
-            raise demo_sensitive()
         if any(step.needs_confirmation for step in plan.steps) and actor.role is not Role.OWNER:
             raise owner_required()
         approved = plan.model_copy(
@@ -341,9 +329,7 @@ class PlanService:
         plan = await self._expire_if_due(plan)
         if plan.approved_by != actor.user_id:
             raise not_owner()
-        if actor.demo_session and any(step.needs_confirmation for step in plan.steps):
-            raise demo_sensitive()
-        if confirm_sensitive and (actor.role is not Role.OWNER or actor.demo_session):
+        if confirm_sensitive and actor.role is not Role.OWNER:
             # Only an owner can confirm; a member's plan is never confirmed on their behalf.
             raise owner_required()
 

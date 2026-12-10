@@ -30,8 +30,6 @@ const TONE_CLASS: Record<Tone, string> = {
 interface Props {
   entry: ReplyEntry;
   role: Role;
-  /** A public demo session: sensitive steps never run through the assistant. */
-  demo: boolean;
   now: number;
   onRun: (entry: ReplyEntry, options: RunOptions) => void;
   onReject: (entry: ReplyEntry) => void;
@@ -40,7 +38,7 @@ interface Props {
 
 /** One planned action set, shown as a card. Nothing here changes a device: the buttons send
  *  approve-then-execute or reject requests, and the server re-checks everything. */
-export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistory }: Props) {
+export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: Props) {
   const { result, stored, pending, error, failure, superseded } = entry;
   const [confirming, setConfirming] = useState(false);
   const expiresAt = stored?.expires_at ?? result.expires_at;
@@ -51,7 +49,7 @@ export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistor
     expires_at: expiresAt ?? "",
     steps: result.steps.map((step) => ({ needs_confirmation: step.outcome === "require_confirmation" })),
   };
-  const actions = planActions(view, { role, demo, superseded }, now);
+  const actions = planActions(view, { role, superseded }, now);
   const [replyLabel, replyTone] = replyHeadline(result, failure, role);
   const live = view.status === "pending_approval" || view.status === "approved";
   // A superseded plan that never ran reads as replaced; one that ran keeps its real outcome.
@@ -159,12 +157,6 @@ export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistor
               <ShieldAlert size={14} aria-hidden="true" /> Kế hoạch có thao tác nhạy cảm cần chủ nhà xác nhận. Trợ lý
               không chuyển kế hoạch của bạn cho người khác. Hãy điều khiển thiết bị đó ở trang Tổng quan để gửi yêu cầu
               vào mục Phê duyệt của chủ nhà, hoặc nhờ chủ nhà tự yêu cầu.
-            </p>
-          )}
-          {actions.block === "demo_sensitive" && (
-            <p className="plan-card__note">
-              <ShieldAlert size={14} aria-hidden="true" /> Phiên dùng thử không thực hiện thao tác nhạy cảm bằng trợ lý
-              AI. Hãy bỏ bước đó và yêu cầu lại.
             </p>
           )}
           {actions.selfConfirm && (

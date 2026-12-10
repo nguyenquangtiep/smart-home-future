@@ -99,6 +99,7 @@ def _scene_from_row(row: dict[str, Any]) -> Scene:
         steps=[SceneStep.model_validate(item) for item in row["steps"]],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        session_binding=row["session_binding"],
     )
 
 
@@ -151,6 +152,7 @@ class PostgresSceneStore:
             _steps_json(scene.steps),
             scene.created_at,
             scene.updated_at,
+            scene.session_binding,
         )
         await self._pg.run(lambda conn: conn.execute(_UPSERT_SCENE_SQL, params))
 
@@ -221,7 +223,7 @@ def _fetch(conn: Conn, sql: str, params: tuple[object, ...]) -> list[dict[str, A
     return conn.execute(sql, params).fetchall()
 
 
-_SCENE_COLUMNS = "home_id, id, name, steps, created_at, updated_at"
+_SCENE_COLUMNS = "home_id, id, name, steps, created_at, updated_at, session_binding"
 _RUN_COLUMNS = (
     "id, home_id, scene_id, scene_name, status, actor_id, origin, idempotency_key, steps, "
     "started_at, finished_at"
@@ -229,8 +231,8 @@ _RUN_COLUMNS = (
 _SCENES_SQL = f"SELECT {_SCENE_COLUMNS} FROM scenes WHERE home_id = %s ORDER BY created_at, id"
 _SCENE_ONE_SQL = f"SELECT {_SCENE_COLUMNS} FROM scenes WHERE home_id = %s AND id = %s"
 _UPSERT_SCENE_SQL = """
-INSERT INTO scenes (home_id, id, name, steps, created_at, updated_at)
-VALUES (%s, %s, %s, %s, %s, %s)
+INSERT INTO scenes (home_id, id, name, steps, created_at, updated_at, session_binding)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (home_id, id) DO UPDATE
 SET name = EXCLUDED.name, steps = EXCLUDED.steps, updated_at = EXCLUDED.updated_at
 """

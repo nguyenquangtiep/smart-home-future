@@ -52,8 +52,8 @@ describe("expiry", () => {
   });
 });
 
-const OWNER = { role: "owner" as const, demo: false, superseded: false };
-const MEMBER = { role: "member" as const, demo: false, superseded: false };
+const OWNER = { role: "owner" as const, superseded: false };
+const MEMBER = { role: "member" as const, superseded: false };
 const NONE = { run: false, selfConfirm: false, reject: false, block: null };
 const SENSITIVE_STEPS = [
   { device_id: "d1", device_name: "Đèn", capability: "on_off" as const, value: true, needs_confirmation: false },
@@ -87,10 +87,13 @@ describe("who may run a plan", () => {
     });
   });
 
-  it("never offers a sensitive AI step to a demo session, even an owner", () => {
-    const actions = planActions(plan({ steps: SENSITIVE_STEPS }), { ...OWNER, demo: true }, NOW);
-    expect(actions.run).toBe(false);
-    expect(actions.block).toBe("demo_sensitive");
+  it("gives a demo owner the same self-confirmation as a private owner (V5.0.4)", () => {
+    expect(planActions(plan({ steps: SENSITIVE_STEPS }), OWNER, NOW)).toEqual({
+      run: true,
+      selfConfirm: true,
+      reject: true,
+      block: null,
+    });
   });
 
   it("never lets a guest run or approve", () => {

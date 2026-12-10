@@ -32,9 +32,19 @@ class Actor(BaseModel):
     # True for a public demo login: shared synthetic accounts may not change shared state
     # (members, simulator behaviour, passwords).
     demo_session: bool = False
-    # The server-side session of the request (None for the development identity). Used only to
-    # bind demo plans to the visitor who created them; never logged or returned.
+    # The server-side session of the request (None for the development identity). Never logged or
+    # returned; demo visitors are identified by ``demo_binding`` instead.
     session_id: str | None = Field(default=None, repr=False)
+    # For a demo session: the digest of the visitor it acts for (see auth.demo_login). Plans,
+    # commands and scenes created in demo mode carry it, and only the same visitor can use them.
+    demo_binding: str | None = Field(default=None, repr=False)
+
+
+def binding_of(actor: Actor) -> str | None:
+    """The visitor a record belongs to: the demo binding for a demo session, None for everyone
+    else. A plan, command or approval whose binding differs from the caller's is treated as not
+    found, so one visitor never sees or decides another visitor's request."""
+    return actor.demo_binding if actor.demo_session else None
 
 
 class CommandRequest(BaseModel):

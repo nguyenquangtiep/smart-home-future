@@ -18,9 +18,11 @@ request, deterministic or not, counts against a per-minute request limit of its 
 Live provider calls are reserved in the AI quota ledger first (V5.0.2, agent/quota.py); a refused
 reservation answers 429 with a retry delay and no provider call is made.
 
-Public demo sessions (V5.0.2) may plan, approve, reject and run plans only in a home the server
-verifies to be simulator-only, only for plans of their own session, and never a step that needs
-the owner's confirmation. Every other demo write stays refused (``refuse_demo_session``).
+Public demo sessions may plan, approve, reject and run plans only in a home the server verifies to
+be simulator-only, and only for plans of their own visitor (V5.0.2, V5.0.4). A demo owner confirms
+sensitive steps of its own plan exactly like a private owner; a demo member's sensitive request
+waits for the owner of the same visitor in the approval centre. Demo sessions never change household
+membership, simulator behaviour or passwords (``refuse_demo_session``).
 """
 
 import hashlib

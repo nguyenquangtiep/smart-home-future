@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from smarthome.api.identity import ActorDep, ControlDep
 from smarthome.control.commands import CommandRecord
 from smarthome.control.execution import NotFoundError
+from smarthome.control.policy import binding_of
 from smarthome.domain.capabilities import Role
 
 router = APIRouter(prefix="/api/v1/homes/{home_id}/approvals", tags=["approvals"])
@@ -46,11 +47,14 @@ def _require_owner(role: Role) -> None:
 
 @router.get("", response_model=PendingApprovals)
 async def list_pending(home_id: str, actor: ActorDep, control: ControlDep) -> PendingApprovals:
-    """Pending confirmations of the actor's own home, oldest first. Owner only."""
+    """Pending confirmations of the actor's own home, oldest first. Owner only. A demo visitor
+    sees only the requests of the same visitor: demo accounts are shared by every visitor."""
     _require_owner(actor.role)
     rooms = {room.id: room.name for room in control.home(actor.home_id).rooms}
     items: list[PendingApproval] = []
     for record in await control.pending_confirmations(actor.home_id):
+        if record.session_binding != binding_of(actor):
+            continue
         try:
             device = control.device_in_home(actor.home_id, record.device_id)
         except NotFoundError:

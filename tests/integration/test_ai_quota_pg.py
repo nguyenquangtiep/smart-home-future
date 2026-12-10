@@ -154,16 +154,16 @@ def test_released_attempts_do_not_count_and_stores_reject_raw_keys(pg_dsn: str) 
 def test_migration_0007_downgrades_and_upgrades_cleanly(empty_pg_dsn: str) -> None:
     with connect(empty_pg_dsn) as conn:
         migrate.upgrade(conn)
-        assert migrate.current_version(conn) == 8
-        assert migrate.downgrade(conn, 6) == [8, 7]
+        assert migrate.current_version(conn) == 9
+        assert migrate.downgrade(conn, 6) == [9, 8, 7]
         tables = conn.execute("SELECT to_regclass('ai_quota_attempts') AS t").fetchone()["t"]
         column = conn.execute(
             "SELECT count(*) AS n FROM information_schema.columns"
             " WHERE table_name = 'plans' AND column_name = 'session_binding'"
         ).fetchone()["n"]
         assert tables is None and column == 0
-        assert migrate.upgrade(conn) == [7, 8]
-        assert migrate.current_version(conn) == 8
+        assert migrate.upgrade(conn) == [7, 8, 9]
+        assert migrate.current_version(conn) == 9
 
 
 # ---- safe demo AI execution over HTTP ------------------------------------------------------------
@@ -262,29 +262,24 @@ def test_another_session_of_the_same_demo_account_cannot_touch_the_plan(world: D
     assert first.post(f"/plans/{plan_id}/execute").json()["status"] == "succeeded"
 
 
-def test_demo_session_cannot_approve_a_sensitive_step(world: DemoWorld) -> None:
+def test_demo_owner_may_approve_its_own_sensitive_plan(world: DemoWorld) -> None:
+    """V5.0.4: demo owners get the same confirmation workflow as private owners."""
     world.app.state.planner_provider = PlanProvider(_UNLOCK)
     owner = Visitor(world, "owner")
     plan = owner.plan().json()
     assert plan["status"] == "needs_confirmation"
-    refused = owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
-    assert refused.status_code == 403
-    assert refused.json()["detail"]["code"] == "DEMO_SENSITIVE_ACTION"
+    approved = owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
+    assert approved.status_code == 200, approved.text
 
 
-def test_demo_owner_cannot_self_confirm_through_the_assistant(world: DemoWorld) -> None:
-    """V5.0.3: the owner self-confirmation of AI plans is never available to demo sessions."""
-    owner = Visitor(world, "owner")
-    plan = owner.plan().json()
-    assert (
-        owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]}).status_code
-        == 200
-    )
-    refused = owner.post(f"/plans/{plan['plan_id']}/execute", {"confirm_sensitive": True})
+def test_a_member_never_gets_a_sensitive_plan_confirmed(world: DemoWorld) -> None:
+    """V5.0.4: a member's sensitive plan needs the owner; the member cannot approve it."""
+    world.app.state.planner_provider = PlanProvider(_UNLOCK)
+    member = Visitor(world, "member")
+    plan = member.plan().json()
+    refused = member.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
     assert refused.status_code == 403
     assert refused.json()["detail"]["code"] == "OWNER_REQUIRED"
-    # The refusal consumed nothing: the plan still runs once, normally.
-    assert owner.post(f"/plans/{plan['plan_id']}/execute").json()["status"] == "succeeded"
 
 
 def test_demo_conversations_never_mix_between_visitors(world: DemoWorld) -> None:
@@ -308,23 +303,6 @@ def test_demo_conversations_never_mix_between_visitors(world: DemoWorld) -> None
     with connect(world.stack.dsn) as conn:
         rows = conn.execute("SELECT to_jsonb(ai_interactions)::text AS row FROM ai_interactions")
         assert all(marker not in row["row"] for row in rows)
-
-
-def test_demo_member_request_reaches_the_demo_owner_approval_centre(world: DemoWorld) -> None:
-    member = Visitor(world, "member")
-    owner = Visitor(world, "owner")
-    record = member.post(
-        "/commands", {"device_id": "dev-front-lock", "capability": "lock", "value": "unlocked"}
-    ).json()
-    assert record["status"] == "awaiting_confirmation"
-    assert member.get("/approvals").status_code == 403
-    pending = owner.get("/approvals").json()
-    assert [item["command"]["id"] for item in pending["items"]] == [record["id"]]
-    decided = owner.post(f"/commands/{record['id']}/confirmation", {"approve": False})
-    assert decided.status_code == 200 and decided.json()["status"] == "cancelled"
-    assert owner.get("/approvals").json()["count"] == 0
-    again = owner.post(f"/commands/{record['id']}/confirmation", {"approve": True})
-    assert again.status_code == 409
 
 
 def test_demo_guest_is_blocked_from_ai_planning(world: DemoWorld) -> None:

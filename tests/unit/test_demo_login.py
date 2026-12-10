@@ -160,3 +160,41 @@ def test_only_a_non_dev_demo_domain_identity_is_a_demo_session() -> None:
     # The development identity may reuse a demo user id but is never a public demo session.
     assert not is_demo_identity("user-owner@demo.invalid", dev=True)
     assert not is_demo_identity("owner@example.com", dev=False)
+
+
+# ---- visitor group (V5.0.4) -------------------------------------------------------------------
+
+
+def test_a_demo_group_is_an_issued_token_shape_only() -> None:
+    from smarthome.auth.demo_login import demo_group_from, new_demo_group
+
+    issued = new_demo_group()
+    assert len(issued) == 43
+    assert demo_group_from(issued) == issued
+    for forged in (None, "", "short", issued + "x", issued[:-1] + "!", "a" * 42 + "\n"):
+        assert demo_group_from(forged) is None
+
+
+def test_demo_binding_follows_the_group_and_never_collapses_to_none() -> None:
+    from smarthome.auth.demo_login import demo_binding
+
+    group = "g" * 43
+    assert demo_binding(group, "session-1") == demo_binding(group, "session-2")
+    assert demo_binding(group, "session-1") != demo_binding("h" * 43, "session-1")
+    # Without a group the server session is the visitor; without either, still a digest.
+    assert demo_binding(None, "session-1") != demo_binding(None, "session-2")
+    assert len(demo_binding(None, None)) == 64
+    for value in (demo_binding(group, None), demo_binding(None, "s")):
+        assert len(value) == 64 and value == value.lower()
+
+
+def test_binding_of_is_none_for_household_actors() -> None:
+    from smarthome.control.policy import Actor, binding_of
+    from smarthome.domain.capabilities import Role
+
+    household = Actor(user_id="u", home_id="h", role=Role.OWNER, demo_binding="x" * 64)
+    demo = Actor(
+        user_id="u", home_id="h", role=Role.OWNER, demo_session=True, demo_binding="x" * 64
+    )
+    assert binding_of(household) is None
+    assert binding_of(demo) == "x" * 64

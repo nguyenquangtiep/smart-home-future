@@ -37,7 +37,8 @@ T = TypeVar("T")
 _COLUMNS = (
     "id, home_id, device_id, capability, value, actor_id, origin, status, reasons,"
     " idempotency_key, created_at, updated_at, dispatched_at, completed_at,"
-    " confirmation_expires_at, confirmed_by, correlation_id, verification, verified_value"
+    " confirmation_expires_at, confirmed_by, correlation_id, verification, verified_value,"
+    " session_binding"
 )
 _UNFINISHED = [s.value for s in UNFINISHED]
 _TERMINAL = [s.value for s in TERMINAL]
@@ -156,7 +157,7 @@ class PostgresCommandStore:
                         (fingerprint, record.id, key_expires_at, *scope),
                     )
             conn.execute(
-                f"INSERT INTO commands ({_COLUMNS}) VALUES ({', '.join(['%s'] * 19)})",
+                f"INSERT INTO commands ({_COLUMNS}) VALUES ({', '.join(['%s'] * 20)})",
                 _params(record),
             )
             return None
@@ -428,4 +429,5 @@ def _params(record: CommandRecord) -> tuple[object, ...]:
         record.correlation_id,
         record.verification.value if record.verification else None,
         _json_or_none(record.verified_value),
+        record.session_binding,
     )

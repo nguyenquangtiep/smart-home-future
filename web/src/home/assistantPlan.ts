@@ -197,7 +197,7 @@ export interface PlanView {
 }
 
 /** Why the person cannot run a live plan themselves, or null when they can. */
-export type RunBlock = "owner_required" | "demo_sensitive" | null;
+export type RunBlock = "owner_required" | null;
 
 export interface PlanActions {
   /** "Xác nhận và thực hiện" (pending) or "Thực hiện" (already approved). */
@@ -218,19 +218,18 @@ const NO_ACTIONS: PlanActions = { run: false, selfConfirm: false, reject: false,
  *
  * - a superseded or expired plan offers nothing (an old plan is never run implicitly);
  * - members cannot run plans with sensitive steps: the plan is not handed to the owner;
- * - demo sessions never run sensitive steps through the assistant;
- * - an owner runs sensitive steps only after an explicit self-confirmation dialog.
+ * - an owner runs sensitive steps only after an explicit self-confirmation dialog. This holds for
+ *   demo owners too: demo accounts show the same workflow as private ones (V5.0.4).
  */
 export function planActions(
   plan: PlanView,
-  ctx: { role: Role; demo: boolean; superseded: boolean },
+  ctx: { role: Role; superseded: boolean },
   nowMs: number,
 ): PlanActions {
   if (ctx.superseded || ctx.role === "guest" || isExpired(plan.expires_at, nowMs)) return NO_ACTIONS;
   if (plan.status !== "pending_approval" && plan.status !== "approved") return NO_ACTIONS;
   const sensitive = needsOwnerApproval(plan.steps);
   const reject = plan.status === "pending_approval";
-  if (sensitive && ctx.demo) return { ...NO_ACTIONS, reject, block: "demo_sensitive" };
   if (sensitive && ctx.role !== "owner") return { ...NO_ACTIONS, reject, block: "owner_required" };
   return { run: true, selfConfirm: sensitive, reject, block: null };
 }

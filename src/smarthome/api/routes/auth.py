@@ -8,11 +8,15 @@ from pydantic import BaseModel, Field
 from smarthome.api.identity import PrincipalDep
 from smarthome.api.security import COOKIE_NAME, client_ip, error
 from smarthome.auth.demo_login import (
+    DEMO_GROUP_COOKIE,
+    DEMO_GROUP_MAX_AGE_S,
     DemoRole,
     demo_account,
+    demo_group_from,
     demo_login_active,
     demo_roles_available,
     is_demo_identity,
+    new_demo_group,
     scope_violation,
 )
 from smarthome.auth.passwords import WeakPasswordError
@@ -205,6 +209,17 @@ async def demo_login(body: DemoLoginBody, request: Request, response: Response) 
         COOKIE_NAME,
         result.token,
         max_age=int((result.expires_at - service.now()).total_seconds()),
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="strict",
+    )
+    # The visitor's group survives sign-out and role switching: it decides which demo requests this
+    # browser may see and approve. A browser that already has one keeps it.
+    response.set_cookie(
+        DEMO_GROUP_COOKIE,
+        demo_group_from(request.cookies.get(DEMO_GROUP_COOKIE)) or new_demo_group(),
+        max_age=DEMO_GROUP_MAX_AGE_S,
         path="/",
         secure=settings.cookie_secure,
         httponly=True,

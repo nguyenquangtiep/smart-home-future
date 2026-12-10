@@ -77,8 +77,8 @@ Lý do thường gặp: `NOT_VERIFIED` (thiết bị không báo trạng thái m
 | Thao tác | Chủ nhà | Thành viên | Khách | Phiên dùng thử |
 |---|:-:|:-:|:-:|:-:|
 | Xem danh sách cảnh | ✅ | ✅ | ✅ | ✅ |
-| Tạo, sửa, xóa cảnh | ✅ | ❌ | ❌ | ❌ (chặn `DEMO_SESSION_LIMITED`) |
-| Chạy cảnh | ✅ | ✅ | ❌ | ✅ (mỗi bước vẫn qua chính sách) |
+| Tạo, sửa, xóa cảnh | ✅ | ❌ | ❌ | ✅ cảnh của chính nhóm khách; cảnh chung của nhà thì chặn `403` |
+| Chạy cảnh | ✅ | ✅ | ❌ | ✅ cảnh nhìn thấy được (mỗi bước vẫn qua chính sách) |
 | Xem lịch sử lần chạy | ✅ | ✅ | ❌ | ✅ |
 
 Lý do: định nghĩa cảnh là cấu hình của nhà, nên chỉ chủ nhà sửa. Lịch sử lần chạy là hoạt động của cả nhà,
