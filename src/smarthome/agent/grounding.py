@@ -1,8 +1,9 @@
 """What the LLM may see about a household (P0-15A data minimization).
 
-Only what planning needs: room names, device names and types, capability definitions and current
-values. Never credentials, gateway or network references, member identities, emails, coordinates
-or timestamps. The data is the actor's own home only; other homes never reach the prompt.
+Only what planning needs: room names, device names and types, capability definitions, current
+values and how fresh each value is, plus the household's local clock (added by the planner).
+Never credentials, gateway or network references, member identities, emails or coordinates. The
+data is the actor's own home only; other homes never reach the prompt.
 """
 
 import json
@@ -29,6 +30,9 @@ def _capability(cap: Capability, view: CapabilityView | None) -> dict[str, objec
         entry["unit"] = cap.unit
     if view is not None and view.value is not None:
         entry["current_value"] = view.value
+    if view is not None:
+        # Freshness: a stale or unknown value is shown as such, so it is never presented as current.
+        entry["state"] = view.status.value
     return entry
 
 

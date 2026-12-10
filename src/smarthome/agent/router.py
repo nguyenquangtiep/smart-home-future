@@ -581,7 +581,13 @@ class _Router:
         targets = _targets(text_wo_correction, self.snap)
         actions = _actions(text_wo_correction)
         query = self._is_query(text, actions)
-        hints = {"room_ids": targets.rooms, "device_types": targets.types}
+        # A device named by its own name ("điều hòa phòng ngủ") also marks its type, so the model
+        # still sees it. Its room is not added: room and type filters combine, and a room from one
+        # device would hide the others the request names.
+        hints = {
+            "room_ids": targets.rooms,
+            "device_types": list(dict.fromkeys([*targets.types, *(d.type for d in targets.named)])),
+        }
 
         if not query and _NEGATION.search(text_wo_correction):
             self.guardrails.append(NEGATION)

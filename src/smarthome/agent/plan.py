@@ -10,7 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
@@ -21,10 +21,17 @@ from smarthome.domain.state import DeviceView
 
 MAX_STEPS = 8
 MAX_QUESTIONS = 3
+# Long enough for a short conversational answer or a piece of household advice.
+MAX_SUMMARY = 600
 
 
 class ProposalStatus(StrEnum):
-    PLAN = "plan"
+    PLAN = "plan"  # an executable device plan, checked step by step
+    # A conversational reply: an answer, a state explanation, advice or a trade-off.
+    # It never carries steps and never changes a device.
+    ANSWER = "answer"
+    # A suggestion for a later or conditional time. It may show steps, but none is runnable now.
+    ADVISORY = "advisory"
     CLARIFY = "clarify"
     UNSUPPORTED = "unsupported"
     # The latest turn withdraws the request ("thôi", "hủy"). No step.
@@ -60,9 +67,19 @@ class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: ProposalStatus
-    summary: str = Field(default="", max_length=300)
+    summary: str = Field(default="", max_length=MAX_SUMMARY)
     steps: list[ProposedStep] = Field(default_factory=list, max_length=MAX_STEPS)
     questions: list[str] = Field(default_factory=list, max_length=MAX_QUESTIONS)
+
+    @model_validator(mode="after")
+    def _replies_carry_text(self) -> "Proposal":
+        """An answer or a suggestion must say something; an empty reply is malformed output."""
+        if (
+            self.status in (ProposalStatus.ANSWER, ProposalStatus.ADVISORY)
+            and not self.summary.strip()
+        ):
+            raise ValueError("an answer or advisory reply needs a summary")
+        return self
 
 
 class CheckedStep(BaseModel):
@@ -139,12 +156,19 @@ def check_proposal(
     ``devices`` and ``views`` are only the actor's own home. A device ID outside them is
     reported as unknown, which is also how a hallucinated device is handled.
     """
+    if proposal.status is ProposalStatus.ANSWER:
+        # A reply changes nothing: any steps the model listed are dropped, not executed.
+        return PlanStatus.ANSWERED, [], []
     if proposal.status is ProposalStatus.CLARIFY:
         questions = proposal.questions or ["Bạn muốn điều khiển thiết bị nào?"]
         return PlanStatus.CLARIFY, [], questions
     if proposal.status is ProposalStatus.CANCEL:
         return PlanStatus.CANCELLED, [], []
-    if proposal.status is ProposalStatus.UNSUPPORTED or not proposal.steps:
+    if proposal.status is ProposalStatus.UNSUPPORTED:
+        return PlanStatus.UNSUPPORTED, [], []
+    if not proposal.steps:
+        if proposal.status is ProposalStatus.ADVISORY:
+            return PlanStatus.ADVISORY, [], []
         return PlanStatus.UNSUPPORTED, [], []
 
     # The policy sees the request as coming from the agent: agent proposals never bypass the
@@ -187,6 +211,9 @@ def check_proposal(
             )
         )
 
+    if proposal.status is ProposalStatus.ADVISORY:
+        # Shown for review only: an advisory plan is never runnable, whatever its steps say.
+        return PlanStatus.ADVISORY, checked, []
     return _plan_status(checked), checked, []
 
 
