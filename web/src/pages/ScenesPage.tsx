@@ -152,9 +152,9 @@ export function ScenesPage() {
             />
           ) : selected ? (
             <SceneDetail scene={selected} run={shownRun} history={runsOfSelected.slice(0, 5)} devices={devices} />
-          ) : (
+          ) : scenes.scenes.length > 0 ? (
             <p className="page-note">Chọn một cảnh để xem các bước và kết quả chạy.</p>
-          )}
+          ) : null}
         </section>
       </div>
 

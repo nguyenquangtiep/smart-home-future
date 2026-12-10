@@ -1,12 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Clock, Play, ShieldAlert, X } from "lucide-react";
 import type { CheckedStep, CommandRecord, PlanStepResult, Role, StoredPlanStep } from "../api/types";
 import {
-  PLAN_STATUS_LABEL,
   formatExpiry,
   isExpired,
   planActions,
+  planHeadline,
   planOutcome,
+  planProgress,
+  planProgressText,
+  planStartedRun,
   replyHeadline,
   temporalLabel,
   stepDisplay,
@@ -43,11 +46,20 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
   const { result, stored, pending, error, failure, superseded } = entry;
   const [confirming, setConfirming] = useState(false);
   // Live command records (realtime, then polling). A plan record is a snapshot, so steps read these.
-  const { commands: trackedCommands } = useHome();
+  const { commands: trackedCommands, trackCommands } = useHome();
   const liveById = useMemo(
     () => Object.fromEntries(trackedCommands.map((command) => [command.id, command])),
     [trackedCommands],
   );
+  // Plan steps create commands this browser never sent: load them so REST polling follows them
+  // even when the realtime connection is down.
+  const stepCommandIds = useMemo(
+    () => (stored?.results ?? []).flatMap((step) => (step.command_id !== null ? [step.command_id] : [])),
+    [stored],
+  );
+  useEffect(() => {
+    if (stepCommandIds.length > 0) trackCommands(stepCommandIds);
+  }, [stepCommandIds, trackCommands]);
   const expiresAt = stored?.expires_at ?? result.expires_at;
   const expired = expiresAt !== null && isExpired(expiresAt, now);
   // Before approval the plan is pending with the steps as checked; after it, the stored record.
@@ -61,9 +73,17 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
   const live = view.status === "pending_approval" || view.status === "approved";
   // A superseded plan that never ran reads as replaced; one that ran keeps its real outcome.
   const replaced = superseded && live;
-  const headline = replaced ? "Đã thay bằng yêu cầu mới" : stored ? PLAN_STATUS_LABEL[stored.status] : replyLabel;
-  const tone: Tone = replaced ? "neutral" : stored ? planOutcome(stored).tone : replyTone;
-  const outcome = stored && !replaced ? planOutcome(stored) : null;
+  const progress = stored ? planProgress(stored, liveById) : null;
+  const storedHeadline = stored !== null && progress !== null ? planHeadline(stored, progress) : null;
+  const headline = replaced ? "Đã thay bằng yêu cầu mới" : storedHeadline?.label ?? replyLabel;
+  const tone: Tone = replaced ? "neutral" : storedHeadline?.tone ?? replyTone;
+  // Once a run started, the outcome is counted from the reconciled steps; before that, the plan status speaks.
+  const outcome =
+    stored && progress && !replaced
+      ? planStartedRun(stored.status)
+        ? { tone, text: planProgressText(progress) }
+        : planOutcome(stored)
+      : null;
   const busy = pending !== null;
   const hasPlan = result.can_run && result.digest !== null;
   const sensitiveSteps = result.steps.filter((step) => step.outcome === "require_confirmation");
@@ -72,6 +92,37 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
     if (actions.selfConfirm) setConfirming(true);
     else onRun(entry, { confirmSensitive: false });
   };
+
+  // Answers, questions and refusals without steps read as plain conversation, not as a plan card.
+  if (stored === null && result.steps.length === 0) {
+    const needsNotice = tone === "danger" || tone === "warning";
+    return (
+      <article className="assistant__reply" aria-label="Trả lời của trợ lý">
+        {needsNotice && <p className={`assistant__notice assistant__notice--${tone}`}>{headline}</p>}
+        {result.summary && <p className="assistant__say">{result.summary}</p>}
+        {result.status === "advisory" && (
+          // Future advice is never an action: it must read differently from a plan that can run now.
+          <p className="plan-card__tags">
+            <span className="plan-card__tag plan-card__tag--advisory">
+              {temporalLabel(result.temporal) ? `${temporalLabel(result.temporal)} · ` : ""}Chỉ là gợi ý
+            </span>
+          </p>
+        )}
+        {result.questions.length > 0 && (
+          <ul className="plan-card__questions" aria-label="Câu hỏi cần trả lời">
+            {result.questions.map((question) => (
+              <li key={question}>{question}</li>
+            ))}
+          </ul>
+        )}
+        {error !== null && (
+          <p className="plan-card__error" role="alert">
+            {error}
+          </p>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article className="plan-card" aria-label={`Kế hoạch: ${headline}`}>
@@ -256,12 +307,17 @@ function StoredStepRow({
         <span className="plan-step__detail">
           {CAPABILITY_LABEL[step.capability]}: <strong>{formatValue(step.capability, step.value)}</strong>
         </span>
-        {evidence !== null && <span className="plan-step__evidence">{VERIFICATION_LABEL[evidence]}</span>}
       </div>
       <span className={`plan-step__badge plan-step__badge--${display.tone}`}>
         {display.tone === "success" ? <Check size={14} aria-hidden="true" /> : null}
         {display.label}
       </span>
+      {evidence !== null && (
+        <details className="plan-step__details">
+          <summary>Chi tiết</summary>
+          <span>{VERIFICATION_LABEL[evidence]}</span>
+        </details>
+      )}
     </li>
   );
 }

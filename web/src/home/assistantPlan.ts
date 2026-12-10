@@ -128,20 +128,117 @@ export function stepTone(state: PlanStepState): Tone {
   return "neutral";
 }
 
-/**
- * What a plan step shows. The plan record is a snapshot taken when the run ended, so a command that
- * the device confirms later must not stay "Chưa xác minh" here. The live command record, which the
- * server verifies, takes precedence. A command that is still in progress is never shown as done.
- */
+/** A live command record as the server reports it (realtime or REST). */
+export type LiveCommands = Record<string, { status: CommandStatus; verification: "correlated" | "state_match" | null }>;
+
+/** What a plan step shows. The plan record is a snapshot taken when the run ended: a command that
+ *  the device confirms later must not stay "Chưa xác minh" here. The live command record, which the
+ *  server verifies, takes precedence. Nothing still in progress is ever shown as done. */
 export function stepDisplay(
   result: PlanStepResult,
-  live: { status: CommandStatus } | undefined,
+  live: { status: CommandStatus; verification: "correlated" | "state_match" | null } | undefined,
 ): { label: string; tone: Tone } {
-  if (live?.status === "succeeded") return { label: "Đã xong, đã xác minh", tone: "success" };
-  if (live !== undefined && IN_PROGRESS_COMMAND_STATUSES.has(live.status)) {
-    return { label: "Đang thực hiện…", tone: "info" };
+  if (live !== undefined) {
+    // Success needs the server's verification evidence. A bare status is never enough.
+    if (live.status === "succeeded" && live.verification === null) return { label: "Chưa xác minh", tone: "warning" };
+    const liveDisplay = LIVE_STEP_DISPLAY[live.status];
+    if (liveDisplay !== undefined) return liveDisplay;
   }
   return { label: stepStateLabel(result), tone: stepTone(result.status) };
+}
+
+const LIVE_STEP_DISPLAY: Partial<Record<CommandStatus, { label: string; tone: Tone }>> = {
+  succeeded: { label: "Đã xong, đã xác minh", tone: "success" },
+  requested: { label: "Đang thực hiện…", tone: "info" },
+  dispatching: { label: "Đang thực hiện…", tone: "info" },
+  dispatched: { label: "Đang thực hiện…", tone: "info" },
+  awaiting_confirmation: { label: "Chờ phê duyệt", tone: "warning" },
+  failed: { label: "Không gửi được", tone: "danger" },
+  rejected: { label: "Không được phép", tone: "danger" },
+  cancelled: { label: "Đã hủy", tone: "neutral" },
+  expired: { label: "Hết hạn", tone: "neutral" },
+  timed_out: { label: "Chưa xác minh", tone: "danger" },
+  interrupted: { label: "Chưa xác minh", tone: "danger" },
+};
+
+export interface PlanProgress {
+  total: number;
+  verified: number;
+  inProgress: number;
+  awaiting: number;
+  unverified: number;
+  failed: number;
+  notRun: number;
+}
+
+/** Counts each step from its live command record when there is one, else from the stored result. */
+export function planProgress(stored: StoredPlan, live: LiveCommands): PlanProgress {
+  const progress: PlanProgress = { total: stored.steps.length, verified: 0, inProgress: 0, awaiting: 0, unverified: 0, failed: 0, notRun: 0 };
+  stored.steps.forEach((_, index) => {
+    const result = stored.results[index];
+    const liveCommand = result?.command_id != null ? live[result.command_id] : undefined;
+    if (liveCommand !== undefined) {
+      countLiveStep(progress, liveCommand);
+    } else {
+      countStoredStep(progress, result);
+    }
+  });
+  return progress;
+}
+
+function countLiveStep(progress: PlanProgress, command: { status: CommandStatus; verification: "correlated" | "state_match" | null }): void {
+  if (command.status === "succeeded") {
+    if (command.verification !== null) progress.verified += 1;
+    else progress.unverified += 1;
+  } else if (IN_PROGRESS_COMMAND_STATUSES.has(command.status)) {
+    progress.inProgress += 1;
+  } else if (command.status === "awaiting_confirmation") {
+    progress.awaiting += 1;
+  } else if (command.status === "timed_out" || command.status === "interrupted") {
+    progress.unverified += 1;
+  } else {
+    progress.failed += 1;
+  }
+}
+
+function countStoredStep(progress: PlanProgress, result: PlanStepResult | undefined): void {
+  if (result?.status === "succeeded") progress.verified += 1;
+  else if (result?.status === "awaiting_confirmation") progress.awaiting += 1;
+  else if (result?.status === "stopped") progress.unverified += 1;
+  else progress.notRun += 1;
+}
+
+/** Headline for a plan that has started running. Before a run, the stored status is the answer. */
+const BEFORE_RUN: ReadonlySet<StoredPlanStatus> = new Set<StoredPlanStatus>([
+  "pending_approval",
+  "approved",
+  "rejected",
+  "expired",
+  "blocked",
+]);
+
+/** True once steps may have been sent to devices. */
+export function planStartedRun(status: StoredPlanStatus): boolean {
+  return !BEFORE_RUN.has(status);
+}
+
+export function planHeadline(stored: StoredPlan, progress: PlanProgress): { label: string; tone: Tone } {
+  if (!planStartedRun(stored.status)) return { label: PLAN_STATUS_LABEL[stored.status], tone: planOutcome(stored).tone };
+  if (progress.inProgress > 0 || stored.status === "executing") return { label: "Đang thực hiện…", tone: "info" };
+  if (progress.total > 0 && progress.verified === progress.total) return { label: "Đã chạy xong", tone: "success" };
+  if (progress.verified > 0) return { label: "Đã chạy một phần", tone: "warning" };
+  return { label: PLAN_STATUS_LABEL[stored.status], tone: planOutcome(stored).tone };
+}
+
+/** One sentence for the whole run, counted from the reconciled steps. */
+export function planProgressText(progress: PlanProgress): string {
+  const parts = [`${progress.verified}/${progress.total} bước đã xác minh`];
+  if (progress.inProgress > 0) parts.push(`${progress.inProgress} bước đang thực hiện`);
+  if (progress.awaiting > 0) parts.push(`${progress.awaiting} bước chờ phê duyệt`);
+  if (progress.unverified > 0) parts.push(`${progress.unverified} bước chưa xác minh`);
+  if (progress.failed > 0) parts.push(`${progress.failed} bước không gửi được`);
+  if (progress.notRun > 0) parts.push(`${progress.notRun} bước chưa chạy`);
+  return `${parts.join("; ")}.`;
 }
 
 /** Whether a plan needs the owner: any step that the policy marked as sensitive. */

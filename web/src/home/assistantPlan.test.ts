@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { DeviceView, PlanStepResult, StoredPlan } from "../api/types";
 import {
   planActions,
+  planHeadline,
+  planProgress,
+  planProgressText,
   canApprove,
   withVerb,
   isExpired,
@@ -132,17 +135,70 @@ describe("one confirm-and-run action", () => {
 describe("step display follows the live verified command", () => {
   const plan = step("stopped", "dispatched");
 
-  it("shows a stale 'stopped' step as verified once the device confirms the command", () => {
-    expect(stepDisplay(plan, { status: "succeeded" })).toEqual({ label: "Đã xong, đã xác minh", tone: "success" });
+  it("shows a stale 'stopped' step as verified once the server verified the command", () => {
+    expect(stepDisplay(plan, { status: "succeeded", verification: "correlated" })).toEqual({
+      label: "Đã xong, đã xác minh",
+      tone: "success",
+    });
+  });
+
+  it("never treats a succeeded command without verification evidence as verified", () => {
+    expect(stepDisplay(plan, { status: "succeeded", verification: null })).toEqual({ label: "Chưa xác minh", tone: "warning" });
   });
 
   it("never shows a command that is still in progress as done", () => {
-    expect(stepDisplay(plan, { status: "dispatched" })).toEqual({ label: "Đang thực hiện…", tone: "info" });
+    expect(stepDisplay(plan, { status: "dispatched", verification: null })).toEqual({ label: "Đang thực hiện…", tone: "info" });
   });
 
   it("keeps the plan's own wording when there is no live record or the live outcome is unverified", () => {
     expect(stepDisplay(plan, undefined)).toEqual({ label: "Chưa xác minh", tone: "danger" });
-    expect(stepDisplay(plan, { status: "timed_out" })).toEqual({ label: "Chưa xác minh", tone: "danger" });
+    expect(stepDisplay(plan, { status: "timed_out", verification: null })).toEqual({ label: "Chưa xác minh", tone: "danger" });
+  });
+});
+
+describe("plan progress reconciles steps with live command records", () => {
+  const delayed = plan({
+    status: "stopped",
+    total: 3,
+    steps: [
+      { device_id: "a", device_name: "Bình nóng lạnh", capability: "power", value: "on", needs_confirmation: true },
+      { device_id: "b", device_name: "Đèn phòng ngủ", capability: "power", value: "on", needs_confirmation: false },
+      { device_id: "c", device_name: "TV", capability: "power", value: "on", needs_confirmation: false },
+    ],
+    results: [
+      { position: 0, status: "stopped", command_id: "cmd-1", reason: null },
+      { position: 1, status: "succeeded", command_id: "cmd-2", reason: null },
+      { position: 2, status: "stopped", command_id: "cmd-3", reason: null },
+    ],
+    verified: 1,
+  });
+
+  it("counts a delayed success as verified and keeps the headline honest", () => {
+    const live = {
+      "cmd-1": { status: "succeeded" as const, verification: "state_match" as const },
+      "cmd-2": { status: "succeeded" as const, verification: "correlated" as const },
+      "cmd-3": { status: "timed_out" as const, verification: null },
+    };
+    const progress = planProgress(delayed, live);
+    expect(progress).toMatchObject({ total: 3, verified: 2, unverified: 1 });
+    expect(planHeadline(delayed, progress)).toEqual({ label: "Đã chạy một phần", tone: "warning" });
+    expect(planProgressText(progress)).toBe("2/3 bước đã xác minh; 1 bước chưa xác minh.");
+  });
+
+  it("reports a plan as complete only when every step is verified", () => {
+    const live = {
+      "cmd-1": { status: "succeeded" as const, verification: "correlated" as const },
+      "cmd-2": { status: "succeeded" as const, verification: "correlated" as const },
+      "cmd-3": { status: "succeeded" as const, verification: "correlated" as const },
+    };
+    expect(planHeadline(delayed, planProgress(delayed, live))).toEqual({ label: "Đã chạy xong", tone: "success" });
+  });
+
+  it("does not mark a step done while its command is still dispatched", () => {
+    const live = { "cmd-1": { status: "dispatched" as const, verification: null } };
+    const progress = planProgress(delayed, live);
+    expect(progress.inProgress).toBe(1);
+    expect(planHeadline(delayed, progress)).toEqual({ label: "Đang thực hiện…", tone: "info" });
   });
 });
 

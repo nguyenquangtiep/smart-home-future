@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
 import { EVIDENCE } from "../governance/evidence";
 import { EMPTY_FILTERS, rangeError, type GovernanceFilters } from "../governance/format";
 import { useGovernanceSummary } from "../governance/useGovernanceData";
 import { InteractionHistory } from "../governance/InteractionHistory";
-import { QuotaPanel } from "../governance/QuotaPanel";
+import { QuotaPanel, useQuotaSummary } from "../governance/QuotaPanel";
+import { AssistantOverview } from "../governance/AssistantOverview";
 import {
   ActivityPanel,
   ControlPanel,
@@ -17,9 +18,21 @@ import {
   RoutingPanel,
   RiskPanel,
 } from "../governance/GovernanceSections";
+import type { GovernanceSummary } from "../api/types";
 
-/** Owner-only "Hoạt động AI". Two levels: a short everyday overview, then every governance metric,
- *  evidence and history inside one section that stays closed until the owner opens it. */
+type View = "overview" | "advanced";
+type AdvancedTab = "overview" | "model" | "risks" | "controls" | "history";
+
+const TABS: { id: AdvancedTab; label: string }[] = [
+  { id: "overview", label: "Tổng quan" },
+  { id: "model", label: "Mô hình" },
+  { id: "risks", label: "Rủi ro" },
+  { id: "controls", label: "Kiểm soát" },
+  { id: "history", label: "Lịch sử" },
+];
+
+/** Owner-only "Hoạt động AI". The default view is a short overview. "Chi tiết kỹ thuật" opens a
+ *  separate view with tabs: only the selected tab's content is rendered. */
 export function GovernancePage({ onOpenCommands }: { onOpenCommands: () => void }) {
   const { role } = useHome();
   if (role !== "owner") {
@@ -35,17 +48,17 @@ export function GovernancePage({ onOpenCommands }: { onOpenCommands: () => void 
   return <GovernanceDashboard onOpenCommands={onOpenCommands} />;
 }
 
-function unavailableCount(statusCounts: { status: string; count: number }[]): number {
-  return statusCounts.find((entry) => entry.status === "llm_unavailable")?.count ?? 0;
-}
-
 function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void }) {
   const { home } = useHome();
+  const [view, setView] = useState<View>("overview");
+  const [tab, setTab] = useState<AdvancedTab>("overview");
   const [filters, setFilters] = useState<GovernanceFilters>(EMPTY_FILTERS);
   const [reloadKey, setReloadKey] = useState(0);
   const range = { from: filters.from, to: filters.to };
   const invalidRange = rangeError(range);
   const summary = useGovernanceSummary(home.id, range, reloadKey);
+  const quota = useQuotaSummary(home.id, reloadKey);
+  const ready: GovernanceSummary | null = invalidRange === null && summary.status === "ready" ? summary.data : null;
 
   const setRange = (next: Partial<Pick<GovernanceFilters, "from" | "to">>) =>
     setFilters((current) => ({ ...current, ...next }));
@@ -54,80 +67,146 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
     <div className="page gov-page">
       <section className="card gov-header" aria-labelledby="governance-intro">
         <div>
-          <h2 id="governance-intro">Hoạt động AI · {home.name}</h2>
-          <p className="muted small">Trợ lý AI còn lượt dùng không và gần đây đã làm gì.</p>
+          {view === "overview" ? (
+            <>
+              <h2 id="governance-intro">Hoạt động AI · {home.name}</h2>
+              <p className="muted small">Trợ lý AI còn lượt dùng không và gần đây đã làm gì.</p>
+            </>
+          ) : (
+            <>
+              <h2 id="governance-intro">Chi tiết kỹ thuật · {home.name}</h2>
+              <p className="muted small">Số liệu nhà cung cấp, rủi ro, kiểm soát và lịch sử đầy đủ.</p>
+            </>
+          )}
         </div>
-        <button type="button" className="button button--quiet" onClick={() => setReloadKey((key) => key + 1)} aria-label="Tải lại số liệu">
-          <RefreshCw size={16} aria-hidden="true" /> Tải lại
-        </button>
+        <div className="gov-header__actions">
+          {view === "advanced" ? (
+            <button type="button" className="button button--quiet" onClick={() => setView("overview")}>
+              <ArrowLeft size={16} aria-hidden="true" /> Tổng quan
+            </button>
+          ) : null}
+          <button type="button" className="button button--quiet" onClick={() => setReloadKey((key) => key + 1)} aria-label="Tải lại số liệu">
+            <RefreshCw size={16} aria-hidden="true" /> Tải lại
+          </button>
+        </div>
         {invalidRange !== null ? <p className="page-note page-note--error" role="alert">{invalidRange}</p> : null}
       </section>
 
-      {invalidRange === null && summary.status === "loading" ? (
-        <p className="page-note" role="status">Đang tải…</p>
-      ) : null}
-      {invalidRange === null && summary.status === "error" ? (
-        <p className="page-note page-note--error" role="alert">{summary.message}</p>
-      ) : null}
-
-      {/* Level 1: what an everyday owner needs. */}
-      <QuotaPanel homeId={home.id} reloadKey={reloadKey} />
-      {invalidRange === null && summary.status === "ready" ? (
+      {view === "overview" ? (
         <>
-          {summary.data.total === 0 ? <p className="muted small">Chưa có yêu cầu AI nào.</p> : null}
-          {unavailableCount(summary.data.status_counts) > 0 ? (
-            <p className="gov-notice small" role="status">
-              {unavailableCount(summary.data.status_counts)} yêu cầu AI chưa nhận được phản hồi từ nhà cung cấp. Trợ lý có
-              thể trả lời chậm hoặc chưa trả lời được; lệnh điều khiển thông thường vẫn dùng được.
-            </p>
+          {invalidRange === null && summary.status === "loading" ? <p className="page-note" role="status">Đang tải…</p> : null}
+          {invalidRange === null && summary.status === "error" ? (
+            <p className="page-note page-note--error" role="alert">{summary.message}</p>
           ) : null}
-          <OverviewKpis summary={summary.data} />
-        </>
-      ) : null}
-
-      {/* Level 2: every metric, evidence and history. Closed by default. */}
-      <details className="gov-advanced">
-        <summary>Chi tiết nâng cao: nhà cung cấp, định tuyến, đánh giá, rủi ro, bằng chứng và lịch sử</summary>
-
-        <div className="gov-header gov-range">
-          <label className="field">
-            <span>Từ ngày</span>
-            <input type="date" value={filters.from} onChange={(event) => setRange({ from: event.target.value })} />
-          </label>
-          <label className="field">
-            <span>Đến ngày</span>
-            <input type="date" value={filters.to} onChange={(event) => setRange({ to: event.target.value })} />
-          </label>
-          <button type="button" className="button button--quiet" onClick={() => setRange({ from: "", to: "" })}>
-            Toàn bộ dữ liệu còn lưu
+          <AssistantOverview quota={quota} summary={ready} />
+          <button type="button" className="button button--quiet gov-open-advanced" onClick={() => setView("advanced")}>
+            Xem chi tiết kỹ thuật
           </button>
-        </div>
-        {invalidRange === null && summary.status === "ready" ? (
-          <>
-            <div className="gov-grid">
-              <ActivityPanel summary={summary.data} />
-              <OutcomePanel summary={summary.data} />
-            </div>
-            <ModelPanel summary={summary.data} />
-          </>
-        ) : null}
+        </>
+      ) : (
+        <>
+          <div className="gov-range" role="group" aria-label="Khoảng thời gian">
+            <label className="field">
+              <span>Từ ngày</span>
+              <input type="date" value={filters.from} onChange={(event) => setRange({ from: event.target.value })} />
+            </label>
+            <label className="field">
+              <span>Đến ngày</span>
+              <input type="date" value={filters.to} onChange={(event) => setRange({ to: event.target.value })} />
+            </label>
+            <button type="button" className="button button--quiet" onClick={() => setRange({ from: "", to: "" })}>
+              Toàn bộ dữ liệu còn lưu
+            </button>
+          </div>
 
-        <InteractionHistory
-          homeId={home.id}
-          filters={filters}
-          onFiltersChange={setFilters}
-          reloadKey={reloadKey}
-          onOpenCommands={onOpenCommands}
-        />
+          <div className="gov-tabs" role="tablist" aria-label="Phần chi tiết kỹ thuật">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                id={`gov-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                aria-controls="gov-tabpanel"
+                className={tab === item.id ? "gov-tab gov-tab--active" : "gov-tab"}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="gov-grid">
-          <EvaluationPanel evaluation={EVIDENCE.evaluation} />
-          <RiskPanel risks={EVIDENCE.risks} />
-        </div>
-        <ControlPanel controls={EVIDENCE.controls} />
-        {invalidRange === null && summary.status === "ready" ? <RoutingPanel summary={summary.data} /> : null}
-        {invalidRange === null && summary.status === "ready" ? <PolicyPanel summary={summary.data} /> : null}
-      </details>
+          <div id="gov-tabpanel" role="tabpanel" aria-labelledby={`gov-tab-${tab}`} className="gov-tabpanel">
+            {tab === "history" ? (
+              <InteractionHistory
+                homeId={home.id}
+                filters={filters}
+                onFiltersChange={setFilters}
+                reloadKey={reloadKey}
+                onOpenCommands={onOpenCommands}
+              />
+            ) : (
+              <WithSummary summary={ready} loading={summary.status === "loading" && invalidRange === null}>
+                {(data) => <TabBody tab={tab} data={data} quota={quota} />}
+              </WithSummary>
+            )}
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+function WithSummary({
+  summary,
+  loading,
+  children,
+}: {
+  summary: GovernanceSummary | null;
+  loading: boolean;
+  children: (data: GovernanceSummary) => ReactNode;
+}) {
+  if (summary === null) return <p className="page-note" role="status">{loading ? "Đang tải…" : "Không có số liệu cho khoảng này."}</p>;
+  return <>{children(summary)}</>;
+}
+
+function TabBody({
+  tab,
+  data,
+  quota,
+}: {
+  tab: Exclude<AdvancedTab, "history">;
+  data: GovernanceSummary;
+  quota: Parameters<typeof QuotaPanel>[0]["state"];
+}) {
+  if (tab === "overview") {
+    return (
+      <>
+        <QuotaPanel state={quota} />
+        <OverviewKpis summary={data} />
+        <div className="gov-grid">
+          <ActivityPanel summary={data} />
+          <OutcomePanel summary={data} />
+        </div>
+      </>
+    );
+  }
+  if (tab === "model") {
+    return (
+      <>
+        <ModelPanel summary={data} />
+        <RoutingPanel summary={data} />
+        <EvaluationPanel evaluation={EVIDENCE.evaluation} />
+      </>
+    );
+  }
+  if (tab === "risks") {
+    return <RiskPanel risks={EVIDENCE.risks} />;
+  }
+  return (
+    <>
+      <ControlPanel controls={EVIDENCE.controls} />
+      <PolicyPanel summary={data} />
+    </>
   );
 }

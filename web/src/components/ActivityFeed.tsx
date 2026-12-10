@@ -25,12 +25,18 @@ export function ActivityFeed({ limit = 5 }: { limit?: number }) {
                 <strong>{nameOf(command.deviceId)}</strong> · {CAPABILITY_LABEL[command.capability]}:{" "}
                 {formatValue(command.capability, command.value)}
               </span>
-              <span className="activity__status">
-                {COMMAND_STATUS_LABEL[command.status]}
-                {command.verification !== null && ` · ${VERIFICATION_LABEL[command.verification]}`}
-                {command.reasonCodes.length > 0 &&
-                  ` · ${command.reasonCodes.map((code, i) => reasonText(code, command.reasonMessages[i])).join(" ")}`}
-              </span>
+              <span className="activity__status">{COMMAND_STATUS_LABEL[command.status]}</span>
+              {command.reasonCodes.length > 0 && (
+                <span className="activity__reason small muted">
+                  {command.reasonCodes.map((code, i) => reasonText(code, command.reasonMessages[i])).join(" ")}
+                </span>
+              )}
+              {command.verification !== null && (
+                <details className="activity__details small">
+                  <summary>Chi tiết</summary>
+                  <span>{VERIFICATION_LABEL[command.verification]}</span>
+                </details>
+              )}
             </li>
           ))}
         </ol>

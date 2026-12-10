@@ -698,11 +698,13 @@ button, input, select { font: inherit; color: inherit; }
 .nav__divider { border: 0; border-top: 1px solid var(--border); margin: var(--space-3) var(--space-3); }
 .nav__more { position: relative; display: flex; }
 .nav__more > .nav__item { flex: 1; }
+/* Phone: the sheet spans the screen above the bottom bar. It must not be clipped to the narrow "Thêm" button. */
 .nav__sheet {
-  position: absolute; left: 0; right: 0; bottom: 100%; display: grid; gap: 2px; padding: var(--space-2);
+  position: fixed; left: var(--space-3); right: var(--space-3); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30;
+  display: grid; gap: 2px; padding: var(--space-2);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
-.nav__sheet .nav__item { flex-direction: row; justify-content: flex-start; min-height: 44px; font-size: 14px; }
+.nav__sheet .nav__item { flex-direction: row; justify-content: flex-start; min-height: 44px; font-size: 14px; white-space: nowrap; }
 
 /* V5.0.5: AI activity. Everyday summary first; the full governance evidence sits in one closed section. */
 .gov-advanced { margin-top: var(--space-2); }
@@ -710,3 +712,52 @@ button, input, select { font: inherit; color: inherit; }
 .gov-advanced > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-chip); }
 .gov-advanced[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: var(--space-4); }
 .gov-notice { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--surface-2); }
+
+/* V5.0.5 assistant: plain replies, flatter plan cards, evidence in optional details. */
+.assistant__reply { display: grid; gap: var(--space-2); padding: var(--space-1) 0; max-width: 72ch; }
+.assistant__say { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant__notice { margin: 0; font-size: 13px; font-weight: 600; }
+.assistant__notice--warning { color: var(--warning); }
+.assistant__notice--danger { color: var(--danger); }
+.plan-card { box-shadow: none; }
+.plan-step__details { grid-column: 1 / -1; font-size: 13px; color: var(--text-muted); }
+.plan-step__details summary { cursor: pointer; width: fit-content; }
+.plan-step__details summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-chip); }
+.plan-step__details span { display: block; padding-top: var(--space-1); }
+
+/* V5.0.5 AI activity overview: availability, allowance, two numbers, and only actionable notes. */
+.assistant-overview { display: grid; gap: var(--space-3); }
+.assistant-overview__state { margin: 0; font-weight: 600; color: var(--confirmed); }
+.assistant-overview__state--off { color: var(--text-muted); }
+.assistant-overview__allowance { margin: var(--space-1) 0 0; }
+.assistant-overview__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); margin: 0; }
+.assistant-overview__stats div { display: grid; gap: var(--space-1); }
+.assistant-overview__stats dt { font-size: 13px; color: var(--text-muted); }
+.assistant-overview__stats dd { margin: 0; font-size: 22px; font-weight: 600; }
+.assistant-overview__note { margin: 0; font-size: 14px; }
+.assistant-overview__note--warning { color: var(--warning); }
+.assistant-overview__note--info { color: var(--text-muted); }
+
+/* V5.0.5 phone header: the brand mark alone, and the demo role label kept for screen readers only. */
+@media (max-width: 720px) {
+  .topbar__mobile-brand .brand__text { display: none; }
+  .demo-switch__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.activity__reason { display: block; }
+.activity__details { grid-column: 1 / -1; }
+.activity__details summary { cursor: pointer; width: fit-content; }
+.activity__details span { display: block; padding-top: var(--space-1); }
+
+/* V5.0.5 AI activity, advanced view: one tab at a time, horizontal tab bar on phones. */
+.gov-header__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.gov-open-advanced { justify-self: start; }
+.gov-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.gov-tab {
+  flex: 0 0 auto; background: none; border: 0; padding: var(--space-2) var(--space-3); margin-bottom: -1px;
+  font: inherit; font-size: 14px; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.gov-tab--active { color: var(--text); border-bottom-color: var(--primary); font-weight: 600; }
+.gov-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-chip); }
+.gov-tabpanel { display: grid; gap: var(--space-4); padding-top: var(--space-3); }
+.gov-evidence summary { cursor: pointer; font-size: 13px; color: var(--text-muted); width: fit-content; }
+.gov-evidence > span { display: block; padding-top: var(--space-1); }

@@ -153,6 +153,7 @@ Trạng thái hiển thị lấy từ `DisplayStatus` (`src/smarthome/domain/sta
 | Ưu tiên việc hằng ngày | Mục thường dùng ở trên; mục hiếm dùng sau vạch phân cách (máy tính) hoặc sau "Thêm" (điện thoại) | Trợ lý, Phê duyệt ở trên; Lịch sử, Hoạt động AI ở dưới |
 | Ít chữ | Không nhắc lại tiêu đề bằng đoạn mô tả; không có nhãn kỹ thuật ("không dùng lượt AI", "đề xuất theo nhu cầu") trong giao diện mặc định | Trang Trợ lý chỉ có tiêu đề và một câu |
 | Chi tiết khi cần | Số liệu vận hành, bằng chứng, chính sách nằm trong khối "Chi tiết nâng cao" đóng sẵn | Hoạt động AI |
+| Chi tiết kỹ thuật có cấu trúc | Chi tiết dài là màn hình riêng có tab; mỗi lần chỉ hiện một tab. Không gộp mọi phần vào một trang dài hay một khối đóng | Hoạt động AI → Chi tiết kỹ thuật: Tổng quan, Mô hình, Rủi ro, Kiểm soát, Lịch sử |
 | Một hành động chính | Mỗi thẻ có đúng một nút chính; hành động phụ dạng nút phụ | Thẻ kế hoạch: "Thực hiện" và "Hủy kế hoạch" |
 | Trạng thái không gây hiểu nhầm | Trạng thái "đang thực hiện" không được gọi là "chờ xác nhận" khi không cần người duyệt | Xem bảng nhãn lệnh bên dưới |
 

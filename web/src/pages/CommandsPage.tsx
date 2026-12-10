@@ -39,7 +39,7 @@ export function CommandsPage({ onOpenApprovals }: { onOpenApprovals: () => void 
         <section className="card" aria-labelledby="history-title">
           <h2 id="history-title">Lịch sử lệnh</h2>
           <p className="muted">
-            Khách không xem được lịch sử lệnh của nhà. Trạng thái thiết bị vẫn hiển thị ở trang Tổng quan.
+            Khách không xem được lịch sử lệnh. Trạng thái thiết bị vẫn hiện ở Tổng quan.
           </p>
         </section>
       </div>
@@ -95,7 +95,7 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
           ) : null}
         </div>
         <p className="muted small">
-          Trạng thái lấy từ máy chủ. "Chưa xác minh" nghĩa là chưa đủ bằng chứng thiết bị đã đổi trạng thái; không có nghĩa là lệnh thất bại.
+          "Chưa xác minh" nghĩa là chưa đủ bằng chứng thiết bị đã đổi trạng thái, không phải lệnh thất bại.
         </p>
 
         <form className="history-filters" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -222,9 +222,13 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
                     <td data-label="Ghi chú" className="small">
                       {command.reasons.length > 0
                         ? command.reasons.map((reason) => reasonText(reason.code, reason.message)).join(" ")
-                        : command.verification !== null
-                          ? VERIFICATION_LABEL[command.verification]
-                          : "—"}
+                        : "—"}
+                      {command.verification !== null && (
+                        <details className="activity__details">
+                          <summary>Chi tiết</summary>
+                          <span>{VERIFICATION_LABEL[command.verification]}</span>
+                        </details>
+                      )}
                     </td>
                     <td data-label="Mã lệnh">
                       <code title={command.id}>{command.id.slice(0, 8)}</code>

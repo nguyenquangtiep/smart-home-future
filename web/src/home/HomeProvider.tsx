@@ -29,6 +29,8 @@ export interface HomeContextValue {
   commands: TrackedCommand[];
   submitCommand: (device: DeviceView, capability: CapabilityKind, value: CommandValue) => Promise<CommandRecord>;
   confirmCommand: (commandId: string, approve: boolean) => Promise<CommandRecord>;
+  /** Loads command records this browser did not send itself (plan steps) so REST polling follows them. */
+  trackCommands: (commandIds: readonly string[]) => void;
   /** Echoed in x-csrf-token by every unsafe request (scenes write through it too). */
   csrfToken: string;
 }
@@ -168,6 +170,21 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     return map;
   }, [restCommands, cache.commandUpdates]);
 
+  const requestedCommandIds = useRef<Set<string>>(new Set());
+  const trackCommands = useCallback(
+    (commandIds: readonly string[]) => {
+      for (const commandId of commandIds) {
+        if (requestedCommandIds.current.has(commandId)) continue;
+        requestedCommandIds.current.add(commandId);
+        // A failed load is retried on the next call. It must not raise the page-level error.
+        apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}`)
+          .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+          .catch(() => requestedCommandIds.current.delete(commandId));
+      }
+    },
+    [homeId],
+  );
+
   const pollAttempts = useRef<Record<string, number>>({});
   useEffect(() => {
     const timer = setInterval(() => {
@@ -243,6 +260,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     commands: sortedHistory(mergedCommands),
     submitCommand,
     confirmCommand,
+    trackCommands,
     csrfToken,
   };
 

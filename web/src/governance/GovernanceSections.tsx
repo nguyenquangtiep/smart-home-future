@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { GovernanceSummary, StoredPlanStatus } from "../api/types";
 import { BarList, DailyBars, ResidualGrid, type BarRow } from "./charts";
 import {
@@ -331,8 +331,12 @@ export function RiskPanel({ risks }: { risks: RiskRow[] }) {
   );
 }
 
+const CONTROL_PAGE_SIZE = 8;
+
 export function ControlPanel({ controls }: { controls: ControlRow[] }) {
+  const [showAll, setShowAll] = useState(false);
   const counts = controlCounts(controls);
+  const shown = showAll ? controls : controls.slice(0, CONTROL_PAGE_SIZE);
   return (
     <Panel
       id="controls"
@@ -357,12 +361,15 @@ export function ControlPanel({ controls }: { controls: ControlRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {controls.map((control) => (
+            {shown.map((control) => (
               <tr key={control.id}>
                 <td>{control.id}</td>
                 <td>
                   {control.description}
-                  <span className="muted small gov-evidence"> Bằng chứng: {control.tests}</span>
+                  <details className="gov-evidence">
+                    <summary>Bằng chứng</summary>
+                    <span className="muted small">{control.tests}</span>
+                  </details>
                 </td>
                 <td>{control.risks.join(", ")}</td>
                 <td>
@@ -373,6 +380,11 @@ export function ControlPanel({ controls }: { controls: ControlRow[] }) {
           </tbody>
         </table>
       </div>
+      {controls.length > CONTROL_PAGE_SIZE ? (
+        <button type="button" className="button button--quiet" onClick={() => setShowAll((value) => !value)}>
+          {showAll ? "Thu gọn" : `Hiện tất cả ${controls.length} kiểm soát`}
+        </button>
+      ) : null}
     </Panel>
   );
 }
