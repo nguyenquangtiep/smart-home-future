@@ -524,7 +524,7 @@ def test_future_request_is_advisory_and_stores_no_plan_on_postgres(
     routed_world: DemoWorld,
 ) -> None:
     owner = Visitor(routed_world, "owner")
-    reply = owner.post("/plans", {"message": "Tắt đèn phòng khách lúc 11h đêm"}).json()
+    reply = owner.post("/plans", {"message": "Bật đèn phòng khách lúc 11h đêm"}).json()
     assert reply["status"] == "advisory" and reply["can_run"] is False
     assert owner.get(f"/plans/{reply['plan_id']}").status_code == 404
     record = owner.get("/ai-interactions").json()["items"][0]

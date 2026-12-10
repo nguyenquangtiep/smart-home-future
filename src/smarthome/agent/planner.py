@@ -159,6 +159,19 @@ def _validation_summary(steps: list[CheckedStep]) -> ValidationSummary:
     )
 
 
+ALREADY_SATISFIED_SUMMARY = (
+    "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào."
+)
+
+
+def _satisfied_notes(steps: list[CheckedStep]) -> list[str]:
+    """One line naming the steps left out because the device already holds the state."""
+    names = [step.device_name or step.device_id for step in steps if step.already_satisfied]
+    if not names:
+        return []
+    return [f"{', '.join(names)} đã ở đúng trạng thái yêu cầu, nên không gửi lệnh."]
+
+
 def plan_request(
     message: str,
     actor: Actor,
@@ -196,6 +209,7 @@ def plan_request(
         completion: Completion | None = None,
         decision: Decision | None = None,
         next_context: ConversationContext = EMPTY_CONTEXT,
+        notes: list[str] | None = None,
     ) -> PlanOutcome:
         steps = steps or []
         questions = questions or []
@@ -233,7 +247,7 @@ def plan_request(
             latency_ms=latency_ms,
             cancelled=status is PlanStatus.CANCELLED,
             route=route_name,  # type: ignore[arg-type]
-            details=decision.details if decision else [],
+            details=[*(decision.details if decision else []), *(notes or [])],
             recommendation=decision.recommendation if decision else False,
             temporal=decision.temporal if decision else None,
             guardrails=codes,
@@ -272,14 +286,18 @@ def plan_request(
             )
             status = PlanStatus.ADVISORY if decision.kind == "advisory" else checked_status
         assert status is not None
+        summary = decision.summary
+        if status is PlanStatus.ANSWERED and steps:
+            summary = ALREADY_SATISFIED_SUMMARY
         return finish(
             status,
-            decision.summary,
+            summary,
             steps,
             decision.questions,
             route_name="deterministic",
             decision=decision,
             next_context=decision.context,
+            notes=_satisfied_notes(steps),
         )
 
     if decision is not None:
@@ -344,6 +362,8 @@ def plan_request(
 
     status, steps, questions = check_proposal(proposal, actor, list(snap.devices), snap.views)
     summary = proposal.summary
+    if status is PlanStatus.ANSWERED:
+        summary = ALREADY_SATISFIED_SUMMARY
     temporal = decision.temporal if decision else None
     if temporal is not None and temporal.kind == "future" and steps:
         # Temporal intent safety: a model plan for a future or conditional request is advisory.
@@ -371,4 +391,5 @@ def plan_request(
         completion=completion,
         decision=decision,
         next_context=next_context,
+        notes=_satisfied_notes(steps),
     )

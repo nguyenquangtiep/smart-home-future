@@ -111,6 +111,8 @@ export function stepStateLabel(result: PlanStepResult): string {
   switch (result.status) {
     case "succeeded":
       return "Đã xong, đã xác minh";
+    case "already_satisfied":
+      return "Đã đúng sẵn, không cần gửi lệnh";
     case "awaiting_confirmation":
       return "Chờ chủ nhà xác nhận";
     case "not_run":
@@ -123,6 +125,7 @@ export function stepStateLabel(result: PlanStepResult): string {
 
 export function stepTone(state: PlanStepState): Tone {
   if (state === "succeeded") return "success";
+  if (state === "already_satisfied") return "info";
   if (state === "awaiting_confirmation") return "warning";
   if (state === "stopped") return "danger";
   return "neutral";
@@ -169,11 +172,22 @@ export interface PlanProgress {
   unverified: number;
   failed: number;
   notRun: number;
+  /** Steps already in the requested state: counted apart from verified, nothing was sent. */
+  satisfied: number;
 }
 
 /** Counts each step from its live command record when there is one, else from the stored result. */
 export function planProgress(stored: StoredPlan, live: LiveCommands): PlanProgress {
-  const progress: PlanProgress = { total: stored.steps.length, verified: 0, inProgress: 0, awaiting: 0, unverified: 0, failed: 0, notRun: 0 };
+  const progress: PlanProgress = {
+    total: stored.steps.length,
+    verified: 0,
+    inProgress: 0,
+    awaiting: 0,
+    unverified: 0,
+    failed: 0,
+    notRun: 0,
+    satisfied: 0,
+  };
   stored.steps.forEach((_, index) => {
     const result = stored.results[index];
     const liveCommand = result?.command_id != null ? live[result.command_id] : undefined;
@@ -203,6 +217,7 @@ function countLiveStep(progress: PlanProgress, command: { status: CommandStatus;
 
 function countStoredStep(progress: PlanProgress, result: PlanStepResult | undefined): void {
   if (result?.status === "succeeded") progress.verified += 1;
+  else if (result?.status === "already_satisfied") progress.satisfied += 1;
   else if (result?.status === "awaiting_confirmation") progress.awaiting += 1;
   else if (result?.status === "stopped") progress.unverified += 1;
   else progress.notRun += 1;
@@ -225,7 +240,8 @@ export function planStartedRun(status: StoredPlanStatus): boolean {
 export function planHeadline(stored: StoredPlan, progress: PlanProgress): { label: string; tone: Tone } {
   if (!planStartedRun(stored.status)) return { label: PLAN_STATUS_LABEL[stored.status], tone: planOutcome(stored).tone };
   if (progress.inProgress > 0 || stored.status === "executing") return { label: "Đang thực hiện…", tone: "info" };
-  if (progress.total > 0 && progress.verified === progress.total) return { label: "Đã chạy xong", tone: "success" };
+  if (progress.total > 0 && progress.satisfied === progress.total) return { label: "Đã ở đúng trạng thái yêu cầu", tone: "info" };
+  if (progress.total > 0 && progress.verified + progress.satisfied === progress.total) return { label: "Đã chạy xong", tone: "success" };
   if (progress.verified > 0) return { label: "Đã chạy một phần", tone: "warning" };
   return { label: PLAN_STATUS_LABEL[stored.status], tone: planOutcome(stored).tone };
 }
@@ -233,6 +249,7 @@ export function planHeadline(stored: StoredPlan, progress: PlanProgress): { labe
 /** One sentence for the whole run, counted from the reconciled steps. */
 export function planProgressText(progress: PlanProgress): string {
   const parts = [`${progress.verified}/${progress.total} bước đã xác minh`];
+  if (progress.satisfied > 0) parts.push(`${progress.satisfied} bước đã đúng sẵn, không gửi lệnh`);
   if (progress.inProgress > 0) parts.push(`${progress.inProgress} bước đang thực hiện`);
   if (progress.awaiting > 0) parts.push(`${progress.awaiting} bước chờ phê duyệt`);
   if (progress.unverified > 0) parts.push(`${progress.unverified} bước chưa xác minh`);

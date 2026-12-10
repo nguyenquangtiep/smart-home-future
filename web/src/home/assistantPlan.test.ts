@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceView, PlanStepResult, StoredPlan } from "../api/types";
 import {
+  stepTone,
   answerFacts,
   planActions,
   planHeadline,
@@ -301,3 +302,48 @@ describe("informational answer facts", () => {
     expect(answerFacts({ details: undefined })).toEqual([]);
   });
 });
+
+describe("steps already in the requested state", () => {
+  const satisfied = plan({
+    status: "succeeded",
+    total: 2,
+    steps: [
+      { device_id: "a", device_name: "Đèn trần", capability: "power", value: "off", needs_confirmation: false },
+      { device_id: "b", device_name: "TV", capability: "power", value: "on", needs_confirmation: false },
+    ],
+    results: [
+      { position: 0, status: "already_satisfied", command_id: null, reason: "ALREADY_SATISFIED" },
+      { position: 1, status: "succeeded", command_id: "cmd-2", reason: null },
+    ],
+    verified: 1,
+  });
+
+  it("is labelled as already in the state, never as verified success", () => {
+    const skipped: PlanStepResult = { position: 0, status: "already_satisfied", command_id: null, reason: null };
+    expect(stepStateLabel(skipped)).toBe("Đã đúng sẵn, không cần gửi lệnh");
+    expect(stepTone("already_satisfied")).toBe("info");
+  });
+
+  it("counts satisfied steps apart from verified ones", () => {
+    const progress = planProgress(satisfied, { "cmd-2": { status: "succeeded", verification: "correlated" } });
+    expect(progress).toMatchObject({ total: 2, verified: 1, satisfied: 1 });
+    expect(planProgressText(progress)).toBe("1/2 bước đã xác minh; 1 bước đã đúng sẵn, không gửi lệnh.");
+  });
+
+  it("reports completion when each step is verified or already satisfied", () => {
+    const live = { "cmd-2": { status: "succeeded" as const, verification: "correlated" as const } };
+    expect(planHeadline(satisfied, planProgress(satisfied, live))).toEqual({ label: "Đã chạy xong", tone: "success" });
+  });
+
+  it("does not claim a run when every step was already satisfied", () => {
+    const none = plan({
+      status: "succeeded",
+      total: 1,
+      steps: [{ device_id: "a", device_name: "Đèn trần", capability: "power", value: "off", needs_confirmation: false }],
+      results: [{ position: 0, status: "already_satisfied", command_id: null, reason: "ALREADY_SATISFIED" }],
+      verified: 0,
+    });
+    expect(planHeadline(none, planProgress(none, {}))).toEqual({ label: "Đã ở đúng trạng thái yêu cầu", tone: "info" });
+  });
+});
+

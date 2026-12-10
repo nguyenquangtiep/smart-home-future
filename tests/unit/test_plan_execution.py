@@ -4,6 +4,7 @@ provider and devices are the simulator, so no key, no network and no real device
 """
 
 import json
+import time
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -53,7 +54,9 @@ def _reply(steps: list[dict[str, Any]]) -> str:
     return json.dumps({"status": "plan", "summary": "Kế hoạch thử", "steps": steps})
 
 
-LIGHT_OFF = {"device_id": "dev-living-light", "capability": "on_off", "value": False}
+# The seeded living light is off, so "turn off" would already be satisfied (V6). These tests need a
+# step that really changes state: dim it from its seeded brightness of 80 instead.
+LIGHT_OFF = {"device_id": "dev-living-light", "capability": "brightness", "value": 40}
 AC_26 = {"device_id": "dev-bedroom-ac", "capability": "target_temperature", "value": 26}
 BEDROOM_LIGHT_ON = {"device_id": "dev-bedroom-light", "capability": "on_off", "value": True}
 LIVING_LIGHT_ON = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
@@ -99,6 +102,15 @@ def _approve(client: TestClient, plan: dict, user: dict = MEMBER, digest: str | 
 
 def _execute(client: TestClient, plan_id: str, user: dict = MEMBER) -> Any:
     return client.post(f"{PLANS}/{plan_id}/execute", headers=user)
+
+
+def _wait_until_settled(client: TestClient, command_id: str) -> None:
+    for _ in range(200):
+        status = client.get(f"{BASE}/commands/{command_id}", headers=OWNER).json()["status"]
+        if status in ("succeeded", "failed", "timed_out", "cancelled", "rejected", "expired"):
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"command {command_id} did not settle")
 
 
 def _commands(client: TestClient) -> list[Any]:
@@ -374,3 +386,57 @@ def test_memory_store_compare_and_set_refuses_a_stale_status() -> None:
         return first, second
 
     assert asyncio.run(run()) == (True, False)
+
+
+# ---- state-aware execution (V6 CP1) ----------------------------------------------------------
+
+FRONT_LOCK_LOCKED = {"device_id": "dev-front-lock", "capability": "lock", "value": "locked"}
+
+
+def test_a_step_reached_in_the_requested_state_is_not_sent(client: TestClient) -> None:
+    plan = _create(client, [LIGHT_OFF])
+    assert _approve(client, plan).status_code == 200
+    # Someone else dims the light to the approved value before the plan runs.
+    set_resp = client.post(
+        f"{BASE}/commands",
+        json={"device_id": "dev-living-light", "capability": "brightness", "value": 40},
+        headers=OWNER,
+    )
+    assert set_resp.status_code == 202, set_resp.text
+    # While that command is in progress the device is busy, so the plan must wait for it to finish.
+    _wait_until_settled(client, set_resp.json()["id"])
+    commands_before = len(_commands(client))
+
+    body = _execute(client, plan["plan_id"]).json()
+
+    assert body["status"] == "succeeded", body["results"]
+    assert body["results"][0]["status"] == "already_satisfied"
+    assert body["results"][0]["command_id"] is None
+    assert len(_commands(client)) == commands_before  # no command was created for the step
+
+
+def test_a_mixed_plan_stores_only_the_steps_that_change_state(client: TestClient) -> None:
+    plan = _create(client, [FRONT_LOCK_LOCKED, LIGHT_OFF])
+    assert plan["can_run"] is True
+    flags = {step["device_id"]: step["already_satisfied"] for step in plan["steps"]}
+    assert flags == {"dev-front-lock": True, "dev-living-light": False}
+
+    assert _approve(client, plan).status_code == 200
+    body = _execute(client, plan["plan_id"]).json()
+
+    assert [result["position"] for result in body["results"]] == [1]
+    assert body["results"][0]["status"] == "succeeded"
+    assert body["results"][0]["command_id"] is not None
+
+
+def test_a_request_that_is_already_satisfied_is_never_stored_as_a_plan(client: TestClient) -> None:
+    reply = _create_raw(client, [FRONT_LOCK_LOCKED])
+    assert reply["status"] == "answered" and reply["digest"] is None
+    assert reply["steps"][0]["already_satisfied"] is True
+
+
+def _create_raw(client: TestClient, steps: list[dict[str, Any]]) -> dict:
+    _use_plan_steps(client, steps)
+    resp = client.post(PLANS, json={"message": EXAMPLE}, headers=MEMBER)
+    assert resp.status_code == 200, resp.text
+    return resp.json()

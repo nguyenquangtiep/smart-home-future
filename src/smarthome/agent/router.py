@@ -35,6 +35,7 @@ from smarthome.agent.recommend import Snapshot, describe_reading, describe_value
 from smarthome.agent.vi_text import normalize, parse_time, temporal_label
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device, DeviceType
+from smarthome.domain.satisfaction import requested_state_holds
 
 RouteKind = Literal["plan", "advisory", "answer", "clarify", "cancel", "refuse", "fallback"]
 
@@ -428,11 +429,8 @@ class _Router:
         needed: list[ProposedStep] = []
         satisfied: list[ProposedStep] = []
         for step in steps:
-            device = self.snap.by_id(step.device_id)
-            value, fresh = (
-                (None, False) if device is None else self.snap.reading(device, step.capability)
-            )
-            if fresh and value == step.value:
+            view = self.snap.views.get(step.device_id)
+            if view is not None and requested_state_holds(view, step.capability, step.value):
                 satisfied.append(step)
             else:
                 needed.append(step)

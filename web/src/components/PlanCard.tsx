@@ -284,8 +284,8 @@ function CheckedStepRow({ step, role, advisory }: { step: CheckedStep; role: Rol
         // A recommendation for later is checked again when it is actually requested.
         <span className="plan-step__badge">Sẽ kiểm tra lại khi thực hiện</span>
       ) : (
-        <span className={`plan-step__badge plan-step__badge--${step.outcome}`}>
-          {stepOutcomeLabel(step.outcome, role)}
+        <span className={`plan-step__badge plan-step__badge--${step.already_satisfied ? "allow" : step.outcome}`}>
+          {step.already_satisfied ? "Đã đúng sẵn" : stepOutcomeLabel(step.outcome, role)}
         </span>
       )}
       {reason !== null && <p className="plan-step__reason">{reason}</p>}

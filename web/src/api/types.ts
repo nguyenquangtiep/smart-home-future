@@ -254,6 +254,8 @@ export interface CheckedStep {
   outcome: StepOutcome;
   reason_code: string | null;
   reason_message: string | null;
+  /** The device already holds the requested state: the step is left out, nothing is sent. */
+  already_satisfied?: boolean;
 }
 /** Response of POST /api/v1/homes/{id}/plans. Planning runs nothing. */
 export interface PlanResult {
@@ -311,7 +313,13 @@ export type StoredPlanStatus =
   | "rejected"
   | "expired"
   | "interrupted";
-export type PlanStepState = "pending" | "succeeded" | "awaiting_confirmation" | "stopped" | "not_run";
+export type PlanStepState =
+  | "pending"
+  | "succeeded"
+  | "already_satisfied"
+  | "awaiting_confirmation"
+  | "stopped"
+  | "not_run";
 export interface StoredPlanStep {
   device_id: string;
   device_name: string;

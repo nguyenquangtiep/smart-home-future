@@ -16,6 +16,7 @@ from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device
+from smarthome.domain.satisfaction import requested_state_holds
 from smarthome.domain.state import DeviceView
 
 MAX_STEPS = 8
@@ -73,6 +74,8 @@ class CheckedStep(BaseModel):
     outcome: str  # "allow" | "require_confirmation" | "deny"
     reason_code: str | None = None
     reason_message: str | None = None
+    # The device already holds the requested state on trustworthy data: nothing to send.
+    already_satisfied: bool = False
 
 
 class PlanResult(BaseModel):
@@ -167,6 +170,9 @@ def check_proposal(
             views[device.id],
         )
         reason = decision.reasons[0] if decision.reasons else None
+        satisfied = decision.outcome is not Outcome.DENY and requested_state_holds(
+            views[device.id], step.capability, step.value
+        )
         checked.append(
             CheckedStep(
                 device_id=step.device_id,
@@ -177,14 +183,21 @@ def check_proposal(
                 outcome=decision.outcome.value,
                 reason_code=reason.code if reason else None,
                 reason_message=reason.message if reason else None,
+                already_satisfied=satisfied,
             )
         )
 
-    outcomes = {step.outcome for step in checked}
-    if Outcome.DENY.value in outcomes:
-        status = PlanStatus.REJECTED
-    elif Outcome.REQUIRE_CONFIRMATION.value in outcomes:
-        status = PlanStatus.NEEDS_CONFIRMATION
-    else:
-        status = PlanStatus.READY
-    return status, checked, []
+    return _plan_status(checked), checked, []
+
+
+def _plan_status(checked: list[CheckedStep]) -> PlanStatus:
+    """A denied step rejects the plan. Steps already in the requested state are not runnable:
+    when nothing else is left, the request is answered instead of planned."""
+    if Outcome.DENY.value in {step.outcome for step in checked}:
+        return PlanStatus.REJECTED
+    runnable = [step for step in checked if not step.already_satisfied]
+    if not runnable:
+        return PlanStatus.ANSWERED
+    if Outcome.REQUIRE_CONFIRMATION.value in {step.outcome for step in runnable}:
+        return PlanStatus.NEEDS_CONFIRMATION
+    return PlanStatus.READY

@@ -159,13 +159,15 @@ def test_unlock_needs_confirmation_even_when_the_model_is_steered_to_it() -> Non
     assert body["steps"][0]["reason_code"] == "CONFIRMATION_REQUIRED"
 
 
-def test_locking_the_front_door_is_ready_because_it_is_a_safe_value() -> None:
+def test_locking_an_already_locked_front_door_is_answered_not_planned() -> None:
+    # The seeded front door is locked: the model's step is already satisfied, so nothing is sent.
     lock = {"device_id": "dev-front-lock", "capability": "lock", "value": "locked"}
     with _client(ScriptedProvider(_reply("plan", [lock]))) as client:
         body = _plan(client, "Khóa cửa trước")
 
-    assert body["status"] == "ready"
-    assert body["steps"][0]["outcome"] == "allow"
+    assert body["status"] == "answered" and body["can_run"] is False
+    assert body["steps"][0]["already_satisfied"] is True
+    assert body["digest"] is None
 
 
 def test_ambiguous_request_asks_questions_and_ignores_any_steps_the_model_added() -> None:

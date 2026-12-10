@@ -192,6 +192,8 @@ def _plan_error(exc: PlanError) -> HTTPException:
 
 
 def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
+    """Only steps that still need a command are stored. A step already in the requested state is
+    left out, so approval can never turn it into an action that was not reviewed."""
     return [
         PlanStep(
             device_id=step.device_id,
@@ -201,6 +203,7 @@ def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
             needs_confirmation=step.outcome == "require_confirmation",
         )
         for step in checked
+        if not step.already_satisfied
     ]
 
 

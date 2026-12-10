@@ -41,6 +41,7 @@ from smarthome.control.execution import (
 )
 from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
+from smarthome.domain.satisfaction import requested_state_holds
 
 PLAN_TTL = timedelta(minutes=10)
 MAX_STEPS = 8
@@ -103,7 +104,7 @@ class PlanStatus(StrEnum):
     PENDING_APPROVAL = "pending_approval"
     APPROVED = "approved"  # approved, not yet started; expires if not started in time
     EXECUTING = "executing"
-    SUCCEEDED = "succeeded"  # every step verified
+    SUCCEEDED = "succeeded"  # every step verified or already in the requested state
     STOPPED = "stopped"  # a step was not verified or needs confirmation; later steps not run
     BLOCKED = "blocked"  # rechecked just before running: nothing was sent
     REJECTED = "rejected"
@@ -113,10 +114,17 @@ class PlanStatus(StrEnum):
 
 class StepState(StrEnum):
     PENDING = "pending"
-    SUCCEEDED = "succeeded"
+    SUCCEEDED = "succeeded"  # a command was sent and verified
+    # The device already held the requested state when the step was reached on trustworthy data:
+    # nothing was sent. Reported separately from SUCCEEDED, so it is never counted as verified.
+    ALREADY_SATISFIED = "already_satisfied"
     AWAITING_CONFIRMATION = "awaiting_confirmation"
     STOPPED = "stopped"
     NOT_RUN = "not_run"
+
+
+# Steps that let the plan continue and count towards plan success.
+PASSED_STEP_STATES = frozenset({StepState.SUCCEEDED, StepState.ALREADY_SATISFIED})
 
 
 class PlanStep(BaseModel):
@@ -373,12 +381,12 @@ class PlanService:
             if not await self._store.save_if(plan, PlanStatus.EXECUTING):
                 # The stored record was closed elsewhere (for example by a restart): run no more.
                 return plan
-            if state is not StepState.SUCCEEDED:
+            if state not in PASSED_STEP_STATES:
                 break
         for result in plan.results:
             if result.status is StepState.PENDING:
                 result.status = StepState.NOT_RUN
-        succeeded = all(result.status is StepState.SUCCEEDED for result in plan.results)
+        succeeded = all(result.status in PASSED_STEP_STATES for result in plan.results)
         await self._finish(actor, plan, PlanStatus.SUCCEEDED if succeeded else PlanStatus.STOPPED)
         return plan
 
@@ -411,6 +419,15 @@ class PlanService:
             device_id=step.device_id, capability=step.capability, value=step.value
         )
         try:
+            # Checked again just before dispatch: the state may have changed since approval.
+            device = self._control.device_in_home(actor.home_id, step.device_id)
+            if requested_state_holds(self._control.view(device), step.capability, step.value):
+                result.status = StepState.ALREADY_SATISFIED
+                result.reason = "ALREADY_SATISFIED"
+                await self._audit(
+                    actor, "plan.step.already_satisfied", plan_id=plan.id, position=result.position
+                )
+                return result.status
             submitted = await self._control.submit_command(
                 actor, request, idempotency_key=f"plan:{plan.id}:{result.position}"
             )

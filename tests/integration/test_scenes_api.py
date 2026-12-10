@@ -149,6 +149,47 @@ def test_scene_name_is_required(client: TestClient) -> None:
 # ---- execution ---------------------------------------------------------------------------
 
 
+def test_a_scene_step_already_in_the_requested_state_is_not_sent(client: TestClient) -> None:
+    scene = _create(
+        client,
+        {
+            "name": "Đèn sáng 40%",
+            "steps": [{"device_id": LIGHT, "capability": "brightness", "value": 40}],
+        },
+    )
+    # The light is dimmed to the scene's value by another path before the scene runs.
+    set_resp = client.post(
+        f"{BASE}/commands",
+        json={"device_id": LIGHT, "capability": "brightness", "value": 40},
+        headers=OWNER,
+    )
+    assert set_resp.status_code == 202, set_resp.text
+    _wait_command(client, set_resp.json()["id"])
+    commands_before = len(client.get(f"{BASE}/commands", headers=OWNER).json())
+
+    started = client.post(
+        f"{BASE}/scenes/{scene['id']}/runs", headers={**MEMBER, "Idempotency-Key": "run-sat"}
+    )
+    assert started.status_code == 202, started.text
+    run = _wait_run(client, started.json()["id"])
+
+    assert run["status"] == "succeeded"
+    assert (run["verified"], run["total"]) == (0, 1)  # nothing was verified by a command
+    assert run["steps"][0]["status"] == "already_satisfied"
+    assert run["steps"][0]["command_id"] is None
+    assert len(client.get(f"{BASE}/commands", headers=OWNER).json()) == commands_before
+
+
+def _wait_command(client: TestClient, command_id: str) -> None:
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        status = client.get(f"{BASE}/commands/{command_id}", headers=OWNER).json()["status"]
+        if status in FINAL:
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"command {command_id} did not settle")
+
+
 def test_multi_step_scene_runs_in_order_and_links_each_command(client: TestClient) -> None:
     scene = _create(client, _light_on_off_scene())
     started = client.post(
