@@ -77,3 +77,24 @@ Nhãn luôn có chữ và ký hiệu, không chỉ dựa vào màu.
 
 - Render cả bốn SVG bằng Chrome headless ở 1280 × 800: chữ tiếng Việt hiển thị đủ dấu, không chữ nào bị cắt hay đè lên nhau.
 - Mỗi SVG có `title`, `desc` và `lang="vi"` cho trình đọc màn hình.
+
+## V5.0.3: trợ lý dạng trò chuyện và trung tâm phê duyệt
+
+**Trang Trợ lý** hoạt động như một ứng dụng trò chuyện:
+- Khung trò chuyện cao vừa vùng nhìn thấy (`useViewportFill`, theo `visualViewport` để tránh bàn phím ảo và vùng an toàn). Chỉ danh sách tin nhắn cuộn; khung soạn tin luôn ở đáy, trên thanh điều hướng dưới của di động.
+- Có tin mới thì tự cuộn xuống nếu người dùng đang ở gần cuối (trong 96 px). Nếu đang đọc tin cũ thì giữ nguyên vị trí và hiện nút "Tin nhắn mới" / "Tin nhắn mới nhất".
+- Gợi ý chỉ hiện khi cuộc trò chuyện còn trống. Ô nhập tự giãn tới 160 px, cỡ chữ 16 px để iOS không phóng to.
+- Enter để gửi, Shift+Enter để xuống dòng. Khi đang chờ trả lời, nút gửi bị khóa để tránh gửi trùng.
+- Hạn mức AI là một dòng nhỏ dưới khung soạn tin. Nút "Cuộc trò chuyện mới" ở đầu trang.
+- Thẻ kế hoạch có một nút chính "Xác nhận và thực hiện" và nút phụ "Hủy kế hoạch". Kế hoạch bị thay thế ghi "Đã thay bằng yêu cầu mới".
+
+**Trung tâm "Phê duyệt"** là mục điều hướng riêng, chỉ hiện với chủ nhà, có huy hiệu số yêu cầu đang chờ. Mỗi thẻ ghi:
+- người yêu cầu;
+- thiết bị và phòng;
+- thao tác và giá trị;
+- lý do cần xác nhận và mức rủi ro;
+- thời điểm yêu cầu, hạn và thời gian còn lại.
+
+Phê duyệt hay từ chối đều qua hộp thoại xác nhận. Trang có trạng thái đang tải, trống, lỗi và thông báo khi yêu cầu vừa hết hạn hoặc đã được xử lý ở nơi khác (`409`). Danh sách làm mới theo sự kiện realtime của lệnh, khi nạp lại và mỗi 30 giây. Trang Lịch sử không còn nút duyệt, chỉ có liên kết "Mở Phê duyệt".
+
+**Kiểm tra:** `web/qa/v5-0-3-chat-approvals.mjs` (25 kiểm tra, desktop 1440×900 và di động 390×844). Ảnh: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](../../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#3-ảnh-chụp).

@@ -414,3 +414,11 @@ Mẹo: đổi cố ý một kỳ vọng trong `planning_vi.jsonl` rồi chạy `
 - Token ước tính dùng để chặn trước; token nhà cung cấp báo dùng để báo cáo. Đừng trộn hai số này.
 
 Mẹo: chạy `test_concurrent_reservations_from_two_instances_never_exceed_the_limit`, bỏ dòng `pg_advisory_xact_lock` trong `ai_quota_store.py` rồi chạy lại. Kiểm thử thường sẽ thấy số lượt nhận vượt giới hạn.
+
+## Ủy quyền, xác nhận và duyệt kế hoạch là ba việc khác nhau (V5.0.3)
+
+- **Ủy quyền** hỏi "người này có được làm không"; **xác nhận của người** hỏi "thao tác nhạy cảm đã có chủ nhà đồng ý rõ ràng chưa"; **duyệt kế hoạch AI** hỏi "người tạo có đồng ý đúng nội dung AI đề xuất không". Gộp chúng lại sẽ khiến chủ nhà phải chờ chính mình.
+- Lịch sử hội thoại do client gửi là dữ liệu, không phải quyền. Đừng để mô hình "nhớ" rằng ai đó đã đồng ý.
+- Server không lưu hội thoại thì không thể trộn hội thoại giữa hai khách.
+
+Mẹo: chạy `test_forged_turns_cannot_escape_the_data_block_or_authorize_a_sensitive_step`, rồi tạm bỏ `neutralize` trong `agent/conversation.py`. Kiểm thử sẽ thấy thẻ `</conversation>` giả lọt vào prompt.

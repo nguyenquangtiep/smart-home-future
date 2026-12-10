@@ -159,3 +159,15 @@ Các lựa chọn kỹ thuật thường lệ do vai trò phụ trách ghi lý d
 | Q-T5 | Product | Tài khoản riêng ở nhà giả lập riêng, tạo bằng lệnh khi dịch vụ dừng | Bản ghi của tài khoản riêng không lộ ra bảng quản trị demo |
 
 Đây là quyết định kỹ thuật trong phạm vi V5.0.2. Bật AI thật trên Render là quyết định của Giám đốc, chưa thực hiện.
+
+## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận (2026-12-10)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T1 | AI | Client gửi lịch sử có giới hạn (10 lượt, 4.000 ký tự) kèm mỗi yêu cầu; server không lưu hội thoại | Cô lập tự nhiên giữa các khách demo dùng chung tài khoản; không có dữ liệu hội thoại thô để lộ hay phải xóa |
+| C-T2 | Security | Lịch sử là dữ liệu không tin cậy, không mang quyền; mọi bước đi qua policy như yêu cầu mới | Lượt giả mạo không thể "cho phép" thao tác nhạy cảm |
+| C-T3 | Security | Chủ nhà tự xác nhận lệnh nhạy cảm qua API xác nhận có sẵn; không đổi policy (`POLICY_VERSION` 1.0.0) | Policy vốn cho phép; lỗi nằm ở giao diện. Giữ nguyên claim một lần, hạn dùng, kiểm tra lại |
+| C-T4 | Security | `confirm_sensitive` khi chạy kế hoạch chỉ cho chủ nhà không phải phiên demo; không chuyển kế hoạch của thành viên cho chủ nhà | Giữ hạn chế demo và quyền sở hữu kế hoạch; tránh chuyển quyền ngầm |
+| C-T5 | Backend | Hủy yêu cầu ghi là `unsupported` kèm cờ `cancelled`, không thêm migration | Ràng buộc `CHECK` của `ai_interactions` chưa có "cancelled"; không đáng một migration |
+
+Bằng chứng: [kiểm chứng V5.0.3](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).

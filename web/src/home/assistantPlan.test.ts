@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceView, PlanStepResult, StoredPlan } from "../api/types";
 import {
-  availableActions,
+  planActions,
   canApprove,
   withVerb,
   isExpired,
@@ -44,46 +44,84 @@ describe("expiry", () => {
     expect(isExpired(EARLIER, NOW)).toBe(true);
   });
 
-  it("offers no approve, reject or run action once the plan has expired", () => {
+  it("offers no run or reject action once the plan has expired", () => {
     const expired = plan({ expires_at: EARLIER });
-    expect(availableActions(expired, "owner", NOW)).toEqual({ approve: false, reject: false, execute: false });
+    expect(planActions(expired, OWNER, NOW)).toEqual(NONE);
     const approved = plan({ status: "approved", expires_at: EARLIER });
-    expect(availableActions(approved, "member", NOW).execute).toBe(false);
+    expect(planActions(approved, MEMBER, NOW).run).toBe(false);
   });
 });
 
-describe("who may approve", () => {
+const OWNER = { role: "owner" as const, demo: false, superseded: false };
+const MEMBER = { role: "member" as const, demo: false, superseded: false };
+const NONE = { run: false, selfConfirm: false, reject: false, block: null };
+const SENSITIVE_STEPS = [
+  { device_id: "d1", device_name: "Đèn", capability: "on_off" as const, value: true, needs_confirmation: false },
+  { device_id: "d2", device_name: "Khóa", capability: "lock" as const, value: "unlocked", needs_confirmation: true },
+];
+
+describe("who may run a plan", () => {
   const safe = [{ needs_confirmation: false }];
   const sensitive = [{ needs_confirmation: false }, { needs_confirmation: true }];
 
-  it("lets members approve plans without sensitive steps", () => {
+  it("lets members run plans without sensitive steps in one action", () => {
     expect(canApprove("member", safe)).toBe(true);
+    expect(planActions(plan(), MEMBER, NOW)).toEqual({ run: true, selfConfirm: false, reject: true, block: null });
   });
 
-  it("requires the owner for plans with a sensitive step, such as unlocking a door", () => {
+  it("never hands a member's sensitive plan to the owner: it explains instead", () => {
     expect(canApprove("member", sensitive)).toBe(false);
-    expect(canApprove("owner", sensitive)).toBe(true);
-    expect(availableActions(plan({ steps: sensitive.map((s) => ({ ...s, device_id: "d", device_name: "n", capability: "lock", value: "unlocked" })) }), "member", NOW).approve).toBe(false);
+    const actions = planActions(plan({ steps: SENSITIVE_STEPS }), MEMBER, NOW);
+    expect(actions.run).toBe(false);
+    expect(actions.block).toBe("owner_required");
+    expect(actions.reject).toBe(true);
   });
 
-  it("never lets a guest approve", () => {
+  it("lets the owner run a sensitive plan only through the self-confirmation dialog", () => {
+    expect(canApprove("owner", sensitive)).toBe(true);
+    expect(planActions(plan({ steps: SENSITIVE_STEPS }), OWNER, NOW)).toEqual({
+      run: true,
+      selfConfirm: true,
+      reject: true,
+      block: null,
+    });
+  });
+
+  it("never offers a sensitive AI step to a demo session, even an owner", () => {
+    const actions = planActions(plan({ steps: SENSITIVE_STEPS }), { ...OWNER, demo: true }, NOW);
+    expect(actions.run).toBe(false);
+    expect(actions.block).toBe("demo_sensitive");
+  });
+
+  it("never lets a guest run or approve", () => {
     expect(canApprove("guest", safe)).toBe(false);
+    expect(planActions(plan(), { ...MEMBER, role: "guest" }, NOW)).toEqual(NONE);
   });
 });
 
-describe("execution is only offered after approval", () => {
-  it("offers approve and reject for a pending plan, but not execute", () => {
-    expect(availableActions(plan(), "member", NOW)).toEqual({ approve: true, reject: true, execute: false });
+describe("one confirm-and-run action", () => {
+  it("offers run (approve then execute) and reject for a pending plan", () => {
+    expect(planActions(plan(), OWNER, NOW)).toEqual({ run: true, selfConfirm: false, reject: true, block: null });
   });
 
-  it("offers execute only for an approved, unexpired plan", () => {
-    expect(availableActions(plan({ status: "approved" }), "member", NOW).execute).toBe(true);
+  it("still offers run for a plan approved earlier whose run did not start", () => {
+    expect(planActions(plan({ status: "approved" }), MEMBER, NOW)).toEqual({
+      run: true,
+      selfConfirm: false,
+      reject: false,
+      block: null,
+    });
   });
 
   it("offers nothing for a plan that already ran", () => {
-    for (const status of ["succeeded", "stopped", "blocked", "rejected", "expired", "interrupted"] as const) {
-      expect(availableActions(plan({ status }), "owner", NOW)).toEqual({ approve: false, reject: false, execute: false });
+    for (const status of ["executing", "succeeded", "stopped", "blocked", "rejected", "expired", "interrupted"] as const) {
+      expect(planActions(plan({ status }), OWNER, NOW)).toEqual(NONE);
     }
+  });
+
+  it("never runs a superseded plan: a correction or new request replaced it", () => {
+    expect(planActions(plan(), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
+    expect(planActions(plan({ status: "approved" }), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
   });
 });
 

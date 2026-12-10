@@ -105,6 +105,26 @@ export interface CommandRecord {
   confirmation_expires_at: string | null;
   verification: "correlated" | "state_match" | null;
   verified_value: CommandValue | null;
+  actor_id?: string;
+  confirmed_by?: string | null;
+  dispatched_at?: string | null;
+}
+
+/** One actionable request of GET /api/v1/homes/{id}/approvals (owner only, V5.0.3). */
+export interface PendingApproval {
+  command: CommandRecord;
+  requester_name: string;
+  requester_role: Role | null;
+  device_name: string;
+  room_id: string | null;
+  room_name: string | null;
+  safety: "normal" | "high_power" | "security" | null;
+  expires_at: string | null;
+}
+
+export interface PendingApprovals {
+  count: number;
+  items: PendingApproval[];
 }
 
 /** One page of GET /api/v1/homes/{id}/command-history. */
@@ -245,6 +265,14 @@ export interface PlanResult {
   /** Set only when the plan was stored for approval. */
   expires_at: string | null;
   digest: string | null;
+  /** True when the person withdrew the request in this turn (V5.0.3). */
+  cancelled?: boolean;
+}
+
+/** One earlier turn sent with POST /plans (V5.0.3). Untrusted context for the model only. */
+export interface ConversationTurn {
+  role: "user" | "assistant";
+  text: string;
 }
 export type StoredPlanStatus =
   | "pending_approval"

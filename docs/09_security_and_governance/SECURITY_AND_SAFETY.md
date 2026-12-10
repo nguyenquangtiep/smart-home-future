@@ -210,3 +210,24 @@ Rủi ro còn lại: chưa kiểm attribute của integration thật (Level B); 
 ## Cập nhật S2-10: ràng buộc an toàn của lab Level B
 
 Lab chỉ dùng entity demo, không nối thiết bị gia đình, không chạy thao tác vật lý (khóa, sưởi, motor, công suất cao). Token ở biến môi trường, không trong repository; khóa CA lưu ngoài repository và thư mục `.lab-secrets/` bị loại trừ. Cổng `SMARTHOME_LAB_OPT_IN=1` và digest bắt buộc. Không có hồ sơ pilot hay phê duyệt tin cậy nào được tạo.
+
+## V5.0.3 — ủy quyền, xác nhận của người và duyệt kế hoạch AI
+
+**Tóm tắt.** Ba khái niệm này trước đây bị trộn vào nhau trên giao diện, khiến chủ nhà bị báo phải chờ "chủ nhà" duyệt lệnh của chính mình. V5.0.3 tách chúng ra ở tầng giao diện và API. **Policy engine không đổi** (`POLICY_VERSION` vẫn là `1.0.0`): kết quả ALLOW / DENY / REQUIRE_CONFIRMATION cho cùng đầu vào giữ nguyên, nên không cần cập nhật bằng chứng kiểm soát.
+
+| Khái niệm | Câu hỏi nó trả lời | Ai quyết định | Ví dụ |
+|---|---|---|---|
+| **Ủy quyền** (authorization) | Người này có được làm việc này trong nhà này không? | Policy engine, phía server, theo vai trò và thiết bị | Khách không bật được điều hòa; thành viên bật được |
+| **Xác nhận của người** (human confirmation) | Thao tác nhạy cảm này đã được một chủ nhà xác nhận rõ ràng chưa? | Chủ nhà của đúng nhà, qua `POST /commands/{id}/confirmation` | Mở khóa cửa chính: chủ nhà tự xác nhận trong hộp thoại; thành viên thì gửi yêu cầu tới trung tâm "Phê duyệt" |
+| **Duyệt kế hoạch AI** (AI plan approval) | Người tạo kế hoạch có đồng ý đúng nội dung AI đề xuất không? | Chính người tạo kế hoạch, theo digest | Bấm "Xác nhận và thực hiện" trên thẻ kế hoạch |
+
+**Hành vi sau V5.0.3:**
+- **Lệnh thường của chủ nhà** chạy ngay, như trước.
+- **Lệnh nhạy cảm của chủ nhà:** máy chủ vẫn đặt lệnh ở `awaiting_confirmation`. Giao diện mở ngay hộp thoại tự xác nhận và gọi API xác nhận có sẵn. Mọi bảo vệ giữ nguyên: claim một lần, hạn 120 s, kiểm tra lại policy, audit `confirmation.approved`.
+- **Lệnh nhạy cảm của thành viên** vào trung tâm "Phê duyệt". `GET /api/v1/homes/{home_id}/approvals` chỉ dành cho chủ nhà (`403 FORBIDDEN_ROLE` với vai trò khác) và chỉ trong nhà của họ (nhà khác → `404`). Endpoint chỉ liệt kê yêu cầu còn hạn, chưa được quyết định; yêu cầu đến hạn được chuyển sang `expired` trước khi liệt kê. Yêu cầu đã xử lý vẫn còn trong Lịch sử và audit.
+- **Kế hoạch AI:** nút "Xác nhận và thực hiện" gọi `approve(digest)`. Chỉ khi duyệt thành công mới gọi `execute`. Nếu kết quả mạng không rõ, giao diện hỏi lại trạng thái và **không tự gửi lại lệnh thiết bị**; kế hoạch chỉ chạy được một lần (`PLAN_ALREADY_EXECUTED`).
+- **Bước nhạy cảm trong kế hoạch AI:** chủ nhà không phải phiên demo có thể gửi `{"confirm_sensitive": true}` khi chạy, sau một hộp thoại liệt kê các bước nhạy cảm. Mỗi bước được gửi như lệnh bình thường rồi xác nhận qua `ControlService.confirm`; audit `plan.step.finished` ghi `self_confirmed`. Thành viên và mọi phiên demo nhận `403 OWNER_REQUIRED` trước khi kế hoạch bị chiếm chỗ, nên kế hoạch vẫn chạy bình thường được nếu bỏ cờ.
+- **Không chuyển kế hoạch của thành viên cho người khác.** Chủ nhà không duyệt được kế hoạch AI của thành viên (`PLAN_NOT_OWNER`). Giao diện giải thích lý do và chỉ dẫn thành viên gửi lệnh thủ công để vào trung tâm phê duyệt.
+- **Hạn chế demo giữ nguyên:** phiên demo vẫn không duyệt được bước nhạy cảm (`DEMO_SENSITIVE_ACTION`), không tự xác nhận qua trợ lý, và không truy cập được kế hoạch của phiên khác.
+
+**Rủi ro còn lại:** tự xác nhận dựa vào việc chủ nhà đọc hộp thoại. Đây là chủ đích của vai trò chủ nhà, không phải điểm yếu mới. Policy, hạn dùng và kiểm tra lại trạng thái vẫn chạy phía server. Kiểm thử: `tests/unit/test_approval_center.py`, các test demo mới trong `tests/integration/test_ai_quota_pg.py`. Bằng chứng: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).

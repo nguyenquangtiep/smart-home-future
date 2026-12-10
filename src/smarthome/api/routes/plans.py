@@ -1,8 +1,12 @@
 """Plan endpoints (P0-15A planning, P0-15B approval and execution). Scoped to one home.
 
 Creating a plan only checks it and stores it for approval; nothing runs. The creator approves the
-exact stored plan by echoing its digest, then runs it. Each command still passes the normal policy,
-and sensitive commands still need the owner's confirmation.
+exact stored plan by echoing its digest, then runs it (the client shows both as one "Xác nhận và
+thực hiện" action and runs only after the approval succeeded). Each command still passes the normal
+policy, and sensitive commands still need the owner's confirmation: an owner may give it for their
+own plan with ``confirm_sensitive`` after an explicit dialog (V5.0.3).
+
+Planning may carry the earlier turns of the conversation (``history``), bounded in count and size.
 
 Live provider calls are reserved in the AI quota ledger first (V5.0.2, agent/quota.py); a refused
 reservation answers 429 with a retry delay and no provider call is made.
@@ -19,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from smarthome.agent.conversation import MAX_TURNS, Turn, check_history
 from smarthome.agent.llm import Completion, LlmProvider
 from smarthome.agent.plan import CheckedStep, PlanResult
 from smarthome.agent.planner import plan_request
@@ -43,6 +48,9 @@ router = APIRouter(prefix="/api/v1/homes/{home_id}/plans", tags=["plans"])
 
 class PlanRequest(BaseModel):
     message: Annotated[str, Field(min_length=1, max_length=500)]
+    # Earlier turns of the same conversation (V5.0.3), kept by the client and bounded here. They
+    # are untrusted context for the model only; the server stores and logs none of them.
+    history: Annotated[list[Turn], Field(default_factory=list, max_length=MAX_TURNS)]
 
     @field_validator("message")
     @classmethod
@@ -51,6 +59,17 @@ class PlanRequest(BaseModel):
         if not stripped:
             raise ValueError("message must not be blank")
         return stripped
+
+    @field_validator("history")
+    @classmethod
+    def _bound_history(cls, value: list[Turn]) -> list[Turn]:
+        return check_history(value)
+
+
+class ExecuteBody(BaseModel):
+    # The owner saw the self-confirmation dialog for the plan's sensitive steps and accepted it.
+    # Without it a sensitive step stops the run and waits in the approval centre, as before.
+    confirm_sensitive: bool = False
 
 
 class ApproveBody(BaseModel):
@@ -134,7 +153,9 @@ async def create_plan(
         provider = _budgeted(provider, request.app.state.quota, actor, request)
     try:
         # The model call can take seconds: keep it off the event loop.
-        outcome = await run_in_threadpool(plan_request, body.message, actor, control, provider)
+        outcome = await run_in_threadpool(
+            plan_request, body.message, actor, control, provider, body.history
+        )
     except QuotaExceededError as denied:
         raise quota_exceeded(denied) from None
     except QuotaUnavailableError:
@@ -190,12 +211,20 @@ async def reject_plan(
 
 @router.post("/{plan_id}/execute", response_model=StoredPlan)
 async def execute_plan(
-    plan_id: str, actor: ActorDep, control: ControlDep, request: Request
+    plan_id: str,
+    actor: ActorDep,
+    control: ControlDep,
+    request: Request,
+    body: ExecuteBody | None = None,
 ) -> StoredPlan:
     """Run an approved plan. Returns the final record: per-step results, and the reason the run
-    stopped if it did not finish. A plan can be run once."""
+    stopped if it did not finish. A plan can be run once.
+
+    ``confirm_sensitive`` lets an owner confirm the plan's sensitive steps as they run, through the
+    same confirmation path as the approval centre. It is refused for anyone else."""
     _allow_demo_simulator_only(actor, control)
+    confirm = body.confirm_sensitive if body else False
     try:
-        return await request.app.state.plans.execute(actor, plan_id)
+        return await request.app.state.plans.execute(actor, plan_id, confirm_sensitive=confirm)
     except PlanError as exc:
         raise _plan_error(exc) from None

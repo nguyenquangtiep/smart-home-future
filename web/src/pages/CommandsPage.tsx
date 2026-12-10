@@ -1,7 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CommandRecord } from "../api/types";
-import { ApiError } from "../api/client";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useHome } from "../home/HomeProvider";
 import {
   DEFAULT_HISTORY_FILTERS,
@@ -33,7 +30,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 const FALLBACK_TIMEZONE = "Asia/Ho_Chi_Minh";
 const STATUS_OPTIONS = Object.keys(COMMAND_STATUS_LABEL) as (keyof typeof COMMAND_STATUS_LABEL)[];
 
-export function CommandsPage() {
+/** Command history. Approval is not decided here (V5.0.3): owners use the Phê duyệt page. */
+export function CommandsPage({ onOpenApprovals }: { onOpenApprovals: () => void }) {
   const { role } = useHome();
   if (role === "guest") {
     return (
@@ -47,16 +45,14 @@ export function CommandsPage() {
       </div>
     );
   }
-  return <HistoryPanel />;
+  return <HistoryPanel onOpenApprovals={onOpenApprovals} />;
 }
 
-function HistoryPanel() {
-  const { home, devices, commands, confirmCommand, role } = useHome();
+function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
+  const { home, devices, commands, role } = useHome();
   const [filters, setFilters] = useState<HistoryFilters>(DEFAULT_HISTORY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [reloads, setReloads] = useState(0);
-  const [deciding, setDeciding] = useState<{ command: CommandRecord; approve: boolean } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // The search box waits for a pause in typing before it changes the query.
   const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
@@ -77,17 +73,6 @@ function HistoryPanel() {
   const timezone = shown?.timezone ?? FALLBACK_TIMEZONE;
 
   const update = (patch: Partial<HistoryFilters>) => setFilters((current) => changeHistoryFilters(current, patch));
-
-  const decide = async (command: CommandRecord, approve: boolean) => {
-    setNotice(null);
-    try {
-      const record = await confirmCommand(command.id, approve);
-      setNotice(`Lệnh: ${COMMAND_STATUS_LABEL[record.status]}.`);
-      setReloads((n) => n + 1);
-    } catch (error) {
-      setNotice(error instanceof ApiError ? error.message : "Không xử lý được xác nhận. Hãy thử lại.");
-    }
-  };
 
   const totalPages = shown?.total_pages ?? 1;
 
@@ -192,7 +177,6 @@ function HistoryPanel() {
         </form>
 
         {rangeError !== null && <p className="page-note" role="alert">{rangeError}</p>}
-        {notice !== null && <p className="page-note" role="status">{notice}</p>}
 
         <p className="history-summary small muted" role="status" aria-live="polite">
           {state.status === "error" || shown === null
@@ -247,14 +231,9 @@ function HistoryPanel() {
                     </td>
                     <td data-label="Thao tác">
                       {command.status === "awaiting_confirmation" && role === "owner" && (
-                        <span className="row-actions">
-                          <button type="button" className="button button--primary" onClick={() => setDeciding({ command, approve: true })}>
-                            Duyệt
-                          </button>
-                          <button type="button" className="button" onClick={() => setDeciding({ command, approve: false })}>
-                            Từ chối
-                          </button>
-                        </span>
+                        <button type="button" className="link-button" onClick={onOpenApprovals}>
+                          Mở Phê duyệt
+                        </button>
                       )}
                       {command.status === "awaiting_confirmation" && role !== "owner" && (
                         <span className="muted small">Chờ chủ nhà</span>
@@ -312,19 +291,6 @@ function HistoryPanel() {
         )}
       </section>
 
-      {deciding !== null && (
-        <ConfirmDialog
-          title={deciding.approve ? "Duyệt lệnh?" : "Từ chối lệnh?"}
-          body={`${deviceName(deciding.command.device_id)}: ${CAPABILITY_LABEL[deciding.command.capability]} → ${formatValue(deciding.command.capability, deciding.command.value)}.`}
-          confirmLabel={deciding.approve ? "Duyệt" : "Từ chối"}
-          onCancel={() => setDeciding(null)}
-          onConfirm={() => {
-            const target = deciding;
-            setDeciding(null);
-            void decide(target.command, target.approve);
-          }}
-        />
-      )}
     </div>
   );
 }

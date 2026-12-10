@@ -13,7 +13,12 @@ Rules enforced here, in order:
 - running claims the plan once (approved -> executing), so a second request cannot run it again;
 - immediately before running, the digest and every step are checked again; any denial blocks the
   whole plan before the first command is sent;
-- steps run one after another and the run stops at the first step that is not verified.
+- steps run one after another and the run stops at the first step that is not verified;
+- an owner running their own plan may confirm its sensitive steps explicitly
+  (``confirm_sensitive``, V5.0.3). Each such step is still submitted as an ordinary command, waits
+  for confirmation, and is then confirmed through ``ControlService.confirm`` with every check of
+  the approval centre (live owner role, single-use claim, expiry, policy re-run). Members and
+  demo sessions cannot use it.
 """
 
 import hashlib
@@ -28,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from smarthome.control.commands import TERMINAL, CommandStatus
 from smarthome.control.execution import (
+    ConfirmationError,
     ControlService,
     IdempotencyConflictError,
     NotFoundError,
@@ -317,7 +323,9 @@ class PlanService:
 
     # ---- execution -----------------------------------------------------------------------
 
-    async def execute(self, actor: Actor, plan_id: str) -> StoredPlan:
+    async def execute(
+        self, actor: Actor, plan_id: str, *, confirm_sensitive: bool = False
+    ) -> StoredPlan:
         plan = await self._load_for_creator(actor, plan_id)
         if plan.status is PlanStatus.EXECUTING:
             raise in_progress()
@@ -335,6 +343,9 @@ class PlanService:
             raise not_owner()
         if actor.demo_session and any(step.needs_confirmation for step in plan.steps):
             raise demo_sensitive()
+        if confirm_sensitive and (actor.role is not Role.OWNER or actor.demo_session):
+            # Only an owner can confirm; a member's plan is never confirmed on their behalf.
+            raise owner_required()
 
         # Claim the plan once. Only one request can move approved -> executing.
         running = plan.model_copy(
@@ -344,7 +355,7 @@ class PlanService:
             raise already_executed()
         await self._audit(actor, "plan.execution.started", plan_id=plan.id, steps=len(plan.steps))
         try:
-            return await self._run_checked(actor, running)
+            return await self._run_checked(actor, running, confirm_sensitive)
         except Exception:
             # An unexpected failure must not leave the plan locked as executing forever.
             await self._finish(actor, running, PlanStatus.INTERRUPTED)
@@ -357,7 +368,9 @@ class PlanService:
 
     # ---- internals -----------------------------------------------------------------------
 
-    async def _run_checked(self, actor: Actor, plan: StoredPlan) -> StoredPlan:
+    async def _run_checked(
+        self, actor: Actor, plan: StoredPlan, confirm_sensitive: bool = False
+    ) -> StoredPlan:
         problems = self._recheck(actor, plan)
         if problems:
             # Nothing has been sent yet: the whole plan is blocked, not partly run.
@@ -370,7 +383,7 @@ class PlanService:
             return blocked
 
         for index in range(len(plan.steps)):
-            state = await self._run_step(actor, plan, index)
+            state = await self._run_step(actor, plan, index, confirm_sensitive)
             if not await self._store.save_if(plan, PlanStatus.EXECUTING):
                 # The stored record was closed elsewhere (for example by a restart): run no more.
                 return plan
@@ -403,7 +416,9 @@ class PlanService:
                 problems.append(decision.reasons[0].code)
         return problems
 
-    async def _run_step(self, actor: Actor, plan: StoredPlan, index: int) -> StepState:
+    async def _run_step(
+        self, actor: Actor, plan: StoredPlan, index: int, confirm_sensitive: bool = False
+    ) -> StepState:
         step = plan.steps[index]
         result = plan.results[index]
         request = CommandRequest(
@@ -419,6 +434,15 @@ class PlanService:
             return self._stop(result, exc.code)
         record = submitted.record
         result.command_id = record.id
+        self_confirmed = False
+        if confirm_sensitive and record.status is CommandStatus.AWAITING_CONFIRMATION:
+            # The owner accepted the dialog for this plan. Confirm through the same path as the
+            # approval centre; any refusal stops the run with nothing sent for this step.
+            try:
+                record = await self._control.confirm(actor, record.id, True)
+            except (ConfirmationError, StoreUnavailableError) as exc:
+                return self._stop(result, exc.code)
+            self_confirmed = True
         if not _settled(record.status):
             record = await self._control.wait_until_terminal(record.id, self._step_wait_s)
         await self._audit(
@@ -428,6 +452,7 @@ class PlanService:
             position=result.position,
             command_id=record.id,
             command_status=record.status.value,
+            self_confirmed=self_confirmed,
         )
         if record.status is CommandStatus.SUCCEEDED:
             result.status = StepState.SUCCEEDED

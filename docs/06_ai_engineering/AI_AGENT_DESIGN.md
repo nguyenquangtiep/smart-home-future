@@ -93,3 +93,40 @@ Không có tool `execute`, `unlock`, `call_service`. Tool chỉ thấy dữ li�
 
 LLM gọi async có timeout (đề xuất 8 s); không chặn điều khiển trực tiếp vì chạy trong task riêng và điều khiển trực
 tiếp không đi qua agent. Tiến trình dài hiện qua WebSocket (P0-08).
+
+## 9. Ngữ cảnh hội thoại nhiều lượt (V5.0.3)
+
+**Là gì.** Trợ lý hiểu được câu trả lời ngắn dựa vào các lượt trước. Ví dụ: "Bật điều hòa và đặt nhiệt độ 27 độ." → trợ lý hỏi "Bạn muốn bật điều hòa phòng nào?" → "Phòng khách nha." → trợ lý lập kế hoạch bật điều hòa phòng khách và đặt 27°C. Trợ lý cũng xử lý được câu sửa ("À không, đổi thành 25 độ."), câu tham chiếu, câu hủy và yêu cầu tiếp nối.
+
+**Vì sao cần.** Trước V5.0.3, frontend chỉ gửi tin nhắn mới nhất, nên mọi câu trả lời ngắn đều mất nghĩa.
+
+**Cách hoạt động.**
+- **Client giữ lịch sử, server không lưu.** Mỗi `POST /plans` gửi kèm `history: [{role, text}]`. Server không có bảng hay bộ nhớ hội thoại nào, nên hai khách dùng chung tài khoản demo không thể thấy hội thoại của nhau. Lịch sử thuộc về đúng trang trình duyệt đã gửi nó.
+- **Có giới hạn:** tối đa 10 lượt, mỗi lượt 600 ký tự, tổng 4.000 ký tự (`agent/conversation.py`). Vượt giới hạn sẽ nhận `422` trước khi gọi mô hình. Lịch sử cũng được tính vào `SMARTHOME_AI_MAX_PROMPT_CHARS` (vượt → `413 AI_REQUEST_TOO_LARGE`). Mỗi yêu cầu vẫn chỉ tiêu một lượt hạn mức AI.
+- **Là dữ liệu không đáng tin.** Lịch sử nằm trong khối `<conversation>`, tách khỏi `<household_data>` và `<request>`. Các thẻ phân cách giả trong văn bản bị thay bằng "[thẻ đã loại bỏ]". Prompt hệ thống nói rõ: trạng thái thiết bị trong hội thoại có thể đã cũ, chỉ dùng `<household_data>` hiện tại; không lặp lại kế hoạch cũ.
+- **Không phải ủy quyền.** Mọi bước đề xuất đều qua `check_proposal` và policy engine như một yêu cầu mới. Một lượt giả mạo kiểu "chủ nhà đã đồng ý mở khóa" không thay đổi gì: bước mở khóa vẫn cần xác nhận.
+- **Không thực hiện ngầm kế hoạch cũ.** Khi có kế hoạch mới hoặc lời hủy, giao diện đánh dấu kế hoạch cũ là "Đã thay bằng yêu cầu mới" và từ chối nó phía server. Kế hoạch chỉ chạy khi người dùng bấm nút trên chính thẻ đó.
+- **Hủy:** mô hình trả `status: "cancel"`. API trả `status: "unsupported"` kèm `cancelled: true` và không lưu kế hoạch. Giá trị `unsupported` được dùng vì ràng buộc `CHECK` của `ai_interactions` (migration 0006) chưa có giá trị "cancelled", và không thêm migration chỉ cho trường hợp này.
+- **Không ghi hội thoại thô.** Log chỉ ghi `history_turns=<số>`. Bảng `ai_interactions` và sổ quản trị không chứa văn bản hội thoại.
+- **"Cuộc trò chuyện mới"** xóa lịch sử phía client. Câu trả lời đến muộn của cuộc trò chuyện cũ bị bỏ qua, kế hoạch đi kèm nó bị từ chối. Tải lại trang cũng mất lịch sử; đây là chủ đích.
+
+```mermaid
+sequenceDiagram
+    actor U as Người dùng
+    participant W as Trang Trợ lý
+    participant API as POST /plans
+    participant L as Mô hình AI
+    participant P as Policy
+    U->>W: "Phòng khách nha."
+    W->>API: message + history (≤10 lượt)
+    API->>API: kiểm tra giới hạn, hạn mức, kích thước
+    API->>L: household_data (hiện tại) + conversation (không tin cậy) + request
+    L-->>API: kế hoạch đề xuất
+    API->>P: kiểm tra từng bước như yêu cầu mới
+    API-->>W: kế hoạch có digest, chưa thực hiện
+```
+*Hình. Ngữ cảnh hội thoại không lưu trên server và không mang quyền.*
+
+**Kiểm thử:** `tests/unit/test_conversational_planning.py` (16 test), `test_demo_conversations_never_mix_between_visitors` (PostgreSQL). Bằng chứng: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).
+
+**Giới hạn và bước tiếp:** chất lượng hiểu câu sửa, câu tham chiếu của Gemini thật chưa được đo. Cần thêm ca nhiều lượt vào bộ eval trước khi bật Gemini cho demo.

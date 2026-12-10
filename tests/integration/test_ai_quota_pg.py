@@ -178,12 +178,14 @@ class PlanProvider:
     def __init__(self, *steps: dict[str, Any]) -> None:
         self.reply = json.dumps({"status": "plan", "summary": "Kế hoạch thử", "steps": list(steps)})
         self.calls = 0
+        self.prompts: list[str] = []
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
 
     def complete_detailed(self, system: str, user: str) -> Completion:
         self.calls += 1
+        self.prompts.append(user)
         return Completion(self.reply, input_tokens=300, output_tokens=60)
 
 
@@ -265,6 +267,61 @@ def test_demo_session_cannot_approve_a_sensitive_step(world: DemoWorld) -> None:
     refused = owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
     assert refused.status_code == 403
     assert refused.json()["detail"]["code"] == "DEMO_SENSITIVE_ACTION"
+
+
+def test_demo_owner_cannot_self_confirm_through_the_assistant(world: DemoWorld) -> None:
+    """V5.0.3: the owner self-confirmation of AI plans is never available to demo sessions."""
+    owner = Visitor(world, "owner")
+    plan = owner.plan().json()
+    assert (
+        owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]}).status_code
+        == 200
+    )
+    refused = owner.post(f"/plans/{plan['plan_id']}/execute", {"confirm_sensitive": True})
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "OWNER_REQUIRED"
+    # The refusal consumed nothing: the plan still runs once, normally.
+    assert owner.post(f"/plans/{plan['plan_id']}/execute").json()["status"] == "succeeded"
+
+
+def test_demo_conversations_never_mix_between_visitors(world: DemoWorld) -> None:
+    """V5.0.3: two visitors of the same shared demo account; the server keeps no conversation,
+    so one visitor's earlier turns never reach the other's prompt."""
+    provider: PlanProvider = world.app.state.planner_provider
+    first = Visitor(world, "owner")
+    second = Visitor(world, "owner")
+    marker = "Cuộc trò chuyện riêng của khách thứ nhất"
+    history = [
+        {"role": "user", "text": marker},
+        {"role": "assistant", "text": "Bạn muốn phòng nào?"},
+    ]
+    assert (
+        first.post("/plans", {"message": "Phòng khách nha.", "history": history}).status_code == 200
+    )
+    assert second.post("/plans", {"message": "Phòng khách nha."}).status_code == 200
+    assert marker in provider.prompts[0]
+    assert marker not in provider.prompts[1] and "<conversation>" not in provider.prompts[1]
+    # Nothing of the conversation is stored with the interaction record.
+    with connect(world.stack.dsn) as conn:
+        rows = conn.execute("SELECT to_jsonb(ai_interactions)::text AS row FROM ai_interactions")
+        assert all(marker not in row["row"] for row in rows)
+
+
+def test_demo_member_request_reaches_the_demo_owner_approval_centre(world: DemoWorld) -> None:
+    member = Visitor(world, "member")
+    owner = Visitor(world, "owner")
+    record = member.post(
+        "/commands", {"device_id": "dev-front-lock", "capability": "lock", "value": "unlocked"}
+    ).json()
+    assert record["status"] == "awaiting_confirmation"
+    assert member.get("/approvals").status_code == 403
+    pending = owner.get("/approvals").json()
+    assert [item["command"]["id"] for item in pending["items"]] == [record["id"]]
+    decided = owner.post(f"/commands/{record['id']}/confirmation", {"approve": False})
+    assert decided.status_code == 200 and decided.json()["status"] == "cancelled"
+    assert owner.get("/approvals").json()["count"] == 0
+    again = owner.post(f"/commands/{record['id']}/confirmation", {"approve": True})
+    assert again.status_code == 409
 
 
 def test_demo_guest_is_blocked_from_ai_planning(world: DemoWorld) -> None:
@@ -417,6 +474,13 @@ def test_private_owner_uses_ai_in_a_home_demo_accounts_never_see(stack: Stack) -
             == 404
         )
         assert demo_owner.get("/ai-interactions").json()["items"] == []
+        # V5.0.3: approval centres are household-scoped in both directions.
+        assert (
+            demo_owner.client.get(f"{base}/approvals", headers=demo_owner.headers).status_code
+            == 404
+        )
+        assert private.get(f"{H}/approvals", headers=headers).status_code == 404
+        assert private.get(f"{base}/approvals", headers=headers).json()["count"] == 0
         summary = demo_owner.get("/ai-quota/summary").json()
         assert summary["system"] is None and [p["pool"] for p in summary["pools"]] == ["demo"]
         assert summary["pools"][0]["completed"] == 0

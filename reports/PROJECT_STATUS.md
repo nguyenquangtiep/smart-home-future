@@ -50,6 +50,12 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận — 2026-12-10
+
+- Nhánh `feat/conversational-ai-approval-ux` tách từ `main` `3c86dfd`, chưa merge, chưa triển khai. Gemini thật vẫn tắt; không đổi CSDL production, cấu hình Render hay policy.
+- Trợ lý nhận lịch sử hội thoại có giới hạn (không lưu trên server); chủ nhà tự xác nhận lệnh nhạy cảm; một nút "Xác nhận và thực hiện"; trang Trợ lý dạng trò chuyện; mục "Phê duyệt" riêng cho chủ nhà.
+- Kiểm thử tập trung: unit 28 mới và 237 liên quan, PostgreSQL cô lập 27 + 103, web 160, trình duyệt 25/25. Chi tiết: [bằng chứng QA](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).
+
 ## V5.0.2 — Quyền truy cập và hạn mức AI — 2026-12-09
 
 - Nhánh `feat/ai-access-quota-governance`, chưa merge, chưa triển khai. AI thật trên Render vẫn tắt; không gọi API AI thật, không đổi CSDL production hay cấu hình Render.

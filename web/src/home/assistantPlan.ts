@@ -21,7 +21,7 @@ export const MAX_SUGGESTIONS = 6;
 export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 export const PLAN_CHECK_LABEL: Record<PlanCheckStatus, string> = {
-  ready: "Sẵn sàng để duyệt",
+  ready: "Sẵn sàng để thực hiện",
   needs_confirmation: "Cần chủ nhà xác nhận",
   rejected: "Không thể thực hiện",
   clarify: "Cần làm rõ yêu cầu",
@@ -43,15 +43,17 @@ const FAILURE_HEADLINE: Record<"quota_exceeded" | "quota_unavailable" | "too_lar
  * planner sets ``provider`` only when a provider was configured and called.
  */
 export function replyHeadline(
-  result: Pick<PlanResult, "status" | "provider" | "can_run">,
+  result: Pick<PlanResult, "status" | "provider" | "can_run" | "cancelled">,
   failure: { kind: keyof typeof FAILURE_HEADLINE } | null,
+  role: Role = "member",
 ): [string, Tone] {
   if (failure !== null) return FAILURE_HEADLINE[failure.kind];
+  if (result.cancelled) return ["Đã hủy yêu cầu", "neutral"];
   if (result.status === "llm_unavailable") {
     return result.provider === null ? ["AI chưa bật", "neutral"] : ["Lỗi nhà cung cấp AI", "danger"];
   }
   if (result.status === "invalid_output") return [PLAN_CHECK_LABEL.invalid_output, "danger"];
-  return [PLAN_CHECK_LABEL[result.status], result.can_run ? "info" : "neutral"];
+  return [planCheckLabel(result.status, role), result.can_run ? "info" : "neutral"];
 }
 
 /** One line about the caller's AI allowance for the assistant, or null when nothing is known. */
@@ -69,8 +71,8 @@ export const STEP_OUTCOME_LABEL: Record<StepOutcome, string> = {
 };
 
 export const PLAN_STATUS_LABEL: Record<StoredPlanStatus, string> = {
-  pending_approval: "Chờ duyệt",
-  approved: "Đã duyệt, chưa chạy",
+  pending_approval: "Chờ bạn xác nhận",
+  approved: "Đã xác nhận, chưa thực hiện",
   executing: "Đang chạy",
   succeeded: "Đã chạy xong",
   stopped: "Đã dừng",
@@ -133,9 +135,9 @@ export function planOutcome(plan: StoredPlan): { tone: Tone; text: string } {
   const { verified, total } = plan;
   switch (plan.status) {
     case "pending_approval":
-      return { tone: "info", text: "Chờ bạn duyệt. Chưa chạy lệnh nào." };
+      return { tone: "info", text: "Chờ bạn xác nhận. Chưa chạy lệnh nào." };
     case "approved":
-      return { tone: "info", text: "Đã duyệt. Bấm “Chạy” để thực hiện." };
+      return { tone: "info", text: "Đã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy." };
     case "executing":
       return { tone: "info", text: "Đang chạy từng bước…" };
     case "succeeded":
@@ -145,7 +147,7 @@ export function planOutcome(plan: StoredPlan): { tone: Tone; text: string } {
       if (waiting) {
         return {
           tone: "warning",
-          text: `Dừng để chờ chủ nhà xác nhận. ${verified}/${total} bước đã xác minh; các bước sau chưa chạy.`,
+          text: `Dừng để chờ xác nhận thao tác nhạy cảm (xem mục Phê duyệt). ${verified}/${total} bước đã xác minh; các bước sau chưa chạy.`,
         };
       }
       return {
@@ -178,14 +180,55 @@ export interface PlanView {
   steps: { needs_confirmation: boolean }[];
 }
 
-/** Action buttons the plan offers now. The server still checks each action on its own. */
-export function availableActions(plan: PlanView, role: Role, nowMs: number): { approve: boolean; reject: boolean; execute: boolean } {
-  const live = !isExpired(plan.expires_at, nowMs);
-  return {
-    approve: plan.status === "pending_approval" && live && canApprove(role, plan.steps),
-    reject: plan.status === "pending_approval" && live,
-    execute: plan.status === "approved" && live,
-  };
+/** Why the person cannot run a live plan themselves, or null when they can. */
+export type RunBlock = "owner_required" | "demo_sensitive" | null;
+
+export interface PlanActions {
+  /** "Xác nhận và thực hiện" (pending) or "Thực hiện" (already approved). */
+  run: boolean;
+  /** The run needs the owner's explicit self-confirmation dialog first (sensitive steps). */
+  selfConfirm: boolean;
+  /** "Hủy kế hoạch": withdraw a plan still waiting for confirmation. */
+  reject: boolean;
+  block: RunBlock;
+}
+
+const NO_ACTIONS: PlanActions = { run: false, selfConfirm: false, reject: false, block: null };
+
+/**
+ * Actions a plan offers now (V5.0.3). Approval and execution are one action for the person; the
+ * client still approves the exact digest first and runs only after the approval succeeded. The
+ * server checks each request on its own: these rules only decide what to show.
+ *
+ * - a superseded or expired plan offers nothing (an old plan is never run implicitly);
+ * - members cannot run plans with sensitive steps: the plan is not handed to the owner;
+ * - demo sessions never run sensitive steps through the assistant;
+ * - an owner runs sensitive steps only after an explicit self-confirmation dialog.
+ */
+export function planActions(
+  plan: PlanView,
+  ctx: { role: Role; demo: boolean; superseded: boolean },
+  nowMs: number,
+): PlanActions {
+  if (ctx.superseded || ctx.role === "guest" || isExpired(plan.expires_at, nowMs)) return NO_ACTIONS;
+  if (plan.status !== "pending_approval" && plan.status !== "approved") return NO_ACTIONS;
+  const sensitive = needsOwnerApproval(plan.steps);
+  const reject = plan.status === "pending_approval";
+  if (sensitive && ctx.demo) return { ...NO_ACTIONS, reject, block: "demo_sensitive" };
+  if (sensitive && ctx.role !== "owner") return { ...NO_ACTIONS, reject, block: "owner_required" };
+  return { run: true, selfConfirm: sensitive, reject, block: null };
+}
+
+/** Step outcome wording from the reader's point of view: an owner confirms it themselves. */
+export function stepOutcomeLabel(outcome: StepOutcome, role: Role): string {
+  if (outcome === "require_confirmation" && role === "owner") return "Cần bạn xác nhận";
+  return STEP_OUTCOME_LABEL[outcome];
+}
+
+/** Plan check headline from the reader's point of view. */
+export function planCheckLabel(status: PlanCheckStatus, role: Role): string {
+  if (status === "needs_confirmation" && role === "owner") return "Cần bạn xác nhận thao tác nhạy cảm";
+  return PLAN_CHECK_LABEL[status];
 }
 
 /** A verb followed by a device name, without repeating the verb ("Khóa cửa chính", not "Khóa Khóa"). */

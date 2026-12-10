@@ -24,6 +24,9 @@ class ProposalStatus(StrEnum):
     PLAN = "plan"
     CLARIFY = "clarify"
     UNSUPPORTED = "unsupported"
+    # The latest turn withdraws the request ("thôi", "hủy"). No step; recorded as unsupported
+    # because the registry's status set (migration 0006) has no separate value for it.
+    CANCEL = "cancel"
 
 
 class PlanStatus(StrEnum):
@@ -81,6 +84,9 @@ class PlanResult(BaseModel):
     # Set only when the plan was stored for approval: the approval must echo this digest.
     expires_at: datetime | None = None
     digest: str | None = None
+    # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned; the
+    # client then withdraws any plan of the conversation still waiting for approval.
+    cancelled: bool = False
 
 
 UNKNOWN_DEVICE_MESSAGE = "Không tìm thấy thiết bị này trong nhà của bạn."
@@ -114,7 +120,7 @@ def check_proposal(
     if proposal.status is ProposalStatus.CLARIFY:
         questions = proposal.questions or ["Bạn muốn điều khiển thiết bị nào?"]
         return PlanStatus.CLARIFY, [], questions
-    if proposal.status is ProposalStatus.UNSUPPORTED or not proposal.steps:
+    if proposal.status in (ProposalStatus.UNSUPPORTED, ProposalStatus.CANCEL) or not proposal.steps:
         return PlanStatus.UNSUPPORTED, [], []
 
     # The policy sees the request as coming from the agent: agent proposals never bypass the

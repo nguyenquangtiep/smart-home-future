@@ -12,6 +12,8 @@ import { CommandsPage } from "./pages/CommandsPage";
 import { ScenesPage } from "./pages/ScenesPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { GovernancePage } from "./pages/GovernancePage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { useApprovals } from "./home/useApprovals";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
@@ -74,6 +76,18 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     setTab(next);
   };
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  // Owner-only; loaded here so the navigation badge and the page share one list.
+  const approvals = useApprovals(role);
+  const pendingCount = approvals.actionable.length;
+  const navProps = {
+    tab,
+    onChange: openTab,
+    showHistory: role !== "guest",
+    showAssistant: role !== "guest",
+    showGovernance: role === "owner",
+    showApprovals: role === "owner",
+    pendingApprovals: pendingCount,
+  };
 
   const doLogout = async () => {
     setLogoutError(null);
@@ -88,7 +102,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
     <div className="app">
       <aside className="sidebar">
         <Brand />
-        <AppNav tab={tab} onChange={openTab} variant="side" showHistory={role !== "guest"} showAssistant={role !== "guest"} showGovernance={role === "owner"} />
+        <AppNav {...navProps} variant="side" />
         <div className="sidebar__foot">
           <p className="small muted">{home.name}</p>
           <p className="small muted">{userName} · {roleName}</p>
@@ -115,7 +129,11 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
         {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
 
         <main className="content">
-          <SafetyBanner onOpenCommands={() => setTab("commands")} />
+          <SafetyBanner
+            onOpenCommands={() => setTab(role === "owner" ? "approvals" : "commands")}
+            ownerView={role === "owner"}
+            hideAwaiting={tab === "approvals"}
+          />
           {tab === "home" && <DashboardPage />}
           {/* Kept mounted while hidden: unmounting the 3D canvas breaks React's DOM bookkeeping. */}
           {modelOpened && (
@@ -127,17 +145,20 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
           )}
           {tab === "rooms" && <RoomsPage />}
           {tab === "scenes" && <ScenesPage />}
-          {tab === "commands" && role !== "guest" && <CommandsPage />}
+          {tab === "commands" && role !== "guest" && <CommandsPage onOpenApprovals={() => setTab("approvals")} />}
+          {tab === "approvals" && role === "owner" && (
+            <ApprovalsPage approvals={approvals} onOpenHistory={() => setTab("commands")} />
+          )}
           {tab === "governance" && role === "owner" && <GovernancePage onOpenCommands={() => setTab("commands")} />}
           {assistantOpened && role !== "guest" && (
             <div hidden={tab !== "assistant"}>
-              <AssistantPage onOpenHistory={() => setTab("commands")} />
+              <AssistantPage active={tab === "assistant"} onOpenHistory={() => setTab("commands")} />
             </div>
           )}
         </main>
       </div>
 
-      <AppNav tab={tab} onChange={openTab} variant="bottom" showHistory={role !== "guest"} showAssistant={role !== "guest"} showGovernance={role === "owner"} />
+      <AppNav {...navProps} variant="bottom" />
     </div>
   );
 }

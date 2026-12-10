@@ -1,21 +1,22 @@
+import { useState } from "react";
 import { Check, Clock, Play, ShieldAlert, X } from "lucide-react";
 import type { CheckedStep, CommandRecord, PlanStepResult, Role, StoredPlanStep } from "../api/types";
 import {
   PLAN_STATUS_LABEL,
-  STEP_OUTCOME_LABEL,
-  availableActions,
-  canApprove,
   formatExpiry,
   isExpired,
+  planActions,
   planOutcome,
   replyHeadline,
+  stepOutcomeLabel,
   stepStateLabel,
   stepTone,
   type PlanView,
   type Tone,
 } from "../home/assistantPlan";
-import type { PlanAction, ReplyEntry } from "../home/useAssistant";
+import type { ReplyEntry, RunOptions } from "../home/useAssistant";
 import { CAPABILITY_LABEL, VERIFICATION_LABEL, formatValue, reasonText } from "../home/labels";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 const TONE_CLASS: Record<Tone, string> = {
   success: "plan-tone plan-tone--success",
@@ -25,26 +26,22 @@ const TONE_CLASS: Record<Tone, string> = {
   neutral: "plan-tone plan-tone--neutral",
 };
 
-const ACTION_BUSY_LABEL: Record<PlanAction, string> = {
-  approve: "Đang duyệt…",
-  reject: "Đang từ chối…",
-  execute: "Đang chạy từng bước…",
-};
-
 interface Props {
   entry: ReplyEntry;
   role: Role;
+  /** A public demo session: sensitive steps never run through the assistant. */
+  demo: boolean;
   now: number;
-  onApprove: (entry: ReplyEntry) => void;
+  onRun: (entry: ReplyEntry, options: RunOptions) => void;
   onReject: (entry: ReplyEntry) => void;
-  onExecute: (entry: ReplyEntry) => void;
   onOpenHistory: () => void;
 }
 
-/** One planned action set, shown as a card. Nothing here changes a device: buttons only send
- *  approve, reject or execute requests, and the server re-checks everything. */
-export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onOpenHistory }: Props) {
-  const { result, stored, pending, error, failure } = entry;
+/** One planned action set, shown as a card. Nothing here changes a device: the buttons send
+ *  approve-then-execute or reject requests, and the server re-checks everything. */
+export function PlanCard({ entry, role, demo, now, onRun, onReject, onOpenHistory }: Props) {
+  const { result, stored, pending, error, failure, superseded } = entry;
+  const [confirming, setConfirming] = useState(false);
   const expiresAt = stored?.expires_at ?? result.expires_at;
   const expired = expiresAt !== null && isExpired(expiresAt, now);
   // Before approval the plan is pending with the steps as checked; after it, the stored record.
@@ -53,20 +50,29 @@ export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onO
     expires_at: expiresAt ?? "",
     steps: result.steps.map((step) => ({ needs_confirmation: step.outcome === "require_confirmation" })),
   };
-  const actions = availableActions(view, role, now);
-  const ownerNeeded = !canApprove(role, view.steps) && role !== "owner";
-  const [replyLabel, replyTone] = replyHeadline(result, failure);
-  const headline = stored ? PLAN_STATUS_LABEL[stored.status] : replyLabel;
-  const tone: Tone = stored ? planOutcome(stored).tone : replyTone;
-  const outcome = stored ? planOutcome(stored) : null;
+  const actions = planActions(view, { role, demo, superseded }, now);
+  const [replyLabel, replyTone] = replyHeadline(result, failure, role);
+  const live = view.status === "pending_approval" || view.status === "approved";
+  // A superseded plan that never ran reads as replaced; one that ran keeps its real outcome.
+  const replaced = superseded && live;
+  const headline = replaced ? "Đã thay bằng yêu cầu mới" : stored ? PLAN_STATUS_LABEL[stored.status] : replyLabel;
+  const tone: Tone = replaced ? "neutral" : stored ? planOutcome(stored).tone : replyTone;
+  const outcome = stored && !replaced ? planOutcome(stored) : null;
   const busy = pending !== null;
   const hasPlan = result.can_run && result.digest !== null;
+  const sensitiveSteps = result.steps.filter((step) => step.outcome === "require_confirmation");
+  const runLabel = view.status === "approved" ? "Thực hiện" : "Xác nhận và thực hiện";
+
+  const startRun = () => {
+    if (actions.selfConfirm) setConfirming(true);
+    else onRun(entry, { confirmSensitive: false });
+  };
 
   return (
     <article className="plan-card" aria-label={`Kế hoạch: ${headline}`}>
       <header className="plan-card__head">
         <span className={TONE_CLASS[tone]}>{headline}</span>
-        {expiresAt !== null && (view.status === "pending_approval" || view.status === "approved") && (
+        {expiresAt !== null && live && !replaced && (
           <span className={expired ? "plan-card__expiry plan-card__expiry--expired" : "plan-card__expiry"}>
             <Clock size={14} aria-hidden="true" />
             {expired ? "Đã hết hạn" : `Hết hạn lúc ${formatExpiry(expiresAt)}`}
@@ -95,7 +101,9 @@ export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onO
                   commands={entry.commands}
                 />
               ))
-            : result.steps.map((step, index) => <CheckedStepRow key={`${step.device_id}-${index}`} step={step} />)}
+            : result.steps.map((step, index) => (
+                <CheckedStepRow key={`${step.device_id}-${index}`} step={step} role={role} />
+              ))}
         </ol>
       )}
 
@@ -113,52 +121,74 @@ export function PlanCard({ entry, role, now, onApprove, onReject, onExecute, onO
 
       {hasPlan && (
         <footer className="plan-card__actions">
-          {ownerNeeded && view.status === "pending_approval" && !expired && (
+          {replaced && (
+            <p className="plan-card__note">Kế hoạch này đã được thay bằng yêu cầu sau và sẽ không được thực hiện.</p>
+          )}
+          {actions.block === "owner_required" && (
             <p className="plan-card__note">
-              <ShieldAlert size={14} aria-hidden="true" /> Kế hoạch có thao tác nhạy cảm, cần chủ nhà duyệt.
+              <ShieldAlert size={14} aria-hidden="true" /> Kế hoạch có thao tác nhạy cảm cần chủ nhà xác nhận. Trợ lý
+              không chuyển kế hoạch của bạn cho người khác. Hãy điều khiển thiết bị đó ở trang Tổng quan để gửi yêu cầu
+              vào mục Phê duyệt của chủ nhà, hoặc nhờ chủ nhà tự yêu cầu.
             </p>
           )}
-          {expired && stored?.status !== "executing" && (
+          {actions.block === "demo_sensitive" && (
+            <p className="plan-card__note">
+              <ShieldAlert size={14} aria-hidden="true" /> Phiên dùng thử không thực hiện thao tác nhạy cảm bằng trợ lý
+              AI. Hãy bỏ bước đó và yêu cầu lại.
+            </p>
+          )}
+          {actions.selfConfirm && (
+            <p className="plan-card__note">
+              <ShieldAlert size={14} aria-hidden="true" /> Có thao tác nhạy cảm. Bạn là chủ nhà nên có thể tự xác nhận;
+              hệ thống sẽ hỏi lại trước khi thực hiện.
+            </p>
+          )}
+          {expired && live && !replaced && (
             <p className="plan-card__note">Đã hết hạn. Hãy yêu cầu lại để lập kế hoạch mới.</p>
           )}
-          {view.status === "pending_approval" && (
+          {(actions.run || actions.reject) && (
             <div className="plan-card__buttons">
-              {actions.approve && (
-                <button type="button" className="button button--primary" disabled={busy} onClick={() => onApprove(entry)}>
-                  <Check size={16} aria-hidden="true" /> {pending === "approve" ? ACTION_BUSY_LABEL.approve : "Duyệt kế hoạch"}
+              {actions.run && (
+                <button type="button" className="button button--primary" disabled={busy} onClick={startRun}>
+                  <Play size={16} aria-hidden="true" /> {pending === "run" ? "Đang thực hiện…" : runLabel}
                 </button>
               )}
               {actions.reject && (
                 <button type="button" className="button" disabled={busy} onClick={() => onReject(entry)}>
-                  <X size={16} aria-hidden="true" /> {pending === "reject" ? ACTION_BUSY_LABEL.reject : "Từ chối"}
+                  <X size={16} aria-hidden="true" /> {pending === "reject" ? "Đang hủy…" : "Hủy kế hoạch"}
                 </button>
               )}
             </div>
           )}
-          {actions.execute && (
-            <div className="plan-card__buttons">
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => onExecute(entry)}>
-                <Play size={16} aria-hidden="true" /> {pending === "execute" ? ACTION_BUSY_LABEL.execute : "Chạy kế hoạch"}
-              </button>
-            </div>
-          )}
-          {stored !== null && stored.status !== "pending_approval" && stored.status !== "approved" && (
+          {stored !== null && !live && stored.status !== "rejected" && (
             <div className="plan-card__buttons">
               <button type="button" className="button button--quiet" onClick={onOpenHistory}>
                 Xem trong Lịch sử
               </button>
             </div>
           )}
-          <p className="plan-card__note plan-card__note--muted">
-            Kế hoạch đã lưu không sửa được. Muốn đổi, hãy yêu cầu lại.
-          </p>
         </footer>
+      )}
+
+      {confirming && (
+        <ConfirmDialog
+          title="Xác nhận thao tác nhạy cảm?"
+          body={`Bạn sắp thực hiện: ${sensitiveSteps
+            .map((step) => `${step.device_name ?? step.device_id} — ${CAPABILITY_LABEL[step.capability]}: ${formatValue(step.capability, step.value)}`)
+            .join("; ")}. Hệ thống kiểm tra lại quyền và trạng thái thiết bị trước khi gửi lệnh.`}
+          confirmLabel="Xác nhận và thực hiện"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            onRun(entry, { confirmSensitive: true });
+          }}
+        />
       )}
     </article>
   );
 }
 
-function CheckedStepRow({ step }: { step: CheckedStep }) {
+function CheckedStepRow({ step, role }: { step: CheckedStep; role: Role }) {
   const reason = step.outcome === "deny" ? reasonText(step.reason_code ?? "", step.reason_message ?? undefined) : null;
   return (
     <li className="plan-step">
@@ -169,7 +199,7 @@ function CheckedStepRow({ step }: { step: CheckedStep }) {
         </span>
       </div>
       <span className={`plan-step__badge plan-step__badge--${step.outcome}`}>
-        {STEP_OUTCOME_LABEL[step.outcome]}
+        {stepOutcomeLabel(step.outcome, role)}
       </span>
       {reason !== null && <p className="plan-step__reason">{reason}</p>}
     </li>

@@ -458,6 +458,28 @@ class ControlService:
         ordered = sorted(merged.values(), key=lambda r: (r.created_at, r.id), reverse=True)
         return ordered[:limit]
 
+    async def pending_confirmations(self, home_id: str) -> list[CommandRecord]:
+        """Commands of one home that an owner can still decide, oldest first (V5.0.3).
+
+        Due requests are expired through the normal transition first, so an expired command is
+        never offered; one being decided right now is left out too. Every command awaiting
+        confirmation is held in runtime state (``submit_command`` or ``adopt_awaiting`` at start),
+        so the runtime map is the complete list."""
+        candidates = [
+            record
+            for record in self._active.values()
+            if record.home_id == home_id and record.status is CommandStatus.AWAITING_CONFIRMATION
+        ]
+        for record in candidates:
+            await self._expire_if_due(record)
+        actionable = [
+            record
+            for record in candidates
+            if record.status is CommandStatus.AWAITING_CONFIRMATION
+            and record.id not in self._deciding
+        ]
+        return sorted(actionable, key=lambda r: (r.created_at, r.id))
+
     async def list_audit(self, home_id: str, limit: int = 100) -> list[AuditEvent]:
         return await self.store.list_audit(home_id, limit)
 

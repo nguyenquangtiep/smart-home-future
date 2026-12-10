@@ -54,6 +54,13 @@ export const VERIFICATION_LABEL: Record<"correlated" | "state_match", string> = 
   state_match: "Trạng thái thiết bị khớp với lệnh",
 };
 
+/** Risk shown next to a confirmation request: the device capability's safety class. */
+export const SAFETY_LABEL: Record<"normal" | "high_power" | "security", string> = {
+  normal: "Thông thường",
+  high_power: "Công suất lớn: nguy cơ khi để chạy không có người trông",
+  security: "An ninh: ảnh hưởng tới khóa cửa và an toàn ra vào",
+};
+
 export const ROLE_LABEL: Record<"owner" | "member" | "guest", string> = {
   owner: "Chủ nhà",
   member: "Thành viên",

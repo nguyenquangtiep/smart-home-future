@@ -20,6 +20,7 @@ from smarthome.api.routes import (
     agent,
     ai_interactions,
     ai_quota,
+    approvals,
     auth,
     health,
     homes,
@@ -387,6 +388,7 @@ def create_app(
     app.include_router(agent.router)
     app.include_router(ai_interactions.router)
     app.include_router(ai_quota.router)
+    app.include_router(approvals.router)
     app.include_router(auth.router)
     app.include_router(homes.router)
     app.include_router(members.router)

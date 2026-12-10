@@ -13,9 +13,18 @@ const ALERT_TEXT: Record<AlertSummary["code"], string> = {
 };
 
 /** Critical alerts first. Pending confirmations always show here, above device cards. */
-export function SafetyBanner({ onOpenCommands }: { onOpenCommands: () => void }) {
+export function SafetyBanner({
+  onOpenCommands,
+  ownerView = false,
+  hideAwaiting = false,
+}: {
+  onOpenCommands: () => void;
+  ownerView?: boolean;
+  /** True on the approval centre itself, which already lists the pending requests. */
+  hideAwaiting?: boolean;
+}) {
   const { alerts, commands } = useHome();
-  const awaiting = commands.filter((c) => c.status === "awaiting_confirmation");
+  const awaiting = hideAwaiting ? [] : commands.filter((c) => c.status === "awaiting_confirmation");
   const sorted = [...alerts].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "critical" ? -1 : 1));
   if (sorted.length === 0 && awaiting.length === 0) return null;
 
@@ -31,10 +40,12 @@ export function SafetyBanner({ onOpenCommands }: { onOpenCommands: () => void })
         <p className="safety__item safety__item--warning">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>
-            {awaiting.length} lệnh {COMMAND_STATUS_LABEL.awaiting_confirmation.toLowerCase()}.
+            {ownerView
+              ? `${awaiting.length} yêu cầu đang chờ bạn phê duyệt.`
+              : `${awaiting.length} lệnh ${COMMAND_STATUS_LABEL.awaiting_confirmation.toLowerCase()}.`}
           </span>
           <button type="button" className="link-button" onClick={onOpenCommands}>
-            Xem lệnh
+            {ownerView ? "Mở Phê duyệt" : "Xem lệnh"}
           </button>
         </p>
       )}
