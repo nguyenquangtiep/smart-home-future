@@ -144,6 +144,36 @@ Trạng thái hiển thị lấy từ `DisplayStatus` (`src/smarthome/domain/sta
 - Vùng bấm ≥ 44 × 44 px trên cảm ứng.
 - Không có thông tin chỉ nằm trong 3D: danh sách thiết bị có đủ chức năng.
 
+### 3.4 Nguyên tắc giao diện tiêu dùng (V5.0.5)
+
+Áp dụng cho mọi màn hình mới hoặc sửa đổi. Mục tiêu: người dùng gia đình hiểu ngay nhà đang thế nào và làm được việc cần làm mà không đọc giải thích dài.
+
+| Nguyên tắc | Cách làm | Ví dụ trong ứng dụng |
+|---|---|---|
+| Ưu tiên việc hằng ngày | Mục thường dùng ở trên; mục hiếm dùng sau vạch phân cách (máy tính) hoặc sau "Thêm" (điện thoại) | Trợ lý, Phê duyệt ở trên; Lịch sử, Hoạt động AI ở dưới |
+| Ít chữ | Không nhắc lại tiêu đề bằng đoạn mô tả; không có nhãn kỹ thuật ("không dùng lượt AI", "đề xuất theo nhu cầu") trong giao diện mặc định | Trang Trợ lý chỉ có tiêu đề và một câu |
+| Chi tiết khi cần | Số liệu vận hành, bằng chứng, chính sách nằm trong khối "Chi tiết nâng cao" đóng sẵn | Hoạt động AI |
+| Chi tiết kỹ thuật có cấu trúc | Chi tiết dài là màn hình riêng có tab; mỗi lần chỉ hiện một tab. Không gộp mọi phần vào một trang dài hay một khối đóng | Hoạt động AI → Chi tiết kỹ thuật: Tổng quan, Mô hình, Rủi ro, Kiểm soát, Lịch sử |
+| Một hành động chính | Mỗi thẻ có đúng một nút chính; hành động phụ dạng nút phụ | Thẻ kế hoạch: "Thực hiện" và "Hủy kế hoạch" |
+| Trạng thái không gây hiểu nhầm | Trạng thái "đang thực hiện" không được gọi là "chờ xác nhận" khi không cần người duyệt | Xem bảng nhãn lệnh bên dưới |
+
+**Nhãn trạng thái lệnh (V5.0.5).** Chỉ "Chờ phê duyệt" nghĩa là cần người duyệt. "Đang thực hiện…" nghĩa là đã gửi và thiết bị chưa trả lời. "Thành công" chỉ khi máy chủ đã xác minh bằng chứng từ thiết bị.
+
+| Trạng thái máy chủ | Nhãn hiển thị |
+|---|---|
+| `awaiting_confirmation` | Chờ phê duyệt |
+| `requested`, `dispatching`, `dispatched` | Đang thực hiện… |
+| `succeeded` | Thành công |
+| `timed_out`, `interrupted` | Chưa xác minh |
+| `failed` | Không gửi được |
+| `rejected` | Không được phép |
+| `cancelled` | Đã hủy |
+| `expired` | Hết hạn |
+
+**Đồng bộ trạng thái bước kế hoạch.** Bản ghi kế hoạch là ảnh chụp lúc chạy xong. Khi lệnh của một bước được thiết bị xác nhận sau đó, thẻ kế hoạch đọc trạng thái lệnh trực tiếp (realtime hoặc polling) qua `stepDisplay` (`web/src/home/assistantPlan.ts`). Không hiển thị "đã xong" cho lệnh còn đang thực hiện.
+
+**Ngoài phạm vi kiểm chứng:** bố cục điện thoại (390 × 844) chưa được chụp ảnh trong V5.0.5, vì công cụ trình duyệt không đổi được kích thước khung nhìn thật. Phần này cần kiểm tra trên thiết bị hoặc trình giả lập trước khi coi là đạt.
+
 ## 4. Digital Twin 3D
 
 ### 4.1 Bố cục

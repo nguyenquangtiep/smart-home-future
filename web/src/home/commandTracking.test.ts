@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fromSummary, isTerminal, sortedHistory, upsert, type TrackedCommand } from "./commandTracking";
+import {
+  TRACK_ATTEMPT_LIMIT,
+  fromSummary,
+  isRetryableTrackError,
+  isTerminal,
+  sortedHistory,
+  trackRetryDelayMs,
+  upsert,
+  type TrackedCommand,
+} from "./commandTracking";
 
 function command(overrides: Partial<TrackedCommand>): TrackedCommand {
   return {
@@ -63,5 +72,24 @@ describe("commandTracking", () => {
     });
     expect(tracked.reasonCodes).toEqual(["FORBIDDEN_ROLE"]);
     expect(tracked.reasonMessages).toEqual([]);
+  });
+});
+
+describe("command tracking retries", () => {
+  it("retries network failures, throttling and server errors", () => {
+    expect(isRetryableTrackError(null)).toBe(true);
+    expect(isRetryableTrackError(429)).toBe(true);
+    expect(isRetryableTrackError(503)).toBe(true);
+  });
+
+  it("does not retry a refusal that will never change, such as not-found or forbidden", () => {
+    expect(isRetryableTrackError(404)).toBe(false);
+    expect(isRetryableTrackError(403)).toBe(false);
+  });
+
+  it("backs off exponentially, capped, and is bounded", () => {
+    expect([1, 2, 3, 4].map(trackRetryDelayMs)).toEqual([1000, 2000, 4000, 8000]);
+    expect(trackRetryDelayMs(10)).toBe(8000);
+    expect(TRACK_ATTEMPT_LIMIT).toBeGreaterThan(1);
   });
 });

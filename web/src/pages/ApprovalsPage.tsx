@@ -31,8 +31,7 @@ export function ApprovalsPage({ approvals, onOpenHistory }: Props) {
         <div>
           <h1 className="page-title">Phê duyệt</h1>
           <p className="page-sub">
-            Thao tác nhạy cảm do thành viên yêu cầu chờ chủ nhà xác nhận tại đây. Lệnh chỉ được gửi sau khi bạn phê duyệt
-            và hệ thống kiểm tra lại quyền, trạng thái thiết bị.
+            Lệnh nhạy cảm của thành viên chờ bạn duyệt tại đây. Hệ thống kiểm tra lại trước khi gửi.
           </p>
         </div>
         <button type="button" className="button" onClick={reload} disabled={state.status === "loading"}>
@@ -61,19 +60,17 @@ export function ApprovalsPage({ approvals, onOpenHistory }: Props) {
         </div>
       )}
 
-      {state.status === "ready" && (
+      {state.status === "ready" && actionable.length > 0 && (
         <p className="approvals__count" role="status" aria-live="polite">
-          {actionable.length === 0 ? "Không có yêu cầu nào đang chờ." : `${actionable.length} yêu cầu đang chờ phê duyệt`}
+          {actionable.length} yêu cầu đang chờ phê duyệt
         </p>
       )}
 
       {state.status === "ready" && actionable.length === 0 && (
         <section className="card approvals__empty">
           <CheckCircle2 size={28} aria-hidden="true" />
-          <p>Mọi yêu cầu đã được xử lý.</p>
-          <p className="small muted">
-            Yêu cầu đã phê duyệt, bị từ chối hoặc hết hạn vẫn được lưu trong Lịch sử và nhật ký kiểm toán.
-          </p>
+          <p>Không có yêu cầu nào đang chờ.</p>
+          <p className="small muted">Kết quả đã xử lý nằm trong Lịch sử.</p>
           <button type="button" className="button button--quiet" onClick={onOpenHistory}>
             Mở Lịch sử
           </button>

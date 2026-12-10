@@ -14,6 +14,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 - [V5_0_2_AI_QUOTA_VERIFICATION.md](V5_0_2_AI_QUOTA_VERIFICATION.md) — kiểm chứng quyền truy cập và hạn mức AI (V5.0.2), kèm ảnh chụp
 - [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md) — kiểm chứng hội thoại nhiều lượt, tự xác nhận của chủ nhà và trung tâm phê duyệt (V5.0.3), kèm ảnh chụp
 - [V5_0_4_DEMO_PARITY_VERIFICATION.md](V5_0_4_DEMO_PARITY_VERIFICATION.md) — kiểm chứng chức năng ngang bằng cho tài khoản demo, cách ly khách và migration 0009; ảnh trong `assets/demo-parity/`.
+- [V5_0_5_CONSUMER_UX_VERIFICATION.md](V5_0_5_CONSUMER_UX_VERIFICATION.md) — tinh gọn giao diện tiêu dùng, nhãn trạng thái lệnh, đồng bộ bước kế hoạch; ảnh trước/sau trong `assets/consumer-ux/`.
 - [S2-06_HA_LEVEL_B_LAB_PLAN.md](S2-06_HA_LEVEL_B_LAB_PLAN.md) — kế hoạch lab Home Assistant Level B (opt-in, chưa chạy)
 
 ## Trạng thái và bước tiếp

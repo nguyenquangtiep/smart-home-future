@@ -124,11 +124,13 @@ describe("evidence is labelled with its limits", () => {
     expect(html).toContain("Chưa có quyết định chấp nhận rủi ro chính thức");
   });
 
-  it("shows every control with a text status, planned controls included", () => {
+  it("pages the control table and offers every control, with planned controls labelled", () => {
     const html = renderToStaticMarkup(<ControlPanel controls={EVIDENCE.controls} />);
     expect(html).toContain("Kế hoạch");
     expect(html).toContain("Đã xác minh");
-    for (const control of EVIDENCE.controls) expect(html).toContain(control.id);
+    // The first page is short; the rest is one click away, never dropped.
+    expect(html).toContain(`Hiện tất cả ${EVIDENCE.controls.length} kiểm soát`);
+    for (const control of EVIDENCE.controls.slice(0, 8)) expect(html).toContain(control.id);
   });
 
   it("renders the residual grid as an accessible table", () => {

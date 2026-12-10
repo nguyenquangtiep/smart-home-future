@@ -89,3 +89,17 @@ export function latestCommandFor(
 ): TrackedCommand | undefined {
   return commands.find((c) => c.deviceId === deviceId && c.capability === kind);
 }
+
+/** How many times one command record is requested before the tracker gives up for this session. */
+export const TRACK_ATTEMPT_LIMIT = 4;
+
+/** Network failures (no HTTP status), throttling and server errors may succeed later. A 4xx such as
+ *  404 (not this visitor's command) or 403 never will, so they are not retried. */
+export function isRetryableTrackError(status: number | null): boolean {
+  return status === null || status === 429 || status >= 500;
+}
+
+/** Wait before the next attempt, after `attempt` failed attempts: 1 s, 2 s, 4 s, capped at 8 s. */
+export function trackRetryDelayMs(attempt: number): number {
+  return Math.min(1000 * 2 ** (attempt - 1), 8000);
+}

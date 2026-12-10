@@ -12,19 +12,28 @@ export const DISPLAY_STATUS_LABEL: Record<DisplayStatus, string> = {
   offline: "Mất kết nối",
 };
 
+// "dispatched" means the command was sent and the device has not answered yet: it is still in
+// progress, not waiting for a person. Only "awaiting_confirmation" waits for a human approval.
 export const COMMAND_STATUS_LABEL: Record<CommandStatus, string> = {
   requested: "Đã nhận",
-  awaiting_confirmation: "Chờ chủ nhà xác nhận",
+  awaiting_confirmation: "Chờ phê duyệt",
   rejected: "Không được phép",
-  dispatching: "Đang gửi",
-  dispatched: "Đã gửi, chờ xác nhận",
-  succeeded: "Đã xong",
+  dispatching: "Đang thực hiện…",
+  dispatched: "Đang thực hiện…",
+  succeeded: "Thành công",
   timed_out: "Chưa xác minh",
   failed: "Không gửi được",
   cancelled: "Đã hủy",
   expired: "Hết hạn",
   interrupted: "Chưa xác minh",
 };
+
+/** Command statuses in which the device has not answered yet. */
+export const IN_PROGRESS_COMMAND_STATUSES: ReadonlySet<CommandStatus> = new Set<CommandStatus>([
+  "requested",
+  "dispatching",
+  "dispatched",
+]);
 
 export const TERMINAL_COMMAND_STATUSES: ReadonlySet<CommandStatus> = new Set<CommandStatus>([
   "succeeded",

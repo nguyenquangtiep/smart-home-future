@@ -118,7 +118,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
       <header className="assistant-page__head">
         <div className="assistant-page__title">
           <h1 className="page-title">Trợ lý</h1>
-          <p className="page-sub">Bạn xác nhận trước khi trợ lý thực hiện bất kỳ thao tác nào.</p>
+          <p className="page-sub">Bạn luôn xác nhận trước khi trợ lý thực hiện.</p>
         </div>
         <button
           type="button"
@@ -146,7 +146,6 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
               <Sparkles size={28} aria-hidden="true" />
               <p>Thử một yêu cầu, ví dụ:</p>
               <p className="assistant__example">“Bật điều hòa và đặt nhiệt độ 27 độ.”</p>
-              <p className="small muted">Trợ lý nhớ các câu trước trong cuộc trò chuyện này để hỏi lại hoặc sửa yêu cầu.</p>
               {suggestions.length > 0 && (
                 <ul className="assistant__suggestions" aria-label="Gợi ý yêu cầu">
                   {suggestions.map((suggestion) => (

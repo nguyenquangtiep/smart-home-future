@@ -60,7 +60,7 @@ const SYSTEM_VIEW: QuotaSummary = {
 describe("AI quota section", () => {
   it("shows system budgets, both pools, refusals and the reserve to a private owner", () => {
     const html = renderToStaticMarkup(<QuotaBody data={SYSTEM_VIEW} />);
-    expect(html).toContain("AI đang bật");
+    expect(html).toContain("AI nâng cao đang bật");
     expect(html).toContain("Lượt gọi hôm nay (toàn hệ thống)");
     expect(html).toContain("Tài khoản riêng");
     expect(html).toContain("Phiên dùng thử công khai");
@@ -87,7 +87,7 @@ describe("AI quota section", () => {
     const html = renderToStaticMarkup(
       <QuotaBody data={{ ...SYSTEM_VIEW, enabled: false, denied: [], provider_attempts: 0 }} />,
     );
-    expect(html).toContain("AI đang tắt");
+    expect(html).toContain("AI nâng cao chưa bật");
     expect(html).toContain("chưa có yêu cầu nào bị từ chối");
   });
 });

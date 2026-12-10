@@ -20,7 +20,7 @@ export const DENIED_SCOPE_LABEL: Record<string, string> = {
   tokens_minute: "Hết hạn mức token của phút",
 };
 
-type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: QuotaSummary };
+export type QuotaState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: QuotaSummary };
 
 function Meter({ label, allowance }: { label: string; allowance: QuotaAllowance }) {
   const share = allowance.limit === 0 ? 1 : Math.min(allowance.used / allowance.limit, 1);
@@ -46,10 +46,9 @@ function Meter({ label, allowance }: { label: string; allowance: QuotaAllowance 
   );
 }
 
-/** Today's AI quota: budgets, usage per pool, refusals and reported tokens. Owners only; a demo
- *  owner receives only the demo pool from the server, never private usage. */
-export function QuotaPanel({ homeId, reloadKey }: { homeId: string; reloadKey: number }) {
-  const [state, setState] = useState<State>({ status: "loading" });
+/** Loads today's AI quota once for every consumer on the governance page. */
+export function useQuotaSummary(homeId: string, reloadKey: number): QuotaState {
+  const [state, setState] = useState<QuotaState>({ status: "loading" });
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
@@ -65,7 +64,12 @@ export function QuotaPanel({ homeId, reloadKey }: { homeId: string; reloadKey: n
       });
     return () => controller.abort();
   }, [homeId, reloadKey]);
+  return state;
+}
 
+/** Today's AI quota: budgets, usage per pool, refusals and reported tokens. Owners only; a demo
+ *  owner receives only the demo pool from the server, never private usage. */
+export function QuotaPanel({ state }: { state: QuotaState }) {
   return (
     <section className="card gov-panel" aria-labelledby="quota-title">
       <header className="gov-panel__head">
@@ -91,7 +95,7 @@ export function QuotaBody({ data }: { data: QuotaSummary }) {
   return (
     <div className="quota">
       <p className={data.enabled ? "plan-tone plan-tone--success" : "plan-tone plan-tone--neutral"} role="status">
-        {data.enabled ? "AI đang bật" : "AI đang tắt: không có lần gọi nào được gửi"}
+        {data.enabled ? "AI nâng cao đang bật" : "AI nâng cao chưa bật: không có lần gọi nào được gửi"}
       </p>
       <p className="muted small">
         Ngày {data.day} · đặt lại lúc {dateTimeLabel(data.resets_at)}

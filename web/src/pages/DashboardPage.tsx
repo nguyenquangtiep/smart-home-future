@@ -91,7 +91,7 @@ export function DashboardPage() {
           <h2 id="pinned-title">Yêu thích</h2>
         </div>
         {pinned.length === 0 ? (
-          <p className="muted small">Bấm biểu tượng ngôi sao trên thẻ thiết bị để ghim thiết bị hay dùng vào đây.</p>
+          <p className="muted small">Ghim thiết bị hay dùng bằng dấu sao trên thẻ.</p>
         ) : (
           <div className="device-grid">
             {pinned.map((device) => (

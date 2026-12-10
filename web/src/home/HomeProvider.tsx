@@ -9,7 +9,18 @@ import {
   type StreamCache,
   type StreamState,
 } from "../realtime/streamCache";
-import { fromRecord, fromSummary, isTerminal, sortedHistory, upsert, type CommandMap, type TrackedCommand } from "./commandTracking";
+import {
+  TRACK_ATTEMPT_LIMIT,
+  fromRecord,
+  fromSummary,
+  isRetryableTrackError,
+  isTerminal,
+  sortedHistory,
+  trackRetryDelayMs,
+  upsert,
+  type CommandMap,
+  type TrackedCommand,
+} from "./commandTracking";
 
 export const STREAM_SUBPROTOCOL = "smarthome.realtime.v1";
 /** Close code the backend uses when a socket's authorization is revoked (S2-03). */
@@ -29,6 +40,8 @@ export interface HomeContextValue {
   commands: TrackedCommand[];
   submitCommand: (device: DeviceView, capability: CapabilityKind, value: CommandValue) => Promise<CommandRecord>;
   confirmCommand: (commandId: string, approve: boolean) => Promise<CommandRecord>;
+  /** Loads command records this browser did not send itself (plan steps) so REST polling follows them. */
+  trackCommands: (commandIds: readonly string[]) => void;
   /** Echoed in x-csrf-token by every unsafe request (scenes write through it too). */
   csrfToken: string;
 }
@@ -168,6 +181,44 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     return map;
   }, [restCommands, cache.commandUpdates]);
 
+  // Plan step commands are loaded once and retried here, not by a later render. The retries are
+  // bounded and cancelled on unmount; a failed load never raises the page-level error.
+  const requestedCommandIds = useRef<Set<string>>(new Set());
+  const trackRetryTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  useEffect(() => {
+    const timers = trackRetryTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+  const loadTrackedCommand = useCallback(
+    function fetchTracked(commandId: string, attempt: number): void {
+      apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}`)
+        .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+        .catch((error: unknown) => {
+          const status = error instanceof ApiError ? error.status : null;
+          if (!isRetryableTrackError(status) || attempt >= TRACK_ATTEMPT_LIMIT) return;
+          const timer = setTimeout(() => {
+            trackRetryTimers.current.delete(timer);
+            fetchTracked(commandId, attempt + 1);
+          }, trackRetryDelayMs(attempt));
+          trackRetryTimers.current.add(timer);
+        });
+    },
+    [homeId],
+  );
+  const trackCommands = useCallback(
+    (commandIds: readonly string[]) => {
+      for (const commandId of commandIds) {
+        if (requestedCommandIds.current.has(commandId)) continue;
+        requestedCommandIds.current.add(commandId);
+        loadTrackedCommand(commandId, 1);
+      }
+    },
+    [loadTrackedCommand],
+  );
+
   const pollAttempts = useRef<Record<string, number>>({});
   useEffect(() => {
     const timer = setInterval(() => {
@@ -243,6 +294,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     commands: sortedHistory(mergedCommands),
     submitCommand,
     confirmCommand,
+    trackCommands,
     csrfToken,
   };
 
