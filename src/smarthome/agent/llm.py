@@ -12,6 +12,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from smarthome.agent.response_schema import proposal_response_schema
 from smarthome.core.config import Settings
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
@@ -132,9 +133,11 @@ class GeminiProvider:
             {
                 "systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}],
-                # JSON mode: the reply must be one JSON object, which the planner then validates.
+                # Structured output: the provider must return one JSON object of the proposal shape.
+                # The backend still validates every reply with Pydantic.
                 "generationConfig": {
                     "responseMimeType": "application/json",
+                    "responseSchema": proposal_response_schema(),
                     "maxOutputTokens": MAX_OUTPUT_TOKENS,
                 },
             }

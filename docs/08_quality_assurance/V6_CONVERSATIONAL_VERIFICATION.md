@@ -207,6 +207,47 @@ Không sửa tay checksum, không sửa kỳ vọng. Lịch sử V5 không bị 
 
 **Kiểm chứng runner:** chế độ mô phỏng 57/57 ca đạt, 32 lần gọi nhà cung cấp giả. Chế độ thật dừng PENDING khi thiếu khóa, không gọi mạng.
 
+## 8D. Lỗi thật từ Gemini: đầu ra sai cấu trúc (sửa đổi sau đánh giá đầu tiên)
+
+**Quan sát từ đánh giá thật (do chủ dự án chạy):** yêu cầu "Tôi thấy nóng quá." đến `gemini-3.5-flash-lite`. Yêu cầu HTTP thành công, 1412 token vào, 82 token ra, 1075 ms. Ứng dụng trả `invalid_output` vì `status` là một **object** thay vì một **chuỗi**:
+
+```json
+{
+  "status": {"answer": "Phòng khách hiện đang ở mức 30.5°C và độ ẩm 70%. Bạn có muốn tôi bật điều hòa phòng khách không?"},
+  "summary": "Nhiệt độ phòng khách hiện khá cao (30.5°C), cần xác nhận có bật điều hòa không."
+}
+```
+
+**Nguyên nhân:**
+1. `GeminiProvider` chỉ bật chế độ JSON (`responseMimeType`), không gửi `responseSchema`. Mô hình không bị ràng buộc theo cấu trúc.
+2. Prompt mô tả `status` bằng danh sách lồng nhau (`- "status":` rồi các gạch con), nên mô hình hiểu các giá trị là khóa của một object.
+3. Pydantic từ chối đúng. Trả về `invalid_output` là hành vi an toàn: không có lệnh nào được tạo, phản hồi bị loại.
+
+**Sửa đổi:**
+- `src/smarthome/agent/response_schema.py` (mới): schema `responseSchema` của Gemini, **dẫn xuất** từ `ProposalStatus`, `CapabilityKind`, `MAX_STEPS`, `MAX_QUESTIONS`. Không sao chép tay, nên không lệch. `status` là chuỗi enum gồm `plan`, `answer`, `advisory`, `clarify`, `unsupported`, `cancel`. `value` là `anyOf` (boolean, số, chuỗi), đúng ba kiểu của `CommandValue`.
+- `llm.py`: gắn schema vào `generationConfig`. Không đổi số lần gọi, không thử lại, không sửa tự động.
+- `planner.py`: mô tả đầu ra viết lại thành khóa phẳng; ghi rõ `status` là **một chuỗi**, không bao giờ là object hay danh sách.
+- Pydantic vẫn là lớp kiểm tra bắt buộc. Schema chỉ định hướng đầu ra, không thay thế kiểm tra.
+
+**Kiểm tra đối chiếu dữ liệu (mục 9 yêu cầu):** 30,5 °C và độ ẩm 70% trong phản hồi khớp cảm biến "Cảm biến nhiệt ẩm phòng khách" (`dev-living-climate`, phòng khách) trong `demo_home.py`. Đây là dữ liệu nhà mô phỏng, không phải số đo thật. Điều hòa phòng khách đang tắt trong dữ liệu đó, nên câu hỏi "có bật điều hòa không" là hợp lý.
+
+**Kiểm thử:** `tests/unit/test_gemini_structured_output.py` (20 test):
+- Hồi quy bằng đúng phản hồi thật: bị từ chối `invalid_output`, không tạo lệnh.
+- Request gửi đi chứa `responseSchema` và chế độ JSON, không có khóa trong nội dung.
+- Schema khớp enum và giới hạn của code (kiểm tra chống lệch).
+- Phản hồi hợp lệ: trả lời, hỏi lại, kế hoạch (chỉ lập kế hoạch, không tạo lệnh), tư vấn (không chạy được).
+- Phản hồi sai: `status` là object, danh sách, giá trị ngoài enum; capability không hợp lệ; kiểu giá trị sai; trường ngoài hợp đồng. Không tạo lệnh.
+- Phản hồi không thực thi (`answer`, `clarify`, `advisory`, `cancel`, `unsupported`) có bước không tạo lệnh.
+
+Các bộ liên quan (221 test: provider, hội thoại, định tuyến, quota, governance, runner) và `tests/eval` (76 test) đều đạt. `ruff check`, `ruff format --check` đạt.
+
+**Giới hạn về tương thích, chưa chứng minh:**
+- Chưa kiểm chứng `responseSchema` (đặc biệt `anyOf` và `maxItems` dạng chuỗi) với API thật. Test chỉ kiểm tra nội dung request gửi đi, không kiểm tra API chấp nhận và trả đúng cấu trúc.
+- API không đảm bảo tuyệt đối. Mô hình vẫn có thể trả sai; khi đó hệ thống trả `invalid_output`, không tự sửa và không gọi lại.
+- Không có lời gọi mô hình mới nào trong bản sửa này. Không có bằng chứng mô hình thật đã trả đúng cấu trúc.
+
+**Chưa chứng minh tương thích thật.** Chỉ chủ dự án chạy lại đánh giá Gemini thật mới cho bằng chứng. Lệnh và điều kiện không đổi so với mục 9.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:
@@ -221,7 +262,7 @@ python eval/scripts/run_conversation_eval.py --repo . --provider gemini --budget
 
 ## 10. Bước tiếp theo
 
-1. **Điều kiện chặn phát hành:** có khóa được ủy quyền, chạy theo mục 9, báo cáo token thật và kết quả theo từng trạng thái ca. Chất lượng mô hình thật vẫn **CHƯA KIỂM CHỨNG**.
+1. **Điều kiện chặn phát hành:** chạy lại đánh giá thật theo mục 9 sau khi sửa cấu trúc đầu ra (mục 8D). Báo cáo token thật và kết quả theo từng trạng thái ca. Chất lượng mô hình thật vẫn **CHƯA KIỂM CHỨNG**.
 2. Sửa ngữ cảnh tinh chỉnh: "để 25 độ" sau tư vấn đèn trần đang gắn nhầm thiết bị (mục 8A).
 3. Câu hỏi trạng thái dạng "… đang thế nào?" đang đi qua mô hình và tiêu lượt AI. Cần xem lại định tuyến.
 4. Kiểm thử trình duyệt còn thiếu: hết hạn mức đúng thời gian chờ, khách, thành viên và chủ nhà trong V6, cuộn trên điện thoại.
