@@ -1,58 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { GovernanceSummary, PoolQuota, QuotaAllowance, QuotaPool, QuotaSummary } from "../api/types";
-import { overviewWarnings, personalPool } from "./AssistantOverview";
+import type { AssistantQuota, GovernanceSummary, QuotaAllowance, QuotaPool } from "../api/types";
+import { overviewWarnings } from "./AssistantOverview";
 
 const allowance = (remaining: number): QuotaAllowance => ({ limit: 10, used: 10 - remaining, remaining });
 
-const pool = (name: QuotaPool, remaining: number): PoolQuota => ({
-  pool: name,
-  daily: allowance(remaining),
-  in_flight: 0,
-  completed: 0,
-  released: 0,
-  denied: 0,
-  estimated_tokens: 0,
-  reported_attempts: 0,
-  reported_input_tokens: 0,
-  reported_output_tokens: 0,
-  token_reporting_coverage: null,
-});
-
-const quota = (overrides: Partial<Pick<QuotaSummary, "enabled" | "visibility" | "pools">> = {}): QuotaSummary => ({
+const quota = (overrides: Partial<Pick<AssistantQuota, "enabled" | "pool">> & { remaining?: number } = {}): AssistantQuota => ({
   enabled: true,
-  visibility: "system",
+  pool: "private" as QuotaPool,
   day: "2026-12-10",
   resets_at: "2026-12-11T07:00:00+07:00",
   timezone: "Asia/Ho_Chi_Minh",
-  system: null,
-  pools: [pool("private", 7)],
-  denied: [],
-  provider_attempts: 3,
-  limits: {
-    provider_daily: 200,
-    provider_per_minute: 5,
-    provider_tokens_per_minute: 1000,
-    reserved_daily: 0,
-    global_daily: 200,
-  } as QuotaSummary["limits"],
+  today: allowance(overrides.remaining ?? 7),
+  minute: allowance(5),
+  in_flight: false,
   ...overrides,
 });
 
 const summary = (overrides: Partial<Pick<GovernanceSummary, "provider_failure_count">> = {}): GovernanceSummary =>
   ({ provider_failure_count: 0, ...overrides }) as GovernanceSummary;
 
-describe("personal allowance", () => {
-  it("shows a demo visitor only the demo pool", () => {
-    const data = quota({ visibility: "demo", pools: [pool("demo", 4), pool("private", 99)] });
-    expect(personalPool(data)?.daily.remaining).toBe(4);
-  });
-});
-
 describe("overview warnings", () => {
-  it("treats an intentionally disabled AI as information, not an error", () => {
+  it("treats an AI tier that is off as information, and says the deterministic assistant still works", () => {
     const off = overviewWarnings(quota({ enabled: false }), summary());
     expect(off).toEqual([expect.objectContaining({ tone: "info" })]);
-    expect(off[0]?.text).toContain("có chủ đích");
+    expect(off[0]?.text).toContain("Lệnh điều khiển đơn giản vẫn hoạt động");
+    expect(off[0]?.text).not.toContain("tắt");
   });
 
   it("reports a provider failure as a warning with the count", () => {
@@ -61,13 +33,14 @@ describe("overview warnings", () => {
     expect(failing[0]?.text).toContain("lỗi 2 lần");
   });
 
-  it("warns when the personal allowance is used up, with the reset time", () => {
-    const warnings = overviewWarnings(quota({ pools: [pool("private", 0)] }), summary());
+  it("warns when the caller's own allowance is used up, with the reset time", () => {
+    const warnings = overviewWarnings(quota({ remaining: 0 }), summary());
     expect(warnings).toEqual([expect.objectContaining({ tone: "warning" })]);
     expect(warnings[0]?.text).toContain("Đã hết lượt AI hôm nay");
   });
 
-  it("stays quiet when nothing needs attention", () => {
+  it("stays quiet when nothing needs attention, and never reads the shared pool", () => {
     expect(overviewWarnings(quota(), summary())).toEqual([]);
+    expect(overviewWarnings(null, null)).toEqual([]);
   });
 });

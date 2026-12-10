@@ -1,26 +1,46 @@
-import type { GovernanceSummary, PoolQuota, QuotaSummary } from "../api/types";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../api/client";
+import type { AssistantQuota, GovernanceSummary } from "../api/types";
 import { dateTimeLabel, formatCount } from "./format";
-import type { QuotaState } from "./QuotaPanel";
 
 export interface OverviewWarning {
   tone: "warning" | "info";
   text: string;
 }
 
-/** The pool the caller spends from: a demo visitor sees only the demo pool. */
-export function personalPool(data: QuotaSummary): PoolQuota | undefined {
-  const pool = data.visibility === "demo" ? "demo" : "private";
-  return data.pools.find((entry) => entry.pool === pool);
+export type AllowanceState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; data: AssistantQuota };
+
+/** The caller's own assistant allowance (GET /ai-quota). Shared pool totals stay in advanced governance. */
+export function useAssistantAllowance(homeId: string, reloadKey: number): AllowanceState {
+  const [state, setState] = useState<AllowanceState>({ status: "loading" });
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ status: "loading" });
+    apiRequest<AssistantQuota>(`/api/v1/homes/${homeId}/ai-quota`, { signal: controller.signal })
+      .then((data) => setState({ status: "ready", data }))
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setState({ status: "error", message: "Không tải được hạn mức trợ lý. Hãy thử lại." });
+      });
+    return () => controller.abort();
+  }, [homeId, reloadKey]);
+  return state;
 }
 
 /**
- * Actionable warnings for the everyday view. A provider failure is a fault to report; an AI that is
- * switched off on purpose is information, never an error.
+ * Actionable warnings for the everyday view. A provider failure is a fault to report. The advanced
+ * AI being off on purpose is information: the deterministic assistant still works.
  */
-export function overviewWarnings(data: QuotaSummary | null, summary: GovernanceSummary | null): OverviewWarning[] {
+export function overviewWarnings(allowance: AssistantQuota | null, summary: GovernanceSummary | null): OverviewWarning[] {
   const warnings: OverviewWarning[] = [];
-  if (data !== null && !data.enabled) {
-    warnings.push({ tone: "info", text: "AI đang tắt có chủ đích, nên không có lần gọi nào được gửi tới nhà cung cấp. Điều khiển thiết bị vẫn dùng bình thường." });
+  if (allowance !== null && !allowance.enabled) {
+    warnings.push({
+      tone: "info",
+      text: "AI nâng cao chưa bật, nên yêu cầu phức tạp chưa được gửi tới nhà cung cấp. Lệnh điều khiển đơn giản vẫn hoạt động.",
+    });
   }
   if (summary !== null && summary.provider_failure_count > 0) {
     warnings.push({
@@ -28,34 +48,40 @@ export function overviewWarnings(data: QuotaSummary | null, summary: GovernanceS
       text: `Nhà cung cấp AI lỗi ${formatCount(summary.provider_failure_count)} lần trong khoảng đã chọn. Trợ lý có thể trả lời chậm; điều khiển thiết bị không bị ảnh hưởng.`,
     });
   }
-  const remaining = data === null ? null : personalPool(data)?.daily.remaining ?? null;
-  if (data !== null && data.enabled && remaining === 0) {
-    warnings.push({ tone: "warning", text: `Đã hết lượt AI hôm nay. Lượt mới đến lúc ${dateTimeLabel(data.resets_at)}.` });
+  if (allowance !== null && allowance.enabled && allowance.today.remaining === 0) {
+    warnings.push({ tone: "warning", text: `Đã hết lượt AI hôm nay. Lượt mới đến lúc ${dateTimeLabel(allowance.resets_at)}.` });
   }
   return warnings;
 }
 
-export function AssistantOverview({ quota, summary }: { quota: QuotaState; summary: GovernanceSummary | null }) {
-  const data = quota.status === "ready" ? quota.data : null;
-  const pool = data === null ? undefined : personalPool(data);
+export function AssistantOverview({ allowance, summary }: { allowance: AllowanceState; summary: GovernanceSummary | null }) {
+  const data = allowance.status === "ready" ? allowance.data : null;
   const succeeded = summary?.stored_plan_outcomes.find((row) => row.status === "succeeded")?.count ?? 0;
   const warnings = overviewWarnings(data, summary);
+  const who = data?.pool === "demo" ? "lượt dùng thử" : "lượt AI";
   return (
     <section className="card assistant-overview" aria-labelledby="assistant-overview-title">
       <h2 id="assistant-overview-title" className="visually-hidden">Tổng quan trợ lý AI</h2>
       <div className="assistant-overview__status">
-        {data === null ? (
-          <p className="muted small">{quota.status === "error" ? quota.message : "Đang tải hạn mức…"}</p>
+        {allowance.status === "error" ? (
+          <p className="muted small" role="alert">{allowance.message}</p>
         ) : (
           <>
-            <p className={data.enabled ? "assistant-overview__state" : "assistant-overview__state assistant-overview__state--off"}>
-              {data.enabled ? "Trợ lý đang bật" : "Trợ lý đang tắt"}
-            </p>
-            {pool !== undefined ? (
-              <p className="assistant-overview__allowance">
-                Còn <strong className="num">{formatCount(pool.daily.remaining)}</strong> / {formatCount(pool.daily.limit)} lượt hôm nay
-              </p>
-            ) : null}
+            <p className="assistant-overview__state">Trợ lý đã sẵn sàng</p>
+            {data === null ? (
+              <p className="muted small">Đang tải hạn mức…</p>
+            ) : (
+              <>
+                <p className={data.enabled ? "assistant-overview__ai" : "assistant-overview__ai assistant-overview__ai--off"}>
+                  {data.enabled ? "AI nâng cao đang bật" : "AI nâng cao chưa bật"}
+                </p>
+                {data.enabled ? (
+                  <p className="assistant-overview__allowance">
+                    Còn <strong className="num">{formatCount(data.today.remaining)}</strong> / {formatCount(data.today.limit)} {who} hôm nay
+                  </p>
+                ) : null}
+              </>
+            )}
           </>
         )}
       </div>

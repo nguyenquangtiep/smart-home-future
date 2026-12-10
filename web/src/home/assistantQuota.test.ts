@@ -62,7 +62,7 @@ describe("quota line", () => {
   });
 
   it("says when AI is off and shows nothing before the quota is known", () => {
-    expect(quotaLine({ ...QUOTA, enabled: false })).toContain("AI đang tắt");
+    expect(quotaLine({ ...QUOTA, enabled: false })).toBe("AI nâng cao chưa bật. Lệnh điều khiển đơn giản vẫn hoạt động.");
     expect(quotaLine(null)).toBeNull();
   });
 

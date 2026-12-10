@@ -132,3 +132,12 @@ Thêm ảnh sau: `after/mobile/03_phong.jpg`, `04_canh.jpg`, `06_phe_duyet.jpg`,
 ## 7. Dọn dẹp
 
 Dừng máy chủ kiểm chứng (cổng 8443 và 8444) và cụm PostgreSQL thử nghiệm 55432 do phiên này khởi động. Không xóa cơ sở dữ liệu có dữ liệu thật. Worktree tạm của bản "trước" được gỡ sau khi tháo liên kết `node_modules`. Đèn phòng ngủ trong cơ sở dữ liệu cục bộ đã được tắt lại trước đó; kế hoạch "Đèn trần phòng khách" trong kịch bản trễ là phản hồi giả, không tạo lệnh thật trên thiết bị.
+
+## 8. Sửa lần cuối (kiểm tra đúng hạn mức và trạng thái AI)
+
+- **Hạn mức trợ lý** trong tổng quan lấy từ `GET …/ai-quota` (`today.remaining`, `today.limit`), là hạn mức của chính người đang xem. Số liệu nhóm dùng chung (`/ai-quota/summary`) chỉ còn trong chi tiết kỹ thuật.
+- **AI nâng cao chưa bật** không còn được gọi là "trợ lý đang tắt". Trợ lý vẫn sẵn sàng; chỉ yêu cầu phức tạp chưa được gửi tới nhà cung cấp. Nhãn cũ trong ô nhập và trong chi tiết đã đổi cùng nghĩa.
+- **Tải lệnh của kế hoạch** có thử lại có giới hạn: tối đa 4 lần, chờ 1 s, 2 s, 4 s. Chỉ thử lại khi lỗi mạng, 429 hoặc 5xx; lỗi 4xx (ví dụ không phải lệnh của người này) không thử lại. Hẹn giờ bị hủy khi rời trang.
+- **Trả lời thông tin** giữ các dòng chi tiết (ví dụ trạng thái từng thiết bị), đã khử trùng lặp và bỏ dòng trống. Metadata định tuyến và nhà cung cấp vẫn ẩn.
+- **Kiểm thử:** `vitest` 22 tệp, 184 test đạt; `tsc --noEmit` và `npm run build` đạt. Không chạy hồi quy đầy đủ.
+- **Giới hạn:** các chức năng trên được kiểm chứng bằng test đơn vị. Chưa chụp lại ảnh trình duyệt sau sửa lần cuối; bộ ảnh ở mục 5 là trạng thái trước các sửa này.

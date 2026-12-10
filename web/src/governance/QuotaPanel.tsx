@@ -95,7 +95,7 @@ export function QuotaBody({ data }: { data: QuotaSummary }) {
   return (
     <div className="quota">
       <p className={data.enabled ? "plan-tone plan-tone--success" : "plan-tone plan-tone--neutral"} role="status">
-        {data.enabled ? "AI đang bật" : "AI đang tắt: không có lần gọi nào được gửi"}
+        {data.enabled ? "AI nâng cao đang bật" : "AI nâng cao chưa bật: không có lần gọi nào được gửi"}
       </p>
       <p className="muted small">
         Ngày {data.day} · đặt lại lúc {dateTimeLabel(data.resets_at)}

@@ -9,7 +9,18 @@ import {
   type StreamCache,
   type StreamState,
 } from "../realtime/streamCache";
-import { fromRecord, fromSummary, isTerminal, sortedHistory, upsert, type CommandMap, type TrackedCommand } from "./commandTracking";
+import {
+  TRACK_ATTEMPT_LIMIT,
+  fromRecord,
+  fromSummary,
+  isRetryableTrackError,
+  isTerminal,
+  sortedHistory,
+  trackRetryDelayMs,
+  upsert,
+  type CommandMap,
+  type TrackedCommand,
+} from "./commandTracking";
 
 export const STREAM_SUBPROTOCOL = "smarthome.realtime.v1";
 /** Close code the backend uses when a socket's authorization is revoked (S2-03). */
@@ -170,19 +181,42 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     return map;
   }, [restCommands, cache.commandUpdates]);
 
+  // Plan step commands are loaded once and retried here, not by a later render. The retries are
+  // bounded and cancelled on unmount; a failed load never raises the page-level error.
   const requestedCommandIds = useRef<Set<string>>(new Set());
+  const trackRetryTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  useEffect(() => {
+    const timers = trackRetryTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+  const loadTrackedCommand = useCallback(
+    function fetchTracked(commandId: string, attempt: number): void {
+      apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}`)
+        .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+        .catch((error: unknown) => {
+          const status = error instanceof ApiError ? error.status : null;
+          if (!isRetryableTrackError(status) || attempt >= TRACK_ATTEMPT_LIMIT) return;
+          const timer = setTimeout(() => {
+            trackRetryTimers.current.delete(timer);
+            fetchTracked(commandId, attempt + 1);
+          }, trackRetryDelayMs(attempt));
+          trackRetryTimers.current.add(timer);
+        });
+    },
+    [homeId],
+  );
   const trackCommands = useCallback(
     (commandIds: readonly string[]) => {
       for (const commandId of commandIds) {
         if (requestedCommandIds.current.has(commandId)) continue;
         requestedCommandIds.current.add(commandId);
-        // A failed load is retried on the next call. It must not raise the page-level error.
-        apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}`)
-          .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
-          .catch(() => requestedCommandIds.current.delete(commandId));
+        loadTrackedCommand(commandId, 1);
       }
     },
-    [homeId],
+    [loadTrackedCommand],
   );
 
   const pollAttempts = useRef<Record<string, number>>({});

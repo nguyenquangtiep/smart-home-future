@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceView, PlanStepResult, StoredPlan } from "../api/types";
 import {
+  answerFacts,
   planActions,
   planHeadline,
   planProgress,
@@ -288,5 +289,15 @@ describe("suggestions", () => {
   it("caps the number of suggestions", () => {
     const many = Array.from({ length: 10 }, (_, i) => device(`d${i}`, `Đèn ${i}`, ["on_off"]));
     expect(suggestCommands(many)).toHaveLength(6);
+  });
+});
+
+describe("informational answer facts", () => {
+  it("keeps each fact once and drops blanks, so the answer reads as plain text", () => {
+    expect(answerFacts({ details: ["Đèn phòng khách: Bật.", "  ", "Đèn phòng khách: Bật.", "TV: Tắt."] })).toEqual([
+      "Đèn phòng khách: Bật.",
+      "TV: Tắt.",
+    ]);
+    expect(answerFacts({ details: undefined })).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import type { CheckedStep, CommandRecord, PlanStepResult, Role, StoredPlanStep }
 import {
   formatExpiry,
   isExpired,
+  answerFacts,
   planActions,
   planHeadline,
   planOutcome,
@@ -100,6 +101,14 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
       <article className="assistant__reply" aria-label="Trả lời của trợ lý">
         {needsNotice && <p className={`assistant__notice assistant__notice--${tone}`}>{headline}</p>}
         {result.summary && <p className="assistant__say">{result.summary}</p>}
+        {answerFacts(result).length > 0 && (
+          // The facts an answer is about (for example each device's state). Routing and provider metadata stay hidden.
+          <ul className="assistant__details">
+            {answerFacts(result).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         {result.status === "advisory" && (
           // Future advice is never an action: it must read differently from a plan that can run now.
           <p className="plan-card__tags">

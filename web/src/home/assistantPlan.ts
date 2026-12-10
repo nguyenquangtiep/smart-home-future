@@ -76,7 +76,7 @@ export function replyHeadline(
 /** One line about the caller's AI allowance for the assistant, or null when nothing is known. */
 export function quotaLine(quota: AssistantQuota | null): string | null {
   if (quota === null) return null;
-  if (!quota.enabled) return "AI đang tắt: yêu cầu không được gửi tới nhà cung cấp.";
+  if (!quota.enabled) return "AI nâng cao chưa bật. Lệnh điều khiển đơn giản vẫn hoạt động.";
   const who = quota.pool === "demo" ? "lượt dùng thử" : "lượt AI";
   return `Còn ${quota.today.remaining}/${quota.today.limit} ${who} hôm nay · tối đa ${quota.minute.limit} lượt/phút`;
 }
@@ -378,4 +378,17 @@ export function suggestCommands(devices: DeviceView[]): string[] {
     if (suggestions.length === MAX_SUGGESTIONS) break;
   }
   return suggestions;
+}
+
+/** The facts an informational reply is about, as shown to the person: blanks and repeats removed. */
+export function answerFacts(result: Pick<PlanResult, "details">): string[] {
+  const seen = new Set<string>();
+  const facts: string[] = [];
+  for (const line of result.details ?? []) {
+    const text = line.trim();
+    if (text === "" || seen.has(text)) continue;
+    seen.add(text);
+    facts.push(text);
+  }
+  return facts;
 }

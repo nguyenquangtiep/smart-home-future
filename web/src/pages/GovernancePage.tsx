@@ -6,7 +6,7 @@ import { EMPTY_FILTERS, rangeError, type GovernanceFilters } from "../governance
 import { useGovernanceSummary } from "../governance/useGovernanceData";
 import { InteractionHistory } from "../governance/InteractionHistory";
 import { QuotaPanel, useQuotaSummary } from "../governance/QuotaPanel";
-import { AssistantOverview } from "../governance/AssistantOverview";
+import { AssistantOverview, useAssistantAllowance } from "../governance/AssistantOverview";
 import {
   ActivityPanel,
   ControlPanel,
@@ -58,6 +58,7 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
   const invalidRange = rangeError(range);
   const summary = useGovernanceSummary(home.id, range, reloadKey);
   const quota = useQuotaSummary(home.id, reloadKey);
+  const allowance = useAssistantAllowance(home.id, reloadKey);
   const ready: GovernanceSummary | null = invalidRange === null && summary.status === "ready" ? summary.data : null;
 
   const setRange = (next: Partial<Pick<GovernanceFilters, "from" | "to">>) =>
@@ -98,7 +99,7 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
           {invalidRange === null && summary.status === "error" ? (
             <p className="page-note page-note--error" role="alert">{summary.message}</p>
           ) : null}
-          <AssistantOverview quota={quota} summary={ready} />
+          <AssistantOverview allowance={allowance} summary={ready} />
           <button type="button" className="button button--quiet gov-open-advanced" onClick={() => setView("advanced")}>
             Xem chi tiết kỹ thuật
           </button>
