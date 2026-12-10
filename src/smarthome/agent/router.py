@@ -50,6 +50,7 @@ MISSING_TARGET = "MISSING_TARGET"
 STATE_UNKNOWN = "STATE_UNKNOWN"
 TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
+ALREADY_SATISFIED = "ALREADY_SATISFIED"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 
 
@@ -416,6 +417,26 @@ class _Router:
     def _done(self, decision: Decision) -> Decision:
         decision.guardrails = sorted(set(decision.guardrails) | set(self.guardrails))
         return decision
+
+    def _without_satisfied(
+        self, steps: list[ProposedStep]
+    ) -> tuple[list[ProposedStep], list[ProposedStep]]:
+        """Split steps into those still needed and those whose target already holds the value.
+
+        Only fresh, trustworthy state counts as satisfied. Offline, stale or unknown state keeps
+        the step, so the executor decides with current data instead of the planner guessing."""
+        needed: list[ProposedStep] = []
+        satisfied: list[ProposedStep] = []
+        for step in steps:
+            device = self.snap.by_id(step.device_id)
+            value, fresh = (
+                (None, False) if device is None else self.snap.reading(device, step.capability)
+            )
+            if fresh and value == step.value:
+                satisfied.append(step)
+            else:
+                needed.append(step)
+        return needed, satisfied
 
     @staticmethod
     def _is_cancel(text: str) -> bool:
@@ -915,6 +936,21 @@ class _Router:
                 UNSUPPORTED_ACTION,
                 "Không có thiết bị nào ở đó hỗ trợ thao tác này.",
                 details=details,
+            )
+
+        steps, satisfied = self._without_satisfied(steps)
+        if satisfied:
+            satisfied_names = _names(
+                [d for d in devices if any(s.device_id == d.id for s in satisfied)]
+            )
+            details.append(f"{satisfied_names} đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.")
+        if not steps:
+            return Decision(
+                "answer",
+                ALREADY_SATISFIED,
+                "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.",
+                details=details,
+                context=EMPTY_CONTEXT,
             )
 
         names = _names([d for d in devices if any(s.device_id == d.id for s in steps)])

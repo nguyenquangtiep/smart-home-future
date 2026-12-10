@@ -126,9 +126,9 @@ def _records(client: TestClient) -> list[dict[str, Any]]:
 
 
 def test_simple_command_is_planned_with_zero_provider_calls(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt đèn trần phòng khách.")
+    reply = Chat(client).say("Bật đèn trần phòng khách.")
     assert reply["route"] == "deterministic" and reply["status"] == "ready"
-    assert _steps(reply) == [("dev-living-light", "on_off", False)]
+    assert _steps(reply) == [("dev-living-light", "on_off", True)]
     assert reply["digest"] is not None  # stored for approval like any plan
     assert _provider(client).prompts == []
     record = _records(client)[0]
@@ -137,10 +137,10 @@ def test_simple_command_is_planned_with_zero_provider_calls(client: TestClient) 
 
 
 def test_all_matching_devices_are_planned_together(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt hết đèn")
+    reply = Chat(client).say("Bật hết đèn")
     assert sorted(_steps(reply)) == [
-        ("dev-bedroom-light", "on_off", False),
-        ("dev-living-light", "on_off", False),
+        ("dev-bedroom-light", "on_off", True),
+        ("dev-living-light", "on_off", True),
     ]
     assert _provider(client).prompts == []
 
@@ -251,9 +251,9 @@ def test_future_arrival_is_advisory_and_never_stored_or_run(client: TestClient) 
 
 
 def test_future_command_is_advisory(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt đèn phòng khách lúc 11h đêm")
+    reply = Chat(client).say("Bật đèn phòng khách lúc 11h đêm")
     assert reply["status"] == "advisory" and reply["can_run"] is False
-    assert _steps(reply) == [("dev-living-light", "on_off", False)]
+    assert _steps(reply) == [("dev-living-light", "on_off", True)]
 
 
 def test_present_goals_become_runnable_recommendations(client: TestClient) -> None:
@@ -361,7 +361,7 @@ def test_deterministic_requests_work_when_the_quota_is_exhausted(client: TestCli
         raise QuotaExceededError(QuotaScope.GLOBAL_DAY, 3600)
 
     client.app.state.quota.reserve = refuse
-    assert Chat(client).say("Tắt đèn phòng ngủ")["status"] == "ready"
+    assert Chat(client).say("Bật đèn phòng ngủ")["status"] == "ready"
     denied = client.post(PLANS, json={"message": "Bật đèn và mở khóa cửa chính."}, headers=OWNER)
     assert denied.status_code == 429
 
@@ -371,21 +371,21 @@ def test_request_flood_is_limited_independently_of_the_ai_quota() -> None:
         provider = CountingProvider()
         c.app.state.planner_provider = provider
         codes = [
-            c.post(PLANS, json={"message": "Tắt đèn phòng ngủ"}, headers=OWNER).status_code
+            c.post(PLANS, json={"message": "Bật đèn phòng ngủ"}, headers=OWNER).status_code
             for _ in range(8)
         ]
         assert codes == [200] * 5 + [429] * 3
-        limited = c.post(PLANS, json={"message": "Tắt đèn phòng ngủ"}, headers=OWNER)
+        limited = c.post(PLANS, json={"message": "Bật đèn phòng ngủ"}, headers=OWNER)
         assert limited.json()["detail"]["code"] == "PLAN_RATE_LIMITED"
         assert "Retry-After" in limited.headers
         # Another user has an allowance of their own.
-        assert c.post(PLANS, json={"message": "Tắt đèn"}, headers=MEMBER).status_code == 200
+        assert c.post(PLANS, json={"message": "Bật đèn"}, headers=MEMBER).status_code == 200
         assert provider.prompts == []
 
 
 def test_deterministic_requests_never_count_as_provider_attempts(client: TestClient) -> None:
     chat = Chat(client)
-    chat.say("Tắt đèn phòng ngủ")
+    chat.say("Bật đèn phòng ngủ")
     chat.say("Đèn phòng khách đang bật không?")
     chat.say("Bật đèn và mở khóa cửa chính.")  # model fallback
     summary = client.get(f"{BASE}/ai-interactions/summary", headers=OWNER).json()
@@ -400,7 +400,7 @@ def test_no_conversation_text_is_logged_or_recorded(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
-    marker = "Tắt đèn trần phòng khách"
+    marker = "Bật đèn trần phòng khách"
     Chat(client).say(marker)
     assert marker not in caplog.text
     assert marker not in json.dumps(_records(client), ensure_ascii=False)
@@ -431,3 +431,63 @@ def test_relative_adjustment_refuses_stale_state(client: TestClient) -> None:
     decision = route("Tăng nhiệt độ điều hòa phòng khách 1 độ", ConversationContext(), stale_snap)
     assert decision.kind == "clarify" and "STATE_UNKNOWN" in decision.guardrails
     assert decision.proposal is None
+
+
+# ---- already-satisfied requests (V6) ---------------------------------------------------------
+
+
+def test_turning_off_an_already_off_device_needs_no_command(client: TestClient) -> None:
+    reply = Chat(client).say("Tắt đèn trần phòng khách")
+    assert reply["status"] == "answered" and reply["can_run"] is False
+    assert _steps(reply) == []
+    assert any("đã ở đúng trạng thái" in line for line in reply["details"])
+    assert _provider(client).prompts == []
+
+
+def test_mixed_request_keeps_only_the_step_that_changes_state(client: TestClient) -> None:
+    control = client.app.state.control
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    snap = snapshot(actor, control)
+    view = snap.views["dev-bedroom-light"]
+    on = view.model_copy(
+        update={
+            "capabilities": [cap.model_copy(update={"value": True}) for cap in view.capabilities]
+        }
+    )
+    mixed = snap.__class__(
+        actor=snap.actor,
+        devices=snap.devices,
+        views={**snap.views, "dev-bedroom-light": on},
+        rooms=snap.rooms,
+        now=snap.now,
+    )
+    decision = route("Bật hết đèn", ConversationContext(), mixed)
+    assert decision.kind == "plan"
+    assert [(s.device_id, s.value) for s in decision.proposal.steps] == [("dev-living-light", True)]
+    assert any("Đèn phòng ngủ" in line for line in decision.details)
+
+
+def test_stale_state_keeps_the_step_for_the_executor_to_decide(client: TestClient) -> None:
+    control = client.app.state.control
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    snap = snapshot(actor, control)
+    view = snap.views["dev-living-light"]
+    stale = view.model_copy(
+        update={
+            "capabilities": [
+                cap.model_copy(update={"status": DisplayStatus.STALE}) for cap in view.capabilities
+            ]
+        }
+    )
+    stale_snap = snap.__class__(
+        actor=snap.actor,
+        devices=snap.devices,
+        views={**snap.views, "dev-living-light": stale},
+        rooms=snap.rooms,
+        now=snap.now,
+    )
+    decision = route("Tắt đèn trần phòng khách", ConversationContext(), stale_snap)
+    assert decision.kind == "plan"
+    assert [(s.device_id, s.value) for s in decision.proposal.steps] == [
+        ("dev-living-light", False)
+    ]
