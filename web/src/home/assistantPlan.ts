@@ -15,6 +15,7 @@ import type {
   StoredPlan,
   StoredPlanStatus,
 } from "../api/types";
+import { IN_PROGRESS_COMMAND_STATUSES } from "./labels";
 
 export const MAX_SUGGESTIONS = 6;
 
@@ -125,6 +126,22 @@ export function stepTone(state: PlanStepState): Tone {
   if (state === "awaiting_confirmation") return "warning";
   if (state === "stopped") return "danger";
   return "neutral";
+}
+
+/**
+ * What a plan step shows. The plan record is a snapshot taken when the run ended, so a command that
+ * the device confirms later must not stay "Chưa xác minh" here. The live command record, which the
+ * server verifies, takes precedence. A command that is still in progress is never shown as done.
+ */
+export function stepDisplay(
+  result: PlanStepResult,
+  live: { status: CommandStatus } | undefined,
+): { label: string; tone: Tone } {
+  if (live?.status === "succeeded") return { label: "Đã xong, đã xác minh", tone: "success" };
+  if (live !== undefined && IN_PROGRESS_COMMAND_STATUSES.has(live.status)) {
+    return { label: "Đang thực hiện…", tone: "info" };
+  }
+  return { label: stepStateLabel(result), tone: stepTone(result.status) };
 }
 
 /** Whether a plan needs the owner: any step that the policy marked as sensitive. */

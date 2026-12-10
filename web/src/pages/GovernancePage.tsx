@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
 import { EVIDENCE } from "../governance/evidence";
-import { EMPTY_FILTERS, NO_DATA, rangeError, type GovernanceFilters } from "../governance/format";
+import { EMPTY_FILTERS, rangeError, type GovernanceFilters } from "../governance/format";
 import { useGovernanceSummary } from "../governance/useGovernanceData";
 import { InteractionHistory } from "../governance/InteractionHistory";
 import { QuotaPanel } from "../governance/QuotaPanel";
@@ -18,20 +18,25 @@ import {
   RiskPanel,
 } from "../governance/GovernanceSections";
 
-/** Owner-only AI governance dashboard. Non-owners get a notice and no request is sent. */
+/** Owner-only "Hoạt động AI". Two levels: a short everyday overview, then every governance metric,
+ *  evidence and history inside one section that stays closed until the owner opens it. */
 export function GovernancePage({ onOpenCommands }: { onOpenCommands: () => void }) {
   const { role } = useHome();
   if (role !== "owner") {
     return (
       <div className="page">
         <section className="card" aria-labelledby="governance-title">
-          <h2 id="governance-title">Quản trị AI</h2>
-          <p className="muted">Chỉ chủ nhà xem được trang quản trị AI.</p>
+          <h2 id="governance-title">Hoạt động AI</h2>
+          <p className="muted">Chỉ chủ nhà xem được hoạt động AI.</p>
         </section>
       </div>
     );
   }
   return <GovernanceDashboard onOpenCommands={onOpenCommands} />;
+}
+
+function unavailableCount(statusCounts: { status: string; count: number }[]): number {
+  return statusCounts.find((entry) => entry.status === "llm_unavailable")?.count ?? 0;
 }
 
 function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void }) {
@@ -49,13 +54,42 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
     <div className="page gov-page">
       <section className="card gov-header" aria-labelledby="governance-intro">
         <div>
-          <h2 id="governance-intro">Quản trị AI của nhà {home.name}</h2>
-          <p className="muted small">
-            Số liệu vận hành tính trên mọi bản ghi trong khoảng đã chọn. Đánh giá chất lượng và rủi ro là bằng chứng từ tài liệu,
-            được ghi rõ nguồn trong từng mục. Số liệu vận hành không phải độ chính xác của mô hình AI.
-          </p>
+          <h2 id="governance-intro">Hoạt động AI · {home.name}</h2>
+          <p className="muted small">Trợ lý AI còn lượt dùng không và gần đây đã làm gì.</p>
         </div>
-        <div className="gov-range">
+        <button type="button" className="button button--quiet" onClick={() => setReloadKey((key) => key + 1)} aria-label="Tải lại số liệu">
+          <RefreshCw size={16} aria-hidden="true" /> Tải lại
+        </button>
+        {invalidRange !== null ? <p className="page-note page-note--error" role="alert">{invalidRange}</p> : null}
+      </section>
+
+      {invalidRange === null && summary.status === "loading" ? (
+        <p className="page-note" role="status">Đang tải…</p>
+      ) : null}
+      {invalidRange === null && summary.status === "error" ? (
+        <p className="page-note page-note--error" role="alert">{summary.message}</p>
+      ) : null}
+
+      {/* Level 1: what an everyday owner needs. */}
+      <QuotaPanel homeId={home.id} reloadKey={reloadKey} />
+      {invalidRange === null && summary.status === "ready" ? (
+        <>
+          {summary.data.total === 0 ? <p className="muted small">Chưa có yêu cầu AI nào.</p> : null}
+          {unavailableCount(summary.data.status_counts) > 0 ? (
+            <p className="gov-notice small" role="status">
+              {unavailableCount(summary.data.status_counts)} yêu cầu AI chưa nhận được phản hồi từ nhà cung cấp. Trợ lý có
+              thể trả lời chậm hoặc chưa trả lời được; lệnh điều khiển thông thường vẫn dùng được.
+            </p>
+          ) : null}
+          <OverviewKpis summary={summary.data} />
+        </>
+      ) : null}
+
+      {/* Level 2: every metric, evidence and history. Closed by default. */}
+      <details className="gov-advanced">
+        <summary>Chi tiết nâng cao: nhà cung cấp, định tuyến, đánh giá, rủi ro, bằng chứng và lịch sử</summary>
+
+        <div className="gov-header gov-range">
           <label className="field">
             <span>Từ ngày</span>
             <input type="date" value={filters.from} onChange={(event) => setRange({ from: event.target.value })} />
@@ -67,53 +101,33 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
           <button type="button" className="button button--quiet" onClick={() => setRange({ from: "", to: "" })}>
             Toàn bộ dữ liệu còn lưu
           </button>
-          <button type="button" className="button button--quiet" onClick={() => setReloadKey((key) => key + 1)} aria-label="Tải lại số liệu">
-            <RefreshCw size={16} aria-hidden="true" /> Tải lại
-          </button>
         </div>
-        {invalidRange !== null ? <p className="page-note page-note--error" role="alert">{invalidRange}</p> : null}
-      </section>
+        {invalidRange === null && summary.status === "ready" ? (
+          <>
+            <div className="gov-grid">
+              <ActivityPanel summary={summary.data} />
+              <OutcomePanel summary={summary.data} />
+            </div>
+            <ModelPanel summary={summary.data} />
+          </>
+        ) : null}
 
-      {invalidRange === null && summary.status === "loading" ? (
-        <p className="page-note" role="status">Đang tải số liệu vận hành…</p>
-      ) : null}
-      {invalidRange === null && summary.status === "error" ? (
-        <p className="page-note page-note--error" role="alert">{summary.message}</p>
-      ) : null}
+        <InteractionHistory
+          homeId={home.id}
+          filters={filters}
+          onFiltersChange={setFilters}
+          reloadKey={reloadKey}
+          onOpenCommands={onOpenCommands}
+        />
 
-      {invalidRange === null && summary.status === "ready" ? (
-        <>
-          {summary.data.total === 0 ? (
-            <p className="muted small gov-empty">
-              Chưa có yêu cầu AI nào trong khoảng này. Chỉ số bên dưới hiển thị {NO_DATA.toLowerCase()} thay vì 0 để tránh hiểu nhầm.
-            </p>
-          ) : null}
-          <OverviewKpis summary={summary.data} />
-          <div className="gov-grid">
-            <ActivityPanel summary={summary.data} />
-            <OutcomePanel summary={summary.data} />
-          </div>
-          <ModelPanel summary={summary.data} />
-        </>
-      ) : null}
-
-      <QuotaPanel homeId={home.id} reloadKey={reloadKey} />
-
-      <InteractionHistory
-        homeId={home.id}
-        filters={filters}
-        onFiltersChange={setFilters}
-        reloadKey={reloadKey}
-        onOpenCommands={onOpenCommands}
-      />
-
-      <div className="gov-grid">
-        <EvaluationPanel evaluation={EVIDENCE.evaluation} />
-        <RiskPanel risks={EVIDENCE.risks} />
-      </div>
-      <ControlPanel controls={EVIDENCE.controls} />
-      {invalidRange === null && summary.status === "ready" ? <RoutingPanel summary={summary.data} /> : null}
-      {invalidRange === null && summary.status === "ready" ? <PolicyPanel summary={summary.data} /> : null}
+        <div className="gov-grid">
+          <EvaluationPanel evaluation={EVIDENCE.evaluation} />
+          <RiskPanel risks={EVIDENCE.risks} />
+        </div>
+        <ControlPanel controls={EVIDENCE.controls} />
+        {invalidRange === null && summary.status === "ready" ? <RoutingPanel summary={summary.data} /> : null}
+        {invalidRange === null && summary.status === "ready" ? <PolicyPanel summary={summary.data} /> : null}
+      </details>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   withVerb,
   isExpired,
   planOutcome,
+  stepDisplay,
   stepStateLabel,
   suggestCommands,
 } from "./assistantPlan";
@@ -125,6 +126,23 @@ describe("one confirm-and-run action", () => {
   it("never runs a superseded plan: a correction or new request replaced it", () => {
     expect(planActions(plan(), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
     expect(planActions(plan({ status: "approved" }), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
+  });
+});
+
+describe("step display follows the live verified command", () => {
+  const plan = step("stopped", "dispatched");
+
+  it("shows a stale 'stopped' step as verified once the device confirms the command", () => {
+    expect(stepDisplay(plan, { status: "succeeded" })).toEqual({ label: "Đã xong, đã xác minh", tone: "success" });
+  });
+
+  it("never shows a command that is still in progress as done", () => {
+    expect(stepDisplay(plan, { status: "dispatched" })).toEqual({ label: "Đang thực hiện…", tone: "info" });
+  });
+
+  it("keeps the plan's own wording when there is no live record or the live outcome is unverified", () => {
+    expect(stepDisplay(plan, undefined)).toEqual({ label: "Chưa xác minh", tone: "danger" });
+    expect(stepDisplay(plan, { status: "timed_out" })).toEqual({ label: "Chưa xác minh", tone: "danger" });
   });
 });
 

@@ -692,3 +692,21 @@ button, input, select { font: inherit; color: inherit; }
   .approval-card__facts dd { margin-bottom: var(--space-2); }
   .approval-card__actions .button { flex: 1 1 auto; min-height: 44px; }
 }
+
+/* V5.0.5: secondary navigation. Desktop: a divider before History and AI activity. Phone: "Thêm"
+   opens a sheet above the bottom bar with the same secondary items. */
+.nav__divider { border: 0; border-top: 1px solid var(--border); margin: var(--space-3) var(--space-3); }
+.nav__more { position: relative; display: flex; }
+.nav__more > .nav__item { flex: 1; }
+.nav__sheet {
+  position: absolute; left: 0; right: 0; bottom: 100%; display: grid; gap: 2px; padding: var(--space-2);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+}
+.nav__sheet .nav__item { flex-direction: row; justify-content: flex-start; min-height: 44px; font-size: 14px; }
+
+/* V5.0.5: AI activity. Everyday summary first; the full governance evidence sits in one closed section. */
+.gov-advanced { margin-top: var(--space-2); }
+.gov-advanced > summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--text); }
+.gov-advanced > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-chip); }
+.gov-advanced[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: var(--space-4); }
+.gov-notice { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--surface-2); }

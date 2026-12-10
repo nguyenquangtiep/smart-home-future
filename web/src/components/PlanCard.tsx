@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Clock, Play, ShieldAlert, X } from "lucide-react";
 import type { CheckedStep, CommandRecord, PlanStepResult, Role, StoredPlanStep } from "../api/types";
 import {
@@ -9,13 +9,14 @@ import {
   planOutcome,
   replyHeadline,
   temporalLabel,
+  stepDisplay,
   stepOutcomeLabel,
-  stepStateLabel,
-  stepTone,
   type PlanView,
   type Tone,
 } from "../home/assistantPlan";
 import type { ReplyEntry, RunOptions } from "../home/useAssistant";
+import { useHome } from "../home/HomeProvider";
+import type { TrackedCommand } from "../home/commandTracking";
 import { CAPABILITY_LABEL, VERIFICATION_LABEL, formatValue, reasonText } from "../home/labels";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -41,6 +42,12 @@ interface Props {
 export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: Props) {
   const { result, stored, pending, error, failure, superseded } = entry;
   const [confirming, setConfirming] = useState(false);
+  // Live command records (realtime, then polling). A plan record is a snapshot, so steps read these.
+  const { commands: trackedCommands } = useHome();
+  const liveById = useMemo(
+    () => Object.fromEntries(trackedCommands.map((command) => [command.id, command])),
+    [trackedCommands],
+  );
   const expiresAt = stored?.expires_at ?? result.expires_at;
   const expired = expiresAt !== null && isExpired(expiresAt, now);
   // Before approval the plan is pending with the steps as checked; after it, the stored record.
@@ -60,7 +67,6 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
   const busy = pending !== null;
   const hasPlan = result.can_run && result.digest !== null;
   const sensitiveSteps = result.steps.filter((step) => step.outcome === "require_confirmation");
-  const runLabel = view.status === "approved" ? "Thực hiện" : "Xác nhận và thực hiện";
 
   const startRun = () => {
     if (actions.selfConfirm) setConfirming(true);
@@ -79,19 +85,12 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
         )}
       </header>
 
-      {(result.route === "deterministic" || result.recommendation || result.status === "advisory") && (
+      {result.status === "advisory" && (
+        // Future advice is never an action: it must read differently from a plan that can run now.
         <p className="plan-card__tags">
-          {result.status === "advisory" && (
-            <span className="plan-card__tag plan-card__tag--advisory">
-              {temporalLabel(result.temporal) ? `${temporalLabel(result.temporal)} · ` : ""}Chưa hẹn giờ, không tự thực hiện
-            </span>
-          )}
-          {result.recommendation && <span className="plan-card__tag">Đề xuất theo nhu cầu</span>}
-          {result.route === "deterministic" && (
-            <span className="plan-card__tag" title="Yêu cầu được xử lý bằng quy tắc, không gọi AI">
-              Không dùng lượt AI
-            </span>
-          )}
+          <span className="plan-card__tag plan-card__tag--advisory">
+            {temporalLabel(result.temporal) ? `${temporalLabel(result.temporal)} · ` : ""}Chỉ là gợi ý
+          </span>
         </p>
       )}
 
@@ -122,6 +121,7 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
                   step={step}
                   result={stored.results[index]}
                   commands={entry.commands}
+                  live={liveById}
                 />
               ))
             : result.steps.map((step, index) => (
@@ -172,7 +172,7 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
             <div className="plan-card__buttons">
               {actions.run && (
                 <button type="button" className="button button--primary" disabled={busy} onClick={startRun}>
-                  <Play size={16} aria-hidden="true" /> {pending === "run" ? "Đang thực hiện…" : runLabel}
+                  <Play size={16} aria-hidden="true" /> {pending === "run" ? "Đang thực hiện…" : "Thực hiện"}
                 </button>
               )}
               {actions.reject && (
@@ -237,13 +237,18 @@ function StoredStepRow({
   step,
   result,
   commands,
+  live,
 }: {
   step: StoredPlanStep;
   result: PlanStepResult | undefined;
   commands: Record<string, CommandRecord>;
+  live: Record<string, TrackedCommand>;
 }) {
   const state: PlanStepResult = result ?? { position: 0, status: "pending", command_id: null, reason: null };
   const record = state.command_id ? commands[state.command_id] : undefined;
+  const liveCommand = state.command_id ? live[state.command_id] : undefined;
+  const display = stepDisplay(state, liveCommand);
+  const evidence = liveCommand?.verification ?? record?.verification ?? null;
   return (
     <li className="plan-step">
       <div className="plan-step__main">
@@ -251,13 +256,11 @@ function StoredStepRow({
         <span className="plan-step__detail">
           {CAPABILITY_LABEL[step.capability]}: <strong>{formatValue(step.capability, step.value)}</strong>
         </span>
-        {record?.verification && (
-          <span className="plan-step__evidence">{VERIFICATION_LABEL[record.verification]}</span>
-        )}
+        {evidence !== null && <span className="plan-step__evidence">{VERIFICATION_LABEL[evidence]}</span>}
       </div>
-      <span className={`plan-step__badge plan-step__badge--${stepTone(state.status)}`}>
-        {state.status === "succeeded" ? <Check size={14} aria-hidden="true" /> : null}
-        {stepStateLabel(state)}
+      <span className={`plan-step__badge plan-step__badge--${display.tone}`}>
+        {display.tone === "success" ? <Check size={14} aria-hidden="true" /> : null}
+        {display.label}
       </span>
     </li>
   );

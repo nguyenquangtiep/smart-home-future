@@ -47,7 +47,7 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
         // The policy asks for an owner's confirmation. An owner gives it here, explicitly; a
         // member's request goes to the owner's approval centre. Nothing has been sent yet.
         if (role === "owner") setSelfConfirm(record);
-        else setMessage("Đã gửi yêu cầu tới chủ nhà. Lệnh chỉ được thực hiện sau khi chủ nhà phê duyệt.");
+        else setMessage("Đã gửi yêu cầu. Chủ nhà sẽ phê duyệt trong mục Phê duyệt.");
       }
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "Không gửi được lệnh. Hãy thử lại.");
