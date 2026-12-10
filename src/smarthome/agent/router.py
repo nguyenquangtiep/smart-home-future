@@ -52,6 +52,7 @@ STATE_UNKNOWN = "STATE_UNKNOWN"
 TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
 ALREADY_SATISFIED = "ALREADY_SATISFIED"
+ADVICE_REQUEST = "ADVICE_REQUEST"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 
 
@@ -197,24 +198,11 @@ _HVAC = [
     (re.compile(r"chế độ\s+quạt\b"), "fan_only"),
     (re.compile(r"chế độ\s+(tự động|auto)\b"), "auto"),
 ]
-_GOALS: list[tuple[re.Pattern[str], Goal]] = [
-    (
-        re.compile(r"\b(tiết kiệm (điện|năng lượng)|giảm tiền điện|đỡ tốn điện|bớt tốn điện)\b"),
-        "save_energy",
-    ),
-    (re.compile(r"\b(đi ngủ|chuẩn bị ngủ|sắp ngủ|chế độ ngủ|ngủ đây|giờ ngủ)\b"), "sleep"),
-    (
-        re.compile(r"\b(về nhà|tôi về|mình về|em về|anh về|chị về|sắp về|về tới|về đến)\b"),
-        "arrival",
-    ),
-    (
-        re.compile(
-            r"\b(nóng quá|thấy nóng|hơi nóng|nóng thế|nóng ghê|nóng nực|nóng vậy|nóng quá trời"
-            r"|nực quá|oi bức|oi quá|bức quá|ngột ngạt)\b"
-        ),
-        "cool",
-    ),
-]
+# A question about what to do or whether it is allowed. It needs reasoning, so it goes to the model
+# even when it names a device: "Bật TV có được không?" is not a command.
+_ADVICE_REQUEST = re.compile(
+    r"\bnên\b|\b(được không|có được|bao nhiêu|thế nào|làm sao|có cần|cần không|ổn không)\b"
+)
 _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
 _DEFAULT_DELTA = {
     CapabilityKind.TARGET_TEMPERATURE: 1.0,
@@ -404,10 +392,17 @@ class _Router:
             if refined is not None:
                 return self._done(refined)
 
-        goal = next((g for pattern, g in _GOALS if pattern.search(body)), None)
-        # An explicit command ("nóng quá, bật điều hòa phòng khách") is handled as that command.
-        if goal is not None and not _actions(body):
-            return self._done(self._goal(goal, body, temporal, Refinements()))
+        if _ADVICE_REQUEST.search(body):
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    ADVICE_REQUEST,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
 
         decision = self._command(body, temporal)
         if decision.kind == "fallback":
@@ -646,6 +641,10 @@ class _Router:
             return Decision("fallback", NO_MATCH, **hints)
         action = base_action
         if action is None:
+            return Decision("fallback", NO_MATCH, **hints)
+        if devices is None and targets.empty:
+            # No device, room or type named: an open preference such as "mát hơn" needs reasoning
+            # over the household, not a fixed "which device?" question.
             return Decision("fallback", NO_MATCH, **hints)
         if devices is None:
             return self._clarify_target(targets, action, number, mode, temporal)
