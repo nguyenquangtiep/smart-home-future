@@ -53,6 +53,9 @@ LIMITS = QuotaLimits(
 
 
 # The demo pool is as large as the global day, so the rolling minute is the binding limit.
+# These tests exercise the provider and quota path: the V5.0.3 deterministic router is off so
+# every request reaches the scripted provider. test_deterministic_* below keeps it on.
+MODEL_PATH = {"ai_intent_router_enabled": False}
 BURST = QuotaLimits(**{**LIMITS.__dict__, "demo_daily": 6})
 
 
@@ -151,16 +154,16 @@ def test_released_attempts_do_not_count_and_stores_reject_raw_keys(pg_dsn: str) 
 def test_migration_0007_downgrades_and_upgrades_cleanly(empty_pg_dsn: str) -> None:
     with connect(empty_pg_dsn) as conn:
         migrate.upgrade(conn)
-        assert migrate.current_version(conn) == 7
-        assert migrate.downgrade(conn, 6) == [7]
+        assert migrate.current_version(conn) == 8
+        assert migrate.downgrade(conn, 6) == [8, 7]
         tables = conn.execute("SELECT to_regclass('ai_quota_attempts') AS t").fetchone()["t"]
         column = conn.execute(
             "SELECT count(*) AS n FROM information_schema.columns"
             " WHERE table_name = 'plans' AND column_name = 'session_binding'"
         ).fetchone()["n"]
         assert tables is None and column == 0
-        assert migrate.upgrade(conn) == [7]
-        assert migrate.current_version(conn) == 7
+        assert migrate.upgrade(conn) == [7, 8]
+        assert migrate.current_version(conn) == 8
 
 
 # ---- safe demo AI execution over HTTP ------------------------------------------------------------
@@ -178,12 +181,14 @@ class PlanProvider:
     def __init__(self, *steps: dict[str, Any]) -> None:
         self.reply = json.dumps({"status": "plan", "summary": "Kế hoạch thử", "steps": list(steps)})
         self.calls = 0
+        self.prompts: list[str] = []
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
 
     def complete_detailed(self, system: str, user: str) -> Completion:
         self.calls += 1
+        self.prompts.append(user)
         return Completion(self.reply, input_tokens=300, output_tokens=60)
 
 
@@ -211,7 +216,7 @@ class Visitor:
 @pytest.fixture
 def world(stack: Stack) -> Iterator[DemoWorld]:
     _set_demo_passwords(stack)
-    demo = DemoWorld(stack)
+    demo = DemoWorld(stack, **MODEL_PATH)
     demo.app.state.planner_provider = PlanProvider(_LIGHT_ON)
     yield demo
     demo.stop()
@@ -267,6 +272,61 @@ def test_demo_session_cannot_approve_a_sensitive_step(world: DemoWorld) -> None:
     assert refused.json()["detail"]["code"] == "DEMO_SENSITIVE_ACTION"
 
 
+def test_demo_owner_cannot_self_confirm_through_the_assistant(world: DemoWorld) -> None:
+    """V5.0.3: the owner self-confirmation of AI plans is never available to demo sessions."""
+    owner = Visitor(world, "owner")
+    plan = owner.plan().json()
+    assert (
+        owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]}).status_code
+        == 200
+    )
+    refused = owner.post(f"/plans/{plan['plan_id']}/execute", {"confirm_sensitive": True})
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "OWNER_REQUIRED"
+    # The refusal consumed nothing: the plan still runs once, normally.
+    assert owner.post(f"/plans/{plan['plan_id']}/execute").json()["status"] == "succeeded"
+
+
+def test_demo_conversations_never_mix_between_visitors(world: DemoWorld) -> None:
+    """V5.0.3: two visitors of the same shared demo account; the server keeps no conversation,
+    so one visitor's earlier turns never reach the other's prompt."""
+    provider: PlanProvider = world.app.state.planner_provider
+    first = Visitor(world, "owner")
+    second = Visitor(world, "owner")
+    marker = "Cuộc trò chuyện riêng của khách thứ nhất"
+    history = [
+        {"role": "user", "text": marker},
+        {"role": "assistant", "text": "Bạn muốn phòng nào?"},
+    ]
+    assert (
+        first.post("/plans", {"message": "Phòng khách nha.", "history": history}).status_code == 200
+    )
+    assert second.post("/plans", {"message": "Phòng khách nha."}).status_code == 200
+    assert marker in provider.prompts[0]
+    assert marker not in provider.prompts[1] and "<conversation>" not in provider.prompts[1]
+    # Nothing of the conversation is stored with the interaction record.
+    with connect(world.stack.dsn) as conn:
+        rows = conn.execute("SELECT to_jsonb(ai_interactions)::text AS row FROM ai_interactions")
+        assert all(marker not in row["row"] for row in rows)
+
+
+def test_demo_member_request_reaches_the_demo_owner_approval_centre(world: DemoWorld) -> None:
+    member = Visitor(world, "member")
+    owner = Visitor(world, "owner")
+    record = member.post(
+        "/commands", {"device_id": "dev-front-lock", "capability": "lock", "value": "unlocked"}
+    ).json()
+    assert record["status"] == "awaiting_confirmation"
+    assert member.get("/approvals").status_code == 403
+    pending = owner.get("/approvals").json()
+    assert [item["command"]["id"] for item in pending["items"]] == [record["id"]]
+    decided = owner.post(f"/commands/{record['id']}/confirmation", {"approve": False})
+    assert decided.status_code == 200 and decided.json()["status"] == "cancelled"
+    assert owner.get("/approvals").json()["count"] == 0
+    again = owner.post(f"/commands/{record['id']}/confirmation", {"approve": True})
+    assert again.status_code == 409
+
+
 def test_demo_guest_is_blocked_from_ai_planning(world: DemoWorld) -> None:
     guest = Visitor(world, "guest")
     assert guest.plan().status_code == 403
@@ -305,7 +365,7 @@ def test_other_demo_writes_stay_refused(world: DemoWorld) -> None:
 
 def test_demo_visitor_quota_holds_across_new_sign_ins(stack: Stack) -> None:
     _set_demo_passwords(stack)
-    world = DemoWorld(stack, ai_quota_demo_visitor_daily=2)
+    world = DemoWorld(stack, ai_quota_demo_visitor_daily=2, **MODEL_PATH)
     provider = PlanProvider(_LIGHT_ON)
     world.app.state.planner_provider = provider
     try:
@@ -383,7 +443,7 @@ def _provision_private_owner(stack: Stack) -> None:
 def test_private_owner_uses_ai_in_a_home_demo_accounts_never_see(stack: Stack) -> None:
     _set_demo_passwords(stack)
     _provision_private_owner(stack)
-    world = DemoWorld(stack)
+    world = DemoWorld(stack, **MODEL_PATH)
     world.app.state.planner_provider = PlanProvider(
         {**_LIGHT_ON, "device_id": f"{PRIVATE_HOME}-dev-living-light"}
     )
@@ -417,6 +477,13 @@ def test_private_owner_uses_ai_in_a_home_demo_accounts_never_see(stack: Stack) -
             == 404
         )
         assert demo_owner.get("/ai-interactions").json()["items"] == []
+        # V5.0.3: approval centres are household-scoped in both directions.
+        assert (
+            demo_owner.client.get(f"{base}/approvals", headers=demo_owner.headers).status_code
+            == 404
+        )
+        assert private.get(f"{H}/approvals", headers=headers).status_code == 404
+        assert private.get(f"{base}/approvals", headers=headers).json()["count"] == 0
         summary = demo_owner.get("/ai-quota/summary").json()
         assert summary["system"] is None and [p["pool"] for p in summary["pools"]] == ["demo"]
         assert summary["pools"][0]["completed"] == 0
@@ -424,3 +491,63 @@ def test_private_owner_uses_ai_in_a_home_demo_accounts_never_see(stack: Stack) -
         assert world.app.state.control.home_is_simulator_only(PRIVATE_HOME)
     finally:
         world.stop()
+
+
+# ---- V5.0.3: deterministic router on PostgreSQL ----------------------------------------------
+
+
+@pytest.fixture
+def routed_world(stack: Stack) -> Iterator[DemoWorld]:
+    _set_demo_passwords(stack)
+    demo = DemoWorld(stack)  # router on (the default)
+    demo.app.state.planner_provider = PlanProvider(_LIGHT_ON)
+    yield demo
+    demo.stop()
+
+
+def test_deterministic_demo_plan_uses_no_quota_and_is_recorded_as_such(
+    routed_world: DemoWorld,
+) -> None:
+    owner = Visitor(routed_world, "owner")
+    plan = owner.plan().json()
+    assert plan["route"] == "deterministic" and plan["status"] == "ready"
+    assert routed_world.app.state.planner_provider.calls == 0
+    assert owner.get("/ai-quota").json()["today"]["used"] == 0
+    approved = owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
+    assert approved.status_code == 200, approved.text
+    assert owner.post(f"/plans/{plan['plan_id']}/execute").json()["status"] == "succeeded"
+    record = owner.get("/ai-interactions").json()["items"][0]
+    assert record["route"] == "deterministic" and record["outcome"] == "deterministic"
+    assert record["guardrail_codes"] == []
+    summary = owner.get("/ai-interactions/summary").json()
+    assert summary["provider_attempts"] == 0 and summary["routing"]["deterministic_count"] == 1
+
+
+def test_context_of_one_demo_session_is_refused_in_another(routed_world: DemoWorld) -> None:
+    first = Visitor(routed_world, "owner")
+    asked = first.post("/plans", {"message": "Bật điều hòa và đặt nhiệt độ 27 độ."}).json()
+    assert asked["status"] == "clarify"
+    second = Visitor(routed_world, "owner")  # same demo account, another visitor's session
+    body = {
+        "message": "Phòng khách nha.",
+        "context": asked["context"],
+        "context_token": asked["context_token"],
+    }
+    replayed = second.post("/plans", body).json()
+    assert "CONTEXT_REJECTED" in replayed["guardrails"]
+    # Without the context the turn goes to the (scripted) model; nothing of the AC request leaks.
+    assert all(step["device_id"] != "dev-living-ac" for step in replayed["steps"])
+    # The session that received the context can still use it.
+    resumed = first.post("/plans", body).json()
+    assert resumed["status"] == "ready" and len(resumed["steps"]) == 2
+
+
+def test_future_request_is_advisory_and_stores_no_plan_on_postgres(
+    routed_world: DemoWorld,
+) -> None:
+    owner = Visitor(routed_world, "owner")
+    reply = owner.post("/plans", {"message": "Tắt đèn phòng khách lúc 11h đêm"}).json()
+    assert reply["status"] == "advisory" and reply["can_run"] is False
+    assert owner.get(f"/plans/{reply['plan_id']}").status_code == 404
+    record = owner.get("/ai-interactions").json()["items"][0]
+    assert record["status"] == "advisory" and "TEMPORAL_ADVISORY" in record["guardrail_codes"]

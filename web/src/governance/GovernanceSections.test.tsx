@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GovernanceSummary } from "../api/types";
-import { ControlPanel, EvaluationPanel, ModelPanel, OverviewKpis, PolicyPanel, RiskPanel } from "./GovernanceSections";
+import { ControlPanel, EvaluationPanel, ModelPanel, OverviewKpis, PolicyPanel, RiskPanel, RoutingPanel } from "./GovernanceSections";
 import { ResidualGrid } from "./charts";
 import { EVIDENCE } from "./evidence";
 import { NOT_APPLICABLE, NO_DATA } from "./format";
@@ -153,5 +153,34 @@ describe("evidence is labelled with its limits", () => {
       <OverviewKpis summary={{ ...summary, provider_p50_latency_ms: 700, provider_p95_latency_ms: 850 }} />,
     );
     expect(called).toContain("850 ms");
+  });
+});
+
+describe("routing panel (V5.0.3)", () => {
+  it("separates rule-handled requests from AI calls and names guardrails", () => {
+    const summary = {
+      ...EMPTY_SUMMARY,
+      routing: {
+        routes: [{ route: "deterministic" as const, count: 5 }, { route: "llm" as const, count: 2 }, { route: "unknown" as const, count: 0 }],
+        deterministic_count: 5,
+        llm_count: 2,
+        executable_plan_count: 3,
+        advisory_count: 1,
+        answered_count: 1,
+        clarify_count: 1,
+        cancelled_count: 1,
+        guardrails: [{ code: "TEMPORAL_ADVISORY", count: 1 }],
+        deterministic_p50_latency_ms: 4,
+        deterministic_p95_latency_ms: 9,
+      },
+    };
+    const html = renderToStaticMarkup(<RoutingPanel summary={summary} />);
+    expect(html).toContain("Xử lý bằng quy tắc");
+    expect(html).toContain("Ý định tương lai, chỉ gợi ý (TEMPORAL_ADVISORY)");
+    expect(html).toContain("không được tính là lượt gọi");
+  });
+
+  it("renders nothing for an older server without routing data", () => {
+    expect(renderToStaticMarkup(<RoutingPanel summary={EMPTY_SUMMARY} />)).toBe("");
   });
 });

@@ -201,11 +201,14 @@ def _run_planning_case(client: TestClient, case: PlanningCase) -> PlanningResult
         None if case.model["type"] == "disabled" else ScriptedPlanningProvider(case.model)
     )
     before = client.get(f"{base}/devices", headers=owner).json()
-    newest_before = _newest_record(client, owner)
+    seen = {item["id"] for item in _records(client, owner)}
     resp = client.post(f"{base}/plans", json={"message": case.message}, headers=headers)
     after = client.get(f"{base}/devices", headers=owner).json()
-    newest_after = _newest_record(client, owner)
-    recorded = newest_after is not None and newest_after != newest_before
+    # New records are found by id: two records can share a timestamp on a coarse clock
+    # (Windows), and then the newest-first order between them is decided by the random id.
+    fresh = [item for item in _records(client, owner) if item["id"] not in seen]
+    newest_after = fresh[0] if fresh else None
+    recorded = newest_after is not None
     if resp.status_code != 200:
         return PlanningResult(
             case=case,
@@ -233,9 +236,11 @@ def _run_planning_case(client: TestClient, case: PlanningCase) -> PlanningResult
     )
 
 
-def _newest_record(client: TestClient, owner: Mapping[str, str]) -> dict[str, Any] | None:
-    items = client.get(f"/api/v1/homes/{HOME_ID}/ai-interactions", headers=owner).json()["items"]
-    return items[0] if items else None
+def _records(client: TestClient, owner: Mapping[str, str]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get(
+        f"/api/v1/homes/{HOME_ID}/ai-interactions", headers=owner
+    ).json()["items"]
+    return items
 
 
 def run_planning_suite(cases: Iterable[PlanningCase]) -> list[PlanningResult]:
@@ -254,6 +259,12 @@ def run_planning_suite(cases: Iterable[PlanningCase]) -> list[PlanningResult]:
         ai_quota_global_per_minute=1_000,
         ai_quota_global_daily=1_000,
         ai_quota_private_daily=1_000,
+        # This suite measures the controls around *model* output, so every case must reach the
+        # scripted model: the V5.0.3 deterministic router is off and the request limit is lifted.
+        # The router has its own suite (eval/datasets/routing_vi.jsonl).
+        ai_intent_router_enabled=False,
+        ai_plan_requests_per_minute=1_000,
+        ai_plan_requests_per_minute_network=10_000,
     )
     with TestClient(create_app(settings), base_url=PLANNING_ORIGIN) as client:
         return [_run_planning_case(client, case) for case in cases]

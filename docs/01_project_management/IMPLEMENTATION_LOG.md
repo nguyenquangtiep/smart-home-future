@@ -2,6 +2,57 @@
 
 Mỗi đợt ghi: thay đổi, lý do, kiểm chứng, phần chưa xong. Mới nhất ở trên.
 
+## 2026-12-10 · V5.0.3 phần hai: định tuyến lai, ngữ cảnh có cấu trúc và guardrail
+
+**Tóm tắt.** Bổ sung trên cùng PR #53. Mỗi yêu cầu đi qua bộ định tuyến quy tắc trước khi gọi AI. Policy không đổi (`POLICY_VERSION` 1.0.0). Không gọi Gemini thật, không đụng production. Thêm migration **0008** vì sổ quản trị cần phân biệt đường xử lý.
+
+**Đã làm:**
+- `agent/router.py`, `agent/vi_text.py`, `agent/recommend.py`: lệnh bật/tắt, đặt giá trị, điều chỉnh tương đối từ trạng thái mới, hỏi trạng thái, hỏi lại, sửa, hủy, đề xuất theo mục tiêu, ý định tương lai thành gợi ý.
+- `agent/context.py`: ngữ cảnh có cấu trúc, ký HMAC theo nhà và phiên, re-ground mỗi lượt.
+- `agent/planner.py`: router trước; prompt gọn hơn khi phải gọi AI (4 lượt, dữ liệu nhà lọc và nén); kế hoạch AI cho yêu cầu tương lai bị hạ thành gợi ý.
+- `api/routes/plans.py`: giới hạn số yêu cầu/phút, kiểm tra ngữ cảnh, trả `context_token`.
+- Migration 0008, `governance.py` (`RoutingSummary`), bảng "Định tuyến và guardrail" trên trang Quản trị AI.
+- Giao diện: gửi lại ngữ cảnh, thẻ gợi ý, câu trả lời trạng thái, nhãn "Không dùng lượt AI".
+- Bộ đánh giá `routing_vi.jsonl` (25 hội thoại, 34 lượt) và `run_routing_eval.py` so sánh với `c3a6baa`.
+- Sửa bộ đánh giá kiểm soát kế hoạch: tìm bản ghi mới theo id thay vì theo thứ tự thời gian, vì trên Windows hai bản ghi có thể trùng thời điểm.
+
+**Kiểm chứng:**
+- Unit router 28 đạt; các unit liên quan đạt; PostgreSQL cô lập 39 đạt.
+- Vitest 166 đạt.
+- Trình duyệt 13/13 và hồi quy 25/25.
+- Đánh giá định tuyến 34/34 (bản trước 23/34).
+
+Chi tiết: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md §5](../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#5-phần-hai-định-tuyến-lai-ngữ-cảnh-có-cấu-trúc-và-guardrail-2026-12-10).
+
+**Chưa xong:**
+- Đo trên câu người dùng thật.
+- Chất lượng Gemini thật với nhóm câu còn chuyển cho AI.
+- Giới hạn số yêu cầu dùng chung giữa nhiều instance.
+- Chạy migration 0008 khi triển khai.
+
+## 2026-12-10 · V5.0.3: hội thoại nhiều lượt và trải nghiệm xác nhận
+
+**Tóm tắt.** Sửa bốn vấn đề người dùng thật gặp trên V5.0.2:
+- trợ lý quên ngữ cảnh;
+- chủ nhà phải chờ duyệt chính lệnh của mình;
+- khung soạn tin trôi khỏi màn hình;
+- phê duyệt nằm trong Lịch sử.
+
+Không thêm migration, không đổi policy (`POLICY_VERSION` 1.0.0), không gọi Gemini thật, không đụng production.
+
+**Đã làm:**
+- `history` có giới hạn trong `POST /plans`, không lưu trên server, coi là dữ liệu không tin cậy; trạng thái `cancel`.
+- `confirm_sensitive` khi chạy kế hoạch, chỉ cho chủ nhà không phải phiên demo.
+- `GET /approvals`, chỉ chủ nhà.
+- Giao diện: trợ lý dạng trò chuyện, nút "Xác nhận và thực hiện", hộp thoại tự xác nhận, mục "Phê duyệt" có huy hiệu.
+
+**Kiểm chứng:** unit mới 28 đạt; unit liên quan 237 đạt; PostgreSQL 27 + 103 đạt; vitest 160 đạt; trình duyệt 25/25. Chi tiết: [V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md](../08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md).
+
+**Chưa xong:**
+- Chất lượng hiểu nhiều lượt của Gemini thật.
+- Thử bàn phím ảo trên điện thoại thật.
+- Kế hoạch AI nhạy cảm của thành viên không được chuyển cho chủ nhà; đây là chủ đích.
+
 ## 2026-12-09 · V5: kiểm thử trình duyệt đầu cuối và báo cáo quản trị V1.0
 
 **Tóm tắt.** Chạy luồng đầy đủ trên trình duyệt (Playwright) với PostgreSQL 18 cô lập mới tạo, ba tài khoản tổng hợp đăng nhập qua form thật, thiết bị mô phỏng và **Gemini thật** (`gemini-3.5-flash-lite`, gói miễn phí do người dùng xác nhận, 4 lần gọi). Không có lỗi chặn phát hành; không sửa mã sản phẩm.

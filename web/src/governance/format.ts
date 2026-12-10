@@ -14,6 +14,29 @@ export const AI_STATUS_LABEL: Record<AiPlanStatus, string> = {
   // The planner uses this status both when AI is off and when a provider call failed.
   llm_unavailable: "AI chưa bật hoặc lỗi nhà cung cấp",
   invalid_output: "Đầu ra AI không hợp lệ",
+  advisory: "Gợi ý cho sau (không thực thi)",
+  answered: "Trả lời trạng thái",
+  cancelled: "Người dùng đã hủy",
+};
+
+/** Guardrail reason codes (stable, English) with a Vietnamese explanation for the dashboard. */
+export const GUARDRAIL_LABEL: Record<string, string> = {
+  CANCELLED: "Người dùng hủy yêu cầu",
+  INJECTION_SUSPECTED: "Nghi chèn chỉ dẫn (prompt injection)",
+  NEGATION: "Câu phủ định, phải hỏi lại",
+  CONTRADICTION: "Yêu cầu mâu thuẫn, phải hỏi lại",
+  COMPOUND: "Yêu cầu kép, chuyển cho AI",
+  NO_MATCH: "Không khớp thiết bị",
+  AMBIGUOUS_TARGET: "Thiết bị chưa rõ",
+  MISSING_TARGET: "Thiếu thiết bị hoặc phòng",
+  STATE_UNKNOWN: "Trạng thái thiết bị không mới",
+  TEMPORAL_ADVISORY: "Ý định tương lai, chỉ gợi ý",
+  UNSUPPORTED_ACTION: "Thao tác không hỗ trợ",
+  AMBIGUOUS_VALUE: "Giá trị chưa rõ",
+  HISTORY_TURN_DROPPED: "Bỏ lượt hội thoại đáng ngờ",
+  CONTEXT_REJECTED: "Ngữ cảnh sai chữ ký, bị loại",
+  CONTEXT_REGROUNDED: "Ngữ cảnh chứa thiết bị không hợp lệ, đã lọc",
+  LLM_FALLBACK: "Chuyển cho AI",
 };
 
 /** Shown when a rate has no eligible denominator (no evidenced provider call). */
@@ -27,6 +50,7 @@ export const AI_OUTCOME_LABEL: Record<AiInteractionOutcome, string> = {
   provider_failure: "Lỗi nhà cung cấp AI",
   ai_disabled: "AI chưa bật",
   unknown: "Không đủ bằng chứng (bản ghi cũ)",
+  deterministic: "Xử lý bằng quy tắc (không gọi AI)",
 };
 
 /** Outcomes shown with an error badge: the provider was called and did not give a usable answer. */

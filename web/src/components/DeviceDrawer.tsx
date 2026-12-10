@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { CapabilityKind, CapabilityView, CommandValue, DeviceView } from "../api/types";
+import type { CapabilityKind, CapabilityView, CommandRecord, CommandValue, DeviceView } from "../api/types";
 import { ApiError } from "../api/client";
 import { useHome } from "../home/HomeProvider";
-import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, reasonText } from "../home/labels";
+import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, formatValue, reasonText } from "../home/labels";
 import { HVAC_OPTIONS, TARGET_TEMPERATURE_RANGE, capabilityText, isControllable } from "../home/deviceView";
 import { latestCommandFor } from "../home/commandTracking";
 import { StatusBadge } from "./StatusBadge";
@@ -20,9 +20,11 @@ interface Props {
  * a bottom sheet with its own scrolling. Either way the page behind keeps its scroll position.
  */
 export function DeviceDrawer({ device, roomName, onClose }: Props) {
-  const { commands, submitCommand, connection, role } = useHome();
+  const { commands, submitCommand, confirmCommand, connection, role } = useHome();
   const [message, setMessage] = useState<string | null>(null);
   const [pendingLock, setPendingLock] = useState<CommandValue | null>(null);
+  // A sensitive command of the owner, waiting for their own explicit confirmation.
+  const [selfConfirm, setSelfConfirm] = useState<CommandRecord | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -41,15 +43,36 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
       if (record.status === "rejected") {
         const reasons = record.reasons.map((r) => reasonText(r.code, r.message)).join(" ");
         setMessage(reasons || "Lệnh không được phép.");
+      } else if (record.status === "awaiting_confirmation") {
+        // The policy asks for an owner's confirmation. An owner gives it here, explicitly; a
+        // member's request goes to the owner's approval centre. Nothing has been sent yet.
+        if (role === "owner") setSelfConfirm(record);
+        else setMessage("Đã gửi yêu cầu tới chủ nhà. Lệnh chỉ được thực hiện sau khi chủ nhà phê duyệt.");
       }
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "Không gửi được lệnh. Hãy thử lại.");
     }
   };
 
+  const decideSelf = async (record: CommandRecord, approve: boolean) => {
+    setSelfConfirm(null);
+    try {
+      const result = await confirmCommand(record.id, approve);
+      setMessage(approve ? `Đã xác nhận. Lệnh: ${COMMAND_STATUS_LABEL[result.status].toLowerCase()}.` : "Đã hủy thao tác; lệnh không được gửi.");
+    } catch (error) {
+      // Never retried automatically: the confirmation may or may not have been recorded.
+      setMessage(
+        error instanceof ApiError
+          ? error.message
+          : "Chưa rõ kết quả vì mất kết nối. Kiểm tra mục Phê duyệt hoặc Lịch sử trước khi thử lại.",
+      );
+    }
+  };
+
   const requestLock = (value: CommandValue) => {
-    // Unlocking is a security action: ask before sending, in addition to server policy.
-    if (value === "unlocked") setPendingLock(value);
+    // Unlocking is a security action. A member is asked before the request goes to the owner;
+    // an owner gets the self-confirmation dialog once the server says confirmation is needed.
+    if (value === "unlocked" && role !== "owner") setPendingLock(value);
     else void send("lock", value);
   };
 
@@ -128,15 +151,27 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
 
         {pendingLock !== null && (
           <ConfirmDialog
-            title="Mở khóa cửa?"
-            body={`Thiết bị ${device.name} sẽ được mở khóa. Chỉ xác nhận khi bạn đang ở gần cửa và đồng ý.`}
-            confirmLabel="Mở khóa"
+            title="Gửi yêu cầu mở khóa?"
+            body={`Yêu cầu mở khóa ${device.name} sẽ được gửi tới chủ nhà. Cửa chỉ mở sau khi chủ nhà phê duyệt.`}
+            confirmLabel="Gửi yêu cầu"
             onCancel={() => setPendingLock(null)}
             onConfirm={() => {
               const value = pendingLock;
               setPendingLock(null);
               void send("lock", value);
             }}
+          />
+        )}
+        {selfConfirm !== null && (
+          <ConfirmDialog
+            title="Xác nhận thao tác nhạy cảm?"
+            body={`${device.name}: ${CAPABILITY_LABEL[selfConfirm.capability]} → ${formatValue(selfConfirm.capability, selfConfirm.value)}. ${
+              selfConfirm.reasons[0] ? reasonText(selfConfirm.reasons[0].code, selfConfirm.reasons[0].message) : ""
+            } Bạn là chủ nhà nên có thể tự xác nhận; chỉ xác nhận khi bạn chắc chắn.`}
+            confirmLabel="Xác nhận và thực hiện"
+            cancelLabel="Hủy thao tác"
+            onCancel={() => void decideSelf(selfConfirm, false)}
+            onConfirm={() => void decideSelf(selfConfirm, true)}
           />
         )}
       </aside>

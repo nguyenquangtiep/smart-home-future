@@ -157,6 +157,24 @@
       "residual": "Thấp",
       "owner": "09 Security",
       "review_status": "Đã rà soát (PostgreSQL cô lập)"
+    },
+    {
+      "id": "R-18",
+      "description": "Bộ định tuyến quy tắc (V5.0.3) hiểu sai câu tiếng Việt, hoặc biến một ý định cho tương lai thành kế hoạch chạy ngay",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "Thấp",
+      "owner": "06 AI Engineering",
+      "review_status": "Rà soát một phần: 34 lượt đánh giá có kịch bản, chưa có dữ liệu người dùng thật"
+    },
+    {
+      "id": "R-19",
+      "description": "Ngữ cảnh hội thoại do trình duyệt gửi lên bị giả mạo, phát lại sang phiên hoặc nhà khác, hoặc chứa chỉ dẫn độc hại",
+      "likelihood": "TB",
+      "impact": "Cao",
+      "residual": "Thấp",
+      "owner": "09 Security, 06 AI Engineering",
+      "review_status": "Đã rà soát (bộ nhớ và PostgreSQL cô lập)"
     }
   ],
   "controls": [
@@ -403,6 +421,56 @@
       "evidence": "api/routes/plans.py (_allow_demo_simulator_only), control/plans.py",
       "status": "verified",
       "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-21",
+      "description": "Bộ định tuyến quy tắc chạy trước AI; câu không chắc chắn thì hỏi lại hoặc chuyển cho AI; đề xuất của quy tắc đi qua cùng check_proposal, chính sách và xác nhận như đề xuất của AI",
+      "risks": [
+        "R-18",
+        "R-02"
+      ],
+      "tests": "test_intent_router.py (28 kiểm thử); test_routing_eval.py; PostgreSQL: test_deterministic_demo_plan_uses_no_quota_and_is_recorded_as_such",
+      "events": "ai_interactions.route = deterministic; mã guardrail NEGATION, CONTRADICTION, COMPOUND, INJECTION_SUSPECTED",
+      "evidence": "agent/router.py, agent/planner.py, migration 0008",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
+    },
+    {
+      "id": "C-22",
+      "description": "Ngữ cảnh hội thoại ký HMAC theo nhà và phiên, re-ground với thiết bị của nhà, không có văn bản tự do; lượt đáng ngờ không vào prompt",
+      "risks": [
+        "R-19",
+        "R-02"
+      ],
+      "tests": "test_forged_context_is_discarded; test_context_replayed_by_another_user_is_discarded; test_context_signature_is_bound_to_household_and_session; test_suspicious_history_turns_are_left_out_of_the_prompt; PostgreSQL: test_context_of_one_demo_session_is_refused_in_another",
+      "events": "Mã guardrail CONTEXT_REJECTED, CONTEXT_REGROUNDED, HISTORY_TURN_DROPPED",
+      "evidence": "agent/context.py, api/routes/plans.py (_verified_context)",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-23",
+      "description": "Ý định tương lai (giờ hẹn, \"tối nay\", \"khi tôi về\") chỉ là gợi ý: không lưu kế hoạch, không có digest, không chạy được; kế hoạch AI cho yêu cầu tương lai cũng bị hạ thành gợi ý",
+      "risks": [
+        "R-18"
+      ],
+      "tests": "test_future_arrival_is_advisory_and_never_stored_or_run; test_model_plan_for_a_future_request_is_downgraded_to_advisory; PostgreSQL: test_future_request_is_advisory_and_stores_no_plan_on_postgres",
+      "events": "Trạng thái advisory, mã TEMPORAL_ADVISORY",
+      "evidence": "agent/vi_text.py, agent/router.py, agent/planner.py",
+      "status": "verified",
+      "status_label": "Đã xác minh"
+    },
+    {
+      "id": "C-24",
+      "description": "Giới hạn số yêu cầu lập kế hoạch mỗi phút theo người và theo mạng, độc lập với hạn mức AI, áp dụng cả cho yêu cầu không gọi AI",
+      "risks": [
+        "R-15"
+      ],
+      "tests": "test_request_flood_is_limited_independently_of_the_ai_quota; ca flood trong routing_vi.jsonl",
+      "events": "HTTP 429 PLAN_RATE_LIMITED kèm Retry-After",
+      "evidence": "api/routes/plans.py (_check_rate), core/config.py",
+      "status": "partial",
+      "status_label": "Xác minh một phần"
     }
   ],
   "evaluation": {

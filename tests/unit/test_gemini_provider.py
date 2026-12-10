@@ -33,6 +33,15 @@ def _refuse_llm_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 KEY = "AIza-test-sentinel-not-a-real-key"
+
+# These tests exercise the model path: the V5.0.3 deterministic router is off, so every
+# request reaches the scripted provider, and the per-minute request limit is lifted.
+MODEL_PATH = {
+    "ai_intent_router_enabled": False,
+    "ai_plan_requests_per_minute": 1_000,
+    "ai_plan_requests_per_minute_network": 10_000,
+}
+
 ORIGIN = "https://home.example"
 PLANS = f"/api/v1/homes/{HOME_ID}/plans"
 MEMBER = {"x-dev-user": "user-member", "Origin": ORIGIN}
@@ -261,6 +270,7 @@ def gemini_client() -> Iterator[TestClient]:
         _env_file=None,
         environment="test",
         dev_identity_enabled=True,
+        **MODEL_PATH,
         allowed_origins=(ORIGIN,),
         llm_provider="gemini",
         llm_api_key=KEY,

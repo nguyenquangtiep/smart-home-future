@@ -32,6 +32,14 @@ from smarthome.api.main import create_app
 from smarthome.core.config import ConfigError, Settings
 from smarthome.demo_home import HOME_ID
 
+# These tests exercise the model path: the V5.0.3 deterministic router is off, so every
+# request reaches the scripted provider, and the per-minute request limit is lifted.
+MODEL_PATH = {
+    "ai_intent_router_enabled": False,
+    "ai_plan_requests_per_minute": 1_000,
+    "ai_plan_requests_per_minute_network": 10_000,
+}
+
 ORIGIN = "http://testserver"
 OWNER = {"X-Dev-User": "user-owner"}
 MEMBER = {"X-Dev-User": "user-member"}
@@ -464,7 +472,11 @@ _PLAN_REPLY = json.dumps(
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     settings = Settings(
-        _env_file=None, environment="test", dev_identity_enabled=True, allowed_origins=(ORIGIN,)
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        **MODEL_PATH,
+        allowed_origins=(ORIGIN,),
     )
     with TestClient(create_app(settings), base_url=ORIGIN) as c:
         c.app.state.planner_provider = None

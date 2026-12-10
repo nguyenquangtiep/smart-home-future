@@ -35,7 +35,7 @@ describe("assistant reply states", () => {
 
   it("keeps the planner's own labels for real replies", () => {
     expect(replyHeadline({ status: "ready", provider: "gemini", can_run: true }, null)).toEqual([
-      "Sẵn sàng để duyệt",
+      "Sẵn sàng để thực hiện",
       "info",
     ]);
   });

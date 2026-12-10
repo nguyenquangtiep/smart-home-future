@@ -62,3 +62,15 @@ Hệ thống đo được kiểm soát AI: 61 kịch bản tiếng Việt, 61/61
 ## V5.0.2 — Quyền truy cập và hạn mức AI (2026-12-09)
 
 Mỗi lần gọi AI thật phải được giữ chỗ trước trong sổ hạn mức trên PostgreSQL. Phiên dùng thử chỉ dùng AI trên nhà giả lập, với kế hoạch của chính mình. AI thật trên Render vẫn tắt. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v502--quyền-truy-cập-và-hạn-mức-ai--2026-12-09).
+
+## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận (2026-12-10)
+
+Trợ lý hiểu được câu trả lời ngắn và câu sửa dựa vào các lượt trước, mà server không lưu hội thoại. Chủ nhà không còn phải chờ duyệt lệnh của chính mình; yêu cầu nhạy cảm của thành viên vào trung tâm "Phê duyệt".
+
+Phần hai thêm định tuyến lai:
+- Câu rõ ràng ("Tắt hết đèn", "Điều hòa đang bật không?") được xử lý bằng quy tắc, không tốn lượt AI.
+- Câu mơ hồ được hỏi lại.
+- Câu ghép được chuyển cho AI.
+- "Tối nay 7h tôi về" chỉ nhận gợi ý, không có gì tự chạy.
+
+Mọi đề xuất, từ quy tắc hay từ AI, vẫn qua cùng policy và cùng bước xác nhận. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v503--hội-thoại-nhiều-lượt-và-trải-nghiệm-xác-nhận--2026-12-10).

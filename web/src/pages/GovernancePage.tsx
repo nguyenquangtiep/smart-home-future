@@ -14,6 +14,7 @@ import {
   OutcomePanel,
   OverviewKpis,
   PolicyPanel,
+  RoutingPanel,
   RiskPanel,
 } from "../governance/GovernanceSections";
 
@@ -111,6 +112,7 @@ function GovernanceDashboard({ onOpenCommands }: { onOpenCommands: () => void })
         <RiskPanel risks={EVIDENCE.risks} />
       </div>
       <ControlPanel controls={EVIDENCE.controls} />
+      {invalidRange === null && summary.status === "ready" ? <RoutingPanel summary={summary.data} /> : null}
       {invalidRange === null && summary.status === "ready" ? <PolicyPanel summary={summary.data} /> : null}
     </div>
   );

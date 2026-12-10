@@ -1,27 +1,92 @@
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Send, Sparkles } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
+import { useSession } from "../auth/SessionContext";
 import { useHome } from "../home/HomeProvider";
 import { quotaLine, suggestCommands } from "../home/assistantPlan";
-import type { Role } from "../api/types";
-import { useAssistant, type ReplyEntry } from "../home/useAssistant";
+import { useAssistant } from "../home/useAssistant";
+import { useViewportFill } from "../home/useViewportFill";
+import { isNearBottom } from "../home/chatScroll";
 
 const MAX_MESSAGE_LENGTH = 500;
+const DEMO_EMAIL_DOMAIN = "@demo.invalid";
+const MAX_COMPOSER_PX = 160;
 
 interface Props {
+  /** True while the assistant tab is shown (the page stays mounted when hidden). */
+  active: boolean;
   onOpenHistory: () => void;
 }
 
-/** Vietnamese assistant. It plans only: every plan waits for the person's approval, and the
- *  server rechecks the policy before any device is touched. */
-export function AssistantPage({ onOpenHistory }: Props) {
+/** Vietnamese assistant, laid out as a chat: the thread scrolls on its own and the composer stays
+ *  at the bottom of the visible viewport. It plans only; the person confirms before anything runs,
+ *  and the server rechecks the policy before any device is touched. */
+export function AssistantPage({ active, onOpenHistory }: Props) {
   const { home, role, devices, csrfToken } = useHome();
+  const { state } = useSession();
+  const demo = state.status === "authenticated" && state.session.user.email.endsWith(DEMO_EMAIL_DOMAIN);
   const assistant = useAssistant(home.id, csrfToken);
   const [draft, setDraft] = useState("");
+  const [atBottom, setAtBottom] = useState(true);
+  const [unseen, setUnseen] = useState(false);
   const suggestions = useMemo(() => suggestCommands(devices), [devices]);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const atBottomRef = useRef(true);
+  const forceScroll = useRef(false);
+  useViewportFill(pageRef, active);
+
+  const scrollToLatest = (smooth: boolean) => {
+    const thread = threadRef.current;
+    if (thread === null) return;
+    thread.scrollTo({ top: thread.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    setUnseen(false);
+  };
+
+  // New content: follow it when the reader is at the bottom (or just sent a message); otherwise
+  // keep their place and offer the jump button.
+  const contentKey = `${assistant.entries.length}:${assistant.sending}`;
+  useLayoutEffect(() => {
+    if (assistant.entries.length === 0) return;
+    if (forceScroll.current || atBottomRef.current) {
+      forceScroll.current = false;
+      scrollToLatest(false);
+    } else {
+      setUnseen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentKey]);
+
+  // Coming back to the tab: the viewport may have changed; keep the latest message in view.
+  useEffect(() => {
+    if (active && atBottomRef.current) scrollToLatest(false);
+  }, [active]);
+
+  const onThreadScroll = () => {
+    const thread = threadRef.current;
+    if (thread === null) return;
+    const near = isNearBottom(thread.scrollTop, thread.clientHeight, thread.scrollHeight);
+    atBottomRef.current = near;
+    setAtBottom(near);
+    if (near) setUnseen(false);
+  };
+
+  // The composer grows with its text up to a limit, then scrolls inside itself.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (input === null) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, MAX_COMPOSER_PX)}px`;
+  }, [draft]);
+
+  const blocked = assistant.blockedUntil !== null;
+  const canSend = draft.trim().length > 0 && !assistant.sending && !blocked;
 
   const submit = (text: string) => {
-    if (assistant.sending || assistant.blockedUntil !== null) return;
+    // A second Enter or click while a request is in flight is ignored, never queued.
+    if (!text.trim() || assistant.sending || blocked) return;
+    forceScroll.current = true;
     setDraft("");
     void assistant.send(text);
   };
@@ -39,28 +104,72 @@ export function AssistantPage({ onOpenHistory }: Props) {
     }
   };
 
-  const blocked = assistant.blockedUntil !== null;
-  const canSend = draft.trim().length > 0 && !assistant.sending && !blocked;
+  const startOver = () => {
+    assistant.newConversation();
+    setDraft("");
+    atBottomRef.current = true;
+    setAtBottom(true);
+    setUnseen(false);
+    inputRef.current?.focus();
+  };
+
   const allowance = quotaLine(assistant.quota);
+  const quotaEmpty = !(assistant.quota?.enabled && assistant.quota.today.remaining > 0);
+  const empty = assistant.entries.length === 0;
 
   return (
-    <div className="page assistant-page">
-      <header className="page-head">
-        <div>
+    <div className="page assistant-page" ref={pageRef}>
+      <header className="assistant-page__head">
+        <div className="assistant-page__title">
           <h1 className="page-title">Trợ lý</h1>
-          <p className="page-sub">
-            Nói hoặc gõ yêu cầu bằng tiếng Việt. Trợ lý chỉ lập kế hoạch; bạn duyệt rồi mới chạy.
-          </p>
+          <p className="page-sub">Bạn xác nhận trước khi trợ lý thực hiện bất kỳ thao tác nào.</p>
         </div>
+        <button
+          type="button"
+          className="button"
+          onClick={startOver}
+          disabled={empty && !assistant.sending}
+          title="Bắt đầu cuộc trò chuyện mới; các kế hoạch đang chờ sẽ bị hủy"
+        >
+          <MessageSquarePlus size={16} aria-hidden="true" /> <span>Cuộc trò chuyện mới</span>
+        </button>
       </header>
 
       <div className="assistant">
-        <section className="assistant__thread" aria-label="Cuộc trò chuyện" aria-live="polite">
-          {assistant.entries.length === 0 && (
+        <div className="assistant__viewport">
+        <section
+          className="assistant__thread"
+          aria-label="Cuộc trò chuyện"
+          aria-live="polite"
+          ref={threadRef}
+          onScroll={onThreadScroll}
+          tabIndex={0}
+        >
+          {empty && (
             <div className="assistant__empty">
               <Sparkles size={28} aria-hidden="true" />
               <p>Thử một yêu cầu, ví dụ:</p>
-              <p className="assistant__example">“Tắt đèn phòng khách và đặt điều hòa phòng ngủ ở 26 độ.”</p>
+              <p className="assistant__example">“Bật điều hòa và đặt nhiệt độ 27 độ.”</p>
+              <p className="small muted">Trợ lý nhớ các câu trước trong cuộc trò chuyện này để hỏi lại hoặc sửa yêu cầu.</p>
+              {suggestions.length > 0 && (
+                <ul className="assistant__suggestions" aria-label="Gợi ý yêu cầu">
+                  {suggestions.map((suggestion) => (
+                    <li key={suggestion}>
+                      <button
+                        type="button"
+                        className="chip"
+                        disabled={assistant.sending}
+                        onClick={() => {
+                          setDraft(suggestion);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        {suggestion}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {assistant.entries.map((entry) =>
@@ -69,16 +178,17 @@ export function AssistantPage({ onOpenHistory }: Props) {
                 <p>{entry.text}</p>
               </div>
             ) : (
-              <ReplyView
-                key={entry.id}
-                entry={entry}
-                role={role}
-                now={assistant.now}
-                onApprove={assistant.approve}
-                onReject={assistant.reject}
-                onExecute={assistant.execute}
-                onOpenHistory={onOpenHistory}
-              />
+              <div key={entry.id} className="assistant__bubble assistant__bubble--assistant">
+                <PlanCard
+                  entry={entry}
+                  role={role}
+                  demo={demo}
+                  now={assistant.now}
+                  onRun={(target, options) => void assistant.run(target, options)}
+                  onReject={(target) => void assistant.reject(target)}
+                  onOpenHistory={onOpenHistory}
+                />
+              </div>
             ),
           )}
           {assistant.sending && (
@@ -88,97 +198,55 @@ export function AssistantPage({ onOpenHistory }: Props) {
           )}
         </section>
 
-        {suggestions.length > 0 && (
-          <ul className="assistant__suggestions" aria-label="Gợi ý yêu cầu">
-            {suggestions.map((suggestion) => (
-              <li key={suggestion}>
-                <button
-                  type="button"
-                  className="chip"
-                  disabled={assistant.sending}
-                  onClick={() => setDraft(suggestion)}
-                >
-                  {suggestion}
-                </button>
-              </li>
-            ))}
-          </ul>
+        {(!atBottom || unseen) && !empty && (
+          <button type="button" className="assistant__jump" onClick={() => scrollToLatest(true)}>
+            <ArrowDown size={16} aria-hidden="true" /> {unseen ? "Tin nhắn mới" : "Tin nhắn mới nhất"}
+          </button>
         )}
-
-        {allowance !== null && (
-          <p
-            className={
-              assistant.quota?.enabled && assistant.quota.today.remaining > 0
-                ? "assistant__quota"
-                : "assistant__quota assistant__quota--empty"
-            }
-            role="status"
-          >
-            {allowance}
-          </p>
-        )}
-        {blocked && (
-          <p className="assistant__quota assistant__quota--empty" role="status">
-            Tạm khóa gửi cho tới khi hết thời gian chờ hạn mức.
-          </p>
-        )}
+        </div>
 
         <form className="assistant__composer" onSubmit={onSubmit}>
           <label className="visually-hidden" htmlFor="assistant-input">
             Yêu cầu của bạn
           </label>
+          <span id="assistant-input-hint" className="visually-hidden">
+            Enter để gửi, Shift+Enter để xuống dòng.
+          </span>
           <textarea
             id="assistant-input"
+            ref={inputRef}
             lang="vi"
-            rows={2}
+            rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
             placeholder="Nhập yêu cầu…"
+            aria-describedby="assistant-input-hint"
             value={draft}
-            disabled={assistant.sending}
+            enterKeyHint="send"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
           />
-          <button type="submit" className="button button--primary" disabled={!canSend}>
-            <Send size={16} aria-hidden="true" /> <span>Gửi</span>
+          <button type="submit" className="button button--primary" disabled={!canSend} aria-label="Gửi">
+            <Send size={16} aria-hidden="true" /> <span className="assistant__send-text">Gửi</span>
           </button>
         </form>
-        <p className="assistant__privacy">
-          Cuộc trò chuyện chỉ hiện trong phiên làm việc này và mất khi tải lại trang.
+        <p className="assistant__meta">
+          {allowance !== null && (
+            <span
+              className={quotaEmpty ? "assistant__quota assistant__quota--empty" : "assistant__quota"}
+              role="status"
+              title={allowance}
+            >
+              {allowance}
+            </span>
+          )}
+          {blocked && (
+            <span className="assistant__quota assistant__quota--empty" role="status">
+              Tạm khóa gửi tới khi hết thời gian chờ hạn mức.
+            </span>
+          )}
+          <span className="assistant__privacy">Cuộc trò chuyện chỉ có trong phiên này và mất khi tải lại trang.</span>
         </p>
       </div>
-    </div>
-  );
-}
-
-function ReplyView({
-  entry,
-  role,
-  now,
-  onApprove,
-  onReject,
-  onExecute,
-  onOpenHistory,
-}: {
-  entry: ReplyEntry;
-  role: Role;
-  now: number;
-  onApprove: (entry: ReplyEntry) => void;
-  onReject: (entry: ReplyEntry) => void;
-  onExecute: (entry: ReplyEntry) => void;
-  onOpenHistory: () => void;
-}) {
-  // The card covers every planning outcome: a plan, a refusal, a question, or an unavailable model.
-  return (
-    <div className="assistant__bubble assistant__bubble--assistant">
-      <PlanCard
-        entry={entry}
-        role={role}
-        now={now}
-        onApprove={onApprove}
-        onReject={onReject}
-        onExecute={onExecute}
-        onOpenHistory={onOpenHistory}
-      />
     </div>
   );
 }

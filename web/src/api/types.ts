@@ -105,6 +105,26 @@ export interface CommandRecord {
   confirmation_expires_at: string | null;
   verification: "correlated" | "state_match" | null;
   verified_value: CommandValue | null;
+  actor_id?: string;
+  confirmed_by?: string | null;
+  dispatched_at?: string | null;
+}
+
+/** One actionable request of GET /api/v1/homes/{id}/approvals (owner only, V5.0.3). */
+export interface PendingApproval {
+  command: CommandRecord;
+  requester_name: string;
+  requester_role: Role | null;
+  device_name: string;
+  room_id: string | null;
+  room_name: string | null;
+  safety: "normal" | "high_power" | "security" | null;
+  expires_at: string | null;
+}
+
+export interface PendingApprovals {
+  count: number;
+  items: PendingApproval[];
 }
 
 /** One page of GET /api/v1/homes/{id}/command-history. */
@@ -219,7 +239,11 @@ export type PlanCheckStatus =
   | "clarify"
   | "unsupported"
   | "llm_unavailable"
-  | "invalid_output";
+  | "invalid_output"
+  // V5.0.3: a recommendation for later (never runnable), a status answer, a withdrawn request.
+  | "advisory"
+  | "answered"
+  | "cancelled";
 export type StepOutcome = "allow" | "require_confirmation" | "deny";
 export interface CheckedStep {
   device_id: string;
@@ -245,6 +269,37 @@ export interface PlanResult {
   /** Set only when the plan was stored for approval. */
   expires_at: string | null;
   digest: string | null;
+  /** True when the person withdrew the request in this turn (V5.0.3). */
+  cancelled?: boolean;
+  /** V5.0.3: "deterministic" = handled by rules without an AI call; "llm" = the model was asked. */
+  route?: "deterministic" | "llm" | null;
+  /** Extra lines: device status answers, skipped devices, advisory notes. */
+  details?: string[];
+  /** True for a goal-oriented recommendation ("Tôi thấy nóng quá"). */
+  recommendation?: boolean;
+  /** Set when the request is about a later time: the reply is advisory only. */
+  temporal?: TemporalIntent | null;
+  /** Stable guardrail reason codes that shaped this reply. */
+  guardrails?: string[];
+  /** Structured conversation context, signed by the server: send both back with the next turn. */
+  context?: ConversationContext;
+  context_token?: string | null;
+}
+
+export interface TemporalIntent {
+  kind: "now" | "future";
+  at: string | null;
+  day: "today" | "tomorrow" | null;
+  in_minutes: number | null;
+}
+
+/** Mirrors src/smarthome/agent/context.py. Opaque to the client: echoed back unchanged. */
+export type ConversationContext = Record<string, unknown>;
+
+/** One earlier turn sent with POST /plans (V5.0.3). Untrusted context for the model only. */
+export interface ConversationTurn {
+  role: "user" | "assistant";
+  text: string;
 }
 export type StoredPlanStatus =
   | "pending_approval"
@@ -297,7 +352,10 @@ export type AiPlanStatus =
   | "clarify"
   | "unsupported"
   | "llm_unavailable"
-  | "invalid_output";
+  | "invalid_output"
+  | "advisory"
+  | "answered"
+  | "cancelled";
 
 export interface AiValidationSummary {
   proposed_steps: number;
@@ -344,7 +402,9 @@ export type AiInteractionOutcome =
   | "invalid_output"
   | "provider_failure"
   | "ai_disabled"
-  | "unknown";
+  | "unknown"
+  // V5.0.3: handled by the deterministic router; never a provider attempt.
+  | "deterministic";
 
 export interface GovernanceOutcomeCount {
   outcome: AiInteractionOutcome;
@@ -400,7 +460,24 @@ export interface GovernanceSummary {
   daily: { day: string; count: number }[];
   policy_versions: { policy_version: string; count: number }[];
   retention_days: number;
+  /** V5.0.3: may be absent when talking to an older server. */
+  routing?: GovernanceRouting;
   retention_enforcement: "manual";
+}
+
+/** RoutingSummary in smarthome/agent/governance.py. Deterministic requests are not provider attempts. */
+export interface GovernanceRouting {
+  routes: { route: "deterministic" | "llm" | "unknown"; count: number }[];
+  deterministic_count: number;
+  llm_count: number;
+  executable_plan_count: number;
+  advisory_count: number;
+  answered_count: number;
+  clarify_count: number;
+  cancelled_count: number;
+  guardrails: { code: string; count: number }[];
+  deterministic_p50_latency_ms: number | null;
+  deterministic_p95_latency_ms: number | null;
 }
 
 

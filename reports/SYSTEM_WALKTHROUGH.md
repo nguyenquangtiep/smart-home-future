@@ -150,3 +150,17 @@ Bộ đánh giá `planning_vi.jsonl` mô phỏng đầu ra của mô hình để
 ## Hạn mức AI (V5.0.2)
 
 Trước khi gửi yêu cầu tới nhà cung cấp AI, máy chủ giữ chỗ một lượt trong bảng `ai_quota_attempts`. Giao dịch này lấy khóa và kiểm mọi giới hạn: hệ thống, nhóm (riêng hoặc dùng thử), khách, mạng, số lần gọi cùng lúc, token. Hết lượt thì trả 429 kèm thời gian chờ và không gọi. Gọi xong (kể cả khi lỗi), lượt được đánh dấu hoàn tất cùng số token nhà cung cấp báo. Kế hoạch của phiên dùng thử mang bản băm của phiên, nên phiên khác không duyệt được. Chi tiết: [Quyền truy cập và hạn mức AI](../docs/06_ai_engineering/AI_ACCESS_AND_QUOTA.md).
+
+## Hội thoại và phê duyệt (V5.0.3)
+
+Trang Trợ lý giữ tối đa 10 lượt gần nhất và gửi kèm mỗi `POST /plans`. Máy chủ đặt chúng vào khối `<conversation>` không tin cậy, giữa dữ liệu nhà hiện tại và yêu cầu mới, rồi kiểm tra kế hoạch như mọi yêu cầu khác. Khi chủ nhà bấm "Xác nhận và thực hiện", trang gọi `approve` theo digest, rồi mới gọi `execute`. Với bước nhạy cảm, chủ nhà xác nhận trong hộp thoại và trang gửi `confirm_sensitive`. Lệnh nhạy cảm của thành viên nằm ở `awaiting_confirmation` và hiện trong `GET /approvals` của chủ nhà cho tới khi được quyết định hoặc hết hạn. Chi tiết: [thiết kế hội thoại](../docs/06_ai_engineering/AI_AGENT_DESIGN.md#9-ngữ-cảnh-hội-thoại-nhiều-lượt-v503), [ba khái niệm xác nhận](../docs/09_security_and_governance/SECURITY_AND_SAFETY.md#v503--ủy-quyền-xác-nhận-của-người-và-duyệt-kế-hoạch-ai).
+
+**Phần hai: một yêu cầu đi qua định tuyến lai.** Ví dụ người dùng nhắn "Phòng khách nha." sau câu hỏi lại. Trang gửi `message`, `history`, cùng `context` và `context_token` của lượt trước. Server xử lý theo thứ tự:
+1. Kiểm tra giới hạn số yêu cầu.
+2. Kiểm tra chữ ký ngữ cảnh theo nhà và phiên.
+3. Lọc ngữ cảnh theo thiết bị có thật (`api/routes/plans.py`).
+4. Chạy bộ định tuyến (`agent/router.py`) với ảnh chụp trạng thái mới (`planner.snapshot`). Ngữ cảnh đang chờ phòng, nên quy tắc ghép thành "bật điều hòa phòng khách, 27°C".
+5. `check_proposal` kiểm tra với policy.
+6. Ghi bản ghi `route = deterministic`, rồi lưu kế hoạch có digest.
+
+Câu không khớp quy tắc mới tới hạn mức AI và mô hình, với prompt gọn hơn. Chi tiết: [AI_AGENT_DESIGN.md §10](../docs/06_ai_engineering/AI_AGENT_DESIGN.md#10-định-tuyến-lai-quy-tắc-trước-ai-sau-v503-phần-hai).

@@ -18,6 +18,14 @@ from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 from smarthome.persistence.plan_store import MemoryPlanStore
 
+# These tests exercise the model path: the V5.0.3 deterministic router is off, so every
+# request reaches the scripted provider, and the per-minute request limit is lifted.
+MODEL_PATH = {
+    "ai_intent_router_enabled": False,
+    "ai_plan_requests_per_minute": 1_000,
+    "ai_plan_requests_per_minute_network": 10_000,
+}
+
 ORIGIN = "https://home.example"
 BASE = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{BASE}/plans"
@@ -59,6 +67,7 @@ def client() -> Iterator[TestClient]:
         _env_file=None,
         environment="test",
         dev_identity_enabled=True,
+        **MODEL_PATH,
         allowed_origins=(ORIGIN,),
         sim_latency_s=0.02,
         verify_timeout_s=0.3,
