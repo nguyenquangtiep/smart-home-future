@@ -67,3 +67,18 @@ def proposal_response_schema() -> dict[str, Any]:
         },
         "required": ["status"],
     }
+
+
+def minimal_probe_schema() -> dict[str, Any]:
+    """Probe B only: the smallest schema that keeps the enum-string status and one string field.
+
+    It has no arrays, no unions and no maxItems, so a failure with this schema would point at the
+    basic schema mechanism rather than at the proposal's extra constructs."""
+    return {
+        "type": "OBJECT",
+        "properties": {
+            "status": {"type": "STRING", "enum": [status.value for status in ProposalStatus]},
+            "summary": _STRING,
+        },
+        "required": ["status", "summary"],
+    }

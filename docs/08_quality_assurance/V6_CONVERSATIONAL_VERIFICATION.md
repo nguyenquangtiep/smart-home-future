@@ -248,6 +248,56 @@ Các bộ liên quan (221 test: provider, hội thoại, định tuyến, quota,
 
 **Chưa chứng minh tương thích thật.** Chỉ chủ dự án chạy lại đánh giá Gemini thật mới cho bằng chứng. Lệnh và điều kiện không đổi so với mục 9.
 
+## 8E. Chẩn đoán lỗi sau khi bật responseSchema (chưa giải quyết)
+
+**Quan sát thật (chủ dự án chạy):**
+- Trước khi có `responseSchema`: Gemini trả phản hồi thành công nhưng cấu trúc sai (`status` là object), ứng dụng trả `invalid_output`.
+- Sau khi có `responseSchema`: hai yêu cầu liên tiếp đều lỗi với lý do `unavailable`, độ trễ 1681 ms và 1514 ms. Không có văn bản, không có metadata token. Không có lệnh nào được tạo.
+
+**Đã xác nhận bằng đọc code (không cần gọi API):**
+- Lý do `unavailable` chỉ được tạo cho mã HTTP ngoài nhóm 400, 401, 403, 404, 429. Lỗi mạng cho lý do `unreachable`, phản hồi rỗng cho `empty_response`. Vì vậy lỗi quan sát được là **HTTP 5xx hoặc mã khác**, không phải lỗi xác thực, hạn mức hay 400 từ việc kiểm tra lược đồ.
+- Trước khi sửa, adapter không lưu mã HTTP, tên trạng thái của nhà cung cấp hay thông điệp lỗi. Vì vậy không thể chẩn đoán. Đã sửa (xem bên dưới).
+- Lược đồ hiện có ba cấu trúc cần kiểm tra: `anyOf` trong phần tử mảng (`steps.items.properties.value`), `maxItems` dạng chuỗi, và mảng lồng object.
+
+**Tài liệu đã đối chiếu (kiểm tra ngày 10/12/2026):**
+- [Structured output (Vertex AI)](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/control-generated-output) liệt kê `anyOf`, `enum`, `items`, `maxItems`, `required` trong tập trường hỗ trợ. Trang này là tài liệu Vertex AI, có thể khác với Gemini Developer API.
+- [Improving Structured Outputs in the Gemini API](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-structured-outputs/) mô tả hỗ trợ JSON Schema qua `responseJsonSchema`, và nói rằng nó dựa trên tập Schema kiểu OpenAPI 3.0.
+- Một [thảo luận trên diễn đàn nhà phát triển](https://discuss.ai.google.dev/t/v1beta-responsejsonschema-root-anyof-ref-support-and-http-400-diagnostics/198381) ghi HTTP 400 và thỉnh thoảng HTTP 500 khi `anyOf` ở gốc chỉ chứa `$ref`. Đây là trường hợp khác với lược đồ của ứng dụng, nhưng cho thấy `anyOf` có thể gây lỗi phía máy chủ.
+- Không tìm thấy trang tham chiếu chính thức xác nhận danh sách từ khóa của `responseJsonSchema`. Không tìm thấy xác nhận chính thức nào cho `maxItems` dạng chuỗi trong Developer API.
+
+**Giả thuyết còn lại (chưa kiểm chứng):**
+1. `anyOf` bên trong phần tử mảng gây HTTP 5xx trên `gemini-3.5-flash-lite`. Đây là nghi ngờ chính, dựa trên thảo luận diễn đàn.
+2. Mảng lồng object, hoặc `maxItems` dạng chuỗi, gây lỗi tương tự.
+3. Sự cố tạm thời phía nhà cung cấp. Ít khả năng vì hai lần liên tiếp đều lỗi, nhưng chưa loại trừ.
+4. Mô hình không hỗ trợ lược đồ này. Chưa có bằng chứng.
+
+**Thay đổi trong bản này:**
+- `llm.py`: `LlmError` có trường `detail` an toàn gồm mã HTTP, tên trạng thái của nhà cung cấp, đoạn thông điệp đã xóa khóa API và cắt ở 160 ký tự, và cờ `structured_output`. Không lưu header, nội dung request, khóa hay dữ liệu hộ gia đình. Lỗi mạng chỉ lưu tên lớp lỗi.
+- `GeminiProvider` nhận `structured_output` và `response_schema` tùy chọn. Mặc định vẫn là lược đồ đề xuất đầy đủ, không đổi hành vi ứng dụng.
+- `response_schema.py`: thêm `minimal_probe_schema()` (không mảng, không `anyOf`, không `maxItems`).
+- `eval/scripts/gemini_schema_probe.py` (mới): ba probe A, B, C chọn riêng từng probe, tối đa 3 lần gọi, không thử lại, không fallback, không thực thi thiết bị, chỉ dùng dữ liệu tổng hợp.
+- `run_conversation_eval.py`: bản ghi lỗi có thêm chẩn đoán an toàn.
+- Pydantic, RBAC, guardrail, kiểm tra thời gian và xác nhận kế hoạch không đổi.
+
+**Kiểm thử:** `tests/unit/test_gemini_diagnostics.py` (14 test: serialization, metadata lỗi an toàn không lộ khóa, cắt ngắn, lỗi mạng, bộ chọn probe, chế độ PENDING). Bộ liên quan (130 test) đạt. Lint và format đạt.
+
+**Lệnh cho chủ dự án (chạy từng probe, không chạy thêm):**
+
+```
+set SMARTHOME_LLM_PROVIDER=gemini
+set SMARTHOME_LLM_API_KEY=<khóa cục bộ được ủy quyền>
+python eval/scripts/gemini_schema_probe.py --repo . --probe A --json-out eval/results/probe_A.json
+python eval/scripts/gemini_schema_probe.py --repo . --probe B --json-out eval/results/probe_B.json
+python eval/scripts/gemini_schema_probe.py --repo . --probe C --json-out eval/results/probe_C.json
+```
+
+Cách đọc kết quả:
+- A thành công, B thất bại: cơ chế lược đồ cơ bản hoặc enum có vấn đề.
+- A và B thành công, C thất bại: vấn đề nằm ở cấu trúc thêm trong lược đồ đề xuất (`anyOf` trong mảng, `maxItems`, mảng lồng).
+- A thất bại: không phải lỗi lược đồ; xem `http_status` và `provider_status`.
+
+**Chưa giải quyết.** Không có lệnh gọi API nào trong bản này. Không claim đã khắc phục cho đến khi probe và đánh giá thật cho kết quả. Nếu C thất bại trong khi A và B thành công, hướng sửa dự kiến là thay `anyOf` bằng biểu diễn không dùng union, kèm kiểm tra Pydantic giữ nguyên; việc này cần bằng chứng từ probe trước.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:

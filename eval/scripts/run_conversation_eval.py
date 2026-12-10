@@ -130,6 +130,8 @@ class RecordingProvider:
             record.update(
                 outcome="error",
                 reason=error.reason,
+                # Safe diagnostics only: HTTP status, provider status name, scrubbed excerpt.
+                error_detail=getattr(error, "detail", {}),
                 latency_ms=int((time.perf_counter() - started) * 1000),
             )
             self.records.append(record)
