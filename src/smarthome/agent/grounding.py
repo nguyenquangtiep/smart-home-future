@@ -56,16 +56,18 @@ def household_context(
 ) -> dict[str, object]:
     """Rooms and devices of the actor's home, reduced to the fields a plan needs.
 
-    ``room_ids`` and ``device_types`` (V5.0.3) keep only the devices a request is about, so the
-    prompt stays small. When the selection would leave no device, the whole home is used."""
+    ``room_ids`` and ``device_types`` (V5.0.3) keep the devices a request is about, so the prompt
+    stays small: a device in a named room or of a named type. When the selection would leave no
+    device, the whole home is used."""
     home = control.home(actor.home_id)
     devices = []
     candidates = list(control.home_devices(actor.home_id))
+    # A device is relevant when it is in a named room OR of a named type. Combining the two with
+    # AND hid devices a mixed request names ("đèn phòng ngủ và điều hòa phòng khách").
     selected = [
         d
         for d in candidates
-        if (not room_ids or d.room_id in room_ids)
-        and (not device_types or d.type.value in device_types)
+        if not (room_ids or device_types) or d.room_id in room_ids or d.type.value in device_types
     ]
     for device in selected or candidates:
         view = control.view(device)

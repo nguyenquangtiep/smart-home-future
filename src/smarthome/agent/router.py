@@ -201,7 +201,7 @@ _HVAC = [
 # A question about what to do or whether it is allowed. It needs reasoning, so it goes to the model
 # even when it names a device: "Bật TV có được không?" is not a command.
 _ADVICE_REQUEST = re.compile(
-    r"\bnên\b|\b(được không|có được|bao nhiêu|thế nào|làm sao|có cần|cần không|ổn không)\b"
+    r"\bnên\b|\b(được không|có được|thế nào|làm sao|có cần|cần không|ổn không)\b"
 )
 _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
 _DEFAULT_DELTA = {

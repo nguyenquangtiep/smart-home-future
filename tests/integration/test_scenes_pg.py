@@ -105,7 +105,9 @@ def test_definitions_and_runs_survive_a_restart_and_history_is_household_only(
             json={
                 "name": "Đi ngủ",
                 "steps": [
-                    {"device_id": "dev-living-light", "capability": "on_off", "value": False},
+                    # The light is off in the seed: turning it on really changes state. (An "off"
+                    # step on a device already off is reported as already satisfied, not verified.)
+                    {"device_id": "dev-living-light", "capability": "on_off", "value": True},
                     {
                         "device_id": "dev-living-ac",
                         "capability": "target_temperature",

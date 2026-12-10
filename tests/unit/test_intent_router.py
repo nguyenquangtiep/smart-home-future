@@ -538,3 +538,10 @@ def test_stale_state_keeps_the_step_for_the_executor_to_decide(client: TestClien
     assert [(s.device_id, s.value) for s in decision.proposal.steps] == [
         ("dev-living-light", False)
     ]
+
+
+def test_a_state_value_question_with_how_much_stays_deterministic(client: TestClient) -> None:
+    # "bao nhiêu" asks for a value the router can read from fresh state: no model call is needed.
+    decision = _route(client, "Điều hòa phòng ngủ đang ở nhiệt độ bao nhiêu?")
+    assert decision.kind == "answer"
+    assert decision.reason == "STATUS_QUERY"
