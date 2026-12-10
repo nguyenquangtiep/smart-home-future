@@ -1,9 +1,10 @@
 """Scene endpoints (P0-14). Scoped to one home; every change goes through ``SceneService``.
 
-Who may do what: everyone in the home lists scenes (guests included, like the device list).
-Only owners create, edit or delete them, and demo sessions never change shared definitions.
-Members and owners run a scene; each step still passes the normal command policy. Run history
-is household activity, so guests do not see it.
+Who may do what: everyone in the home lists household scenes (guests included, like the device
+list). Only owners create, edit or delete scenes. A demo owner creates and manages scenes of its own
+visitor only, never the household scenes shared by every visitor (V5.0.4). Members and owners run a
+scene that is visible to them; each step still passes the normal command policy. Run history is
+household activity, so guests do not see it.
 """
 
 from typing import Annotated
@@ -11,7 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
-from smarthome.api.identity import ActorDep, refuse_demo_session
+from smarthome.api.identity import ActorDep, refuse_demo_physical
 from smarthome.control.scenes import (
     MAX_NAME_LENGTH,
     MAX_STEPS,
@@ -47,7 +48,6 @@ async def list_scenes(request: Request, actor: ActorDep) -> list[Scene]:
 
 @router.post("/scenes", response_model=Scene, status_code=status.HTTP_201_CREATED)
 async def create_scene(request: Request, body: SceneBody, actor: ActorDep) -> Scene:
-    refuse_demo_session(actor.demo_session)
     try:
         return await _service(request).create_scene(actor, body.name, body.steps)
     except SceneError as exc:
@@ -64,7 +64,6 @@ async def get_scene(request: Request, scene_id: str, actor: ActorDep) -> Scene:
 
 @router.put("/scenes/{scene_id}", response_model=Scene)
 async def update_scene(request: Request, scene_id: str, body: SceneBody, actor: ActorDep) -> Scene:
-    refuse_demo_session(actor.demo_session)
     try:
         return await _service(request).update_scene(actor, scene_id, body.name, body.steps)
     except SceneError as exc:
@@ -73,7 +72,6 @@ async def update_scene(request: Request, scene_id: str, body: SceneBody, actor: 
 
 @router.delete("/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_scene(request: Request, scene_id: str, actor: ActorDep) -> Response:
-    refuse_demo_session(actor.demo_session)
     try:
         await _service(request).delete_scene(actor, scene_id)
     except SceneError as exc:
@@ -95,6 +93,7 @@ async def run_scene(
 ) -> SceneRun:
     """Start a run. 202 means the steps are being processed; poll ``GET /scene-runs/{id}``
     until the status is final. A repeated ``Idempotency-Key`` returns the original run."""
+    refuse_demo_physical(actor, request.app.state.control)
     try:
         result: SceneRunResult = await _service(request).execute(actor, scene_id, idempotency_key)
     except SceneError as exc:

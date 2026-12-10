@@ -102,8 +102,8 @@ Trường `scope` cho biết giới hạn nào đã hết (`visitor_day`, `pool_
 |---|---|---|---|---|
 | Chủ nhà, tài khoản riêng | Có (nhóm `private`) | Có, như trước | Có | Có: toàn hệ thống và cả hai nhóm |
 | Thành viên, tài khoản riêng | Có (nhóm `private`) | Có, trừ bước cần chủ nhà | Có | Không (403) |
-| Chủ nhà demo | Có, nhà chỉ có thiết bị giả lập (nhóm `demo`) | Có, chỉ kế hoạch của phiên mình; không có bước nhạy cảm | Có | Có, chỉ nhóm `demo` |
-| Thành viên demo | Như chủ nhà demo | Như chủ nhà demo | Có | Không (403) |
+| Chủ nhà demo | Có, nhà chỉ có thiết bị giả lập (nhóm `demo`) | Có, chỉ kế hoạch của khách mình (cùng nhóm khách); bước nhạy cảm do chính chủ nhà demo xác nhận (V5.0.4) | Có | Có, chỉ nhóm `demo` |
+| Thành viên demo | Như chủ nhà demo | Như chủ nhà demo; bước nhạy cảm chờ chủ nhà cùng khách xác nhận | Có | Không (403) |
 | Khách (riêng hoặc demo) | Không (403) | Không | Không (403) | Không (403) |
 
 Danh tính lấy hoàn toàn từ máy chủ. Phiên dùng thử được nhận ra qua email của phiên trong CSDL (`is_demo_identity`); vai trò lấy từ bảng thành viên ở mỗi yêu cầu. Máy khách không gửi được thông tin nào làm thay đổi các quyết định này.
@@ -112,8 +112,8 @@ Danh tính lấy hoàn toàn từ máy chủ. Phiên dùng thử được nhận
 
 - `refuse_demo_session` vẫn giữ nguyên cho mọi thao tác ghi khác: thêm hoặc xóa thành viên, đổi hành vi bộ giả lập, đổi mật khẩu, cảnh (kiểm thử `test_other_demo_writes_stay_refused`).
 - Ngoại lệ hẹp `_allow_demo_simulator_only` chỉ áp dụng cho bốn thao tác: lập, duyệt, từ chối và chạy kế hoạch. Ngoại lệ chỉ có hiệu lực khi `home_is_simulator_only` đúng. Hàm này không tin cờ `simulated` của nhà: mọi thiết bị phải đi qua một bộ giả lập đang chạy. Nhà có cổng Home Assistant không bao giờ đạt (kiểm thử `test_demo_ai_is_refused_when_the_home_is_not_simulator_only`).
-- **Gắn kế hoạch với phiên.** Tài khoản demo dùng chung cho mọi khách, nên kế hoạch do phiên demo tạo lưu `session_binding` (SHA-256 của mã phiên, cột mới trong migration 0007). Phiên khác của cùng tài khoản thấy kế hoạch như không tồn tại (404) và không đọc, duyệt, từ chối hay chạy được nó (kiểm thử `test_another_session_of_the_same_demo_account_cannot_touch_the_plan`). Giá trị này không xuất hiện trong phản hồi API và không nằm trong digest.
-- **Bước nhạy cảm.** Phiên demo không duyệt và không chạy được kế hoạch có bước cần chủ nhà xác nhận, ví dụ mở khóa cửa (`DEMO_SENSITIVE_ACTION`, 403).
+- **Gắn kế hoạch với khách, không với phiên.** Tài khoản demo dùng chung cho mọi khách, nên kế hoạch do phiên demo tạo lưu `session_binding` (SHA-256, cột trong migration 0007). Từ V5.0.4, giá trị này là *nhóm khách* (xem [ADR 0012](../03_architecture/adr/0012-demo-visitor-group.md)): mã nhóm ngẫu nhiên nằm trong cookie `smarthome_demo_group`, giữ nguyên khi đăng xuất và đổi vai trò. Chủ nhà và thành viên demo của cùng một trình duyệt nhìn thấy nhau; khách khác không thấy và không duyệt được (kiểm thử `test_unrelated_visitor_cannot_see_or_decide_another_visitors_request`). Giá trị này không xuất hiện trong phản hồi API và không nằm trong digest.
+- **Bước nhạy cảm (V5.0.4).** Chủ nhà demo duyệt và tự xác nhận bước nhạy cảm của kế hoạch của mình, giống chủ nhà riêng (kiểm thử `test_demo_owner_confirms_its_own_sensitive_plan_step`, `test_required_example_is_a_three_device_plan_with_owner_confirmation`). Thành viên demo gửi yêu cầu, chủ nhà cùng khách duyệt hoặc từ chối trong trung tâm Phê duyệt. Lệnh và kế hoạch được gắn với nhóm khách; khách khác nhận `404`, không biết lệnh có tồn tại. Phiên demo không bao giờ thay đổi thành viên, hành vi bộ giả lập hay mật khẩu.
 - Mọi bảo vệ cũ vẫn giữ: digest khi duyệt, hết hạn, chạy đúng một lần, kiểm lại chính sách ngay trước khi chạy, và thực thi qua `ControlService` có xác minh. Mô hình AI chỉ đề xuất; nó không bao giờ gọi thiết bị.
 
 **Giới hạn về cô lập.** Mọi khách dùng thử cùng điều khiển **một** nhà giả lập. Khi một khách bật đèn, khách khác cũng thấy đèn bật. Lịch sử lệnh của nhà demo cũng dùng chung. Gắn phiên chỉ ngăn người khác duyệt hoặc chạy kế hoạch của bạn, không tạo ra nhà riêng cho từng khách.

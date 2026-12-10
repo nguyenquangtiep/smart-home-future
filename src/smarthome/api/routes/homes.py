@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 
-from smarthome.api.identity import ActorDep, ControlDep
+from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_physical
 from smarthome.control.audit import AuditEvent
 from smarthome.control.execution import (
     CommandRecord,
@@ -168,6 +168,7 @@ async def submit_command(
 
     Same ``Idempotency-Key`` + same request returns the original command with header
     ``Idempotent-Replayed: true``; same key + different request returns 409."""
+    refuse_demo_physical(actor, control)
     try:
         result = await control.submit_command(actor, body, idempotency_key)
     except NotFoundError as exc:
@@ -206,6 +207,7 @@ async def confirm_command(
     actor: ActorDep,
     control: ControlDep,
 ) -> CommandRecord:
+    refuse_demo_physical(actor, control)
     try:
         return await control.confirm(actor, command_id, body.approve)
     except NotFoundError as exc:

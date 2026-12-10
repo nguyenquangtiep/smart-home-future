@@ -25,6 +25,11 @@ FROZEN = {
     # V5.0.3 adds 0008; 0007 (deployed with V5.0.2) must stay byte-identical.
     "0007_ai_quota.up.sql": ("7b84f21c90456c24a00c73248ad60491a408ac67f9032f32c2d253ddc849676f"),
     "0007_ai_quota.down.sql": ("44660f7234e30993c1184ab4e6a737f98fcf19c14e55940904c982aafe4bac44"),
+    # V5.0.3 deployed 0008; V5.0.4 adds 0009, so 0008 must stay byte-identical from now on.
+    "0008_ai_routing.up.sql": ("351499e0b63b0c86aa844864a5357234786d6b8080a2a064031508bae16c8951"),
+    "0008_ai_routing.down.sql": (
+        "3dfddbdf999fff60408e733087c758ab87caa2bb72d2ce2d9b175db65889d9f7"
+    ),
 }
 
 
@@ -36,7 +41,7 @@ def test_frozen_migration_is_unchanged(name: str, digest: str) -> None:
 
 def test_migrations_are_contiguous_and_reversible() -> None:
     migrations = discover()
-    assert [m.version for m in migrations] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [m.version for m in migrations] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
     assert [m.name for m in migrations] == [
         "commands_audit",
         "home_config",
@@ -46,5 +51,6 @@ def test_migrations_are_contiguous_and_reversible() -> None:
         "ai_interactions",
         "ai_quota",
         "ai_routing",
+        "demo_visitor_binding",
     ]
     assert all(m.down_sql.strip() for m in migrations)

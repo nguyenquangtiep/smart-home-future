@@ -108,7 +108,7 @@ from smarthome.control.commands import (
 from smarthome.control.events import CapturedEvent, EventSink, NullEventSink
 from smarthome.control.history import CommandHistoryPage, CommandHistoryQuery
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
-from smarthome.control.policy import Actor, CommandRequest, Outcome, Reason
+from smarthome.control.policy import Actor, CommandRequest, Outcome, Reason, binding_of
 from smarthome.core.logging import get_logger
 from smarthome.domain.capabilities import Capability, CapabilityKind, CommandValue
 from smarthome.domain.evidence import EvidenceQuality
@@ -512,6 +512,7 @@ class ControlService:
                 idempotency_key=idempotency_key,
                 created_at=now,
                 updated_at=now,
+                session_binding=binding_of(actor),
             )
             hit = await self.store.create(
                 record,
@@ -552,6 +553,9 @@ class ControlService:
     async def confirm(self, approver: Actor, command_id: str, approve: bool) -> CommandRecord:
         self._check_accepting()
         record = await self.get_command(approver.home_id, command_id)
+        if record.session_binding != binding_of(approver):
+            # Another visitor's request: refused as absent, so it cannot even be probed.
+            raise NotFoundError(f"command {command_id}")
         device = self.device_in_home(record.home_id, record.device_id)
         if record.status is not CommandStatus.AWAITING_CONFIRMATION:
             raise ConfirmationError("NOT_AWAITING", f"Lệnh đang ở trạng thái {record.status}.")
@@ -643,6 +647,8 @@ class ControlService:
             home_id=record.home_id,
             role=requester.role,
             origin=record.origin,
+            demo_session=record.session_binding is not None,
+            demo_binding=record.session_binding,
         )
         request = CommandRequest(
             device_id=record.device_id, capability=record.capability, value=record.value

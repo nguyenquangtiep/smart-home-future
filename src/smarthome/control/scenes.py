@@ -21,7 +21,7 @@ from smarthome.control.execution import (
     NotFoundError,
     StoreUnavailableError,
 )
-from smarthome.control.policy import Actor, CommandRequest
+from smarthome.control.policy import Actor, CommandRequest, binding_of
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role, role_at_least
 
 MAX_STEPS = 20
@@ -94,6 +94,8 @@ class Scene(BaseModel):
     steps: list[SceneStep]
     created_at: datetime
     updated_at: datetime
+    # The demo visitor who created the scene (V5.0.4); None for household scenes. Internal.
+    session_binding: str | None = Field(default=None, exclude=True, repr=False)
 
 
 class SceneRunStep(BaseModel):
@@ -208,6 +210,26 @@ def require_role(actor: Actor, minimum: Role) -> None:
         raise SceneForbiddenError(f"cần quyền {minimum.value} để thực hiện thao tác này")
 
 
+def _visible(actor: Actor, scene: Scene) -> bool:
+    """Household scenes are seen by everyone in the home; a demo visitor's own scenes only by that
+    visitor. A household actor never sees a visitor's scene."""
+    return scene.session_binding is None or scene.session_binding == binding_of(actor)
+
+
+_RUN_SCAN_LIMIT = 500
+
+
+def _require_changeable(actor: Actor, scene: Scene) -> None:
+    if not _may_change(actor, scene):
+        raise SceneForbiddenError("phiên dùng thử không được sửa cảnh của gia đình")
+
+
+def _may_change(actor: Actor, scene: Scene) -> bool:
+    """Only the owner side of the same household or visitor may edit or delete a scene. A demo
+    visitor can never change a household scene, which is shared by every visitor."""
+    return scene.session_binding == binding_of(actor)
+
+
 class SceneService:
     """Scene definitions and runs. Device changes happen only through ``ControlService``."""
 
@@ -227,11 +249,12 @@ class SceneService:
     # ---- definitions -------------------------------------------------------------------
 
     async def list_scenes(self, actor: Actor) -> list[Scene]:
-        return await self._store.list_scenes(actor.home_id)
+        scenes = await self._store.list_scenes(actor.home_id)
+        return [scene for scene in scenes if _visible(actor, scene)]
 
     async def get_scene(self, actor: Actor, scene_id: str) -> Scene:
         scene = await self._store.get_scene(actor.home_id, scene_id)
-        if scene is None:
+        if scene is None or not _visible(actor, scene):
             raise SceneNotFoundError("không tìm thấy cảnh")
         return scene
 
@@ -247,6 +270,7 @@ class SceneService:
             steps=list(steps),
             created_at=now,
             updated_at=now,
+            session_binding=binding_of(actor),
         )
         await self._store.save_scene(scene)
         await self._audit(actor, "scene.created", scene_id=scene.id, steps=len(steps))
@@ -257,6 +281,7 @@ class SceneService:
     ) -> Scene:
         require_role(actor, Role.OWNER)
         current = await self.get_scene(actor, scene_id)
+        _require_changeable(actor, current)
         cleaned = clean_name(name)
         validate_steps(self._control, actor.home_id, steps)
         scene = current.model_copy(
@@ -269,6 +294,7 @@ class SceneService:
     async def delete_scene(self, actor: Actor, scene_id: str) -> None:
         require_role(actor, Role.OWNER)
         scene = await self.get_scene(actor, scene_id)
+        _require_changeable(actor, scene)
         await self._store.delete_scene(actor.home_id, scene.id)
         await self._audit(actor, "scene.deleted", scene_id=scene.id)
 
@@ -276,13 +302,20 @@ class SceneService:
 
     async def list_runs(self, actor: Actor, scene_id: str | None, limit: int) -> list[SceneRun]:
         require_role(actor, Role.MEMBER)
-        return await self._store.list_runs(actor.home_id, scene_id, limit)
+        if binding_of(actor) is None:
+            return await self._store.list_runs(actor.home_id, scene_id, limit)
+        # A demo visitor sees the runs of the scenes it can see, never another visitor's.
+        visible = {scene.id for scene in await self.list_scenes(actor)}
+        runs = await self._store.list_runs(actor.home_id, scene_id, _RUN_SCAN_LIMIT)
+        return [run for run in runs if run.scene_id in visible][:limit]
 
     async def get_run(self, actor: Actor, run_id: str) -> SceneRun:
         require_role(actor, Role.MEMBER)
         run = await self._store.get_run(actor.home_id, run_id)
         if run is None:
             raise SceneNotFoundError("không tìm thấy lần chạy")
+        if binding_of(actor) is not None:
+            await self.get_scene(actor, run.scene_id)  # not found when the scene is not visible
         return run
 
     async def execute(

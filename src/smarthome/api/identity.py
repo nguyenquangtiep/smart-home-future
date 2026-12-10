@@ -11,7 +11,12 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 
 from smarthome.api.security import get_principal
-from smarthome.auth.demo_login import is_demo_identity
+from smarthome.auth.demo_login import (
+    DEMO_GROUP_COOKIE,
+    demo_binding,
+    demo_group_from,
+    is_demo_identity,
+)
 from smarthome.auth.service import Principal
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor, Origin
@@ -23,6 +28,7 @@ def get_control(request: Request) -> ControlService:
 
 async def current_actor(
     home_id: str,
+    request: Request,
     principal: Annotated[Principal, Depends(get_principal)],
     control: Annotated[ControlService, Depends(get_control)],
 ) -> Actor:
@@ -33,13 +39,21 @@ async def current_actor(
             status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Không tìm thấy nhà."},
         )
+    demo = is_demo_identity(principal.email, principal.dev)
     return Actor(
         user_id=member.user_id,
         home_id=home_id,
         role=member.role,
         origin=Origin.UI,
-        demo_session=is_demo_identity(principal.email, principal.dev),
+        demo_session=demo,
         session_id=principal.session_id,
+        demo_binding=(
+            demo_binding(
+                demo_group_from(request.cookies.get(DEMO_GROUP_COOKIE)), principal.session_id
+            )
+            if demo
+            else None
+        ),
     )
 
 
@@ -53,6 +67,13 @@ def refuse_demo_session(demo: bool) -> None:
                 "message": "Phiên dùng thử không được thay đổi.",
             },
         )
+
+
+def refuse_demo_physical(actor: Actor, control: ControlService) -> None:
+    """A demo visitor acts only in a home the server verifies to be simulator-only. A home with a
+    real gateway (for example Home Assistant) refuses demo sessions, whatever the account allows."""
+    if actor.demo_session and not control.home_is_simulator_only(actor.home_id):
+        refuse_demo_session(True)
 
 
 ActorDep = Annotated[Actor, Depends(current_actor)]

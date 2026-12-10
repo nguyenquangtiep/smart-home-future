@@ -10,7 +10,10 @@ Rules enforced here and in the route that uses them:
     correct for the single demo instance; a multi-instance deployment needs a shared limiter.
 """
 
+import hashlib
 import math
+import re
+import secrets
 import threading
 import time
 from collections import deque
@@ -82,6 +85,33 @@ def is_demo_identity(email: str, dev: bool) -> bool:
     """True for a session created by a public demo login. The development identity is never a
     demo session, even when its user id matches a demo account."""
     return not dev and email.endswith(DEMO_EMAIL_DOMAIN)
+
+
+# A demo visitor's group: a random token kept in a browser cookie that survives sign-out and role
+# switching. Owner, member and guest sessions of one browser share it, so a member's request can
+# be approved by the owner of the same visitor. Visitors with other cookies are isolated from it.
+DEMO_GROUP_COOKIE = "smarthome_demo_group"
+DEMO_GROUP_MAX_AGE_S = 30 * 24 * 3600
+_GROUP_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+def new_demo_group() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def demo_group_from(cookie: str | None) -> str | None:
+    """The group token if the cookie has the issued shape, else None (a new group is issued)."""
+    return cookie if cookie and _GROUP_TOKEN.fullmatch(cookie) else None
+
+
+def demo_binding(group: str | None, session_id: str | None) -> str:
+    """The visitor a demo session acts for: its group when it has one, else its server session.
+
+    Never None for a demo session: an unbound record would be visible to every visitor. The
+    value is a digest, so no cookie or session identifier is stored or returned."""
+    if group is not None:
+        return hashlib.sha256(f"demo-group:{group}".encode()).hexdigest()
+    return hashlib.sha256(f"plan-session:{session_id or 'none'}".encode()).hexdigest()
 
 
 def scope_violation(

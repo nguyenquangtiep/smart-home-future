@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
-import { useSession } from "../auth/SessionContext";
 import { useHome } from "../home/HomeProvider";
 import { quotaLine, suggestCommands } from "../home/assistantPlan";
 import { useAssistant } from "../home/useAssistant";
@@ -9,7 +8,6 @@ import { useViewportFill } from "../home/useViewportFill";
 import { isNearBottom } from "../home/chatScroll";
 
 const MAX_MESSAGE_LENGTH = 500;
-const DEMO_EMAIL_DOMAIN = "@demo.invalid";
 const MAX_COMPOSER_PX = 160;
 
 interface Props {
@@ -23,8 +21,6 @@ interface Props {
  *  and the server rechecks the policy before any device is touched. */
 export function AssistantPage({ active, onOpenHistory }: Props) {
   const { home, role, devices, csrfToken } = useHome();
-  const { state } = useSession();
-  const demo = state.status === "authenticated" && state.session.user.email.endsWith(DEMO_EMAIL_DOMAIN);
   const assistant = useAssistant(home.id, csrfToken);
   const [draft, setDraft] = useState("");
   const [atBottom, setAtBottom] = useState(true);
@@ -182,7 +178,6 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
                 <PlanCard
                   entry={entry}
                   role={role}
-                  demo={demo}
                   now={assistant.now}
                   onRun={(target, options) => void assistant.run(target, options)}
                   onReject={(target) => void assistant.reject(target)}

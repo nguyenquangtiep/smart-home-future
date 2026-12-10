@@ -18,6 +18,7 @@
 | [0009](0009-ha-transport-evidence-boundary.md) | WSS cho HA và chất lượng bằng chứng tổng quát; thay riêng transport của 0004 | **Accepted 2026-12-04** | D3/D4/D7 đã duyệt; partial supersession transport 0004, chưa triển khai |
 | [0010](0010-procedural-apartment-default-blender-experiment.md) | Căn hộ 3D: hình học thủ tục là mặc định, Blender là thí nghiệm có cờ build | ✅ Accepted | 2026-12-08 |
 | [0011](0011-wide-viewport-camera-orbit.md) | Khung camera 3D: góc phẳng hơn trên màn hình rộng | ✅ Accepted | 2026-12-08 |
+| [0012](0012-demo-visitor-group.md) | Nhóm khách demo: chức năng ngang bằng tài khoản thật, cách ly giữa khách | 🟡 Proposed | `auth/demo_login.py`, `control/policy.py` (`binding_of`), `migrations/0009_*`, `tests/integration/test_demo_parity_pg.py` |
 
 Mẫu: Bối cảnh (có dẫn chứng) → Phương án → Quyết định → Hệ quả → Khi nào xem lại. Đổi quyết định đã Accepted bằng ADR
 mới thay thế, không sửa ADR cũ.

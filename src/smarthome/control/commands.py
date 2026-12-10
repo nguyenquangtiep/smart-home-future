@@ -5,7 +5,7 @@ import json
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from smarthome.control.policy import Actor, CommandRequest, Origin, Reason
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
@@ -67,6 +67,9 @@ class CommandRecord(BaseModel):
     correlation_id: str | None = None
     verification: Verification | None = None
     verified_value: CommandValue | None = None
+    # Demo visitor binding of the request (V5.0.4); None for household requests. Internal: never
+    # part of an API response, and only the same visitor may confirm the request.
+    session_binding: str | None = Field(default=None, exclude=True, repr=False)
 
 
 def request_fingerprint(actor: Actor, request: CommandRequest) -> str:
