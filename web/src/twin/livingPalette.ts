@@ -7,18 +7,31 @@ import type { FloorFinish } from "./houseModel";
 
 /** Named neutrals from the design standard. Each one is a near-neutral grey or white. */
 export const NEUTRAL = {
-  ceilingWhite: "#EBEBEA",
-  wallGrey: "#D7DBDC",
-  stoneGrey: "#C5C3C0",
-  textileGrey: "#B1B4B4",
-  upholsteryGrey: "#959797",
-  darkGrey: "#525351",
-  graphite: "#202020",
+  /** Pearl white ceiling and light surfaces. */
+  ceilingWhite: "#ECEDEB",
+  /** Light cool-grey walls. */
+  wallGrey: "#C3C7C7",
+  /** Light fog-grey textiles (rug, cushions, stone). */
+  stoneGrey: "#C9CBCA",
+  /** Silver-grey upholstery and stair treads. */
+  textileGrey: "#A9AEB0",
+  /** Smoke-grey curtains and mid accents. */
+  upholsteryGrey: "#989D9F",
+  /** Doors and secondary dark accents. */
+  darkGrey: "#6B6F71",
+  /** Graphite metal accents: legs, frames, hardware. */
+  graphite: "#343638",
 } as const;
+
+/** Muted olive green. Used only for plants, never for architecture or furniture. */
+export const PLANT_GREEN = "#717C64";
+
+/** Pale ash-grey wood flooring. */
+export const WOOD_FLOOR = "#D6D4CF";
 
 /** Floor surface colour by finish. Light neutral flooring, no warm cast. */
 export const FINISH_COLOR: Record<FloorFinish, string> = {
-  wood: "#CDCBC6",
+  wood: WOOD_FLOOR,
   tile: NEUTRAL.ceilingWhite,
   stone: NEUTRAL.stoneGrey,
 };
@@ -31,8 +44,8 @@ export const WALL_COLOR = NEUTRAL.ceilingWhite;
 export const GROUND_COLOR = NEUTRAL.wallGrey;
 /** Glass in windows and glass doors: a faint cool tint, not a blue highlight. */
 export const GLASS_COLOR = "#D5E0E3";
-/** Door leaves: dark grey, not wood. */
-export const DOOR_COLOR = NEUTRAL.darkGrey;
+/** Door leaves: light cool grey, matching the walls. */
+export const DOOR_COLOR = NEUTRAL.wallGrey;
 /** Railings and other hardware. */
 export const RAILING_COLOR = NEUTRAL.upholsteryGrey;
 /** Selected room. A darker grey lift, not an accent colour. */
@@ -53,6 +66,7 @@ export const PLAN = {
 } as const;
 
 /** Every palette colour, for validation. */
+/** Architectural and furniture colours. Plant green is excluded: it is checked on its own. */
 export function paletteColors(): string[] {
   return [
     ...Object.values(NEUTRAL),

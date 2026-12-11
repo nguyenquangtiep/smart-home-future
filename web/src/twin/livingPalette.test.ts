@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paletteColors, NEUTRAL, FINISH_COLOR } from "./livingPalette";
+import { paletteColors, NEUTRAL, FINISH_COLOR, PLANT_GREEN } from "./livingPalette";
 
 /** Largest difference between the red, green and blue channels of a hex colour. */
 function channelSpread(hex: string): number {
@@ -9,8 +9,8 @@ function channelSpread(hex: string): number {
 
 describe("Living House palette", () => {
   it("uses the reference neutrals from the design standard", () => {
-    expect(NEUTRAL.ceilingWhite).toBe("#EBEBEA");
-    expect(NEUTRAL.graphite).toBe("#202020");
+    expect(NEUTRAL.ceilingWhite).toBe("#ECEDEB");
+    expect(NEUTRAL.graphite).toBe("#343638");
   });
 
   it("keeps every colour a valid six-digit hex value", () => {
@@ -20,6 +20,12 @@ describe("Living House palette", () => {
   it("keeps every colour monochrome: no warm or saturated cast", () => {
     // The glass tint is the one deliberate cool hint; its spread stays small enough to read as neutral.
     for (const color of paletteColors()) expect(channelSpread(color)).toBeLessThanOrEqual(24);
+  });
+
+  it("keeps the plant green muted and separate from the monochrome set", () => {
+    expect(PLANT_GREEN).toBe("#717C64");
+    expect(paletteColors()).not.toContain(PLANT_GREEN);
+    expect(channelSpread(PLANT_GREEN)).toBeLessThanOrEqual(24);
   });
 
   it("gives every floor finish a light neutral colour", () => {

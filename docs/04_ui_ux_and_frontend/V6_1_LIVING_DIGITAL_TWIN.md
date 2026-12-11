@@ -321,3 +321,93 @@ mọi màu là mã hex hợp lệ, chênh lệch giữa các kênh không quá 2
 Bảng màu không thay đổi hành vi thiết bị, quyền điều khiển hay dữ liệu. Nhà Living vẫn chỉ là bản xem trước kiến
 trúc. Không có màu nào được gắn với trạng thái thiết bị: trạng thái chỉ được thể hiện khi thiết bị được tích hợp,
 và khi đó phải tuân theo nguyên tắc "trạng thái xác nhận, không phải trạng thái yêu cầu".
+
+## 10. Giai đoạn 3: phong cách tối giản mềm và phòng khách
+
+> **Tóm tắt.** Ảnh tham chiếu phòng khách (bên dưới) là **chuẩn thiết kế nội thất cuối cùng** của V6.1, thay cho
+> hai ảnh trước. Giai đoạn này đã đưa bảng màu về tông xám bạc mềm, dựng nội thất phòng khách bằng hình học
+> procedural (sofa chữ L có đệm bo tròn, bàn oval khung kim loại, thảm, đèn sàn, cây, rèm, tranh, TV), thêm
+> mặt kính toàn phần cho phòng khách, và thêm góc nhìn ngang mắt. Kết quả **chưa đạt mức tham chiếu**: thiếu texture
+> vải và gỗ, ánh sáng còn phẳng, cây nằm ngoài khung hình. Các điểm này được ghi ở mục 10.5.
+
+### 10.1 Ảnh tham chiếu được duyệt
+
+Nguồn: `smart-home-picture/` trong thư mục dự án. Bản sao trong repo:
+[reference-phong-khach-phase-3.jpg](assets/v6-1-living/reference-phong-khach-phase-3.jpg).
+
+Ảnh có sofa chữ L xám bạc với gối tựa tách rời, bàn oval khung kim loại mỏng, thảm xám sáng, sàn gỗ xám tro nhạt,
+tường xám lạnh nhạt, trần trắng, tranh tối giản treo trên sofa, đèn sàn kim loại mảnh, cây cao, cửa kính lớn, rèm
+xám bạc sàn đến trần. Các đồ vật xa hơn (kệ, gương tròn) không thuộc phạm vi giai đoạn này.
+
+### 10.2 Bảng màu phase 3
+
+| Tên | Mã màu | Dùng cho |
+|---|---|---|
+| Trần trắng ngọc | `#ECEDEB` | Trần, bề mặt sáng |
+| Tường xám lạnh nhạt | `#C3C7C7` | Tường, khung cửa |
+| Vải xám sương | `#C9CBCA` | Thảm, đệm, bàn |
+| Nỉ xám bạc | `#A9AEB0` | Sofa, đèn sàn |
+| Rèm xám khói | `#989D9F` | Rèm, chi tiết trung tính |
+| Gỗ sàn xám tro nhạt | `#D6D4CF` | Sàn gỗ |
+| Kim loại than chì | `#343638` | Chân, khung, khung tranh, TV |
+| Xanh ô liu nhạt | `#717C64` | Chỉ cho cây (không dùng cho kiến trúc) |
+
+Kiểm thử `livingPalette.test.ts` xác nhận: mọi màu đơn sắc có chênh lệch kênh không quá 24; màu cây tách riêng và
+không lẫn vào nhóm đơn sắc; sàn đều sáng.
+
+### 10.3 Đã làm
+
+| Hạng mục | Cách làm | Kiểm chứng |
+|---|---|---|
+| Kính toàn phần | Phòng khách có `glazedSides: ["north"]` trong mô hình; hình học tạo mặt kính cao đến trần, chừa 0,25 m ở hai đầu | Kiểm thử hình học (`livingGeometry.test.ts`) |
+| Sofa chữ L | Nền, lưng, tay vịn, đệm ngồi và đệm tựa tách rời, chân kim loại mảnh; có chaise về phía nam | `livingFurniture.test.ts`: L-shape, nằm trong phòng |
+| Bàn oval | Mặt bàn oval, bốn chân kim loại mảnh, không chạm sofa | Kiểm thử khoảng cách |
+| Thảm, đèn sàn, cây | Thảm phẳng; đèn sàn trụ mảnh và chụp cầu; cây có chậu, thân, lá cầu | Kiểm thử vị trí và màu |
+| Rèm | Hai tấm rèm sàn đến trần, mỗi tấm bốn nếp bo tròn; thanh treo đen | Kiểm thử 8 nếp, chiều cao |
+| Tranh, TV | Tranh khung than chì trên tường tây; TV treo tường đông, tủ thấp bên dưới | Nằm ngoài khung góc nhìn tham chiếu |
+| Góc nhìn ngang mắt | Nút "Phòng khách · ngang mắt"; vị trí camera (7,55; 1,25; 4,55), nhìn về sofa, FOV 60° | Ảnh chụp trình duyệt |
+| Cửa | Lá cửa đổi sang xám sáng, không còn mảng tối lớn | Ảnh chụp trình duyệt |
+
+Hình học đồ nội thất nằm trong `web/src/twin/livingFurniture.ts`, một danh sách dữ liệu dùng chung. Renderer
+`LivingFurniture3D.tsx` chỉ vẽ lại danh sách này; không có hình học nội thất nào được viết tay trong renderer.
+
+### 10.4 Ảnh chụp và so sánh
+
+| Ảnh | Nội dung |
+|---|---|
+| [14](assets/v6-1-living/14-phase3-phong-khach-ngang-mat.png) | Phòng khách, góc nhìn ngang mắt (chụp từ trình duyệt thật) |
+| [15](assets/v6-1-living/15-phase3-3d-toan-nha.png) | Nhà Living toàn nhà |
+| [16](assets/v6-1-living/16-phase3-2d-tang-tret.png) | Sơ đồ 2D tầng trệt |
+
+| Tiêu chí | Tham chiếu | Đạt được | Đánh giá |
+|---|---|---|---|
+| Bảng màu | Xám bạc, trắng, than chì | Đơn sắc, không có màu cam hay vàng | **Gần đạt** |
+| Hình dạng sofa | L, đệm bo tròn, chân kim loại | L, đệm bo tròn, chân kim loại | **Một phần**: hình khối còn đơn giản, nếp vải không có |
+| Tỷ lệ nội thất | Sofa thấp, bàn thấp | Sofa và bàn cùng tỷ lệ tương tự | **Gần đạt** |
+| Vật liệu vải | Dệt, có độ hạt | Màu phẳng, chưa có texture | **Chưa đạt** |
+| Gỗ sàn | Ván dài, có vân | Màu phẳng, không có vân ván | **Chưa đạt** |
+| Kính và rèm | Kính sáng, rèm có nếp | Kính còn xám, rèm có nếp đơn giản | **Một phần** |
+| Bố cục | Sofa trước tường, tranh trên sofa | Sofa hướng về TV, tranh trên tường xa hơn | **Một phần** |
+| Ánh sáng và bóng | Ánh sáng ban ngày mềm, bóng tiếp xúc | Ánh sáng phẳng, có bóng đổ cơ bản | **Chưa đạt** |
+| Cây | Cây cao trong khung | Cây không nằm trong khung góc nhìn | **Chưa đạt** |
+| Tổng thể | Giống ảnh thật | Đúng hướng, chưa giống ảnh | **Chưa đạt mức tham chiếu** |
+
+### 10.5 Giới hạn và bước tiếp theo
+
+1. **Texture vải và gỗ**: cần ảnh texture có giấy phép (CC0) cho vải nỉ, vải rèm và ván sàn; hiện không có asset
+   nào trong repo cho việc này. Nguồn đề xuất: các thư viện CC0 có ảnh vật liệu, ghi vào `ASSET_LICENSES.md`.
+2. **Ánh sáng**: đưa ánh sáng ngày từ cửa kính toàn phần vào phòng, và thêm đèn LED ẩn trần; hiện mặt kính chưa cho
+   ánh sáng xuyên vào phòng.
+3. **Cây**: đặt cây cao vào khung góc nhìn ngang mắt, hoặc đổi góc nhìn sang lệch phải.
+4. **Nếp rèm**: tăng số nếp và làm nếp cong theo hình sin thay vì các khối bo tròn đều nhau.
+5. **Hình học sofa**: thay các khối bo tròn bằng mô hình có đường cong thực (GLB CC0 hoặc hình học dựng theo đường
+   cong), đặc biệt ở đệm và tay vịn.
+6. **Kiểm chứng**: so sánh lại cùng góc nhìn với ảnh tham chiếu sau mỗi bước; ghi kết quả vào mục này.
+
+Các phòng khác (bếp, phòng ngủ, WC, cầu thang, ban công, sân vườn) **chưa** được áp dụng bộ nội thất phase 3. Theo
+chỉ thị, phòng khách được hoàn thiện trước.
+
+### 10.6 Ranh giới
+
+Không có thay đổi nào về thiết bị, quyền điều khiển, chính sách, phê duyệt hay nhật ký. Nội thất và rèm là hình học
+trang trí. Rèm và đèn chưa gắn với trạng thái thiết bị; khi tích hợp, trạng thái phải là trạng thái đã xác nhận.

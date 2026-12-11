@@ -75,11 +75,21 @@ describe("Living Home walls", () => {
   });
 
   it("gives long exterior walls windows, with glass between sill and head", () => {
-    const glass = walls(GROUND).filter((piece) => piece.kind === "glass");
+    // Full-height glass walls (top at the wall height) are tested separately below.
+    const glass = walls(GROUND).filter((piece) => piece.kind === "glass" && piece.top < 2.8);
     expect(glass.length).toBeGreaterThan(0);
     for (const piece of glass) {
       expect(piece.bottom).toBeGreaterThanOrEqual(0);
       expect(piece.top).toBeLessThanOrEqual(2.1 + 1e-9);
+    }
+  });
+
+  it("makes the living room north wall a full-height glass wall", () => {
+    const fullGlass = walls(GROUND).filter((piece) => piece.kind === "glass" && piece.roomId === "lh-living");
+    expect(fullGlass.length).toBeGreaterThan(0);
+    for (const piece of fullGlass) {
+      expect(piece.bottom).toBe(0);
+      expect(piece.top).toBeCloseTo(2.8, 6);
     }
   });
 

@@ -43,6 +43,8 @@ export function ModelPage({ active }: { active: boolean }) {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [floorView, setFloorView] = useState<FloorView>("overview");
   const [view, setView] = useState<CameraView>({ kind: "fit" });
+  // Eye-level camera inside the living room (reference composition). Any other camera move turns it off.
+  const [eyeLevel, setEyeLevel] = useState(false);
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
   const [showHotspots, setShowHotspots] = useState(true);
@@ -60,6 +62,7 @@ export function ModelPage({ active }: { active: boolean }) {
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
 
   const moveCamera = (next: CameraView) => {
+    setEyeLevel(false);
     setView(next);
     setViewToken((t) => t + 1);
   };
@@ -158,6 +161,21 @@ export function ModelPage({ active }: { active: boolean }) {
                 ))}
               </div>
             )}
+            {mode === "3d" && living && (
+              <button
+                type="button"
+                className="button button--quiet"
+                aria-pressed={eyeLevel}
+                onClick={() => {
+                  setFloorView("ground");
+                  setRoomId("lh-living");
+                  setEyeLevel(true);
+                  setViewToken((t) => t + 1);
+                }}
+              >
+                Phòng khách · ngang mắt
+              </button>
+            )}
             {mode === "3d" && (
               <>
                 <button type="button" className="button button--quiet" onClick={resetView} title="Đặt lại góc nhìn">
@@ -242,6 +260,7 @@ export function ModelPage({ active }: { active: boolean }) {
                 view={view}
                 viewToken={viewToken}
                 active={active}
+                eyeLevel={eyeLevel}
               />
             </SceneBoundary>
           </div>

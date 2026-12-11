@@ -75,7 +75,7 @@ interface Interval {
   to: number;
 }
 
-type OpeningKind = "door" | "glass-door" | "window" | "open";
+type OpeningKind = "door" | "glass-door" | "window" | "glass-wall" | "open";
 
 interface Opening extends Interval {
   kind: OpeningKind;
@@ -193,9 +193,13 @@ function openingsFor(room: RoomDef, edge: Edge, house: HouseConfig, floorId: str
 
   const exposed = uncovered(edge.from, edge.to, neighbours);
   const entrance = (house.entrances ?? []).some((e) => e.roomId === room.id && e.side === edge.side);
+  const glazed = (room.glazedSides ?? []).includes(edge.side);
   for (const gap of exposed) {
     const length = gap.to - gap.from;
-    if (entrance && length >= DOOR_WIDTH) {
+    if (glazed && length >= MIN_OPENING_RUN) {
+      // Full-height glass keeps a 0.25 m margin on each side for the wall corners.
+      openings.push({ from: gap.from + 0.25, to: gap.to - 0.25, kind: "glass-wall", neighbourId: null });
+    } else if (entrance && length >= DOOR_WIDTH) {
       const centre = (gap.from + gap.to) / 2;
       openings.push({ from: centre - DOOR_WIDTH / 2, to: centre + DOOR_WIDTH / 2, kind: "door", neighbourId: null });
     } else if (room.kind === "interior" && length >= MIN_WINDOW_RUN) {
@@ -226,6 +230,8 @@ function piecesAlongEdge(room: RoomDef, edge: Edge, openings: readonly Opening[]
     } else if (opening.kind === "glass-door") {
       push("glass", opening.from, opening.to, 0, DOOR_HEIGHT);
       push("wall", opening.from, opening.to, DOOR_HEIGHT, WALL_HEIGHT);
+    } else if (opening.kind === "glass-wall") {
+      push("glass", opening.from, opening.to, 0, WALL_HEIGHT);
     } else if (opening.kind === "window") {
       push("wall", opening.from, opening.to, 0, WINDOW_SILL);
       push("glass", opening.from, opening.to, WINDOW_SILL, WINDOW_HEAD);

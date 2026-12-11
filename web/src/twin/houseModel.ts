@@ -28,6 +28,8 @@ export interface RoomDef {
   kind: RoomKind;
   finish: FloorFinish;
   footprint: Footprint;
+  /** Exterior sides that are a full-height glass wall (no window sill, no head). Optional. */
+  glazedSides?: readonly EdgeSide[];
 }
 
 /** A staircase joins two floors. Its footprint is on the lower floor; the upper end is `landing`. */
@@ -150,7 +152,7 @@ export const LIVING_HOME: HouseConfig = {
   ],
   rooms: [
     { id: "lh-foyer", floorId: "living-ground", name: "Sảnh vào", kind: "interior", finish: "tile", footprint: [0, 0, 3, 3] },
-    { id: "lh-living", floorId: "living-ground", name: "Phòng khách", kind: "interior", finish: "wood", footprint: [3, 0, 5, 5] },
+    { id: "lh-living", floorId: "living-ground", name: "Phòng khách", kind: "interior", finish: "wood", footprint: [3, 0, 5, 5], glazedSides: ["north"] },
     { id: "lh-kitchen", floorId: "living-ground", name: "Bếp", kind: "interior", finish: "tile", footprint: [8, 0, 4, 4] },
     { id: "lh-dining", floorId: "living-ground", name: "Phòng ăn", kind: "interior", finish: "wood", footprint: [0, 3, 3, 4] },
     { id: "lh-guest", floorId: "living-ground", name: "Phòng khách ngủ", kind: "interior", finish: "wood", footprint: [8, 4, 4, 4] },

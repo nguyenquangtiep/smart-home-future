@@ -2,7 +2,9 @@ import { useEffect, useMemo } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
-import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
+import { poseFor, FOV_DEGREES, houseBounds, type CameraPose, type CameraView, type Footprint } from "./cameraViews";
+import { PerspectiveCamera } from "three";
+import { LivingFurniture3D } from "./LivingFurniture3D";
 import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { type FloorView, floorsShown } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
@@ -29,6 +31,11 @@ import {
 } from "./livingPalette";
 
 const HOUSE = LIVING_HOME;
+const GROUND_FLOOR_ID = "living-ground";
+
+/** Eye-level pose inside the living room, facing the sofa from the TV side; the TV wall stays behind the camera. */
+const EYE_POSE: CameraPose = { position: [7.55, 1.25, 4.55], target: [4.1, 0.95, 1.9] };
+const EYE_FOV = 60;
 
 /** Upper-floor walls are cut to this height in the overview so the lower floor stays readable. */
 const CUT_HEIGHT = 1.0;
@@ -46,6 +53,8 @@ interface Props {
   view: CameraView;
   viewToken: number;
   active: boolean;
+  /** Eye-level camera inside the living room, as in the approved reference image. */
+  eyeLevel: boolean;
 }
 
 function floorElevation(house: HouseConfig, floorId: string): number {
@@ -137,7 +146,7 @@ function FloorLayer({
 }
 
 /** Frames the camera on the house, or on a room focus, through the shared camera poses. */
-function CameraRig({ house, view, viewToken }: { house: HouseConfig; view: CameraView; viewToken: number }) {
+function CameraRig({ house, view, viewToken, eyeLevel }: { house: HouseConfig; view: CameraView; viewToken: number; eyeLevel: boolean }) {
   const camera = useThree((state) => state.camera);
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const controls = useThree((state) => state.controls) as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null;
@@ -151,8 +160,11 @@ function CameraRig({ house, view, viewToken }: { house: HouseConfig; view: Camer
   }, [bounds, house]);
 
   useEffect(() => {
-    const pose = poseFor(view, bounds, aspect, anchors);
-    const lift = view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
+    const pose = eyeLevel ? EYE_POSE : poseFor(view, bounds, aspect, anchors);
+    const lift = !eyeLevel && view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
+    const perspective = camera as PerspectiveCamera;
+    perspective.fov = eyeLevel ? EYE_FOV : FOV_DEGREES;
+    perspective.updateProjectionMatrix();
     const [px, py, pz] = pose.position;
     const [tx, ty, tz] = pose.target;
     camera.position.set(px, py + lift, pz);
@@ -164,12 +176,12 @@ function CameraRig({ house, view, viewToken }: { house: HouseConfig; view: Camer
     }
     // Only a new view request moves the camera; orbiting and zooming by the user stay as they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewToken, controls]);
+  }, [viewToken, controls, eyeLevel]);
 
   return null;
 }
 
-function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, house }: Omit<Props, "active"> & { house: HouseConfig }) {
+function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLevel, house }: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
   const shown = floorsShown(house, floorView);
   const steps = useMemo(() => stairSteps(house), [house]);
@@ -219,14 +231,15 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, house
           </mesh>
         );
       })}
-      <CameraRig house={house} view={view} viewToken={viewToken} />
-      <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={4} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
+      {shown.includes(GROUND_FLOOR_ID) && <LivingFurniture3D />}
+      <CameraRig house={house} view={view} viewToken={viewToken} eyeLevel={eyeLevel} />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
   );
 }
 
 /** Three-dimensional view of the Living House. It shows architecture only: no device is drawn or controlled. */
-export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active }: Props) {
+export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, eyeLevel }: Props) {
   const initial = useMemo(() => {
     const pose = poseFor({ kind: "fit" }, houseBounds(HOUSE.rooms.map((room) => room.footprint)), 1.5, []);
     return pose.position;
@@ -247,6 +260,7 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
         onSelectRoom={onSelectRoom}
         view={view}
         viewToken={viewToken}
+        eyeLevel={eyeLevel}
       />
     </Canvas>
   );
