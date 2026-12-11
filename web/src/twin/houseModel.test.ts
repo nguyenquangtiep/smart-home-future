@@ -29,7 +29,7 @@ describe("Living Home configuration", () => {
       expect.arrayContaining(["Sảnh vào", "Phòng khách", "Phòng ăn", "Bếp", "WC tầng trệt", "Sân vườn"]),
     );
     expect(names("living-upper")).toEqual(
-      expect.arrayContaining(["Phòng ngủ chính", "Phòng ngủ 2", "Phòng làm việc", "WC tầng lầu", "Hành lang", "Ban công"]),
+      expect.arrayContaining(["Phòng ngủ chính", "Phòng ngủ thứ hai", "Phòng làm việc", "WC tầng lầu", "Hành lang", "Ban công"]),
     );
   });
 

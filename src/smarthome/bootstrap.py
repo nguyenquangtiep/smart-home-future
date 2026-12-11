@@ -23,7 +23,7 @@ from smarthome.core.logging import get_logger
 from smarthome.demo_home import INITIAL_STATE, build_demo_config
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.config import ConfigInvalidError
-from smarthome.domain.models import HomeConfig
+from smarthome.domain.models import HomeConfig, Member
 from smarthome.gateway.endpoint import EndpointPolicy
 from smarthome.gateway.factory import default_factories
 from smarthome.gateway.ha.profiles import ProfileError, ProfileRegistry, load_profiles
@@ -37,6 +37,7 @@ from smarthome.gateway.lifecycle import (
     GatewaySupervisor,
 )
 from smarthome.gateway.secrets import SettingsSecretResolver
+from smarthome.living_home import LIVING_INITIAL_STATE, build_living_config
 from smarthome.persistence.base import CommandStore
 from smarthome.persistence.config_store import (
     HomeConfigStore,
@@ -53,10 +54,26 @@ class StartupError(RuntimeError):
     """The application cannot start safely. The message says what to do."""
 
 
+def memory_configs(settings: Settings) -> list[HomeConfig]:
+    """Homes of an in-memory run (no database): the demo home, plus the simulated Living Home
+    only when SMARTHOME_LIVING_HOME_ENABLED is set."""
+    configs = [build_demo_config()[0]]
+    if settings.living_home_enabled:
+        configs.append(build_living_config()[0])
+    return configs
+
+
+def memory_members(settings: Settings) -> list[Member]:
+    members = list(build_demo_config()[1])
+    if settings.living_home_enabled:
+        members += build_living_config()[1]
+    return members
+
+
 async def open_config_store(settings: Settings) -> HomeConfigStore:
     if settings.database_url is None:
         logger.warning("SMARTHOME_DATABASE_URL not set: using the in-memory demo home")
-        return MemoryHomeConfigStore([build_demo_config()[0]])
+        return MemoryHomeConfigStore(memory_configs(settings))
     return await PostgresHomeConfigStore.open(settings.database_url.get_secret_value())
 
 
@@ -147,7 +164,7 @@ def build_supervisor(
         secrets=SettingsSecretResolver.from_settings(settings),
         endpoints=EndpointPolicy.from_settings(settings),
         # Simulated initial state for simulated devices only; real gateways ignore it.
-        initial_state=INITIAL_STATE,
+        initial_state={**INITIAL_STATE, **LIVING_INITIAL_STATE},
         profiles=load_reliability_profiles(settings),
     )
     supervisor = GatewaySupervisor(
@@ -175,7 +192,7 @@ def build_control(
     """Create ControlService over the supervisor's (inactive) gateways. Synchronous: its
     scoped report listeners are registered here, before any gateway starts."""
     if membership is None:
-        membership = StaticMembershipSource(build_demo_config()[1])
+        membership = StaticMembershipSource(memory_members(settings))
     return ControlService(
         homes=[c.home for c in configs],
         members=[],

@@ -47,7 +47,7 @@ from smarthome.agent.plan import (
     ProposalStatus,
     check_proposal,
 )
-from smarthome.agent.recommend import Snapshot
+from smarthome.agent.recommend import Snapshot, floor_phrases
 from smarthome.agent.router import (
     ADVICE_REQUEST,
     NO_MATCH,
@@ -155,6 +155,8 @@ def snapshot(actor: Actor, control: ControlService) -> Snapshot:
         views={device.id: control.view(device) for device in devices},
         rooms={room.id: room.name for room in home.rooms},
         now=control.now().astimezone(HOUSEHOLD_TZ).replace(tzinfo=None),
+        room_floors={room.id: room.floor_id for room in home.rooms},
+        floor_words={floor.id: floor_phrases(floor.name, floor.level) for floor in home.floors},
     )
 
 

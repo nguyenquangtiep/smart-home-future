@@ -73,6 +73,19 @@ def describe_reading(kind: CapabilityKind, value: object) -> str:
     return f"{label} {text}" if label else text
 
 
+_UPPER_FLOOR_WORDS = ("tầng trên", "tầng lầu", "lầu")
+_GROUND_FLOOR_WORDS = ("tầng trệt", "tầng dưới")
+
+
+def floor_phrases(name: str, level: int) -> tuple[str, ...]:
+    """Words a person may use for a floor: its name, plus the common words for its level.
+
+    Level 0 is the ground floor ("tầng trệt"). Any higher level is an upper floor ("tầng lầu").
+    """
+    synonyms = _GROUND_FLOOR_WORDS if level == 0 else _UPPER_FLOOR_WORDS
+    return (name, *synonyms)
+
+
 @dataclass(frozen=True)
 class Snapshot:
     """The actor's household as it is now: devices, fresh views and local time."""
@@ -82,9 +95,20 @@ class Snapshot:
     views: dict[str, DeviceView]
     rooms: dict[str, str]  # room_id -> name
     now: datetime  # local household time
+    # Floors, so a request can name one ("tầng trệt") and reach only its devices. Empty for a
+    # household whose floors are not known: such a request then names no floor at all.
+    room_floors: dict[str, str] = field(default_factory=dict)  # room_id -> floor_id
+    floor_words: dict[str, tuple[str, ...]] = field(default_factory=dict)  # floor_id -> phrases
 
     def by_id(self, device_id: str) -> Device | None:
         return next((d for d in self.devices if d.id == device_id), None)
+
+    def rooms_on(self, floor_ids: Iterable[str]) -> set[str]:
+        wanted = set(floor_ids)
+        return {room for room, floor in self.room_floors.items() if floor in wanted}
+
+    def on_floor(self, device: Device, floor_ids: Iterable[str]) -> bool:
+        return self.room_floors.get(device.room_id) in set(floor_ids)
 
     def reading(self, device: Device, kind: CapabilityKind) -> tuple[object, bool]:
         """The reported value and whether it is fresh enough to rely on."""

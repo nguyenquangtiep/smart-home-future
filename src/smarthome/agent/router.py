@@ -251,12 +251,16 @@ class Targets:
     named: list[Device] = field(default_factory=list)
     types: list[DeviceType] = field(default_factory=list)
     rooms: list[str] = field(default_factory=list)
+    floors: list[str] = field(default_factory=list)  # floor ids named by the person
+    # A floor is named ("tầng 3", "tầng trệt") but the household has no such floor. Dropping the
+    # words would widen the command to the whole house, so such a request is never planned.
+    unmatched_floor: bool = False
     all_matching: bool = False
     type_words: list[str] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
-        return not (self.named or self.types or self.rooms)
+        return not (self.named or self.types or self.rooms or self.floors)
 
 
 def _aliases(snap: Snapshot) -> list[tuple[str, Device]]:
@@ -276,6 +280,9 @@ def _aliases(snap: Snapshot) -> list[tuple[str, Device]]:
     return sorted(entries, key=lambda item: -len(item[0]))
 
 
+_FLOOR_WORD = re.compile(r"(?<!\w)(tầng|lầu|trệt)(?!\w)")
+
+
 def _targets(text: str, snap: Snapshot) -> Targets:
     found = Targets()
     rest = f" {text} "
@@ -289,6 +296,15 @@ def _targets(text: str, snap: Snapshot) -> Targets:
         if pattern.search(rest):
             found.rooms.append(room_id)
             rest = pattern.sub(" ", rest)
+    for floor_id, words in snap.floor_words.items():
+        # The longest phrase first, so "tầng trên" is not read as part of a shorter word.
+        for word in sorted(words, key=lambda item: -len(item)):
+            pattern = re.compile(rf"(?<!\w){re.escape(normalize(word))}(?!\w)")
+            if pattern.search(rest):
+                found.floors.append(floor_id)
+                rest = pattern.sub(" ", rest)
+                break
+    found.unmatched_floor = bool(_FLOOR_WORD.search(rest))
     for pattern, kind, _label in _TYPE_WORDS:
         match = pattern.search(rest)
         if match and kind not in found.types:
@@ -337,18 +353,25 @@ def requested_devices(text: str, snap: Snapshot) -> set[str] | None:
     if not (any(action in _EXPLICIT_VERBS for action in actions) or _ADJUST_VERB.search(low)):
         return None
     targets = _targets(low, snap)
+    if targets.unmatched_floor:
+        return None
     if not (targets.named or targets.types):
-        # A command that names only a room ("bật phòng khách") is not specific enough to run.
+        # A command that names only a room or a floor ("bật phòng khách") is not specific enough.
         return None
     ids = {device.id for device in targets.named}
-    if targets.rooms or targets.types:
-        ids |= {
-            device.id
-            for device in snap.devices
-            if (not targets.rooms or device.room_id in targets.rooms)
-            and (not targets.types or device.type in targets.types)
-        }
+    if targets.rooms or targets.floors or targets.types:
+        ids |= {device.id for device in snap.devices if _in_scope(device, targets, snap)}
     return ids
+
+
+def _in_scope(device: Device, targets: Targets, snap: Snapshot) -> bool:
+    """A device is in the requested scope when it matches every part the person named: its room,
+    its floor and its type. A part that was not named does not restrict the match."""
+    if targets.rooms and device.room_id not in targets.rooms:
+        return False
+    if targets.floors and not snap.on_floor(device, targets.floors):
+        return False
+    return not targets.types or device.type in targets.types
 
 
 def _numbers(text: str) -> list[tuple[float, str]]:
@@ -773,6 +796,9 @@ class _Router:
         """The devices a command refers to, with follow-ups resolved from the context.
 
         Returns (devices or None when a target is still missing, action, follow-up kind)."""
+        if targets.unmatched_floor:
+            # A floor the household does not have: nothing is planned, so nothing is widened.
+            return None, None, "fallback"
         ctx = self.context
         has_ctx = ctx.intent == "control" and (bool(ctx.device_ids) or ctx.device_type is not None)
         reference = bool(_REFERENCE.search(self.text))
@@ -789,7 +815,12 @@ class _Router:
                 rooms = targets.rooms
                 previous = [self.snap.by_id(d) for d in ctx.device_ids] if addition else []
                 expanded = self._expand(
-                    Targets(types=[ctx.device_type], rooms=rooms, all_matching=ctx.all_matching)
+                    Targets(
+                        types=[ctx.device_type],
+                        rooms=rooms,
+                        floors=targets.floors,
+                        all_matching=ctx.all_matching,
+                    )
                 )
                 if expanded is None:
                     return None, follow_action, ""
@@ -829,16 +860,21 @@ class _Router:
     def _expand(self, targets: Targets) -> list[Device] | None:
         """Devices for named devices, or types within rooms. None means: ask which room."""
         devices = list(targets.named)
+        scoped = bool(targets.rooms or targets.floors)
         for kind in targets.types:
-            matching = self.snap.of_type(kind, targets.rooms or None)
-            if targets.rooms or targets.all_matching or len(matching) <= 1:
+            matching = [
+                d
+                for d in self.snap.of_type(kind, targets.rooms or None)
+                if not targets.floors or self.snap.on_floor(d, targets.floors)
+            ]
+            if scoped or targets.all_matching or len(matching) <= 1:
                 devices.extend(d for d in matching if d not in devices)
             elif len({d.room_id for d in matching}) > 1:
                 return None
             else:
                 devices.extend(d for d in matching if d not in devices)
-        if not targets.types and not targets.named and targets.rooms and targets.all_matching:
-            devices = [d for d in self.snap.devices if d.room_id in targets.rooms]
+        if not targets.types and not targets.named and scoped and targets.all_matching:
+            devices = [d for d in self.snap.devices if _in_scope(d, targets, self.snap)]
         return devices
 
     def _clarify_target(

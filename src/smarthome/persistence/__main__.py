@@ -13,6 +13,8 @@ Commands:
   seed-private-home --home ID --name NAME  separate simulated home for a private account, no
                                            members (the application must be stopped); then
                                            create its owner with `python -m smarthome.auth`
+  seed-living-home                         simulated Living Home (local/test only, idempotent,
+                                           the application must be stopped)
 
 Reads the connection string from SMARTHOME_DATABASE_URL (or .env).
 """
@@ -33,6 +35,7 @@ from smarthome.persistence.seed import (
     seed_private_home,
     seed_public_demo,
 )
+from smarthome.persistence.seed_living import seed_living_home
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     private = sub.add_parser("seed-private-home")
     private.add_argument("--home", required=True)
     private.add_argument("--name", required=True)
+    sub.add_parser("seed-living-home")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -77,6 +81,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "seed-private-home":
         return asyncio.run(_seed_private(settings, args.home, args.name))
+
+    if args.command == "seed-living-home":
+        return asyncio.run(_seed_living(settings))
 
     with connect(dsn) as conn:
         if args.command == "status":
@@ -114,6 +121,19 @@ async def _seed_private(settings: Settings, home_id: str, name: str) -> int:
         print("refusing: the application is running; stop it first", file=sys.stderr)
         return 2
     print(f"seed-private-home: {outcome}")
+    return 0
+
+
+async def _seed_living(settings: Settings) -> int:
+    try:
+        outcome = await seed_living_home(settings)
+    except SeedRefusedError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    except InstanceLockError:
+        print("refusing: the application is running; stop it first", file=sys.stderr)
+        return 2
+    print(f"seed-living-home: {outcome}")
     return 0
 
 
