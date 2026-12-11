@@ -1696,17 +1696,17 @@ Kết luận: **có thể bắt đầu Phase 4 về phần ngữ nghĩa và cấ
 
 Phase 4 đưa nhà Living từ bản xem trước kiến trúc thành một nhà mô phỏng có thiết bị thật trên máy chủ. Khi phiên đăng nhập liệt kê nhà Living, hai góc nhìn 2D và 3D hiển thị 20 thiết bị mô phỏng với trạng thái do máy chủ báo cáo. Chọn thiết bị trên sơ đồ 2D mở đúng bảng điều khiển của nhà mẫu, và lệnh đi qua cùng API lệnh hiện có. Khi không có quyền truy cập nhà Living, nhà này vẫn là bản xem trước chỉ đọc có nhãn rõ ràng.
 
-Điều chưa hoàn tất: các hạng mục đóng Phase 3F (số tam giác, camera hai WC, rèm phòng ngủ thứ hai, bố cục di động) **chưa được thực hiện** trong lượt này. Chọn thiết bị bằng chuột trên 3D, AI trên trình duyệt và đồng bộ rèm trên trình duyệt cũng **chưa được kiểm chứng**. Chi tiết nằm ở mục 16.9.
+Lượt kiểm chứng này (mục 16.17 đến 16.24) xác nhận các lệnh AI tiếng Việt đi qua cùng đường lệnh, và các lệnh bị từ chối hoặc chờ duyệt không làm đổi trạng thái đã xác nhận. Ba điểm **chưa đạt**: rèm phòng ngủ thứ hai không đổi hình học 3D theo vị trí xác nhận; số tam giác của Phase 3F chưa điều tra; bố cục di động chưa sửa. Kết luận: **chưa sẵn sàng cho Phase 5** (mục 16.24).
 
 ### 16.2 Trạng thái các hạng mục
 
 | Mục yêu cầu | Nội dung | Trạng thái | Bằng chứng |
 |---|---|---|---|
 | A §3 | Nguyên nhân số tam giác giống nhau giữa các tầng | Chưa thực hiện | Không có đo đạc mới trong lượt này |
-| A §4 | Camera WC tầng lầu và WC tầng trệt, rèm phòng ngủ thứ hai, bố cục di động | Chưa thực hiện | Không sửa hình học hay camera |
+| A §4 | Camera WC tầng lầu và WC tầng trệt, rèm phòng ngủ thứ hai, bố cục di động | Một phần | WC: đã ẩn kính vòi sen khi xem đúng phòng (commit `79f78d3`). Rèm phòng ngủ thứ hai: không đạt, hình học 3D không đổi. Bố cục di động chưa đổi. Mục 16.17 |
 | A §5 | Kiểm thử kết xuất khi đổi góc nhìn, tầng, chất lượng, nhà | Chưa thực hiện đầy đủ | Chỉ kiểm tra chuyển nhà và chọn thiết bị |
 | A §6 | Ghi nhận tiến trình cục bộ | Hoàn tất | Mục 16.10 |
-| A §7 | Commit đóng Phase 3F riêng | Chưa thực hiện | Không tạo commit riêng |
+| A §7 | Commit đóng Phase 3F riêng | Một phần | Commit `79f78d3` cho phần kính vòi sen. Các hạng mục còn lại chưa có commit |
 | B §8 | Kiểm tra backend và quản trị | Hoàn tất | Mục 16.4 |
 | B §9 | Cấu hình nhà Living cách ly, lặp lại an toàn | Hoàn tất ở chế độ bộ nhớ và lệnh `seed-living-home`; PostgreSQL chưa kiểm thử | Mục 16.5 |
 | B §10 | Kiểm kê thiết bị | Hoàn tất: 20 thiết bị | Mục 16.3 |
@@ -1714,11 +1714,11 @@ Phase 4 đưa nhà Living từ bản xem trước kiến trúc thành một nhà
 | B §12 | Ánh xạ thiết bị với điểm gắn | Hoàn tất, có kiểm tra từ chối | `livingDevices.test.ts` (38 ca) |
 | B §13 | Chọn nhà có kiểm soát, cô lập | Hoàn tất ở giao diện; quyền do máy chủ kiểm tra | Mục 16.6 |
 | B §14 | Chọn thiết bị trên 2D và 3D | 2D đã kiểm chứng trên trình duyệt; 3D chỉ hiển thị, chưa kiểm chứng chọn bằng chuột | `phase4-02`, `phase4-03` |
-| B §15 | Lệnh AI tiếng Việt | Kiểm thử backend; trình duyệt chưa kiểm thử | `test_living_home.py`, `test_living_home_api.py` |
-| B §16 | Trạng thái trực quan | Nhãn trạng thái và giá trị trên 2D; 3D chỉ có điểm màu. Chưa có hoạt ảnh rèm, quạt, điều hòa | `phase4-04`, `phase4-05` |
+| B §15 | Lệnh AI tiếng Việt | Đã kiểm thử qua API (13 lệnh) và trình duyệt (8 lệnh), mục 16.19 | `phase4c-02-*`, `test_living_home_api.py` |
+| B §16 | Trạng thái trực quan | Nhãn trạng thái và giá trị trên 2D đã đúng với máy chủ. Vị trí rèm không đổi hình học 3D: **không đạt**. Quạt, điều hòa chưa có hoạt ảnh | `phase4c-03`, `phase4c-04`, `phase4c-curtain-bedroom2-*` |
 | B §17 | Kiểm soát truy cập | Kiểm thử qua API: quyền, khác nhà, phê duyệt, lỗi, kiểm toán | Mục 16.8 |
 | B §18 | Kiểm thử | Chạy đầy đủ; PostgreSQL bỏ qua | Mục 16.8 |
-| B §19 | 13 kịch bản bằng chứng | 9/13 có ảnh hoặc kết quả trình duyệt; 4 chưa kiểm chứng | Mục 16.7 |
+| B §19 | 13 kịch bản bằng chứng | 10/13 có bằng chứng; chọn thiết bị 3D, đồng bộ bảng điều khiển và rèm 3D chưa kiểm chứng. Mục 16.22 | Mục 16.22 |
 | B §20 | Hiệu năng | Chưa đo số lệnh vẽ, tam giác, FPS trong lượt này | Mục 16.9 |
 | B §21 | Tài liệu tiếng Việt | Hoàn tất (mục này) | Mục 16 |
 
@@ -1946,13 +1946,18 @@ npx tsc --noEmit
 - Bốn thiết bị chưa có mô hình thật được biểu diễn bằng điểm đánh dấu.
 - Kiểm thử PostgreSQL chưa chạy.
 - Hiệu năng trên điện thoại thật và GPU thật chưa đo.
-- Các hạng mục đóng Phase 3F (mục 16.2) chưa làm: đây là phần còn thiếu rõ ràng nhất.
+- Rèm phòng ngủ thứ hai: vị trí đã xác nhận không đổi hình học 3D. Đây là lỗi thật, không chỉ thiếu hoạt ảnh.
+- Số tam giác khác nhau giữa các tầng (yêu cầu A §3 của Phase 3F): chưa điều tra.
+- Bố cục di động: bảng điều khiển chiếm nửa dưới màn hình 390 px, có thêm hai biểu ngữ trạng thái phía trên.
+- Nhãn trạng thái: lệnh bị chủ nhà từ chối hiện là "Lệnh gần nhất thất bại". Cần tách nhãn "bị từ chối" khỏi "thất bại".
+- Trợ lý đọc sai "mở một nửa rèm" thành mở hoàn toàn (100%).
+- Kiểm thử hiển thị khi xoay, phóng, chuyển tầng, đổi chất lượng, lỗi GLB và tài nguyên khi chuyển nhà nhiều lần: chưa thực hiện.
 
 ### 16.14 Sẵn sàng cho Phase 5
 
 Phase 4 đã có ranh giới rõ: contract, liên kết, trạng thái đã xác nhận, và lệnh qua API hiện có. Phase 5 có thể thêm hoạt ảnh rèm, quạt, điều hòa và TV trên cơ sở điểm đánh dấu và liên kết này, sau khi các hạng mục đóng Phase 3F được hoàn tất.
 
-Điều kiện để chuyển tiếp: hoàn tất mục 16.2 phần A, và chạy kiểm thử PostgreSQL trong môi trường có mật khẩu.
+Điều kiện để chuyển tiếp được liệt kê ở mục 16.24. Kết luận hiện tại: **chưa sẵn sàng**.
 
 ### 16.15 File thay đổi
 
@@ -1982,3 +1987,191 @@ Commit backend: `bac473d`. Commit frontend: `3029710`. Commit tài liệu: xem m
 | Commit tài liệu này | Mục 16 và ảnh `phase4-*`. Là commit kế tiếp trên nhánh (xem `git log`) |
 
 Chưa đẩy, chưa hợp nhất, chưa triển khai. Tám tệp `eval/results/*.json` chưa theo dõi được giữ nguyên.
+
+### 16.17 Đóng Phase 3F: kết quả kiểm chứng lại
+
+Lượt này kiểm chứng lại các lỗi còn lại của Phase 3F bằng trình duyệt thật. Nguyên nhân đã xác minh cho camera WC: tấm **kính vòi sen** cao 1,9 m (`wcu-shower-glass`, `wcg-shower-glass`) nằm trên đường nhìn của camera, không phải tường. Bộ lọc tường tạm thời hiện có chỉ ẩn tường, nên không ẩn được kính.
+
+| Hạng mục | Kết quả | Bằng chứng |
+|---|---|---|
+| Camera WC tầng lầu | Đạt một phần. Kính vòi sen đã ẩn khi xem đúng phòng. Bồn cầu, khay tắm và lavabo hiển thị rõ | `phase4c-wc-upper-cutaway.png`, trước: `phase3f-medium-room-wc-upper.png` |
+| Camera WC tầng trệt | Đạt một phần. Kính vòi sen đã ẩn. Còn một tấm sáng cao ở góc phải khung hình, chưa xác định là tường ngăn hay thiết bị. Chưa sửa | `phase4c-wc-ground-cutaway.png`, trước: `phase3f-medium-room-wc-ground.png` |
+| Rèm phòng ngủ thứ hai (mở, mở một phần, đóng) | **Không đạt.** Ba trạng thái đã xác nhận 100%, 50%, 0% cho ba ảnh 3D giống hệt nhau. Vị trí chỉ đổi trên điểm 2D và bảng chi tiết | `phase4c-curtain-bedroom2-open.png`, `-partial.png`, `-closed.png` |
+| Chồng lấn rèm với đầu giường | Không thấy chồng lấn trong ba ảnh trên | Cùng ảnh |
+| Số tam giác khác nhau theo tầng | Chưa điều tra | Không có |
+| Kiểm thử hiển thị khi xoay, phóng, chuyển tầng, đổi chất lượng, lỗi GLB, tài nguyên | Chưa thực hiện | Không có |
+| Bố cục di động | Chưa đổi | `phase4c-09-mobile-device-controls.png` |
+
+Hai hướng sửa đã thử và **đã hoàn tác**: (1) chọn góc camera theo đường nhìn tới tâm phòng, (2) ẩn tường của phòng liền kề trong khung nhìn. Cả hai không đổi hình ảnh hai WC, nên không giữ trong mã nguồn. Lý do không giữ: không có bằng chứng hình ảnh nào cho thấy chúng có tác dụng.
+
+Thay đổi giữ lại (commit `79f78d3`): cờ `inspectionHidden` đánh dấu hai tấm kính vòi sen. Khi đang xem đúng phòng đó, lớp 3D bỏ qua tấm kính. Mô hình, sơ đồ 2D và các phòng khác không đổi. Kiểm thử `livingInspectionScreens.test.ts` xác nhận đúng hai tấm kính và đúng hai phòng.
+
+### 16.18 Kiểm kê 20 thiết bị
+
+Nguồn: contract `web/src/twin/livingHomeContract.json` và danh sách thiết bị của máy chủ. Mọi thiết bị đều là **thiết bị mô phỏng** (`simulated`), thuộc cổng `gw-home-living`, không kết nối phần cứng thật. Tầng "Trệt" là `living-ground`, "Lầu" là `living-upper`.
+
+| Mã thiết bị | Tên | Tầng | Phòng | Loại | Khả năng | Điểm gắn | Trạng thái ban đầu |
+|---|---|---|---|---|---|---|---|
+| `lh-light-living-ceiling` | Đèn trần phòng khách | Trệt | Phòng khách | Đèn | Bật/tắt, độ sáng | `att-living-ceiling` | Tắt, 80% |
+| `lh-light-living-floor` | Đèn cây phòng khách | Trệt | Phòng khách | Đèn | Bật/tắt, độ sáng | `att-living-floor-lamp` | Tắt, 70% |
+| `lh-light-kitchen-ceiling` | Đèn trần bếp | Trệt | Bếp | Đèn | Bật/tắt, độ sáng | `att-kitchen-ceiling` | Tắt, 80% |
+| `lh-light-dining-pendant` | Đèn thả phòng ăn | Trệt | Phòng ăn | Đèn | Bật/tắt, độ sáng | `att-dining-pendant` | Tắt, 70% |
+| `lh-light-guest-bedside` | Đèn đầu giường phòng ngủ khách | Trệt | Phòng ngủ khách | Đèn | Bật/tắt, độ sáng | `att-guest-bedside` | Tắt, 60% |
+| `lh-light-master-ceiling` | Đèn trần phòng ngủ chính | Lầu | Phòng ngủ chính | Đèn | Bật/tắt, độ sáng | `att-master-ceiling` | Tắt, 80% |
+| `lh-light-master-bedside-a` | Đèn đầu giường A phòng ngủ chính | Lầu | Phòng ngủ chính | Đèn | Bật/tắt, độ sáng | `att-master-bedside-west` | Tắt, 60% |
+| `lh-light-master-bedside-b` | Đèn đầu giường B phòng ngủ chính | Lầu | Phòng ngủ chính | Đèn | Bật/tắt, độ sáng | `att-master-bedside-east` | Tắt, 60% |
+| `lh-light-bedroom2-bedside` | Đèn đầu giường phòng ngủ thứ hai | Lầu | Phòng ngủ thứ hai | Đèn | Bật/tắt, độ sáng | `att-bedroom2-bedside` | Tắt, 60% |
+| `lh-curtain-living` | Rèm phòng khách | Trệt | Phòng khách | Rèm | Vị trí | `att-living-curtain-west`, `-east` | Mở 100% |
+| `lh-curtain-guest` | Rèm phòng ngủ khách | Trệt | Phòng ngủ khách | Rèm | Vị trí | `att-guest-curtain-west`, `-east` | Mở 100% |
+| `lh-curtain-master` | Rèm phòng ngủ chính | Lầu | Phòng ngủ chính | Rèm | Vị trí | `att-master-curtain-west`, `-east` | Mở 100% |
+| `lh-curtain-bedroom2` | Rèm phòng ngủ thứ hai | Lầu | Phòng ngủ thứ hai | Rèm | Vị trí | `att-bedroom2-curtain-west`, `-east` | Mở 100% |
+| `lh-tv-living` | TV phòng khách | Trệt | Phòng khách | TV | Bật/tắt | `att-living-television` | Tắt |
+| `lh-ac-living` | Điều hòa phòng khách | Trệt | Phòng khách | Điều hòa | Bật/tắt, nhiệt độ đặt, chế độ | `att-living-ac` | Tắt, 26 °C, cool |
+| `lh-ac-master` | Điều hòa phòng ngủ chính | Lầu | Phòng ngủ chính | Điều hòa | Bật/tắt, nhiệt độ đặt, chế độ | `att-master-ac` | Tắt, 26 °C, cool |
+| `lh-fan-study` | Quạt trần phòng làm việc | Lầu | Phòng làm việc | Quạt | Bật/tắt | `att-study-fan` | Tắt |
+| `lh-lock-front-door` | Khóa cửa chính | Trệt | Tiền sảnh | Khóa | Khóa/mở (nhạy cảm) | `att-opening-living-ground:lh-foyer:z:0.07:1.05` | Đã khóa |
+| `lh-motion-living` | Cảm biến chuyển động phòng khách | Trệt | Phòng khách | Cảm biến | Có người | `att-living-motion` | Không có người |
+| `lh-climate-living` | Cảm biến nhiệt ẩm phòng khách | Trệt | Phòng khách | Cảm biến | Nhiệt độ, độ ẩm | `att-living-climate` | 27,5 °C, 65% |
+
+**Chính sách áp dụng cho mọi thiết bị:** lệnh đi qua cùng API kế hoạch và lệnh hiện có. Khách (`user-guest`) được xem nhưng bị từ chối khi gửi lệnh (403). Chủ nhà và thành viên được điều khiển. **Khóa cửa chính** là thao tác nhạy cảm: thành viên gửi lệnh mở khóa sẽ chờ chủ nhà xác nhận (`awaiting_confirmation`).
+
+**Trạng thái ban đầu** lấy từ `LIVING_INITIAL_STATE` trong `src/smarthome/living_home.py`. Trạng thái cuối phiên kiểm thử đã khác (TV bật, quạt bật, điều hòa phòng ngủ chính 25 °C, rèm phòng ngủ thứ hai 100%, khóa vẫn khóa). Cần đặt lại bằng lệnh nếu muốn trở về trạng thái ban đầu.
+
+**Vì sao 20 thiết bị, không phải khoảng 32:** Đề xuất ban đầu là 12 đèn, 4 rèm, 4 điều hòa, 2 TV, 2 quạt, 1 khóa, 2 cảm biến cửa, 2 cảm biến chuyển động, 2 cảm biến môi trường và 1 ổ cắm thông minh. Phiên bản này có 9 đèn, 4 rèm, 2 điều hòa, 1 TV, 1 quạt, 1 khóa, 1 cảm biến chuyển động và 1 cảm biến nhiệt ẩm. Phần còn thiếu không được thêm chỉ để đủ số lượng: các thiết bị đó cần điểm gắn mới hoặc chưa có khả năng tương ứng trong mô hình hiện tại. Các cảm biến cửa, ổ cắm thông minh, đèn trần phòng tắm và đèn hành lang là phần thiếu rõ ràng nhất.
+
+**Thiết bị cần cho Phase 5:** Rèm, điều hòa, quạt, TV và đèn đã có đủ thiết bị để thử hiệu ứng. Chưa có đủ điều kiện kỹ thuật: hình học rèm chưa theo trạng thái (mục 16.17). Quạt chỉ có một cái, và TV chỉ có một cái. Nếu Phase 5 cần hiệu ứng ở phòng khác, phải thêm thiết bị và điểm gắn trước.
+
+### 16.19 Kiểm thử AI từ đầu đến cuối
+
+Luồng kiểm thử: lệnh tiếng Việt → nhận diện thiết bị → kiểm tra quyền và chính sách → chờ duyệt nếu cần → thực thi → xác nhận trạng thái → đồng bộ 2D, 3D và bảng điều khiển → bản ghi kiểm toán. Kết quả API thật, lệnh trực tiếp qua `POST /plans`, rồi duyệt bằng `digest`, rồi thực thi.
+
+| # | Lệnh | Kế hoạch | Thực thi | Trạng thái xác nhận sau lệnh | Ghi chú |
+|---|---|---|---|---|---|
+| 1 | Bật đèn phòng khách. | Sẵn sàng, hai bước (đèn trần, đèn cây) | Thành công | Đèn trần: Tắt → Bật | Đúng phạm vi phòng |
+| 2 | Tắt đèn tầng trệt. | Sẵn sàng, hai bước | Thành công | Đèn trần: Bật → Tắt | Chỉ đèn tầng trệt |
+| 3 | Mở rèm phòng ngủ chính. | Đã ở đúng trạng thái | Không gửi lệnh | 100% | Trung thực: không gửi lệnh thừa |
+| 4 | Đóng rèm phòng ngủ thứ hai. | Sẵn sàng | Thành công | 100% → 0% | |
+| 5 | Bật TV phòng khách. | Sẵn sàng | Thành công | Tắt → Bật | |
+| 6 | Bật quạt phòng làm việc. | Sẵn sàng | Thành công | Tắt → Bật | |
+| 7 | Đặt điều hòa phòng ngủ chính ở 25 độ. | Sẵn sàng | Thành công | 26 °C → 25 °C | |
+| 8 | Đặt điều hòa phòng khách ở 40 độ. | Từ chối `INVALID_VALUE`: vượt mức tối đa 30 | Không | 26 °C giữ nguyên | Đúng |
+| 9 | Đổi màu đèn phòng khách sang đỏ. | "Cần trợ lý AI, hiện chưa bật" | Không | Không đổi | Chưa hỗ trợ màu |
+| 10 | Tăng độ sáng quạt phòng làm việc. | Không hỗ trợ | Không | Bật giữ nguyên | Đúng |
+| 11 | Mở khóa cửa chính. | Cần chủ nhà xác nhận (`CONFIRMATION_REQUIRED`) | Chờ, không thực thi | Đã khóa | Đúng |
+| 12 | Bật máy giặt. | "Cần trợ lý AI, hiện chưa bật" | Không | Không có thiết bị | **Sai nhãn:** nên nói không có thiết bị máy giặt |
+| 13 | Bật đèn. | Hỏi lại phòng nào | Không | Không đổi | Đúng |
+| 14 | Mở một nửa rèm phòng ngủ thứ hai. | Kế hoạch mở **100%** | Không gửi (đã hủy) | — | **Sai:** "một nửa" bị hiểu là mở hoàn toàn. Cần sửa bộ phân tích |
+
+Lệnh 14 đã kiểm tra bằng cách tạo kế hoạch rồi hủy, không thực thi. Lệnh "ở 50%" hoạt động đúng: kế hoạch đặt 50%, và sau thực thi vị trí được xác nhận là 50%.
+
+**Kiểm thử trên trình duyệt** (trợ lý thật, mỗi lệnh trong một cuộc trò chuyện mới): TV bật (xác nhận "đã xác minh"), rèm phòng ngủ thứ hai đóng về 0%, điều hòa phòng ngủ chính 25 °C, quạt bật, điều hòa phòng khách 40 °C bị từ chối, "đổi màu" báo chưa bật trợ lý, rèm phòng ngủ chính báo đã ở đúng trạng thái. Với "Mở khóa cửa chính", hộp thoại xác nhận của chủ nhà hiện ra; người kiểm thử bấm hủy và khóa vẫn đóng.
+
+Ghi chú về dữ liệu: kế hoạch cũ còn sót từ các lần chạy trước khiến thẻ kế hoạch mở "Giữ cả hai", làm lệnh mới không chạy. Mười một kế hoạch sót do chính kiểm thử tạo đã được hủy bằng `POST /plans/{id}/reject`, và việc hủy được ghi nhận trong kiểm toán.
+
+### 16.20 Quản trị và cô lập qua API trực tiếp
+
+Các kiểm tra gọi API thật với mã nhà và mã thiết bị đúng của nhà mẫu (`home-demo`, mười thiết bị `dev-living-*`) và nhà Living (`home-living`, hai mươi thiết bị).
+
+| Trường hợp | HTTP | Mã lỗi hoặc trạng thái | Ý nghĩa |
+|---|---|---|---|
+| Người lạ đọc thiết bị nhà Living | 404 | `NOT_FOUND` "Không tìm thấy nhà." | Không tiết lộ nhà có tồn tại |
+| Người lạ đọc thiết bị nhà mẫu | 404 | `NOT_FOUND` | Như trên |
+| Người lạ gửi lệnh vào nhà Living | 404 | `NOT_FOUND` | Như trên |
+| Chủ nhà đọc thiết bị Living qua đường dẫn nhà mẫu | 404 | `NOT_FOUND` "device lh-light-living-ceiling" | Cô lập theo nhà |
+| Chủ nhà đọc thiết bị nhà mẫu qua đường dẫn Living | 404 | `NOT_FOUND` "device dev-living-light" | Cô lập theo nhà |
+| Chủ nhà gửi mã thiết bị nhà mẫu vào nhà Living | 404 | `NOT_FOUND` | Không điều khiển chéo |
+| Chủ nhà gửi mã Living vào nhà mẫu | 404 | `NOT_FOUND` | Không điều khiển chéo |
+| Khách đọc danh sách Living | 200 | 20 thiết bị | Khách được xem |
+| Khách gửi lệnh đèn | 403 | `rejected` | Không đủ quyền |
+| Khách mở khóa cửa chính | 403 | `rejected` | Không đủ quyền |
+| Thành viên mở khóa cửa chính | 202 | `awaiting_confirmation` | Chờ chủ nhà duyệt |
+| Thành viên đọc danh sách nhà mẫu | 200 | 10 thiết bị | Thành viên nhà mẫu |
+| Không đăng nhập đọc danh sách | 401 | `UNAUTHENTICATED` | Yêu cầu đăng nhập |
+| Chủ nhà: độ sáng của TV (không hỗ trợ) | 422 | `rejected` | Từ chối đúng |
+| Chủ nhà: điều hòa 40 °C | 422 | `rejected` (`INVALID_VALUE`) | Từ chối đúng |
+
+Lưu ý: `user-member` là thành viên có chủ đích của nhà Living, nên danh sách Living trả về 200. Đây là hành vi đúng, không phải lỗi cô lập. Lệnh chờ duyệt của thành viên đã được chủ nhà từ chối qua `POST /commands/{id}/confirmation` và được ghi nhận trong kiểm toán.
+
+**Thất bại và ngoại tuyến** (tạo bằng API giả lập chỉ dành cho chủ nhà, `PUT .../simulator/devices/{id}/behavior`, không phải thiết bị thật):
+
+- Đèn cây phòng khách ở chế độ lỗi: lệnh bật thất bại, bảng điều khiển ghi "Không gửi được — Gateway từ chối lệnh" và giá trị vẫn là Tắt. Trạng thái đã xác nhận không đổi.
+- Điều hòa phòng khách ngoại tuyến: bảng điều khiển ghi "Mất kết nối", các giá trị hiển thị là giá trị cuối đã biết và được đánh dấu mất kết nối.
+
+**Chưa đạt:** nhãn "Lệnh gần nhất thất bại" trên điểm đánh dấu khóa cửa. Nguyên nhân là lệnh `rejected` do bước dọn dẹp ở trên, và frontend ánh xạ `rejected` thành "thất bại". Trạng thái `stopped` không có trong bảng ánh xạ, nên rơi về trạng thái của thiết bị.
+
+### 16.21 Kiểm thử và build (lượt này)
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` (web) | Không lỗi |
+| `npx vitest run` (web) | **447/447 đạt**, 48 tệp (tăng từ 445 vì có thêm 2 kiểm thử) |
+| `npm run build` (web) | Đạt. `ModelPage` 1.213.892 byte (≈ 1.213,89 kB, chưa đo gzip trong lượt này) |
+| `pytest tests` (backend, gồm unit, integration, eval) | **1888 đạt, 271 bỏ qua**, mã thoát 0. Chạy với `--basetemp` trong thư mục tạm của phiên |
+| `pytest tests/unit/test_docs.py` | **243/243 đạt** |
+| PostgreSQL | Dịch vụ `postgresql-x64-18` đang chạy, cổng 5432. Kết nối không mật khẩu bị từ chối. Không có `SMARTHOME_TEST_DATABASE_URL`. **Các ca PostgreSQL trong 271 ca bỏ qua chưa chạy và không tính là đạt.** |
+
+### 16.22 Bằng chứng trình duyệt
+
+Ảnh nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/`, tiền tố `phase4c-`.
+
+| # | Kịch bản | Tệp | Trạng thái |
+|---|---|---|---|
+| 1 | Chọn nhà Living, danh sách phòng | `phase4c-01-living-rooms-inventory.png` | Có. Danh sách thiết bị đầy đủ ở mục 16.18 |
+| 2 | Lệnh AI (tám lệnh trình duyệt) | `phase4c-02-1` đến `-8-assistant.png` | Có |
+| 2b | Hộp thoại xác nhận của chủ nhà | `phase4c-02-8-owner-second-confirmation.png` | Có |
+| 3 | Chọn thiết bị trên 2D, sau lệnh AI (tầng trệt) | `phase4c-03-twin-2d-ground-after-ai.png` | Có |
+| 4 | Tầng lầu sau lệnh AI (rèm, điều hòa, quạt) | `phase4c-04-twin-2d-upper-after-ai.png` | Có |
+| 5 | Lệnh thất bại giữ trạng thái đã xác nhận | `phase4c-05-failed-command-keeps-confirmed-state.png` | Có |
+| 6 | Thiết bị ngoại tuyến | `phase4c-06-offline-device.png` | Có |
+| 7 | Lịch sử kiểm toán | `phase4c-07-audit-history.png` | Có |
+| 8 | Quay lại nhà mẫu | `phase4c-08-legacy-after-return.png` | Có |
+| 9 | Điều khiển trên điện thoại 390 px | `phase4c-09-mobile-device-controls.png` | Có. Bố cục chưa tốt, mục 16.17 |
+| 10 | Đồng bộ TV trên 2D | `phase4c-03` | Có |
+| 11 | Chọn thiết bị bằng chuột trên 3D | Không có | **Chưa kiểm chứng** |
+| 12 | Đồng bộ bảng điều khiển (dashboard) | Không có | **Chưa kiểm chứng** |
+| 13 | Rèm trên 3D theo trạng thái | `phase4c-curtain-bedroom2-*.png` cho thấy không đổi | **Không đạt** (chỉ đúng trên 2D) |
+
+Mười tệp `phase4b-*` từ lần chạy trước (`phase4b-01`, `phase4b-02-1` đến `-8`, `phase4b-09`) đã bị ghi đè trong lần chạy đầu tiên của lượt này. Các tệp này nằm dạng chưa theo dõi trong thư mục, nên không còn bản sao trong git. Bộ `phase4c-*` là bản thay thế và là bằng chứng chính thức của lượt này.
+
+Ảnh Phase 3F được giữ nguyên, bao gồm `phase3f-medium-room-wc-upper.png`, `phase3f-medium-room-wc-ground.png`, `phase3f-medium-room-bedroom-2.png`.
+
+### 16.23 Hiệu năng (lượt này)
+
+Lượt này **không đo** số lệnh vẽ, số tam giác, FPS hay thời gian khung hình. Lý do: thời gian không đủ để đo đúng trước và sau trên cùng cảnh, và yêu cầu A §5 (kiểm thử kết xuất) chưa làm. Số duy nhất được đo là kích thước `ModelPage` (1.213.892 byte, trước đó 1.213.75 kB). Mọi số về FPS trong các báo cáo trước vẫn là phần mềm SwiftShader, không đại diện cho điện thoại.
+
+### 16.24 Quyết định sẵn sàng cho Phase 5
+
+**Quyết định: chưa sẵn sàng.** Phase 4 đã có các phần chính: đăng ký thiết bị, lệnh AI qua API, chọn trên 2D, quản trị và cô lập qua API, lịch sử kiểm toán. Phase 5 phụ thuộc vào phần hiển thị trạng thái, và phần này còn lỗi.
+
+Các điều kiện còn thiếu:
+
+1. **Rèm 3D không theo trạng thái xác nhận.** Đây là điều kiện cứng của Phase 5, vì hiệu ứng rèm và ánh sáng ban ngày phụ thuộc vào nó.
+2. **Phase 3F còn ba việc:** điều tra số tam giác theo tầng, kiểm thử hiển thị khi đổi góc nhìn và chất lượng, và bố cục di động.
+3. **Nhãn trạng thái:** lệnh bị từ chối hiện là "thất bại". Cần tách nhãn.
+4. **Bộ phân tích lệnh:** "mở một nửa" bị hiểu là 100%. Người dùng yêu cầu mở một nửa sẽ thấy rèm mở hết. Cần sửa trước khi dùng lệnh phân số.
+5. **PostgreSQL:** cần `SMARTHOME_TEST_DATABASE_URL` (có mật khẩu) để chạy các ca PostgreSQL.
+6. **Chọn thiết bị 3D bằng chuột và đồng bộ bảng điều khiển:** chưa kiểm chứng trên trình duyệt.
+
+### 16.25 Tệp thay đổi và cách kiểm tra lại (lượt này)
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/src/twin/livingPrimitives.ts` | Thêm cờ `inspectionHidden` cho hình khối |
+| `web/src/twin/livingInterior.ts` | Đặt cờ cho hai tấm kính vòi sen |
+| `web/src/twin/LivingFurniture3D.tsx` | Bỏ qua tấm kính khi đang xem đúng phòng đó |
+| `web/src/twin/livingInspectionScreens.test.ts` | Kiểm thử đúng hai tấm kính và đúng hai phòng |
+| `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md` | Mục 16 (cập nhật và các mục 16.17 đến 16.25) |
+| `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase4c-*.png` | Bằng chứng trình duyệt |
+
+Commit: `79f78d3` (kính vòi sen, kiểm thử). Commit tài liệu và bằng chứng ngay sau đó (xem `git log`). Các tệp `eval/results/*.json` chưa theo dõi và tệp `phase4b-*` không được commit.
+
+**Cách kiểm tra lại:**
+
+```
+cd web
+npx vitest run src/twin
+npm run build
+npx vite preview --port 5184 --strictPort --host 127.0.0.1
+```
+
+Máy chủ API: `SMARTHOME_LIVING_HOME_ENABLED=true SMARTHOME_DEV_IDENTITY_ENABLED=true SMARTHOME_ENVIRONMENT=local`, chạy `uvicorn smarthome.api.main:app --port 8012`. Kịch bản kiểm thử trình duyệt và API nằm trong thư mục tạm của phiên, chưa đưa vào repo. Nếu cần lưu lại để kiểm tra lặp lại, nên chuyển vào một thư mục `scripts/qa` có chủ sở hữu rõ ràng.
