@@ -7,7 +7,7 @@ import { Object3D, PerspectiveCamera } from "three";
 import { LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
-import { type FloorView, floorsShown } from "./housePreview";
+import { type FloorView, floorsShown, roomVisibleInView } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { LIVING_CAMERA_PRESETS, type LivingCameraId } from "./livingCamera";
 import type { RoomPose } from "./livingRoomCamera";
@@ -18,6 +18,7 @@ import { QUALITY_PROFILES, type QualityLevel } from "./livingQuality";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
+import { MARKER_COLOUR, type SceneMarker } from "./livingMarkers";
 import { exteriorBackdropTexture } from "./livingExterior";
 import {
   FLOOR_THICKNESS,
@@ -85,6 +86,37 @@ interface Props {
   quality: QualityLevel;
   /** Hides walls near the inspection camera while a room is inspected. The walls stay in the model. */
   cutaway: boolean;
+  /** State markers of registered device, one per binding. Empty when Living Home is only a preview. */
+  markers?: readonly SceneMarker[];
+  onSelectMarker?: (deviceId: string) => void;
+}
+
+/** One state marker per device. A click only reports the device id; the page decides what the click opens. */
+function DeviceMarkers3D({ markers, onSelect }: { markers: readonly SceneMarker[]; onSelect: ((deviceId: string) => void) | undefined }) {
+  return (
+    <>
+      {markers.map((marker) => {
+        const clickable = onSelect !== undefined && marker.state !== "unregistered";
+        return (
+          <mesh
+            key={marker.deviceId}
+            position={marker.at}
+            onClick={
+              clickable
+                ? (event: ThreeEvent<MouseEvent>) => {
+                    event.stopPropagation();
+                    onSelect(marker.deviceId);
+                  }
+                : undefined
+            }
+          >
+            <sphereGeometry args={[0.1, 14, 10]} />
+            <meshBasicMaterial color={MARKER_COLOUR[marker.state]} toneMapped={false} />
+          </mesh>
+        );
+      })}
+    </>
+  );
 }
 
 function floorElevation(house: HouseConfig, floorId: string): number {
@@ -370,6 +402,8 @@ function Scene({
   inspectedRoomId,
   quality,
   cutaway,
+  markers,
+  onSelectMarker,
 }: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
   const profile = QUALITY_PROFILES[quality];
@@ -468,6 +502,7 @@ function Scene({
           <meshStandardMaterial vertexColors roughness={0.7} />
         </mesh>
       )}
+      <DeviceMarkers3D markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
       <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
@@ -475,8 +510,25 @@ function Scene({
   );
 }
 
-/** Three-dimensional view of the Living House. It shows architecture only: no device is drawn or controlled. */
-export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset, roomPose, inspectedRoomId, quality, cutaway }: Props) {
+/**
+ * Three-dimensional view of the Living House. It draws the architecture, and one state marker per registered device
+ * when the page supplies them. The markers only report clicks; no command is sent from this file.
+ */
+export function LivingHouse3D({
+  floorView,
+  selectedRoomId,
+  onSelectRoom,
+  view,
+  viewToken,
+  active,
+  preset,
+  roomPose,
+  inspectedRoomId,
+  quality,
+  cutaway,
+  markers,
+  onSelectMarker,
+}: Props) {
   const profile = QUALITY_PROFILES[quality];
   const initial = useMemo(() => {
     const pose = poseFor({ kind: "fit" }, houseBounds(HOUSE.rooms.map((room) => room.footprint)), 1.5, []);
@@ -504,6 +556,8 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
         inspectedRoomId={inspectedRoomId}
         quality={quality}
         cutaway={cutaway}
+        markers={markers}
+        onSelectMarker={onSelectMarker}
       />
     </Canvas>
   );

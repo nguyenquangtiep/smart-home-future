@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIVING_HOME } from "./houseModel";
-import { ATTACHMENT_CAPABILITIES, ATTACHMENT_KINDS, FURNITURE_ATTACHMENTS, KIND_CAPABILITIES, openingAttachments } from "./livingAttachments";
+import { ATTACHMENT_CAPABILITIES, ATTACHMENT_KINDS, DEVICE_MARKER_REF, FURNITURE_ATTACHMENTS, KIND_CAPABILITIES, openingAttachments } from "./livingAttachments";
 import { HOUSE_FURNITURE } from "./livingFurnishing";
 
 const PRIMITIVE_IDS = new Set(HOUSE_FURNITURE.flatMap((item) => item.primitives.map((p) => p.id)));
@@ -10,8 +10,15 @@ describe("smart-device attachment points", () => {
   it("refers only to rooms of the house and to visual parts that the scene draws", () => {
     for (const point of FURNITURE_ATTACHMENTS) {
       expect(ROOM_IDS.has(point.roomId), point.id).toBe(true);
-      expect(PRIMITIVE_IDS.has(point.visualRef), `${point.id} -> ${point.visualRef}`).toBe(true);
+      // A device marker is the one exception: the device layer draws it for a device with no model yet.
+      const drawn = point.visualRef === DEVICE_MARKER_REF || PRIMITIVE_IDS.has(point.visualRef);
+      expect(drawn, `${point.id} -> ${point.visualRef}`).toBe(true);
     }
+  });
+
+  it("marks only the devices that have no drawn model with the marker reference", () => {
+    const markers = FURNITURE_ATTACHMENTS.filter((point) => point.visualRef === DEVICE_MARKER_REF).map((point) => point.id);
+    expect(markers.sort()).toEqual(["att-living-climate", "att-living-motion", "att-master-ac", "att-study-fan"]);
   });
 
   it("has unique ids", () => {

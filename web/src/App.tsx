@@ -3,6 +3,8 @@ import { LogOut } from "lucide-react";
 import { SessionProvider, useSession } from "./auth/SessionContext";
 import { HomeProvider, useHome } from "./home/HomeProvider";
 import { ROLE_LABEL } from "./home/labels";
+import { activeSessionHome } from "./twin/livingDevices";
+import { useHouseChoice, type HouseChoice } from "./twin/housePreview";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 // The 3D page (three.js, React Three Fiber) is downloaded only when the person first opens it.
@@ -40,30 +42,47 @@ export function App() {
 
 function Root() {
   const { state, expire } = useSession();
+  // The house choice decides the active home. Living Home becomes active only when the session lists it.
+  const [houseChoice, setHouseChoice] = useHouseChoice();
   if (state.status === "loading") return <p className="page-note" role="status">Đang kiểm tra phiên…</p>;
   if (state.status === "anonymous") return <LoginPage />;
 
   const { session } = state;
-  const home = session.homes[0];
+  const home = activeSessionHome(session.homes, houseChoice === "living");
   if (home === undefined) {
     return <p className="page-note page-note--error" role="alert">Tài khoản chưa thuộc nhà nào.</p>;
   }
   return (
-    // Keyed by the session's CSRF token: every new session (sign-in or role switch) gets a fresh
-    // data layer, so the old realtime socket closes and no state from the previous session remains.
+    // Keyed by the session's CSRF token and the active home: a new session or a home switch gets a fresh data layer,
+    // so the old realtime socket closes and no state from the previous home or session remains.
     <HomeProvider
-      key={session.csrf_token}
+      key={`${session.csrf_token}:${home.id}`}
       homeId={home.id}
       role={home.role}
       csrfToken={session.csrf_token}
       onSessionLost={expire}
     >
-      <Shell userName={session.user.display_name} roleName={ROLE_LABEL[home.role]} />
+      <Shell
+        userName={session.user.display_name}
+        roleName={ROLE_LABEL[home.role]}
+        houseChoice={houseChoice}
+        onHouseChange={setHouseChoice}
+      />
     </HomeProvider>
   );
 }
 
-function Shell({ userName, roleName }: { userName: string; roleName: string }) {
+function Shell({
+  userName,
+  roleName,
+  houseChoice,
+  onHouseChange,
+}: {
+  userName: string;
+  roleName: string;
+  houseChoice: HouseChoice;
+  onHouseChange: (choice: HouseChoice) => void;
+}) {
   const { home, role, connection, connectionReason } = useHome();
   const { logout } = useSession();
   const [tab, setTab] = useState<Tab>("home");
@@ -139,7 +158,7 @@ function Shell({ userName, roleName }: { userName: string; roleName: string }) {
           {modelOpened && (
             <div hidden={tab !== "model"}>
               <Suspense fallback={<p className="page-note" role="status">Đang tải mô hình 3D…</p>}>
-                <ModelPage active={tab === "model"} />
+                <ModelPage active={tab === "model"} houseChoice={houseChoice} onHouseChange={onHouseChange} />
               </Suspense>
             </div>
           )}

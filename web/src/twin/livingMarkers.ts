@@ -1,0 +1,46 @@
+// Plain data for the device markers of the Living House. The 2D plan and the 3D scene draw these markers and report a
+// click by device id. They read no device view, no command and no API, so a marker can never send a command itself.
+// Colour alone never carries the state: every state also has a text label, used for the accessible name.
+
+import type { Vec3 } from "./livingPrimitives";
+
+/** Confirmed by the backend, pending, waiting for owner approval, failed, offline, stale, unknown, or not registered. */
+export type MarkerState = "confirmed" | "pending" | "approval" | "failed" | "offline" | "stale" | "unknown" | "unregistered";
+
+export interface SceneMarker {
+  deviceId: string;
+  roomId: string;
+  at: Vec3;
+  /** Vietnamese device name, from the contract. */
+  label: string;
+  state: MarkerState;
+  stateLabel: string;
+  /** The value the backend reported, for example "Bật" or "Đã khóa". A pending value is shown with its target. */
+  valueLabel: string;
+}
+
+/** Every state, in the order the legend shows them. */
+export const MARKER_STATES: readonly MarkerState[] = ["confirmed", "pending", "approval", "failed", "offline", "stale", "unknown", "unregistered"];
+
+export const MARKER_LABEL: Readonly<Record<MarkerState, string>> = {
+  confirmed: "Đã xác nhận (mô phỏng)",
+  pending: "Đang chờ xác minh",
+  approval: "Cần chủ nhà xác nhận",
+  failed: "Lệnh gần nhất thất bại",
+  offline: "Mất kết nối",
+  stale: "Trạng thái cũ",
+  unknown: "Chưa rõ trạng thái",
+  unregistered: "Chưa đăng ký với máy chủ",
+};
+
+/** Restrained signal colours. They mark state only; the house materials are not recoloured. */
+export const MARKER_COLOUR: Readonly<Record<MarkerState, string>> = {
+  confirmed: "#4f8a6b",
+  pending: "#c9a227",
+  approval: "#3b6ea8",
+  failed: "#b3412e",
+  offline: "#5f6368",
+  stale: "#8f7a3a",
+  unknown: "#9aa0a6",
+  unregistered: "#d0d3d4",
+};

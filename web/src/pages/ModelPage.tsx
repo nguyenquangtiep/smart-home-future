@@ -9,8 +9,10 @@ import { LivingHouse3D } from "../twin/LivingHouse3D";
 import { LivingPlan2D } from "../twin/LivingPlan2D";
 import { SceneBoundary } from "../twin/SceneBoundary";
 import type { CameraView } from "../twin/cameraViews";
-import { FLOOR_VIEWS, roomVisibleInView, useHouseChoice, type FloorView, type HouseChoice } from "../twin/housePreview";
+import { FLOOR_VIEWS, roomVisibleInView, type FloorView, type HouseChoice } from "../twin/housePreview";
 import { LIVING_HOME } from "../twin/houseModel";
+import { LIVING_HOME_ID, livingBindings, sceneMarkers } from "../twin/livingDevices";
+import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
 import { roomInspectionPose } from "../twin/livingRoomCamera";
 import { isQualitySetting, QUALITY_LEVELS, readQualitySetting, resolveQuality, writeQualitySetting, type DeviceSignals, type QualitySetting } from "../twin/livingQuality";
@@ -43,18 +45,33 @@ function probeWebGL(): boolean {
 
 const WEBGL_AVAILABLE = probeWebGL();
 
-const HOUSE_LABEL: Record<HouseChoice, string> = { legacy: "Nhà mẫu hiện tại", living: "Nhà Living (xem trước)" };
+const HOUSE_LABEL: Record<HouseChoice, string> = { legacy: "Nhà mẫu hiện tại", living: "Nhà Living" };
 const FLOOR_LABEL: Record<FloorView, string> = { overview: "Toàn nhà", ground: "Tầng trệt", upper: "Tầng lầu" };
 
+/** The Living binding is checked once. A problem is logged, so a broken contract is visible rather than silent. */
+const LIVING_BINDINGS = livingBindings();
+if (LIVING_BINDINGS.problems.length > 0) {
+  console.error("Living Home contract problems:", LIVING_BINDINGS.problems);
+}
+
 /**
- * The house on its own page. Legacy Home shows the backend home with its devices. Living Home is an
- * architectural preview: it shows the two-story layout with no devices, states or controls.
- * Device details open in the drawer, so the 3D view is never pushed out of sight by a panel below it.
+ * The house on its own page. Legacy Home and Living Home (when the session lists it) show backend devices: their
+ * state, and their controls through the device drawer. Without the Living home in the session, the Living House
+ * is a read-only architectural preview with no devices, states or controls.
  */
-export function ModelPage({ active }: { active: boolean }) {
-  const { home, devices } = useHome();
-  const [houseChoice, setHouseChoice] = useHouseChoice();
-  const living = houseChoice === "living";
+export function ModelPage({
+  active,
+  houseChoice,
+  onHouseChange,
+}: {
+  active: boolean;
+  houseChoice: HouseChoice;
+  onHouseChange: (choice: HouseChoice) => void;
+}) {
+  const { home, devices, commands } = useHome();
+  // The active home is Living only when the session lists it. A Living choice without that home is the preview.
+  const liveHome = home.id === LIVING_HOME_ID;
+  const living = liveHome || houseChoice === "living";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [floorView, setFloorView] = useState<FloorView>("overview");
@@ -83,8 +100,10 @@ export function ModelPage({ active }: { active: boolean }) {
   const sceneAvailable = WEBGL_AVAILABLE && !sceneFailed;
   const mode: "3d" | "2d" = sceneAvailable ? preferred : "2d";
 
-  // The device drawer belongs to the legacy house only: the Living House has no devices to open.
-  const selected = living ? null : (devices.find((d) => d.id === selectedId) ?? null);
+  // The device drawer opens for the active home's devices. The Living preview has no devices, so it opens nothing.
+  const selected = living && !liveHome ? null : (devices.find((d) => d.id === selectedId) ?? null);
+  // Living device markers exist only when the Living home is active. Each one carries a backend-derived state.
+  const markers = useMemo(() => (liveHome ? sceneMarkers(LIVING_BINDINGS.bindings, devices, commands) : []), [liveHome, devices, commands]);
   const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
   const livingRoom = living ? (LIVING_HOME.rooms.find((r) => r.id === roomId) ?? null) : null;
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
@@ -102,7 +121,7 @@ export function ModelPage({ active }: { active: boolean }) {
   /** Switching house resets floor, room and drawer so no selection from one house leaks into the other. */
   const switchHouse = (next: HouseChoice) => {
     if (next === houseChoice) return;
-    setHouseChoice(next);
+    onHouseChange(next);
     setFloorView("overview");
     setRoomId(null);
     setSelectedId(null);
@@ -170,7 +189,9 @@ export function ModelPage({ active }: { active: boolean }) {
   const selectedDescription = living
     ? livingRoom !== null
       ? `Đang xem: ${livingRoom.name}`
-      : "Bản xem trước kiến trúc · không có thiết bị hay trạng thái"
+      : liveHome
+        ? "Nhà Living · thiết bị mô phỏng do máy chủ quản lý"
+        : "Bản xem trước kiến trúc · không có thiết bị hay trạng thái"
     : room !== null
       ? `Đang xem: ${room.name}`
       : "Mô hình giả lập · vị trí và trạng thái lấy từ máy chủ";
@@ -324,10 +345,16 @@ export function ModelPage({ active }: { active: boolean }) {
           </div>
         </div>
 
-        {living && (
+        {living && !liveHome && (
           <p className="notice notice--preview" role="note">
-            Nhà Living là bản xem trước kiến trúc. Thiết bị của nhà này chưa được tích hợp với máy chủ, nên không hiển thị
-            trạng thái và không thể điều khiển.
+            Nhà Living đang là bản xem trước kiến trúc. Tài khoản này chưa có quyền truy cập nhà Living trên máy chủ, nên không
+            hiển thị trạng thái và không thể điều khiển thiết bị.
+          </p>
+        )}
+        {liveHome && (
+          <p className="notice" role="note">
+            Thiết bị nhà Living là thiết bị mô phỏng do máy chủ quản lý. Điểm màu hiển thị trạng thái máy chủ đã xác nhận;
+            lệnh điều khiển đi qua cùng luồng kiểm soát như nhà mẫu.
           </p>
         )}
 
@@ -369,6 +396,8 @@ export function ModelPage({ active }: { active: boolean }) {
                 inspectedRoomId={inspectRoomId}
                 quality={quality}
                 cutaway={cutaway}
+                markers={markers}
+                onSelectMarker={liveHome ? selectDevice : undefined}
               />
             </SceneBoundary>
           </div>
@@ -390,7 +419,13 @@ export function ModelPage({ active }: { active: boolean }) {
                 Trình duyệt này không hiển thị được mô hình 3D, nên trang dùng sơ đồ 2D của nhà Living.
               </p>
             )}
-            <LivingPlan2D floorView={floorView} selectedRoomId={roomId} onSelectRoom={focusLivingRoom} />
+            <LivingPlan2D
+              floorView={floorView}
+              selectedRoomId={roomId}
+              onSelectRoom={focusLivingRoom}
+              markers={markers}
+              onSelectMarker={liveHome ? selectDevice : undefined}
+            />
           </div>
         )}
 
@@ -399,6 +434,15 @@ export function ModelPage({ active }: { active: boolean }) {
             <li className="legend__item"><span className="legend__swatch legend__swatch--pending" /> Đang chờ xác minh</li>
             <li className="legend__item"><span className="legend__swatch legend__swatch--stale" /> Cũ hoặc chưa rõ</li>
             <li className="legend__item"><span className="legend__swatch legend__swatch--offline" /> Mất kết nối</li>
+          </ul>
+        )}
+        {liveHome && (
+          <ul className="legend" aria-label="Chú thích trạng thái thiết bị nhà Living">
+            {MARKER_STATES.map((state) => (
+              <li key={state} className="legend__item">
+                <span className="legend__swatch" style={{ background: MARKER_COLOUR[state] }} aria-hidden="true" /> {MARKER_LABEL[state]}
+              </li>
+            ))}
           </ul>
         )}
       </section>

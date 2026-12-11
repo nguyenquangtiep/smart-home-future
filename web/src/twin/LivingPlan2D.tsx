@@ -5,6 +5,7 @@ import { floorPlates, stairSteps, wallPieces, type WallPiece } from "./livingGeo
 import { WALL_THICKNESS } from "./layout";
 import { FINISH_COLOR, NEUTRAL, PLAN, STAIR_COLOR, SELECTED_STROKE } from "./livingPalette";
 import { furniturePlanShapes } from "./livingFurnishing";
+import { MARKER_COLOUR, type SceneMarker } from "./livingMarkers";
 
 const PAD_M = 0.8;
 /** Approximate width of one label character in metres at the label size used below. */
@@ -19,6 +20,13 @@ interface Props {
   floorView: FloorView;
   selectedRoomId: string | null;
   onSelectRoom: (roomId: string) => void;
+  /** Device markers from the backend binding. Empty when Living Home is only a preview. */
+  markers?: readonly SceneMarker[];
+  onSelectMarker?: (deviceId: string) => void;
+}
+
+function floorOfRoom(roomId: string): string | undefined {
+  return LIVING_HOME.rooms.find((room) => room.id === roomId)?.floorId;
 }
 
 /** One rectangle of a wall piece, in plan coordinates (x right, z down). */
@@ -35,6 +43,8 @@ function FloorSvg({
   viewBox,
   selectedRoomId,
   onSelectRoom,
+  markers,
+  onSelectMarker,
 }: {
   house: HouseConfig;
   floorId: string;
@@ -42,12 +52,16 @@ function FloorSvg({
   viewBox: { x: number; y: number; w: number; h: number };
   selectedRoomId: string | null;
   onSelectRoom: (roomId: string) => void;
+  markers: readonly SceneMarker[];
+  onSelectMarker: ((deviceId: string) => void) | undefined;
 }) {
   const plates = floorPlates(house, floorId);
   const walls = wallPieces(house, floorId);
   const steps = stairSteps(house).filter((step) => house.stairs.some((s) => s.id === step.stairId && s.fromFloorId === floorId));
   const rooms = house.rooms.filter((room) => room.floorId === floorId);
   const furniture = furniturePlanShapes(house, floorId);
+  const floorMarkers = markers.filter((marker) => floorOfRoom(marker.roomId) === floorId);
+  const interactive = onSelectMarker !== undefined && floorMarkers.length > 0;
 
   return (
     <figure className="plan2d__floor">
@@ -55,8 +69,8 @@ function FloorSvg({
       <svg
         className="plan2d__svg"
         viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
-        role="img"
-        aria-label={`${label}: sơ đồ kiến trúc, không hiển thị thiết bị`}
+        role={interactive ? "group" : "img"}
+        aria-label={interactive ? `${label}: sơ đồ có điểm thiết bị` : `${label}: sơ đồ kiến trúc, không hiển thị thiết bị`}
       >
         {plates.map((plate, index) => {
           const [x, z, w, d] = plate.footprint;
@@ -133,6 +147,46 @@ function FloorSvg({
             />
           );
         })}
+        {floorMarkers.map((marker) => {
+          const clickable = onSelectMarker !== undefined && marker.state !== "unregistered";
+          const select = () => onSelectMarker?.(marker.deviceId);
+          return (
+            <g
+              key={`marker-${marker.deviceId}`}
+              className="plan2d__marker"
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              aria-label={clickable ? `${marker.label}: ${marker.stateLabel}. ${marker.valueLabel}` : undefined}
+              aria-disabled={clickable ? undefined : true}
+              onClick={clickable ? select : undefined}
+              onKeyDown={
+                clickable
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        select();
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <circle cx={marker.at[0]} cy={marker.at[2]} r={0.2} fill={MARKER_COLOUR[marker.state]} stroke="#ffffff" strokeWidth={0.04} />
+              <text
+                x={marker.at[0]}
+                y={marker.at[2] + 0.5}
+                fontSize={0.22}
+                textAnchor="middle"
+                fill={PLAN.label}
+                stroke={LABEL_HALO}
+                strokeWidth={0.06}
+                paintOrder="stroke"
+                aria-hidden="true"
+              >
+                {marker.valueLabel}
+              </text>
+            </g>
+          );
+        })}
         {rooms.map((room) => {
           const [x, z, w, d] = room.footprint;
           const fits = room.name.length * LABEL_CHAR_M <= w - 0.4 && d >= LABEL_SIZE_M * 2;
@@ -179,7 +233,7 @@ function FloorSvg({
  * Plan view of the Living House. It draws the same wall, door, window and floor pieces as the 3D
  * view. It draws no controls and sends no commands.
  */
-export function LivingPlan2D({ floorView, selectedRoomId, onSelectRoom }: Props) {
+export function LivingPlan2D({ floorView, selectedRoomId, onSelectRoom, markers = [], onSelectMarker }: Props) {
   const house = LIVING_HOME;
   const bounds = houseBounds(house.rooms.map((room) => room.footprint));
   const viewBox = {
@@ -203,6 +257,8 @@ export function LivingPlan2D({ floorView, selectedRoomId, onSelectRoom }: Props)
             viewBox={viewBox}
             selectedRoomId={selectedRoomId}
             onSelectRoom={onSelectRoom}
+            markers={markers}
+            onSelectMarker={onSelectMarker}
           />
         ))}
     </div>

@@ -3,8 +3,8 @@
 // device-to-scene mapping of Phase 4. It registers no device, calls no API and controls nothing: a point is only a
 // place in the scene. Preview fixtures here are architectural drawings, not verified telemetry.
 //
-// Kinds that have no visual part yet (ceiling fans, sensors, smart plugs) are not listed. They are added only when a
-// visual part exists, so no point refers to something the scene does not draw.
+// A device without a drawn model (fan, air conditioner, sensor) refers to DEVICE_MARKER_REF: the scene draws a state
+// marker there instead. Every other point refers to a drawn part, so no point points at something the scene does not draw.
 
 import type { HouseConfig } from "./houseModel";
 import { wallPieces } from "./livingGeometry";
@@ -18,13 +18,33 @@ export const ATTACHMENT_KINDS = [
   "curtain",
   "air-conditioner",
   "kitchen-appliance",
+  "ceiling-fan",
+  "sensor",
   "door",
   "window",
 ] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 /** Intended capabilities. A device would use only the ones its kind allows; none is connected yet. */
-export const ATTACHMENT_CAPABILITIES = ["power", "brightness", "colour-temperature", "input", "position", "mode", "temperature", "lock", "open-close"] as const;
+export const ATTACHMENT_CAPABILITIES = [
+  "power",
+  "brightness",
+  "colour-temperature",
+  "input",
+  "position",
+  "mode",
+  "temperature",
+  "lock",
+  "open-close",
+  "occupancy",
+  "measure",
+] as const;
+
+/**
+ * Visual reference of a device that has no drawn model yet (a fan, an air conditioner, a sensor). The device layer
+ * draws a state marker there. Only these points may use it; every other point must name a drawn part.
+ */
+export const DEVICE_MARKER_REF = "device-marker";
 export type AttachmentCapability = (typeof ATTACHMENT_CAPABILITIES)[number];
 
 export interface AttachmentPoint {
@@ -50,6 +70,8 @@ export const KIND_CAPABILITIES: Readonly<Record<AttachmentKind, readonly Attachm
   curtain: ["position"],
   "air-conditioner": ["power", "mode", "temperature"],
   "kitchen-appliance": ["power"],
+  "ceiling-fan": ["power"],
+  sensor: ["occupancy", "measure"],
   door: ["lock", "open-close"],
   window: ["open-close"],
 };
@@ -78,6 +100,11 @@ export const FURNITURE_ATTACHMENTS: readonly AttachmentPoint[] = [
   { id: "att-kitchen-cooktop", kind: "kitchen-appliance", roomId: "lh-kitchen", at: [9.8, 0.91, 0.46], visualRef: "kitchen-cooktop", capabilities: KIND_CAPABILITIES["kitchen-appliance"] },
   { id: "att-kitchen-fridge", kind: "kitchen-appliance", roomId: "lh-kitchen", at: [11.5, 0.95, 0.45], visualRef: "kitchen-fridge-body", capabilities: KIND_CAPABILITIES["kitchen-appliance"] },
   { id: "att-kitchen-oven", kind: "kitchen-appliance", roomId: "lh-kitchen", at: [10.55, 0.44, 0.755], visualRef: "kitchen-oven-front", capabilities: KIND_CAPABILITIES["kitchen-appliance"] },
+  // Devices without a drawn model yet: state markers only (see DEVICE_MARKER_REF).
+  { id: "att-master-ac", kind: "air-conditioner", roomId: "lh-master", at: [5.85, 2.35, 3.8], visualRef: DEVICE_MARKER_REF, capabilities: KIND_CAPABILITIES["air-conditioner"] },
+  { id: "att-study-fan", kind: "ceiling-fan", roomId: "lh-study", at: [10.0, 2.55, 7.0], visualRef: DEVICE_MARKER_REF, capabilities: KIND_CAPABILITIES["ceiling-fan"] },
+  { id: "att-living-motion", kind: "sensor", roomId: "lh-living", at: [5.0, 2.6, 4.6], visualRef: DEVICE_MARKER_REF, capabilities: KIND_CAPABILITIES.sensor },
+  { id: "att-living-climate", kind: "sensor", roomId: "lh-living", at: [4.0, 1.4, 4.5], visualRef: DEVICE_MARKER_REF, capabilities: KIND_CAPABILITIES.sensor },
 ];
 
 /** The key of a wall opening, used as the visual reference of a door or window attachment. */
