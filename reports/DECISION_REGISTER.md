@@ -213,3 +213,15 @@ Bằng chứng: [kiểm chứng V6, mục 8G](../docs/08_quality_assurance/V6_CO
 | C-T19 | Security, Backend | Ca từ chối không được coi là thu hồi kế hoạch. Kế hoạch chạy được vẫn chờ phê duyệt tối đa 10 phút. **Chặn phát hành**: cần cơ chế thu hồi khi ngữ cảnh thay đổi | Máy chủ chỉ rút kế hoạch qua `reject`; kiểm thử ghi nhận hành vi hiện tại, không claim đã sửa |
 
 Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2, mục 10](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
+### V6 phần bốn — Vòng đời kế hoạch (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T20 | Control, Backend | Hủy rõ ràng chỉ rút đúng kế hoạch mà ngữ cảnh đã ký tham chiếu. Kế hoạch đã duyệt nhưng chưa chạy cũng rút được; kế hoạch đang chạy thì không. Thay thế cần `replaces_plan_id` được máy chủ xác thực và chỉ rút kế hoạch cũ sau khi mọi kiểm tra kế hoạch mới đã qua | Tham chiếu từ mô hình hoặc văn bản tự do không đáng tin. Compare-and-set bảo đảm mỗi chuyển trạng thái được quyết định một lần |
+| C-T21 | Giao diện | Kế hoạch mới không rút kế hoạch cũ. Thẻ chỉ hiện "đã hủy" sau khi máy chủ xác nhận và trạng thái được đọc lại | Tránh rút ngầm kế hoạch không liên quan và tránh hiển thị trạng thái chưa được xác nhận |
+
+Giới hạn còn mở (chặn phát hành cho luồng từ chối bằng lời, xem báo cáo QA 8I.5 và 8I.6): hỏi lại khi từ chối mơ hồ; nút thay thế trên giao diện; phục hồi kế hoạch sau khi tải lại trang.
+
+Bằng chứng: [kiểm chứng V6, mục 8I](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).
+

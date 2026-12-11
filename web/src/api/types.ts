@@ -273,6 +273,8 @@ export interface PlanResult {
   digest: string | null;
   /** True when the person withdrew the request in this turn (V5.0.3). */
   cancelled?: boolean;
+  /** Set only when the server withdrew this plan in this turn, after it confirmed the withdrawal. */
+  withdrawn_plan_id?: string | null;
   /** V5.0.3: "deterministic" = handled by rules without an AI call; "llm" = the model was asked. */
   route?: "deterministic" | "llm" | null;
   /** Extra lines: device status answers, skipped devices, advisory notes. */

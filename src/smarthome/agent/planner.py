@@ -280,6 +280,10 @@ def plan_request(
         codes = sorted(set(applied))
         if can_run:
             next_context = next_context.model_copy(update={"plan_id": plan_id})
+        elif status is not PlanStatus.CANCELLED and context.plan_id is not None:
+            # A reply that is not a cancellation keeps the reference to the pending plan, so a
+            # later explicit cancellation can still find it. The reference is server-signed.
+            next_context = next_context.model_copy(update={"plan_id": context.plan_id})
         # Metadata only: never the request text, the conversation, the household data or the
         # raw reply. The number of earlier turns is the only trace of the conversation.
         logger.info(

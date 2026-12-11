@@ -115,18 +115,6 @@ export function isWithdrawable(entry: AssistantEntry): entry is ReplyEntry {
   return entry.stored === null || entry.stored.status === "pending_approval";
 }
 
-/** Marks earlier live plans as superseded when a new plan or a cancellation arrives. */
-export function supersede(entries: AssistantEntry[]): { entries: AssistantEntry[]; withdrawn: ReplyEntry[] } {
-  const withdrawn: ReplyEntry[] = [];
-  const next = entries.map((entry) => {
-    if (entry.kind !== "reply" || entry.superseded || !entry.result.can_run) return entry;
-    const live = entry.stored === null || entry.stored.status === "pending_approval" || entry.stored.status === "approved";
-    if (!live) return entry;
-    if (isWithdrawable(entry)) withdrawn.push(entry);
-    return { ...entry, superseded: true };
-  });
-  return { entries: next, withdrawn };
-}
 
 /** Conversation with the planner for one home. Nothing is persisted: a reload starts a new one. */
 export function useAssistant(homeId: string, csrfToken: string): AssistantState & AssistantActions {
@@ -217,6 +205,22 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     }
   };
 
+  /** Reads the server's record of a plan that a cancellation withdrew. The card shows that status
+   *  only after this read, never on the strength of the reply text alone. */
+  const refreshById = async (planId: string) => {
+    try {
+      const { status, payload } = await apiFetch(`${base}/plans/${planId}`);
+      if (status !== 200) return;
+      setEntries((current) =>
+        current.map((entry) =>
+          entry.kind === "reply" && entry.result.plan_id === planId ? { ...entry, stored: payload as StoredPlan } : entry,
+        ),
+      );
+    } catch {
+      // The card keeps the status it already has.
+    }
+  };
+
   const loadCommands = async (results: PlanStepResult[]): Promise<Record<string, CommandRecord>> => {
     const ids = results.flatMap((result) => (result.command_id ? [result.command_id] : []));
     const loaded = await Promise.all(
@@ -297,15 +301,12 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
       // The person started a new conversation meanwhile: drop the reply, withdraw its plan.
       if (isWithdrawable(answer)) withdraw([answer]);
     } else {
-      const replaces = answer.result.can_run || answer.result.cancelled === true;
-      if (replaces) {
-        // Side effects stay outside the state updater (it may run twice in development).
-        const { entries: next, withdrawn } = supersede(entriesRef.current);
-        withdraw(withdrawn);
-        setEntries([...next, answer]);
-      } else {
-        setEntries((current) => [...current, answer]);
-      }
+      // A new plan never withdraws an older one: each plan is decided on its own card. A
+      // cancellation withdraws only the plan the server linked to it, and says so only after the
+      // server's own record shows it.
+      setEntries((current) => [...current, answer]);
+      const withdrawnId = answer.result.withdrawn_plan_id ?? null;
+      if (withdrawnId !== null) void refreshById(withdrawnId);
     }
     sendingRef.current = false;
     setSending(false);

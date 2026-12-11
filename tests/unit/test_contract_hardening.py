@@ -173,9 +173,10 @@ def test_steps_in_a_non_plan_reply_are_dropped_and_only_a_fixed_code_is_recorded
 def test_a_declining_reply_is_answered_but_does_not_withdraw_the_stored_plan(
     client: TestClient,
 ) -> None:
-    """Evidence for the release blocker. The decline checks only the final reply. A runnable plan
-    is stored for approval for ten minutes, and nothing on the server withdraws it when a later
-    reply declines. Only the explicit reject endpoint (the "Hủy kế hoạch" button) does that."""
+    """A handoff phrase ("tự bật sau") is answered, not treated as a cancellation, so the stored
+    plan stays pending. It is ambiguous whether the person means to decline, so nothing is
+    withdrawn on a guess. An explicit cancellation does withdraw the linked plan (see
+    test_plan_lifecycle.py)."""
     # The first request is a direct command: the router plans it without a model call, so the only
     # scripted reply belongs to the decline turn.
     client.app.state.planner_provider = ScriptedProvider(

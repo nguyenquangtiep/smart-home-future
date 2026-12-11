@@ -200,7 +200,10 @@ def test_reject_is_final(client: TestClient) -> None:
     rejected = client.post(f"{PLANS}/{plan['plan_id']}/reject", headers=MEMBER)
     assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
     assert _approve(client, plan).json()["detail"]["code"] == "PLAN_NOT_PENDING"
-    assert _execute(client, plan["plan_id"]).json()["detail"]["code"] == "PLAN_NOT_APPROVED"
+    # Withdrawn plans get their own code (PLAN_WITHDRAWN, V6 lifecycle); still refused with 409.
+    executed = _execute(client, plan["plan_id"])
+    assert executed.status_code == 409
+    assert executed.json()["detail"]["code"] == "PLAN_WITHDRAWN"
     assert _commands(client) == []
 
 

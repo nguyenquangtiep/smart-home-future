@@ -557,6 +557,80 @@ python eval/scripts/run_conversation_eval.py --repo . --dataset eval/datasets/co
 
 Không ghi vào `real_model_latest.json`. Không thử lại. Không chạy thêm ca ngoài tập trên trong cùng lần chạy.
 
+## 8I. Vòng đời kế hoạch: hủy theo tham chiếu đã xác thực (2026-12-11)
+
+**Tóm tắt:** Lỗi đã xác nhận ở 8H.4 được sửa cho **hủy rõ ràng**. Từ chối bằng lời ("tự bật sau") vẫn **không** rút kế hoạch, và đây vẫn là giới hạn mở. Không có lần gọi Gemini nào trong đợt này.
+
+### 8I.1 Lỗi đã xác nhận
+
+- Lượt trả lời từ chối không mang tham chiếu nào tới kế hoạch đang chờ, nên máy chủ không rút được gì.
+- Phía giao diện, kế hoạch mới làm kế hoạch cũ bị đánh dấu "đã thay" và gửi lệnh rút **không chờ xác nhận**. Giao diện có thể hiện "đã thay" trong khi máy chủ vẫn cho duyệt.
+- Câu trả lời khi hủy ghi "Đã hủy yêu cầu" **trước** khi máy chủ làm gì.
+- Kế hoạch đã duyệt nhưng chưa chạy không rút được (chỉ trạng thái `pending_approval` được rút).
+
+Đây là lỗi vòng đời và phân quyền, không phải lỗi prompt.
+
+### 8I.2 Cách sửa
+
+| Hành vi yêu cầu | Cơ chế | Vị trí |
+|---|---|---|
+| Hủy rõ ràng rút đúng kế hoạch được tham chiếu | Tham chiếu lấy từ ngữ cảnh đã ký (token gắn với hộ và phiên), không từ mô hình hay văn bản tự do. Chỉ khi token khớp, `reject` mới được gọi | `routes/plans.py` `_withdraw_linked` |
+| Tham chiếu sống qua lượt không phải hủy | Trả lời, hỏi lại hoặc tư vấn giữ `plan_id`; kế hoạch mới thay tham chiếu cũ | `planner.py` `finish` |
+| Không có tham chiếu hợp lệ thì không đoán | Không rút gì; câu trả lời nói rõ và hướng người dùng tới nút trên thẻ kế hoạch | `CANCEL_NO_TARGET` |
+| Rút kế hoạch đã duyệt nhưng chưa chạy | `reject` chấp nhận `pending_approval` và `approved` | `plans.py` `_withdraw` |
+| Kế hoạch đang chạy không rút được | Trả `PLAN_IN_PROGRESS` | `plans.py` |
+| Thay thế có xác nhận | `approve` nhận `replaces_plan_id`; máy chủ kiểm người tạo, hộ, phiên và trạng thái sống của kế hoạch cũ; mọi kiểm tra kế hoạch mới chạy **trước** khi kế hoạch cũ bị rút | `plans.py` `approve` |
+| Tranh chấp an toàn | Mọi chuyển trạng thái qua compare-and-set (`save_if`); xung đột trả lỗi theo trạng thái hiện tại | `plans.py` `_conflict` |
+| Lời nói khớp kết quả | "Đã hủy kế hoạch…" chỉ khi máy chủ trả `withdrawn_plan_id`; router dùng câu trung tính "Đã nhận yêu cầu hủy" | `routes/plans.py`, `router.py` |
+| Giao diện không tự suy đoán | Kế hoạch mới không rút kế hoạch cũ; sau khi máy chủ xác nhận rút, thẻ đọc lại trạng thái từ máy chủ | `useAssistant.ts` |
+
+Mã lỗi mới: `PLAN_WITHDRAWN` (409, kế hoạch đã bị rút), `PLAN_REPLACES_SELF` (422). Không có migration cơ sở dữ liệu: cột `status` đã tồn tại và tái sử dụng trạng thái `rejected`.
+
+### 8I.3 Kiểm thử hiệu lực kế hoạch đã lưu
+
+Các test đọc lại kho lưu và kiểm `approve`, `execute` và số lệnh, không chỉ câu trả lời cuối. File `tests/unit/test_plan_lifecycle.py` gồm 20 test:
+
+- Hủy rõ ràng rút kế hoạch được tham chiếu; kế hoạch đó không duyệt được và không chạy được; không tạo lệnh.
+- Hủy không có tham chiếu không đổi gì.
+- Tham chiếu bị sửa đổi bởi client bị từ chối (token không khớp).
+- Trả lời không rút kế hoạch; hủy sau trả lời vẫn tìm đúng kế hoạch.
+- Kế hoạch mới không rút kế hoạch không liên quan.
+- Thay thế có xác nhận chỉ rút đúng kế hoạch được nêu; thay thế bị từ chối không rút gì; không thay thế chính nó; không thay thế kế hoạch của người khác.
+- Thành viên khác không rút được kế hoạch của chủ nhà dù có ngữ cảnh của chủ nhà.
+- Khác hộ và khác khách demo đều không thấy kế hoạch (`NOT_FOUND`).
+- Kế hoạch đã duyệt chưa chạy rút được; kế hoạch đang chạy thì không (`PLAN_IN_PROGRESS`).
+- Kế hoạch hết hạn được ghi nhận là `expired` và không rút hay duyệt được.
+- Duyệt và rút đồng thời: mỗi thao tác được quyết định một lần. Có hai thứ tự hợp lệ. Rút sau duyệt thì cả hai thành công và kết quả cuối là `rejected`. Rút trước duyệt thì rút thất bại và kết quả cuối là `approved`.
+- Hai lần chạy đồng thời không chạy kế hoạch hai lần.
+
+Kết quả tập trung: **289 test đạt** trên các bộ kế hoạch, phê duyệt, hợp đồng, lập kế hoạch, định tuyến, Gemini, giao thức v2 và quota. `ruff check .` và `ruff format --check .` đạt. Đánh giá có kịch bản: bộ gốc 57/57, giao thức v2 16/16. Kiểm kiểu web (`tsc --noEmit`) đạt; `vitest` thư mục `src/home` đạt 103/103.
+
+### 8I.4 Thay đổi kỳ vọng cũ (ghi minh bạch)
+
+- `test_reject_is_final`: chạy kế hoạch đã từ chối trả `PLAN_WITHDRAWN` thay cho `PLAN_NOT_APPROVED`. Vẫn 409, vẫn không có lệnh. Mã mới cụ thể hơn; đây là thay đổi API có chủ ý.
+- Các test web về "kế hoạch mới làm kế hoạch cũ bị thay" được viết lại theo quy tắc mới: kế hoạch mới không rút kế hoạch cũ.
+
+### 8I.5 Từ chối bằng lời vẫn chưa rút kế hoạch
+
+"Để tôi tự bật sau, cảm ơn." vẫn là câu trả lời, và kế hoạch vẫn chờ duyệt. Lý do: câu này mơ hồ. Nó có thể là từ chối, cũng có thể là "để tôi tự làm", và hệ thống không được đoán. Hướng xử lý đúng là hỏi lại ("Bạn muốn hủy kế hoạch bật đèn phòng khách không?"). Việc này cần thiết kế lượt hỏi lại và chưa làm. Ca `v2-decline-proposal` vẫn chỉ kiểm câu trả lời cuối; xem giới hạn bên dưới.
+
+### 8I.6 Giới hạn và chặn phát hành còn lại
+
+1. **Từ chối bằng lời không rút kế hoạch** (8I.5). Chặn phát hành cho luồng từ chối tự nhiên.
+2. **Thay thế có xác nhận chưa có trên giao diện.** Máy chủ hỗ trợ `replaces_plan_id`, nhưng thẻ chat chưa có nút "thay thế", nên người dùng chưa dùng được từ chat.
+3. **Tải lại trang làm mất thẻ kế hoạch.** Hội thoại không được lưu. Kế hoạch vẫn chờ tối đa 10 phút và chỉ duyệt được qua API. Cần phục hồi trạng thái từ máy chủ. Chưa làm.
+4. "Cuộc trò chuyện mới" vẫn gửi lệnh rút nền và không báo nếu thất bại. Kế hoạch có thể còn chờ đến khi hết hạn.
+5. Cờ `superseded` phía giao diện không còn được đặt thành `true`. Nhánh hiển thị còn lại chưa được gỡ; đây là mã chết, không gây sai hành vi.
+6. Rút kế hoạch **không** hoàn tác lệnh đã gửi. Kế hoạch đang chạy không rút được.
+7. Đường PostgreSQL của kho kế hoạch chưa được kiểm thử tích hợp trong đợt này. Các test chạy trên kho bộ nhớ.
+8. Test giao diện mới cho `refreshById` chưa viết (cần giả lập `fetch`). ESLint không chạy được vì cấu hình có sẵn trong repo (ESLint 9 chưa có file cấu hình); lỗi này không do thay đổi này.
+
+### 8I.7 Điều không được khẳng định
+
+- Không khẳng định rằng kế hoạch cũ đã bị hủy trong ca từ chối bằng lời.
+- Không khẳng định rằng giao diện đã hiển thị đúng sau khi tải lại trang.
+- Không khẳng định rằng lệnh đã gửi được hoàn tác.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:

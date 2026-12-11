@@ -376,7 +376,8 @@ class _Router:
                 Decision(
                     "cancel",
                     CANCELLED,
-                    "Đã hủy yêu cầu. Không có thao tác nào được thực hiện.",
+                    # Neutral on purpose: the route states the outcome only after the server acts.
+                    "Đã nhận yêu cầu hủy.",
                     context=EMPTY_CONTEXT,
                 )
             )

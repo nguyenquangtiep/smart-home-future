@@ -120,3 +120,11 @@ Sau khi chạy, báo cáo gồm: số lần gọi, số lần thành công, toke
 - Nhà cung cấp trực tiếp (Gemini, Anthropic) khai báo `requires_intent`. Kế hoạch từ mô hình phải có `act` hoặc `agree`; thiếu, `explore` hoặc `advise` đều là `invalid_output`.
 - Phản hồi có kịch bản (bộ gốc và các test đơn vị) không khai báo cờ. Chúng giữ nghĩa lịch sử và không có ý định được suy ra.
 - Quyền thực thi vẫn đến từ chính sách, kế hoạch lưu đúng digest, và sự phê duyệt của người dùng.
+
+## 11. Ca từ chối và vòng đời kế hoạch (cập nhật 2026-12-11)
+
+- `v2-decline-proposal` chỉ kiểm câu trả lời cuối (`answered`, không chạy được). Ca này **không** chứng minh kế hoạch cũ đã bị rút.
+- Hủy rõ ràng rút đúng kế hoạch được tham chiếu, và được kiểm bằng `tests/unit/test_plan_lifecycle.py` theo trạng thái đã lưu, không bằng đánh giá mô hình.
+- "Để tôi tự bật sau, cảm ơn." vẫn không rút kế hoạch: câu này mơ hồ và chưa có lượt hỏi lại. Đây là giới hạn mở.
+- Không thêm lần gọi mô hình nào. Tập 12 lượt không đổi.
+

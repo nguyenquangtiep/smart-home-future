@@ -62,9 +62,11 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 - Bộ đánh giá: giao thức v2 (16 ca, kỳ vọng đã chỉnh có lý do), khối `dimensions` tách chiều đo tự động và thủ công, phản hồi có kịch bản gán theo lượt, bộ gốc được ghim bằng SHA-256.
 - Tập 12 lượt thật: 8 ca một lượt, `v2-advice-alternative` (ca lỗi multi-02) và `v2-accept-proposal`.
 
+**Vòng đời kế hoạch (cập nhật 2026-12-11):** hủy rõ ràng rút đúng kế hoạch mà ngữ cảnh đã ký tham chiếu; kế hoạch đã duyệt nhưng chưa chạy rút được; kế hoạch đang chạy không rút được; thay thế có xác nhận (`replaces_plan_id`) do máy chủ kiểm. Giao diện không còn tự rút kế hoạch cũ khi có kế hoạch mới. 20 test kiểm kho lưu, gồm tranh chấp, khác người, khác hộ và khác khách demo. Chi tiết và giới hạn: báo cáo QA mục 8I.
+
 **Chặn phát hành (release blockers):**
 
-1. **Kế hoạch cũ không bị thu hồi khi có câu trả lời từ chối.** Máy chủ không rút kế hoạch đã lưu; chỉ nút "Hủy kế hoạch" gọi `reject`. Kế hoạch chạy được có hạn 10 phút. Kiểm thử `test_a_declining_reply_does_not_withdraw_the_stored_plan` ghi nhận hành vi này. Cần thiết kế riêng.
+1. **Từ chối bằng lời không rút kế hoạch.** Đã sửa cho hủy rõ ràng (rút đúng kế hoạch đã ký tham chiếu). "Để tôi tự bật sau" vẫn chỉ là trả lời vì mơ hồ; cần lượt hỏi lại (xem báo cáo QA 8I.5).
 2. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Cần ủy quyền và đúng 12 lượt.
 3. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ được hướng dẫn trong prompt, chưa có kiểm tra cứng.
 

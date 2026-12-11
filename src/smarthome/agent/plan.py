@@ -138,9 +138,11 @@ class PlanResult(BaseModel):
     # Set only when the plan was stored for approval: the approval must echo this digest.
     expires_at: datetime | None = None
     digest: str | None = None
-    # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned; the
-    # client then withdraws any plan of the conversation still waiting for approval.
+    # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned.
     cancelled: bool = False
+    # Set only when the server withdrew a stored plan in this turn, after it confirmed the
+    # withdrawal. The client shows a plan as withdrawn only when this is set (or on reload).
+    withdrawn_plan_id: str | None = None
     # V5.0.3. How the request was handled: by the deterministic router (no model call) or the model.
     route: Literal["deterministic", "llm"] | None = None
     # Extra lines: device status answers, notes about skipped devices, advisory explanations.

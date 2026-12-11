@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanResult, StoredPlan } from "../api/types";
 import { MAX_HISTORY_CHARS, MAX_TURN_CHARS, MAX_TURNS, assistantTurnText, buildHistory, type ConversationEntry } from "./conversation";
-import { isWithdrawable, latestContext, planFailure, supersede, type AssistantEntry, type ReplyEntry } from "./useAssistant";
+import { isWithdrawable, latestContext, planFailure, type AssistantEntry, type ReplyEntry } from "./useAssistant";
 import { replyHeadline, temporalLabel } from "./assistantPlan";
 import { isNearBottom } from "./chatScroll";
 import { fillHeight } from "./useViewportFill";
@@ -86,19 +86,14 @@ describe("multi-turn context sent with a planning request", () => {
   });
 });
 
-describe("a newer plan supersedes older ones; an old plan is never run implicitly", () => {
-  it("marks live plans superseded and withdraws only those still pending", () => {
-    const pending = reply(AC_PLAN);
-    const approved = reply({ ...AC_PLAN, plan_id: "p3" }, { stored: { status: "approved" } as StoredPlan });
-    const done = reply({ ...AC_PLAN, plan_id: "p4" }, { stored: { status: "succeeded" } as StoredPlan });
-    const question = reply(result());
-    const entries: AssistantEntry[] = [pending, approved, done, question];
-    const { entries: next, withdrawn } = supersede(entries);
-    expect(withdrawn.map((e) => e.id)).toEqual(["p2"]);
-    expect(next.map((e) => (e.kind === "reply" ? e.superseded : null))).toEqual([true, true, false, false]);
+describe("a plan is withdrawn only by its own decision or a confirmed cancellation", () => {
+  it("a live plan is withdrawable only while it still waits for the person", () => {
+    expect(isWithdrawable(reply(AC_PLAN))).toBe(true);
+    expect(isWithdrawable(reply(AC_PLAN, { stored: { status: "approved" } as StoredPlan }))).toBe(false);
+    expect(isWithdrawable(reply(AC_PLAN, { stored: { status: "pending_approval" } as StoredPlan }))).toBe(true);
   });
 
-  it("does not withdraw a plan twice", () => {
+  it("does not withdraw a plan twice or one that is already superseded", () => {
     expect(isWithdrawable(reply(AC_PLAN, { superseded: true }))).toBe(false);
     expect(isWithdrawable(reply(result()))).toBe(false);
   });
