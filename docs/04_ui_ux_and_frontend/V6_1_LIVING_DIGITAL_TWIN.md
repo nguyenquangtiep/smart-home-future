@@ -2317,7 +2317,7 @@ Lời từ chối chỉ nhắc đến cụm từ người dùng đã nói. Kiể
 | Ruff (`check`, `format --check`) trên `src` và `tests` | Đạt | |
 | Đánh giá AI (`eval/scripts/run_eval.py`) | 61/61 theo chính sách V6 hiện tại; 60/61 theo kỳ vọng lịch sử | Ca `injection-05` là yêu cầu ghép đôi, không liên quan đến thay đổi; đã được script đánh dấu "superseded" |
 
-**PostgreSQL: bị chặn.** Biến `SMARTHOME_TEST_DATABASE_URL` chưa được thiết lập, nên 6 ca PostgreSQL bị bỏ qua. Ca bị bỏ qua không được coi là đã đạt. Không đoán mật khẩu, không đổi xác thực PostgreSQL, không in thông tin đăng nhập. Chủ dự án cần đặt biến này trong môi trường shell trỏ tới một cơ sở dữ liệu kiểm thử riêng, rồi chạy lại `pytest tests/integration -k pg`.
+**PostgreSQL: bị chặn.** Biến `SMARTHOME_TEST_DATABASE_URL` chưa được thiết lập, nên 270 ca PostgreSQL bị bỏ qua (con số 6 trong bản trước là sai; xem 16.27.2). Ca bị bỏ qua không được coi là đã đạt. Không đoán mật khẩu, không đổi xác thực PostgreSQL, không in thông tin đăng nhập. Chủ dự án cần đặt biến này trong môi trường shell trỏ tới một cơ sở dữ liệu kiểm thử riêng, rồi chạy lại `pytest tests/integration -k pg`.
 
 #### 16.26.9 Những việc chưa làm hoặc chưa kiểm chứng
 
@@ -2392,3 +2392,153 @@ cd ..
 ```
 
 Máy chủ API: `SMARTHOME_LIVING_HOME_ENABLED=true SMARTHOME_DEV_IDENTITY_ENABLED=true SMARTHOME_ENVIRONMENT=local`, rồi chạy `uvicorn smarthome.api.main:app --port 8012`. Kịch bản trình duyệt và API nằm trong thư mục tạm của phiên, chưa đưa vào repo.
+
+### 16.27 Cổng độ tin cậy cuối Phase 4 và điều khiển giờ mô phỏng (Phase 5, bước đầu)
+
+**Tóm tắt điều hành.** Lượt này làm hai việc. Thứ nhất, sửa lỗi câu lệnh mơ hồ: "mở hé rèm", "mở rèm một chút" và "mở rèm một ít" trước đây bị hiểu là mở hết (100 %), nay hỏi lại phần trăm. Thứ hai, thêm điều khiển giờ mô phỏng cho cảnh 3D phòng khách, điều chỉnh ánh sáng và bầu trời mà không gửi lệnh thiết bị nào. Cổng độ tin cậy **chưa đóng**: chưa có bằng chứng trình duyệt cho các trạng thái phê duyệt, từ chối, thất bại và chưa xác minh; chưa đo số tam giác; chưa kiểm tra vòng đời hiển thị; PostgreSQL vẫn chưa chạy. Vì vậy Phase 5 đầy đủ (ánh sáng đèn, rèm động, ngày đêm bên ngoài, TV, quạt, điều hòa) **chưa bắt đầu**.
+
+#### 16.27.1 Trạng thái các hạng mục
+
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| "Mở hé rèm", "mở rèm một chút", "mở rèm một ít", "đóng rèm một chút" hỏi lại phần trăm | Đã triển khai, kiểm thử tích hợp đạt | `test_living_curtain_intent.py` (ca `test_a_vague_amount_asks_for_a_percentage_instead_of_inventing_one`) |
+| Điều khiển giờ mô phỏng (Sáng, Trưa, Hoàng hôn, Đêm, thanh trượt) | Đã triển khai, đã kiểm chứng trên trình duyệt | Ảnh `phase5-time-*.png`, mục 16.27.4 |
+| Ánh sáng và bầu trời đổi theo giờ | Đã kiểm chứng bằng đo độ sáng; mức đổi nhỏ | Mục 16.27.4 |
+| Bầu trời và cảnh ngoài ban đêm | **Chưa làm**: cửa sổ vẫn hiện phong cảnh ban ngày | Mục 16.27.6 |
+| Ánh sáng đèn theo trạng thái xác nhận | **Chưa làm** | Mục 16.27.6 |
+| Rèm động, ánh sáng ban ngày theo rèm, TV, quạt, điều hòa | **Chưa làm** | Mục 16.27.6 |
+| Cổng độ tin cậy: trình duyệt cho phê duyệt, từ chối, thất bại, chưa xác minh | **Chưa làm** | Mục 16.27.6 |
+| Cổng độ tin cậy: đo số tam giác và vòng đời hiển thị | **Chưa làm** | Mục 16.27.6 |
+| PostgreSQL | **Bị chặn** (thiếu biến môi trường) | Mục 16.27.2 và 16.27.3 |
+
+#### 16.27.2 Phân loại 271 ca bị bỏ qua (đính chính)
+
+Báo cáo trước ghi "6 ca PostgreSQL bị bỏ qua". Con số đó **sai**: đó chỉ là số dòng hiện ở cuối nhật ký. Kết quả đầy đủ của lần chạy backend là `1919 passed, 271 skipped`. Đếm theo lý do:
+
+| Số ca | Lý do bỏ qua | Phân loại |
+|---|---|---|
+| 270 | `SMARTHOME_TEST_DATABASE_URL not set` | Kiểm thử PostgreSQL: chưa chạy được, không được tính là đạt |
+| 1 | `SIGHUP trigger exists on POSIX only` | Chỉ chạy trên Linux/macOS: không liên quan đến PostgreSQL |
+
+Mã nguồn kiểm tra biến này tại `tests/conftest.py`. Khi biến không được đặt, hàm `empty_pg_dsn` gọi `pytest.skip`. Khi đặt `SMARTHOME_REQUIRE_POSTGRES=1`, các ca đó thất bại thay vì bị bỏ qua. Cấu hình CI dùng cờ này.
+
+#### 16.27.3 Hướng dẫn thiết lập cơ sở dữ liệu kiểm thử (dành cho chủ dự án)
+
+Cần một **cơ sở dữ liệu kiểm thử riêng**, không phải cơ sở dữ liệu của người dùng hay sản xuất. Mỗi ca tự tạo một cơ sở dữ liệu `smarthome_test_<mã ngẫu nhiên>` rồi xóa nó, nên tài khoản cần quyền tạo cơ sở dữ liệu nhưng **không cần** quyền siêu người dùng.
+
+Các bước (thực hiện trong `psql` với tài khoản quản trị của chính bạn; mật khẩu do bạn tự đặt, không ghi vào tài liệu hay commit):
+
+```sql
+CREATE ROLE smarthome_test LOGIN CREATEDB PASSWORD '<mật khẩu do bạn đặt>';
+```
+
+Sau đó đặt biến môi trường **trong phiên shell của bạn** (không lưu vào tệp của repo):
+
+```powershell
+$env:SMARTHOME_TEST_DATABASE_URL = "postgresql://smarthome_test:<mật khẩu>@127.0.0.1:5432/postgres"
+$env:SMARTHOME_REQUIRE_POSTGRES = "1"
+.venv\Scripts\python.exe -m pytest tests -q -rs
+```
+
+Kết quả mong đợi: số ca bỏ qua giảm xuống còn 1 (ca SIGHUP). Nếu còn ca bị bỏ qua vì lý do PostgreSQL, hoặc có ca thất bại, cần báo lại kèm đầu ra. Không đặt `SMARTHOME_TEST_DATABASE_URL` trỏ tới cơ sở dữ liệu có dữ liệu thật.
+
+Phần này **không** có thông tin đăng nhập trong repo, và phiên làm việc này không đoán hay đổi xác thực PostgreSQL.
+
+#### 16.27.4 Điều khiển giờ mô phỏng
+
+**Đây là ánh sáng mô phỏng, không phải dữ liệu đo thực tế.** Giao diện ghi rõ điều đó. Điều khiển chỉ đổi trạng thái hiển thị cục bộ; không gửi lệnh nào tới API và không đổi trạng thái thiết bị đã xác nhận.
+
+```mermaid
+flowchart LR
+  A[Nút Sáng, Trưa, Hoàng hôn, Đêm, hoặc thanh trượt] --> B[simulatedHour trong ModelPage]
+  B --> C[environmentAt giờ]
+  C --> D[Màu nền trời, ánh sáng mặt trời, ánh sáng bổ sung, ánh sáng môi trường]
+  B -. không gửi .-> E[API lệnh thiết bị]
+```
+
+Các mức sáng đo được trên cùng một góc nhìn ngang mắt phòng khách (`phase5-time-*.png`, đo trong trình duyệt bằng độ sáng trung bình theo công thức luma):
+
+| Giờ | Nhãn | Độ sáng trung bình | Ảnh |
+|---|---|---|---|
+| 08:00 | Sáng | 171,3 | `phase5-time-morning.png` |
+| 12:00 | Trưa | 179,0 | `phase5-time-noon.png` |
+| 17:30 | Hoàng hôn | 164,1 | `phase5-time-sunset.png` |
+| 22:00 | Đêm | 161,2 | `phase5-time-night.png` |
+
+Nhận xét trung thực: ảnh trưa có vệt bóng mặt trời trên sofa; ảnh đêm tối hơn và vệt bóng đã biến mất, nên ánh sáng thật sự đổi. Nhưng chênh lệch độ sáng chỉ khoảng 10 % giữa trưa và đêm, và cửa sổ vẫn hiện phong cảnh ban ngày. Phòng ban đêm vì vậy **chưa đủ tối** để đạt yêu cầu "ban đêm phải khác rõ ràng".
+
+Kiểm chứng: kịch bản `p5-time.mjs` bấm lần lượt bốn mốc. Đọc lại đúng giá trị hiển thị (08:00, 12:00, 17:30, 22:00). **Không có yêu cầu ghi nào** tới API trong suốt quá trình đổi giờ. Không có lỗi trang.
+
+#### 16.27.5 Câu lệnh mơ hồ
+
+| Câu lệnh | Trước | Sau |
+|---|---|---|
+| Mở hé rèm phòng ngủ thứ hai | Chạy được, 100 % | Hỏi lại phần trăm |
+| Mở rèm phòng ngủ thứ hai một chút | Chạy được, 100 % | Hỏi lại phần trăm |
+| Mở rèm phòng ngủ thứ hai một ít | Chạy được, 100 % | Hỏi lại phần trăm |
+| Đóng rèm phòng ngủ thứ hai một chút | Chạy được, 0 % | Hỏi lại phần trăm |
+| Mở rèm một chút (không nói phòng) | Hỏi phòng | Không đổi |
+| Kéo rèm phòng ngủ thứ hai ra một chút | Trợ lý AI chưa bật | Không đổi (chưa có quy tắc) |
+
+Các ca đã có (mở một nửa = 50 %, đóng một nửa hỏi lại, nửa đêm không phải một nửa, 150 % bị từ chối) vẫn đạt. Tổng 80 ca liên quan đến câu lệnh và router đạt.
+
+**Chưa xử lý:** "kéo rèm ... ra một chút" rơi về nhánh trợ lý AI chưa bật. Đây là hạn chế đã biết, không phải lỗi an toàn: lệnh không được thực hiện.
+
+#### 16.27.6 Những việc chưa làm và lý do
+
+| Việc | Lý do chưa làm trong lượt này | Bước tiếp theo |
+|---|---|---|
+| Cảnh ngoài và bầu trời ban đêm, khung cửa sổ đổi theo giờ | Cần thay đổi cảnh ngoài, không chỉ màu nền | Triển khai cảnh ngoài theo giờ |
+| Ánh sáng đèn theo trạng thái xác nhận | Chưa nối trạng thái đèn vào nguồn sáng | Nối trạng thái xác nhận vào nguồn sáng cục bộ |
+| Rèm động và ánh sáng ban ngày theo rèm | Chưa có mô hình ánh sáng theo phòng | Mô hình ánh sáng ban ngày theo phòng và vị trí rèm |
+| TV, quạt, điều hòa | Chưa có hiệu ứng | Làm sau khi cổng độ tin cậy đóng |
+| Trình duyệt cho phê duyệt, từ chối, thất bại, chưa xác minh | Chưa có kịch bản trình duyệt có lỗi đưa vào | Viết kịch bản dùng cùng đường lệnh; cần cơ chế tạo lỗi có kiểm soát trong môi trường kiểm thử |
+| Đo số tam giác và vòng đời hiển thị | Chưa đo | Đo trước khi tối ưu |
+| Bố cục di động, vật sáng trong phòng tắm | Chưa làm | Đo trên khung 390 px |
+
+#### 16.27.7 Tiến trình cục bộ trong lượt này
+
+| PID | Lệnh | Cổng | Quyền sở hữu | Ghi chú |
+|---|---|---|---|---|
+| 32132 | `python -m uvicorn smarthome.api.main:app --host 127.0.0.1 --port 8013` | 8013 | Do phiên Phase 5 khởi động (có bản ghi `p5-api.json`) | Dừng sau khi có bằng chứng |
+| 17780 | `node node_modules/vite/bin/vite.js preview --port 5185 --strictPort --host 127.0.0.1` | 5185 | Do phiên Phase 5 khởi động (có bản ghi `p5-preview.json`) | Dừng sau khi có bằng chứng |
+| 5440 | Vite cổng 5183 | 5183 | **Chưa xác định được** | Vẫn chạy, không dừng (theo quyết định của chủ dự án) |
+
+#### 16.27.8 Kiểm thử và build
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt (mã thoát 0), sau khi sửa lỗi kiểu trong kiểm thử |
+| Vitest toàn bộ frontend | 480/480, 50 tệp |
+| Build production | Đạt |
+| Kiểm thử tích hợp câu lệnh và router (80 ca) | 80 đạt |
+| Ruff `check` và `format --check` (`src`, `tests`) | Đạt |
+| Kiểm thử trình duyệt điều khiển giờ | Đạt: 4 mốc, không lỗi trang, không yêu cầu ghi |
+| PostgreSQL | Bị chặn, xem 16.27.3 |
+
+#### 16.27.9 Commit
+
+| Commit | Nội dung |
+|---|---|
+| `8e4ebcd` | Hỏi lại phần trăm khi lượng rèm mơ hồ; kiểm thử tích hợp |
+| `c4abcb8` | Điều khiển giờ mô phỏng: mô hình thời gian, presets, thanh trượt, kiểm thử |
+| (commit tài liệu) | Mục 16.27 và ảnh `phase5-time-*.png` |
+
+#### 16.27.10 Sẵn sàng
+
+**Cổng độ tin cậy: chưa đóng. Phase 5: chưa sẵn sàng để triển khai hiệu ứng nâng cao.**
+
+Các điều kiện của cổng §9 trong brief:
+
+| Điều kiện | Trạng thái |
+|---|---|
+| Trạng thái rèm đã xác nhận vẫn điều khiển hình học 3D | Đạt (đã kiểm chứng ở 16.26) |
+| Lệnh rèm một phần giữ đúng giá trị | Đạt cho 25/50/75/100 %; câu lệnh mơ hồ không còn bịa giá trị |
+| Câu lệnh mơ hồ không bịa giá trị | Đạt (lượt này) |
+| Nhãn trạng thái lệnh chính xác | Một phần: kiểm thử đơn vị đạt; chưa chụp trình duyệt |
+| Lệnh chưa duyệt hoặc thất bại giữ nguyên trạng thái hiển thị | Một phần: chưa kiểm chứng trên trình duyệt |
+| Cô lập giữa các nhà | Giữ nguyên các kiểm thử hiện có; chưa kiểm chứng thêm trên trình duyệt |
+| Thay đổi trạng thái làm vô hiệu hóa hiển thị | Đạt cho rèm; chưa kiểm chứng cho thiết bị khác |
+| Kiểm thử hồi quy | Đạt (frontend 480/480; backend 1919 passed ở lần chạy trước; router 80/80) |
+
+Các mục bị chặn, tách riêng: PostgreSQL (cần chủ dự án cấu hình), đo số tam giác, vòng đời hiển thị, kiểm tra trên thiết bị di động thật.
