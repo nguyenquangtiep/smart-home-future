@@ -9,6 +9,9 @@ export type Footprint = readonly [x: number, z: number, width: number, depth: nu
 
 export type RoomKind = "interior" | "outdoor";
 
+/** Floor surface of a room, used for its colour in both views. */
+export type FloorFinish = "wood" | "tile" | "stone";
+
 export interface FloorDef {
   id: string;
   /** 0 = ground floor. */
@@ -23,6 +26,7 @@ export interface RoomDef {
   floorId: string;
   name: string;
   kind: RoomKind;
+  finish: FloorFinish;
   footprint: Footprint;
 }
 
@@ -34,16 +38,26 @@ export interface StairDef {
   footprint: Footprint;
 }
 
+/** Side of a room on which a main entrance opens to the outside. */
+export type EdgeSide = "north" | "south" | "west" | "east";
+
+export interface EntranceDef {
+  roomId: string;
+  side: EdgeSide;
+}
+
 export interface HouseConfig {
   id: string;
   name: string;
   floors: readonly FloorDef[];
   rooms: readonly RoomDef[];
   stairs: readonly StairDef[];
+  /** Main doors to the outside. Optional: a house without them has only windows on its outside walls. */
+  entrances?: readonly EntranceDef[];
 }
 
 export interface ModelIssue {
-  code: "duplicate_id" | "invalid_footprint" | "unknown_floor" | "room_overlap" | "floor_mismatch";
+  code: "duplicate_id" | "invalid_footprint" | "unknown_floor" | "unknown_room" | "room_overlap" | "floor_mismatch";
   message: string;
 }
 
@@ -100,6 +114,12 @@ export function validateHouse(house: HouseConfig): ModelIssue[] {
     }
   }
 
+  for (const entrance of house.entrances ?? []) {
+    if (!house.rooms.some((room) => room.id === entrance.roomId)) {
+      issues.push({ code: "unknown_room", message: `entrance refers to unknown room "${entrance.roomId}"` });
+    }
+  }
+
   // A stair must link two different floors, and the floors must be consecutive levels.
   for (const stair of house.stairs) {
     const from = floorById.get(stair.fromFloorId);
@@ -129,19 +149,20 @@ export const LIVING_HOME: HouseConfig = {
     { id: "living-upper", level: 1, elevation: 3.2, name: "Tầng lầu" },
   ],
   rooms: [
-    { id: "lh-foyer", floorId: "living-ground", name: "Sảnh vào", kind: "interior", footprint: [0, 0, 3, 3] },
-    { id: "lh-living", floorId: "living-ground", name: "Phòng khách", kind: "interior", footprint: [3, 0, 5, 5] },
-    { id: "lh-kitchen", floorId: "living-ground", name: "Bếp", kind: "interior", footprint: [8, 0, 4, 4] },
-    { id: "lh-dining", floorId: "living-ground", name: "Phòng ăn", kind: "interior", footprint: [0, 3, 3, 4] },
-    { id: "lh-guest", floorId: "living-ground", name: "Phòng khách ngủ", kind: "interior", footprint: [8, 4, 4, 4] },
-    { id: "lh-wc-ground", floorId: "living-ground", name: "WC tầng trệt", kind: "interior", footprint: [3, 5, 2, 3] },
-    { id: "lh-garden", floorId: "living-ground", name: "Sân vườn", kind: "outdoor", footprint: [0, 8, 12, 3] },
-    { id: "lh-master", floorId: "living-upper", name: "Phòng ngủ chính", kind: "interior", footprint: [0, 0, 6, 5] },
-    { id: "lh-bedroom-2", floorId: "living-upper", name: "Phòng ngủ 2", kind: "interior", footprint: [6, 0, 4, 5] },
-    { id: "lh-wc-upper", floorId: "living-upper", name: "WC tầng lầu", kind: "interior", footprint: [0, 5, 3, 3] },
-    { id: "lh-hall", floorId: "living-upper", name: "Hành lang", kind: "interior", footprint: [3, 5, 5, 3] },
-    { id: "lh-study", floorId: "living-upper", name: "Phòng làm việc", kind: "interior", footprint: [8, 5, 4, 4] },
-    { id: "lh-balcony", floorId: "living-upper", name: "Ban công", kind: "outdoor", footprint: [0, 8, 8, 2] },
+    { id: "lh-foyer", floorId: "living-ground", name: "Sảnh vào", kind: "interior", finish: "tile", footprint: [0, 0, 3, 3] },
+    { id: "lh-living", floorId: "living-ground", name: "Phòng khách", kind: "interior", finish: "wood", footprint: [3, 0, 5, 5] },
+    { id: "lh-kitchen", floorId: "living-ground", name: "Bếp", kind: "interior", finish: "tile", footprint: [8, 0, 4, 4] },
+    { id: "lh-dining", floorId: "living-ground", name: "Phòng ăn", kind: "interior", finish: "wood", footprint: [0, 3, 3, 4] },
+    { id: "lh-guest", floorId: "living-ground", name: "Phòng khách ngủ", kind: "interior", finish: "wood", footprint: [8, 4, 4, 4] },
+    { id: "lh-wc-ground", floorId: "living-ground", name: "WC tầng trệt", kind: "interior", finish: "tile", footprint: [3, 5, 2, 3] },
+    { id: "lh-garden", floorId: "living-ground", name: "Sân vườn", kind: "outdoor", finish: "stone", footprint: [0, 8, 12, 3] },
+    { id: "lh-master", floorId: "living-upper", name: "Phòng ngủ chính", kind: "interior", finish: "wood", footprint: [0, 0, 6, 5] },
+    { id: "lh-bedroom-2", floorId: "living-upper", name: "Phòng ngủ 2", kind: "interior", finish: "wood", footprint: [6, 0, 4, 5] },
+    { id: "lh-wc-upper", floorId: "living-upper", name: "WC tầng lầu", kind: "interior", finish: "tile", footprint: [0, 5, 3, 3] },
+    { id: "lh-hall", floorId: "living-upper", name: "Hành lang", kind: "interior", finish: "wood", footprint: [3, 5, 5, 3] },
+    { id: "lh-study", floorId: "living-upper", name: "Phòng làm việc", kind: "interior", finish: "wood", footprint: [8, 5, 4, 4] },
+    { id: "lh-balcony", floorId: "living-upper", name: "Ban công", kind: "outdoor", finish: "stone", footprint: [0, 8, 8, 2] },
   ],
+  entrances: [{ roomId: "lh-foyer", side: "west" }],
   stairs: [{ id: "lh-stair", fromFloorId: "living-ground", toFloorId: "living-upper", footprint: [5, 5, 3, 3] }],
 };

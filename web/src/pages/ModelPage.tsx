@@ -4,8 +4,12 @@ import { useHome } from "../home/HomeProvider";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { FloorPlan2D } from "../components/FloorPlan2D";
 import { HouseScene } from "../twin/HouseScene";
+import { LivingHouse3D } from "../twin/LivingHouse3D";
+import { LivingPlan2D } from "../twin/LivingPlan2D";
 import { SceneBoundary } from "../twin/SceneBoundary";
 import type { CameraView } from "../twin/cameraViews";
+import { FLOOR_VIEWS, roomVisibleInView, useHouseChoice, type FloorView, type HouseChoice } from "../twin/housePreview";
+import { LIVING_HOME } from "../twin/houseModel";
 
 /** WebGL is optional: without it the same data stays usable on the 2D plan. */
 function probeWebGL(): boolean {
@@ -23,14 +27,21 @@ function probeWebGL(): boolean {
 
 const WEBGL_AVAILABLE = probeWebGL();
 
+const HOUSE_LABEL: Record<HouseChoice, string> = { legacy: "Nhà mẫu hiện tại", living: "Nhà Living (xem trước)" };
+const FLOOR_LABEL: Record<FloorView, string> = { overview: "Toàn nhà", ground: "Tầng trệt", upper: "Tầng lầu" };
+
 /**
- * The interactive apartment on its own page. Device details open in the drawer, so the 3D view is
- * never pushed out of sight by a panel below it.
+ * The house on its own page. Legacy Home shows the backend home with its devices. Living Home is an
+ * architectural preview: it shows the two-story layout with no devices, states or controls.
+ * Device details open in the drawer, so the 3D view is never pushed out of sight by a panel below it.
  */
 export function ModelPage({ active }: { active: boolean }) {
   const { home, devices } = useHome();
+  const [houseChoice, setHouseChoice] = useHouseChoice();
+  const living = houseChoice === "living";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
+  const [floorView, setFloorView] = useState<FloorView>("overview");
   const [view, setView] = useState<CameraView>({ kind: "fit" });
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
@@ -42,8 +53,10 @@ export function ModelPage({ active }: { active: boolean }) {
   const sceneAvailable = WEBGL_AVAILABLE && !sceneFailed;
   const mode: "3d" | "2d" = sceneAvailable ? preferred : "2d";
 
-  const selected = devices.find((d) => d.id === selectedId) ?? null;
-  const room = home.rooms.find((r) => r.id === roomId) ?? null;
+  // The device drawer belongs to the legacy house only: the Living House has no devices to open.
+  const selected = living ? null : (devices.find((d) => d.id === selectedId) ?? null);
+  const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
+  const livingRoom = living ? (LIVING_HOME.rooms.find((r) => r.id === roomId) ?? null) : null;
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
 
   const moveCamera = (next: CameraView) => {
@@ -54,11 +67,44 @@ export function ModelPage({ active }: { active: boolean }) {
   const selectDevice = useCallback((deviceId: string) => setSelectedId(deviceId), []);
   const closeDrawer = useCallback(() => setSelectedId(null), []);
 
+  /** Switching house resets floor, room and drawer so no selection from one house leaks into the other. */
+  const switchHouse = (next: HouseChoice) => {
+    if (next === houseChoice) return;
+    setHouseChoice(next);
+    setFloorView("overview");
+    setRoomId(null);
+    setSelectedId(null);
+    moveCamera({ kind: "fit" });
+  };
+
   const focusRoom = (id: string) => {
     const target = home.rooms.find((r) => r.id === id);
     if (target === undefined) return;
     setRoomId(id);
     moveCamera({ kind: "room", footprint: target.footprint });
+  };
+
+  const focusLivingRoom = (id: string) => {
+    const target = LIVING_HOME.rooms.find((r) => r.id === id);
+    if (target === undefined) return;
+    setRoomId(id);
+    // A room on a hidden floor brings its floor into view, so the selection is never invisible.
+    if (!roomVisibleInView(LIVING_HOME, id, floorView)) {
+      const floorLevel = LIVING_HOME.floors.find((floor) => floor.id === target.floorId)?.level;
+      setFloorView(floorLevel === 0 ? "ground" : "upper");
+    }
+    moveCamera({ kind: "room", footprint: target.footprint });
+  };
+
+  const chooseLivingRoom = (id: string | null) => {
+    setRoomId(id);
+    if (id !== null) focusLivingRoom(id);
+  };
+
+  /** Changing floor keeps the room only when that room is on the newly shown floor. */
+  const chooseFloor = (next: FloorView) => {
+    setFloorView(next);
+    if (roomId !== null && !roomVisibleInView(LIVING_HOME, roomId, next)) setRoomId(null);
   };
 
   const resetView = () => {
@@ -67,17 +113,51 @@ export function ModelPage({ active }: { active: boolean }) {
     moveCamera({ kind: "fit" });
   };
 
+  const selectedDescription = living
+    ? livingRoom !== null
+      ? `Đang xem: ${livingRoom.name}`
+      : "Bản xem trước kiến trúc · không có thiết bị hay trạng thái"
+    : room !== null
+      ? `Đang xem: ${room.name}`
+      : "Mô hình giả lập · vị trí và trạng thái lấy từ máy chủ";
+
   return (
     <div className={`model${selected !== null ? " model--drawer" : ""}`}>
       <section className={`card stage${expanded ? " stage--expanded" : ""}`} aria-labelledby="stage-title">
         <div className="stage__toolbar">
           <div className="stage__heading">
-            <h2 id="stage-title">Mô hình căn hộ</h2>
-            <p className="muted small">
-              {room !== null ? `Đang xem: ${room.name}` : "Mô hình giả lập · vị trí và trạng thái lấy từ máy chủ"}
-            </p>
+            <h2 id="stage-title">{living ? "Mô hình nhà Living" : "Mô hình căn hộ"}</h2>
+            <p className="muted small">{selectedDescription}</p>
           </div>
           <div className="stage__actions" role="toolbar" aria-label="Điều khiển góc nhìn">
+            <div className="segmented" role="group" aria-label="Chọn nhà hiển thị">
+              {(["legacy", "living"] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="button button--quiet"
+                  aria-pressed={houseChoice === choice}
+                  onClick={() => switchHouse(choice)}
+                >
+                  {HOUSE_LABEL[choice]}
+                </button>
+              ))}
+            </div>
+            {living && (
+              <div className="segmented" role="group" aria-label="Chọn tầng">
+                {FLOOR_VIEWS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className="button button--quiet"
+                    aria-pressed={floorView === option}
+                    onClick={() => chooseFloor(option)}
+                  >
+                    {FLOOR_LABEL[option]}
+                  </button>
+                ))}
+              </div>
+            )}
             {mode === "3d" && (
               <>
                 <button type="button" className="button button--quiet" onClick={resetView} title="Đặt lại góc nhìn">
@@ -89,14 +169,16 @@ export function ModelPage({ active }: { active: boolean }) {
                 <button type="button" className="button button--quiet" onClick={() => moveCamera({ kind: "fit" })}>
                   <Maximize2 size={16} aria-hidden="true" /> Toàn cảnh
                 </button>
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  aria-pressed={!showHotspots}
-                  onClick={() => setShowHotspots((shown) => !shown)}
-                >
-                  <CircleDot size={16} aria-hidden="true" /> {showHotspots ? "Ẩn điểm điều khiển" : "Hiện điểm điều khiển"}
-                </button>
+                {!living && (
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    aria-pressed={!showHotspots}
+                    onClick={() => setShowHotspots((shown) => !shown)}
+                  >
+                    <CircleDot size={16} aria-hidden="true" /> {showHotspots ? "Ẩn điểm điều khiển" : "Hiện điểm điều khiển"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button button--quiet"
@@ -120,21 +202,28 @@ export function ModelPage({ active }: { active: boolean }) {
           </div>
         </div>
 
-        {/* On a WebGL-capable browser the 3D canvas stays mounted in 2D mode: unmounting it while
-            its labels are portalled into the canvas container breaks React's DOM bookkeeping. */}
+        {living && (
+          <p className="notice notice--preview" role="note">
+            Nhà Living là bản xem trước kiến trúc. Thiết bị của nhà này chưa được tích hợp với máy chủ, nên không hiển thị
+            trạng thái và không thể điều khiển.
+          </p>
+        )}
+
+        {/* On a WebGL-capable browser the legacy canvas stays mounted, hidden in 2D and Living modes: unmounting it
+            while its labels are portalled into the canvas container breaks React's DOM bookkeeping. */}
         {sceneAvailable && (
           <div
             className={`stage__canvas${showHotspots ? "" : " stage__canvas--clean"}`}
             role="region"
             aria-label="Mô hình 3D. Dùng chuột hoặc hai ngón tay để xoay và phóng to. Có thể chọn thiết bị bằng nút trên mô hình hoặc bằng sơ đồ 2D."
-            hidden={mode !== "3d"}
+            hidden={mode !== "3d" || living}
           >
             <SceneBoundary onFailure={() => setSceneFailed(true)}>
               <HouseScene
                 home={home}
                 devices={devices}
                 selectedId={selectedId}
-                active={active && mode === "3d"}
+                active={active && mode === "3d" && !living}
                 view={view}
                 viewToken={viewToken}
                 onSelect={selectDevice}
@@ -143,7 +232,21 @@ export function ModelPage({ active }: { active: boolean }) {
             </SceneBoundary>
           </div>
         )}
-        {mode === "2d" && (
+        {living && mode === "3d" && sceneAvailable && (
+          <div className="stage__canvas" role="region" aria-label="Mô hình 3D nhà Living. Dùng chuột hoặc hai ngón tay để xoay và phóng to.">
+            <SceneBoundary onFailure={() => setSceneFailed(true)}>
+              <LivingHouse3D
+                floorView={floorView}
+                selectedRoomId={roomId}
+                onSelectRoom={chooseLivingRoom}
+                view={view}
+                viewToken={viewToken}
+                active={active}
+              />
+            </SceneBoundary>
+          </div>
+        )}
+        {mode === "2d" && !living && (
           <div className="stage__plan">
             {!sceneAvailable && (
               <p className="muted small" role="status">
@@ -153,12 +256,24 @@ export function ModelPage({ active }: { active: boolean }) {
             <FloorPlan2D home={home} devices={devices} selectedId={selectedId} onSelect={selectDevice} onFocusRoom={focusRoom} />
           </div>
         )}
+        {mode === "2d" && living && (
+          <div className="stage__plan">
+            {!sceneAvailable && (
+              <p className="muted small" role="status">
+                Trình duyệt này không hiển thị được mô hình 3D, nên trang dùng sơ đồ 2D của nhà Living.
+              </p>
+            )}
+            <LivingPlan2D floorView={floorView} selectedRoomId={roomId} onSelectRoom={focusLivingRoom} />
+          </div>
+        )}
 
-        <ul className="legend" aria-label="Chú thích màu">
-          <li className="legend__item"><span className="legend__swatch legend__swatch--pending" /> Đang chờ xác minh</li>
-          <li className="legend__item"><span className="legend__swatch legend__swatch--stale" /> Cũ hoặc chưa rõ</li>
-          <li className="legend__item"><span className="legend__swatch legend__swatch--offline" /> Mất kết nối</li>
-        </ul>
+        {!living && (
+          <ul className="legend" aria-label="Chú thích màu">
+            <li className="legend__item"><span className="legend__swatch legend__swatch--pending" /> Đang chờ xác minh</li>
+            <li className="legend__item"><span className="legend__swatch legend__swatch--stale" /> Cũ hoặc chưa rõ</li>
+            <li className="legend__item"><span className="legend__swatch legend__swatch--offline" /> Mất kết nối</li>
+          </ul>
+        )}
       </section>
 
       {selected !== null && (

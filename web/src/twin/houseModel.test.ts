@@ -5,7 +5,7 @@ const minimal: HouseConfig = {
   id: "h",
   name: "h",
   floors: [{ id: "f0", level: 0, elevation: 0, name: "F0" }],
-  rooms: [{ id: "r1", floorId: "f0", name: "R1", kind: "interior", footprint: [0, 0, 3, 3] }],
+  rooms: [{ id: "r1", floorId: "f0", name: "R1", kind: "interior", finish: "wood", footprint: [0, 0, 3, 3] }],
   stairs: [],
 };
 

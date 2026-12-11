@@ -138,3 +138,126 @@ Cầu thang 3×3 m, đặt ở (5, 5) trên tầng trệt, nối hai tầng.
 2. Thêm thiết bị mô phỏng cho nhà Living vào backend, dùng cấu hình nhà riêng, kèm kiểm thử xác nhận thiết bị nhà này
    không điều khiển được thiết bị nhà khác.
 3. Dựng phòng và cầu thang từ `LIVING_HOME` trong `Apartment.tsx`, rồi chụp ảnh thật để đánh giá.
+
+## 8. Giai đoạn 2: hiển thị nhà Living trong 3D và 2D
+
+> **Tóm tắt.** Nhà Living hai tầng đã hiển thị được trong ứng dụng: người dùng chọn "Nhà Living (xem trước)" ở
+> trang Mô hình, rồi xem tầng trệt, tầng lầu, toàn nhà trong cả 3D lẫn sơ đồ 2D. Cả hai chế độ đọc cùng một
+> nguồn hình học (`livingGeometry.ts`). Nhà Living là **bản xem trước kiến trúc**: không có thiết bị, không có
+> trạng thái, không có điều khiển. Nhà mẫu hiện tại vẫn là mặc định và không thay đổi.
+
+### 8.1 Kiến trúc
+
+```mermaid
+flowchart LR
+  M[houseModel.ts<br/>LIVING_HOME] --> G[livingGeometry.ts<br/>tường, cửa, kính, nền, bậc thang]
+  G --> R3[LivingHouse3D.tsx<br/>R3F]
+  G --> R2[LivingPlan2D.tsx<br/>SVG]
+  P[housePreview.ts<br/>chọn nhà, tầng] --> R3
+  P --> R2
+  P --> PAGE[ModelPage.tsx]
+  L[Nhà mẫu hiện tại<br/>HouseScene + FloorPlan2D] -. không đổi .- PAGE
+```
+
+| Thành phần | Vai trò | Thiết bị |
+|---|---|---|
+| `houseModel.ts` | Dữ liệu nhà: tầng, phòng (kèm loại sàn), cầu thang, lối vào | Không |
+| `livingGeometry.ts` | Tường có lỗ cửa và cửa sổ, nền tầng trừ lỗ cầu thang, bậc thang | Không |
+| `LivingHouse3D.tsx` | Dựng 3D từ hình học dùng chung; chọn phòng bằng cách bấm nền | Không |
+| `LivingPlan2D.tsx` | Sơ đồ 2D từ cùng hình học; danh sách phòng để chọn bằng bàn phím | Không |
+| `housePreview.ts` | Lựa chọn nhà và tầng, kiểm tra giá trị lưu; nhãn phòng có thuộc tầng đang xem không | Không |
+| `ModelPage.tsx` | Thanh chọn nhà, chọn tầng, và nối các thành phần trên | Giữ nguyên cho nhà mẫu |
+
+### 8.2 Chọn nhà và tầng
+
+- **Mặc định** là Nhà mẫu hiện tại. Lựa chọn Nhà Living được lưu trong trình duyệt (khóa `smarthome.twin.house`).
+  Giá trị lưu không hợp lệ được đưa về Nhà mẫu.
+- **Đổi nhà** đặt lại tầng về "Toàn nhà", bỏ chọn phòng và ngăn kéo thiết bị. Không có lựa chọn nào của nhà này
+  rò sang nhà kia.
+- **Tầng** có ba chế độ: Toàn nhà (tầng lầu cắt thấp để thấy tầng trệt), Tầng trệt, Tầng lầu.
+- **Chọn phòng** trên 2D hoặc 3D đồng bộ với nhau. Chọn phòng ở tầng đang ẩn sẽ tự chuyển sang tầng đó.
+- Chuyển giữa 2D và 3D giữ nguyên nhà, tầng và phòng đã chọn.
+
+### 8.3 Ranh giới với thiết bị
+
+Nhà Living không gọi API thiết bị, không nhận danh sách thiết bị và không mở ngăn kéo thiết bị. Kiểm thử
+`housePreview.test.ts` đọc mã nguồn của hai thành phần Living và xác nhận chúng không import kiểu thiết bị hay
+client API. Nhà mẫu hiện tại vẫn là nơi duy nhất có thiết bị và lệnh điều khiển.
+
+### 8.4 Bằng chứng trên trình duyệt thật
+
+Chụp bằng Chrome thật (Playwright) trên máy phát triển, API chạy bộ nhớ tạm với identity phát triển, Vite ở cổng
+5173. Không có lỗi console hay lỗi trang nào trong lần chụp cuối.
+
+| Ảnh | Nội dung | Kiểm tra |
+|---|---|---|
+| [01](assets/v6-1-living/01-nha-mau-3d.png) | Nhà mẫu hiện tại, 3D, còn đủ thiết bị | Nhà mẫu không hỏng |
+| [02](assets/v6-1-living/02-living-3d-toan-nha.png) | Nhà Living toàn nhà, 3D | Hai tầng, cầu thang, ban công, sân |
+| [03](assets/v6-1-living/03-living-3d-tang-tret.png) | Tầng trệt, 3D | Tầng lầu bị ẩn; bậc thang nối đúng |
+| [04](assets/v6-1-living/04-living-3d-tang-lau.png) | Tầng lầu, 3D | Lỗ cầu thang trên sàn; cửa và cửa sổ |
+| [05](assets/v6-1-living/05-living-2d-tang-tret.png) | Sơ đồ 2D tầng trệt | Tên phòng, cửa, cửa sổ, bậc thang |
+| [06](assets/v6-1-living/06-living-2d-tang-lau.png) | Sơ đồ 2D tầng lầu | Phòng ngủ chính, phòng ngủ 2, hành lang |
+| [08](assets/v6-1-living/08-quay-lai-nha-mau.png) | Quay lại Nhà mẫu hiện tại | Nhà mẫu hoạt động lại |
+| [09](assets/v6-1-living/09-mobile-living-3d.png) | Điện thoại 390 px, Nhà Living 3D | Thanh chọn xuống dòng gọn; nhà vẫn thấy |
+
+**Đã thấy trên ảnh:** hai tầng đúng vị trí, cầu thang nối đúng, tường cắt thấp ở tầng lầu trong toàn nhà, cửa và cửa
+sổ hiện rõ, nhãn phòng không chồng lên nhau.
+
+**Chưa đạt trên ảnh:** phòng nhỏ (WC, Phòng khách ngủ, Phòng làm việc) không hiện tên trên sơ đồ 2D vì quy tắc tránh
+chồng nhãn; tên của các phòng này vẫn có trong danh sách phòng bên dưới sơ đồ.
+
+### 8.5 Kiểm thử và build
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` | Đạt, không lỗi |
+| `npx vitest run` (toàn bộ web) | 234/234 đạt (27 tệp) |
+| `npm run build` | Đạt. `ModelPage` khoảng 1.065 kB (gzip 287 kB). Cảnh báo kích thước khối đã có từ trước. |
+| `pytest tests/unit/test_docs.py` | 243 đạt |
+| Trình duyệt thật | Không có lỗi console hay lỗi trang trong các lần chụp |
+
+Kiểm thử mới trong giai đoạn này: `livingGeometry.test.ts` (tường, cửa, cửa sổ, lối vào, nền có lỗ cầu thang, bậc
+thang), `housePreview.test.ts` (chọn nhà và tầng, giá trị không hợp lệ, cô lập thiết bị), và các kiểm thử của
+`houseModel.test.ts` được cập nhật thêm trường loại sàn.
+
+### 8.6 Giới hạn
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Thiết bị mô phỏng cho nhà Living | **Chưa có.** Cần thêm vào backend ở giai đoạn sau. Trước đó, nhà Living không điều khiển được gì. |
+| Điều khiển ánh sáng, rèm, TV theo trạng thái | **Chưa có** trong nhà Living. |
+| Đồ đạc chi tiết, vật liệu thật | **Chưa có.** Chỉ có màu sàn theo loại (gỗ, gạch, đá) và tường trắng. |
+| Cầu thang | Bậc dốc (16 bậc trên 3,2 m, mỗi bậc cao 0,2 m). Chưa có tay vịn. |
+| Cửa | Cửa mở đóng (cửa đóng trong lỗ). Chưa có cửa mở. Cửa sổ là kính trong lỗ tường, không có khung. |
+| Bóng đổ | Dùng chung ánh sáng với cảnh nhà mẫu; chưa tối ưu. |
+| Điện thoại thật | **Chưa kiểm.** Chỉ có ảnh trình giả lập 390 px; chưa kiểm bàn phím ảo và xoay màn hình. |
+| Hiệu năng | **Chưa đo** FPS, thời gian tải cảnh. Kích thước khối `ModelPage` ở trên là số đo build, không phải số đo trình duyệt. |
+| Chế độ toàn màn hình, nút Từ trên trong nhà Living | Dùng cùng điều khiển camera của nhà mẫu. Chưa kiểm riêng trên điện thoại. |
+
+### 8.7 Chạy và xem cục bộ
+
+```bash
+# 1. Backend (bộ nhớ tạm, chỉ để phát triển)
+SMARTHOME_ENVIRONMENT=local SMARTHOME_DEV_IDENTITY_ENABLED=true \
+SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173 PYTHONPATH=src \
+python -m smarthome.api.server --port 8000
+
+# 2. Giao diện
+cd web && npx vite --port 5173
+```
+
+Mở `http://localhost:5173`, đăng nhập, chọn **Mô hình 3D**, rồi bấm **Nhà Living (xem trước)**. Nhà mẫu hiện tại
+trở lại bằng nút **Nhà mẫu hiện tại**.
+
+### 8.8 Trạng thái yêu cầu giai đoạn 2
+
+| Tiêu chí | Trạng thái |
+|---|---|
+| Chọn được Nhà Living trong ứng dụng | **Đạt** (đã chụp) |
+| Nhà hai tầng hiển thị đủ trong 3D | **Đạt, mức kiến trúc** (đã chụp tầng trệt, tầng lầu, toàn nhà) |
+| Hai sơ đồ 2D | **Đạt** (đã chụp tầng trệt và tầng lầu) |
+| Chọn tầng và chọn phòng | **Đạt** (kiểm thử đơn vị và thao tác trên trình duyệt) |
+| 2D và 3D dùng chung hình học | **Đạt** (cùng `livingGeometry.ts`) |
+| Nhà mẫu không đổi | **Đạt** (ảnh 01, 08; toàn bộ kiểm thử cũ đạt) |
+| Thiết bị nhà Living không điều khiển được gì | **Đạt** (không có thiết bị; kiểm thử cô lập) |
+| Kiểm thử điện thoại thật, hiệu năng | **Chưa thực hiện** |
