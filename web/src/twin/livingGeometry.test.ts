@@ -98,13 +98,24 @@ describe("Living Home walls", () => {
     expect(glassDoors.length).toBeGreaterThan(0);
   });
 
-  it("draws railings only on outdoor spaces", () => {
+  it("draws railings on outdoor spaces, and on interior rooms only at the upper-floor stairwell", () => {
     const railings = [...walls(GROUND), ...walls(UPPER)].filter((piece: WallPiece) => piece.kind === "railing");
     expect(railings.length).toBeGreaterThan(0);
     for (const piece of railings) {
       const room = LIVING_HOME.rooms.find((r) => r.id === piece.roomId);
-      expect(room?.kind).toBe("outdoor");
+      if (room?.kind === "outdoor") continue;
+      expect(piece.floorId).toBe("living-upper");
     }
+  });
+
+  it("guards the upper stairwell along the study, but leaves the hall open where the stair arrives", () => {
+    const upper = walls(UPPER);
+    // The study's west edge runs along x = 8, beside the stairwell.
+    const studyGuard = upper.find((p) => p.roomId === "lh-study" && p.kind === "railing" && p.along === "z");
+    expect(studyGuard).toBeDefined();
+    expect(Math.abs((studyGuard?.line ?? 0) - 8)).toBeLessThan(0.1);
+    // The hall's east edge is where the stair arrives: no guard there.
+    expect(upper.filter((p) => p.roomId === "lh-hall" && p.kind === "railing")).toEqual([]);
   });
 
   it("keeps door width consistent", () => {
@@ -121,12 +132,13 @@ describe("Living Home floor plates", () => {
     expect(total).toBeCloseTo(roomArea(GROUND) + area(stair.footprint), 6);
   });
 
-  it("cuts the stair opening out of the upper-floor hall", () => {
+  it("leaves the stairwell open on the upper floor, outside every room", () => {
     const plates = floorPlates(LIVING_HOME, UPPER);
     const total = plates.reduce((sum, plate) => sum + area(plate.footprint), 0);
     const stair = LIVING_HOME.stairs[0]!;
-    // The stair footprint lies entirely inside the hall.
-    expect(total).toBeCloseTo(roomArea(UPPER) - area(stair.footprint), 6);
+    // The stair footprint lies outside every upper room, so no upper-floor plate covers it.
+    expect(area(stair.footprint)).toBeGreaterThan(0);
+    expect(total).toBeCloseTo(roomArea(UPPER), 6);
   });
 });
 

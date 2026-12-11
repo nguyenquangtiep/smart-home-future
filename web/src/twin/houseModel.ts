@@ -161,7 +161,7 @@ export const LIVING_HOME: HouseConfig = {
     { id: "lh-master", floorId: "living-upper", name: "Phòng ngủ chính", kind: "interior", finish: "wood", footprint: [0, 0, 6, 5] },
     { id: "lh-bedroom-2", floorId: "living-upper", name: "Phòng ngủ 2", kind: "interior", finish: "wood", footprint: [6, 0, 4, 5] },
     { id: "lh-wc-upper", floorId: "living-upper", name: "WC tầng lầu", kind: "interior", finish: "tile", footprint: [0, 5, 3, 3] },
-    { id: "lh-hall", floorId: "living-upper", name: "Hành lang", kind: "interior", finish: "wood", footprint: [3, 5, 5, 3] },
+    { id: "lh-hall", floorId: "living-upper", name: "Hành lang", kind: "interior", finish: "wood", footprint: [3, 5, 2, 3] },
     { id: "lh-study", floorId: "living-upper", name: "Phòng làm việc", kind: "interior", finish: "wood", footprint: [8, 5, 4, 4] },
     { id: "lh-balcony", floorId: "living-upper", name: "Ban công", kind: "outdoor", finish: "stone", footprint: [0, 8, 8, 2] },
   ],

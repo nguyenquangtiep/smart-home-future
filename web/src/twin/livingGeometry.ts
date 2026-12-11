@@ -75,7 +75,7 @@ interface Interval {
   to: number;
 }
 
-type OpeningKind = "door" | "glass-door" | "window" | "glass-wall" | "open";
+type OpeningKind = "door" | "glass-door" | "window" | "glass-wall" | "open" | "guard";
 
 interface Opening extends Interval {
   kind: OpeningKind;
@@ -155,6 +155,7 @@ function stairsTouchingFloor(house: HouseConfig, floorId: string): StairDef[] {
 interface Neighbour extends Interval {
   kind: "interior" | "outdoor" | "stair";
   roomId: string | null;
+  stairId?: string;
 }
 
 /** Every neighbouring room or stair on the same floor that shares part of an edge. */
@@ -167,9 +168,20 @@ function neighboursOf(edge: Edge, room: RoomDef, house: HouseConfig, floorId: st
   }
   for (const stair of stairsTouchingFloor(house, floorId)) {
     const segment = sharedSegment(edge, stair.footprint);
-    if (segment !== null) found.push({ ...segment, kind: "stair", roomId: null });
+    if (segment !== null) found.push({ ...segment, kind: "stair", roomId: null, stairId: stair.id });
   }
   return found;
+}
+
+/**
+ * What a stair does to a room edge beside it. On the ground floor the stair is an open passage. On the upper
+ * floor the stairwell is a hole, so the edge gets a guard, except where the stair arrives: the room edge at the
+ * top end of the stair (the stair climbs toward smaller x, so its top end is at `footprint[0]`).
+ */
+function stairEdgeKind(stair: StairDef, floorId: string, edge: Edge): OpeningKind {
+  if (stair.fromFloorId === floorId) return "open";
+  const arrives = edge.side === "east" && edge.coord === stair.footprint[0];
+  return arrives ? "open" : "guard";
 }
 
 /**
@@ -182,7 +194,10 @@ function openingsFor(room: RoomDef, edge: Edge, house: HouseConfig, floorId: str
   const openings: Opening[] = [];
   for (const neighbour of neighbours) {
     if (neighbour.kind === "stair") {
-      openings.push({ ...neighbour, kind: "open", neighbourId: null });
+      const stair = house.stairs.find((s) => s.id === neighbour.stairId);
+      if (stair !== undefined) {
+        openings.push({ from: neighbour.from, to: neighbour.to, kind: stairEdgeKind(stair, floorId, edge), neighbourId: null });
+      }
     } else if (neighbour.to - neighbour.from >= MIN_OPENING_RUN) {
       const kind = neighbour.kind === "interior" ? "door" : "glass-door";
       const width = kind === "door" ? DOOR_WIDTH : GLASS_DOOR_WIDTH;
@@ -230,6 +245,8 @@ function piecesAlongEdge(room: RoomDef, edge: Edge, openings: readonly Opening[]
     } else if (opening.kind === "glass-door") {
       push("glass", opening.from, opening.to, 0, DOOR_HEIGHT);
       push("wall", opening.from, opening.to, DOOR_HEIGHT, WALL_HEIGHT);
+    } else if (opening.kind === "guard") {
+      push("railing", opening.from, opening.to, 0, RAILING_HEIGHT);
     } else if (opening.kind === "glass-wall") {
       push("glass", opening.from, opening.to, 0, WALL_HEIGHT);
     } else if (opening.kind === "window") {

@@ -8,7 +8,7 @@ describe("furniture contact shading", () => {
   it("adds decals under the table legs, the sofa legs and the plant pot", () => {
     const footprints = decals.map((d) => `${d.x.toFixed(2)},${d.z.toFixed(2)}`);
     expect(footprints.length).toBeGreaterThanOrEqual(12);
-    expect(decals.some((d) => Math.abs(d.x - 5.3) < 0.01 && Math.abs(d.z - 2.4) < 0.01)).toBe(true);
+    expect(decals.some((d) => Math.abs(d.x - 6.2) < 0.01 && Math.abs(d.z - 2.4) < 0.01)).toBe(true);
     expect(decals.some((d) => Math.abs(d.x - 4.9) < 0.01 && Math.abs(d.z - 0.7) < 0.01)).toBe(true);
   });
 

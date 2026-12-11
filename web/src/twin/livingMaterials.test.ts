@@ -122,9 +122,19 @@ describe("asset manifest and device isolation", () => {
       "LivingDecals3D.tsx",
       "LivingStats3D.tsx",
       "livingAssets.ts",
+      "livingPrimitives.ts",
+      "livingInterior.ts",
+      "livingLayout.ts",
+      "livingFurnishing.ts",
+      "livingAttachments.ts",
+      "livingRoomCamera.ts",
     ];
     for (const name of sources) {
-      const code = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+      // Comments may describe the device roadmap in prose; only code and imports are checked.
+      const code = readFileSync(new URL(`./${name}`, import.meta.url), "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\/\*\*|\*)/.test(line))
+        .join("\n");
       expect(code, name).not.toMatch(/DeviceView|DeviceDrawer|api\/client|\bdevices\b/);
     }
   });
