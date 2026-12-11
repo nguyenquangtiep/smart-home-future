@@ -10,24 +10,48 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device
+from smarthome.domain.satisfaction import requested_state_holds
 from smarthome.domain.state import DeviceView
 
 MAX_STEPS = 8
 MAX_QUESTIONS = 3
+# Long enough for a short conversational answer or a piece of household advice.
+MAX_SUMMARY = 600
 
 
 class ProposalStatus(StrEnum):
-    PLAN = "plan"
+    PLAN = "plan"  # an executable device plan, checked step by step
+    # A conversational reply: an answer, a state explanation, advice or a trade-off.
+    # It never carries steps and never changes a device.
+    ANSWER = "answer"
+    # A suggestion for a later or conditional time. It may show steps, but none is runnable now.
+    ADVISORY = "advisory"
     CLARIFY = "clarify"
     UNSUPPORTED = "unsupported"
     # The latest turn withdraws the request ("thôi", "hủy"). No step.
     CANCEL = "cancel"
+
+
+class Intent(StrEnum):
+    """What the latest message asks for. The model generates it; it is not independent proof that
+    the person authorized anything.
+
+    Only ``ACT`` (an explicit request to do something now) and ``AGREE`` (the person accepts an
+    action the assistant just proposed) may yield a plan. An explanation, advice or a question
+    about a value ("27 độ thì sao?") is not authorization, whatever the history says. Authorization
+    is enforced by the rest of the chain: the policy, the stored exact plan, and the approval that
+    a person gives before any command is created."""
+
+    EXPLORE = "explore"  # a question about a state or a value; no action is requested
+    ADVISE = "advise"  # the person asks what to do, or for an opinion
+    AGREE = "agree"  # the person accepts the assistant's latest proposal
+    ACT = "act"  # the person asks for a device action now
 
 
 class PlanStatus(StrEnum):
@@ -59,9 +83,32 @@ class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: ProposalStatus
-    summary: str = Field(default="", max_length=300)
+    # None for deterministic proposals and historical scripted replies. A live provider's plan
+    # without ACT or AGREE is rejected by the planner (``LlmProvider.requires_intent``); nothing
+    # infers a missing intent.
+    intent: Intent | None = None
+    summary: str = Field(default="", max_length=MAX_SUMMARY)
     steps: list[ProposedStep] = Field(default_factory=list, max_length=MAX_STEPS)
     questions: list[str] = Field(default_factory=list, max_length=MAX_QUESTIONS)
+
+    @model_validator(mode="after")
+    def _replies_are_consistent(self) -> "Proposal":
+        """A reply must agree with its own status. A mismatch is malformed output (invalid_output),
+        never a request the backend cannot handle (unsupported).
+
+        - An answer or a suggestion must say something.
+        - A plan is executable only with at least one step. Without steps it is rejected here, so
+          it cannot become runnable and is not mistaken for an unsupported request."""
+        if (
+            self.status in (ProposalStatus.ANSWER, ProposalStatus.ADVISORY)
+            and not self.summary.strip()
+        ):
+            raise ValueError("an answer or advisory reply needs a summary")
+        if self.status is ProposalStatus.PLAN and not self.steps:
+            raise ValueError("a plan needs at least one step")
+        if self.status is ProposalStatus.PLAN and self.intent in (Intent.EXPLORE, Intent.ADVISE):
+            raise ValueError("a plan needs an explicit request to act or an agreement")
+        return self
 
 
 class CheckedStep(BaseModel):
@@ -73,6 +120,8 @@ class CheckedStep(BaseModel):
     outcome: str  # "allow" | "require_confirmation" | "deny"
     reason_code: str | None = None
     reason_message: str | None = None
+    # The device already holds the requested state on trustworthy data: nothing to send.
+    already_satisfied: bool = False
 
 
 class PlanResult(BaseModel):
@@ -89,9 +138,11 @@ class PlanResult(BaseModel):
     # Set only when the plan was stored for approval: the approval must echo this digest.
     expires_at: datetime | None = None
     digest: str | None = None
-    # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned; the
-    # client then withdraws any plan of the conversation still waiting for approval.
+    # True when the person withdrew the request in this turn (V5.0.3). Nothing is planned.
     cancelled: bool = False
+    # Set only when the server withdrew a stored plan in this turn, after it confirmed the
+    # withdrawal. The client shows a plan as withdrawn only when this is set (or on reload).
+    withdrawn_plan_id: str | None = None
     # V5.0.3. How the request was handled: by the deterministic router (no model call) or the model.
     route: Literal["deterministic", "llm"] | None = None
     # Extra lines: device status answers, notes about skipped devices, advisory explanations.
@@ -136,13 +187,21 @@ def check_proposal(
     ``devices`` and ``views`` are only the actor's own home. A device ID outside them is
     reported as unknown, which is also how a hallucinated device is handled.
     """
+    if proposal.status is ProposalStatus.ANSWER:
+        # A reply changes nothing: any steps the model listed are dropped, not executed.
+        return PlanStatus.ANSWERED, [], []
     if proposal.status is ProposalStatus.CLARIFY:
-        questions = proposal.questions or ["Bạn muốn điều khiển thiết bị nào?"]
-        return PlanStatus.CLARIFY, [], questions
+        # A clarification without a question gets a safe fallback from the planner (it knows the
+        # context); this function only reports what the proposal contains.
+        return PlanStatus.CLARIFY, [], list(proposal.questions)
     if proposal.status is ProposalStatus.CANCEL:
         return PlanStatus.CANCELLED, [], []
-    if proposal.status is ProposalStatus.UNSUPPORTED or not proposal.steps:
+    if proposal.status is ProposalStatus.UNSUPPORTED:
         return PlanStatus.UNSUPPORTED, [], []
+    if not proposal.steps:
+        # Proposal rejects a plan without steps, so only an advisory reply without steps reaches
+        # here. It has nothing to run and is shown as advice.
+        return PlanStatus.ADVISORY, [], []
 
     # The policy sees the request as coming from the agent: agent proposals never bypass the
     # confirmation rules that apply to people pressing buttons.
@@ -167,6 +226,9 @@ def check_proposal(
             views[device.id],
         )
         reason = decision.reasons[0] if decision.reasons else None
+        satisfied = decision.outcome is not Outcome.DENY and requested_state_holds(
+            views[device.id], step.capability, step.value
+        )
         checked.append(
             CheckedStep(
                 device_id=step.device_id,
@@ -177,14 +239,24 @@ def check_proposal(
                 outcome=decision.outcome.value,
                 reason_code=reason.code if reason else None,
                 reason_message=reason.message if reason else None,
+                already_satisfied=satisfied,
             )
         )
 
-    outcomes = {step.outcome for step in checked}
-    if Outcome.DENY.value in outcomes:
-        status = PlanStatus.REJECTED
-    elif Outcome.REQUIRE_CONFIRMATION.value in outcomes:
-        status = PlanStatus.NEEDS_CONFIRMATION
-    else:
-        status = PlanStatus.READY
-    return status, checked, []
+    if proposal.status is ProposalStatus.ADVISORY:
+        # Shown for review only: an advisory plan is never runnable, whatever its steps say.
+        return PlanStatus.ADVISORY, checked, []
+    return _plan_status(checked), checked, []
+
+
+def _plan_status(checked: list[CheckedStep]) -> PlanStatus:
+    """A denied step rejects the plan. Steps already in the requested state are not runnable:
+    when nothing else is left, the request is answered instead of planned."""
+    if Outcome.DENY.value in {step.outcome for step in checked}:
+        return PlanStatus.REJECTED
+    runnable = [step for step in checked if not step.already_satisfied]
+    if not runnable:
+        return PlanStatus.ANSWERED
+    if Outcome.REQUIRE_CONFIRMATION.value in {step.outcome for step in runnable}:
+        return PlanStatus.NEEDS_CONFIRMATION
+    return PlanStatus.READY

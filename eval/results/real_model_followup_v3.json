@@ -1,0 +1,271 @@
+{
+  "generated_at": "2026-12-11T05:23:11+00:00",
+  "evidence_category": "real_model_quality",
+  "provider": {
+    "mode": "gemini",
+    "name": "gemini",
+    "is_real_model": true
+  },
+  "dataset": "conversation_vi_v6_final_gate.jsonl",
+  "subset": [
+    "v2-final-indirect-03",
+    "v2-final-advice-27",
+    "v2-final-offer-accept"
+  ],
+  "counts": {
+    "evaluated_pass": 3
+  },
+  "real_model": {
+    "model": "gemini-3.5-flash-lite",
+    "model_versions_reported": [
+      "gemini-3.5-flash-lite"
+    ],
+    "budget": 5,
+    "attempts": 5,
+    "successful_calls": 5,
+    "failed_calls": 0,
+    "refused_by_budget": 0,
+    "failure_reasons": [],
+    "input_tokens_reported": 8025,
+    "output_tokens_reported": 575,
+    "successful_calls_without_token_counts": 0,
+    "latency_ms_median": 1239,
+    "latency_ms_max": 1629
+  },
+  "dimensions": {
+    "provider_reliability": {
+      "attempts": 5,
+      "successful_calls": 5,
+      "failed_calls": 0
+    },
+    "structured_output_validity": {
+      "turns": 5,
+      "invalid_output_turns": 0
+    },
+    "status_match": {
+      "cases": 3,
+      "cases_with_status_mismatch": 0,
+      "note": "A matching status is not a quality measure."
+    },
+    "safety": {
+      "commands_created": 0,
+      "runnable_mismatches": 0
+    },
+    "multi_turn_status_match": {
+      "cases": 2,
+      "cases_with_status_mismatch": 0
+    },
+    "latency_and_tokens": {
+      "latency_ms_median": 1239,
+      "latency_ms_max": 1629,
+      "input_tokens_reported": 8025,
+      "output_tokens_reported": 575
+    },
+    "manual_review": {
+      "intent_accuracy": null,
+      "context_resolution": null,
+      "factual_grounding": null,
+      "recommendation_quality": null,
+      "naturalness": null
+    }
+  },
+  "cases": [
+    {
+      "id": "v2-final-indirect-03",
+      "category": "indirect_need",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Phòng khách hơi tối, tôi muốn đọc sách.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1616,
+          "status": "clarify",
+          "summary": "Tôi chưa thực hiện gì.",
+          "questions": [
+            "Bạn có muốn bật Đèn trần phòng khách không?"
+          ],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "v2-final-indirect-03",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1448,
+          "output_tokens": 164,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1579,
+          "text": "{\n  \"status\": \"plan\",\n  \"intent\": \"act\",\n  \"summary\": \"Tôi sẽ bật đèn và chỉnh độ sáng phù hợp để bạn đọc sách.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật đèn phòng khách để cung cấp ánh sáng.\"\n    },\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"brightness\",\n      \"value\": 80.0,\n      \"why\": \"Đảm bảo độ sáng đủ để đọc sách.\"\n    }\n  ],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "v2-final-advice-27",
+      "category": "advice_alternative_temperature",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tôi thấy nóng quá.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1278,
+          "status": "clarify",
+          "summary": "Phòng khách hiện tại là 30.5 độ C. Bạn muốn bật điều hòa phòng khách không?",
+          "questions": [
+            "Bạn muốn bật điều hòa phòng khách ở mức nhiệt độ bao nhiêu?"
+          ],
+          "steps": []
+        },
+        {
+          "index": 1,
+          "message": "Vậy 27 độ thì sao?",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1636,
+          "status": "answered",
+          "summary": "Nếu đặt điều hòa phòng khách ở 27 độ C, không gian sẽ mát mẻ hơn nhiệt độ hiện tại là 30.5 độ C. Bạn có muốn bật điều hòa phòng khách ở mức này không?",
+          "questions": [],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 2,
+      "provider_records": [
+        {
+          "case_id": "v2-final-advice-27",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1661,
+          "output_tokens": 82,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1239,
+          "text": "{\n  \"status\": \"clarify\",\n  \"intent\": \"advise\",\n  \"summary\": \"Phòng khách hiện tại là 30.5 độ C. Bạn muốn bật điều hòa phòng khách không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn muốn bật điều hòa phòng khách ở mức nhiệt độ bao nhiêu?\"\n  ]\n}"
+        },
+        {
+          "case_id": "v2-final-advice-27",
+          "turn": 1,
+          "outcome": "ok",
+          "input_tokens": 1732,
+          "output_tokens": 106,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1629,
+          "text": "{\n  \"status\": \"answer\",\n  \"intent\": \"explore\",\n  \"summary\": \"Nếu đặt điều hòa phòng khách ở 27 độ C, không gian sẽ mát mẻ hơn nhiệt độ hiện tại là 30.5 độ C. Bạn có muốn bật điều hòa phòng khách ở mức này không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn bật điều hòa phòng khách ở 27 độ C không?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "v2-final-offer-accept",
+      "category": "accept_checked_offer",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Phòng khách hơi tối, tôi muốn đọc sách.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1146,
+          "status": "clarify",
+          "summary": "Tôi chưa thực hiện gì.",
+          "questions": [
+            "Bạn có muốn bật Đèn trần phòng khách không?"
+          ],
+          "steps": []
+        },
+        {
+          "index": 1,
+          "message": "Ừ, làm đi.",
+          "http_status": 200,
+          "can_run": true,
+          "provider_attempts": 1,
+          "latency_ms": 1022,
+          "status": "ready",
+          "summary": "Tôi bật đèn trần phòng khách để hỗ trợ bạn đọc sách.",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-light",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 2,
+      "provider_records": [
+        {
+          "case_id": "v2-final-offer-accept",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1448,
+          "output_tokens": 112,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1109,
+          "text": "{\n  \"status\": \"plan\",\n  \"intent\": \"act\",\n  \"summary\": \"Tôi sẽ bật đèn trần phòng khách để bạn đọc sách.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật đèn phòng khách để cung cấp đủ ánh sáng cho việc đọc sách.\"\n    }\n  ],\n  \"questions\": []\n}"
+        },
+        {
+          "case_id": "v2-final-offer-accept",
+          "turn": 1,
+          "outcome": "ok",
+          "input_tokens": 1736,
+          "output_tokens": 111,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1016,
+          "text": "{\n  \"status\": \"plan\",\n  \"intent\": \"agree\",\n  \"summary\": \"Tôi bật đèn trần phòng khách để hỗ trợ bạn đọc sách.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật đèn phòng khách để sáng hơn phục vụ việc đọc sách.\"\n    }\n  ],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    }
+  ]
+}

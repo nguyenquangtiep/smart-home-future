@@ -9,9 +9,11 @@ output is untrusted until ``smarthome.agent.planner`` validates it. Errors are r
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from smarthome.agent.response_schema import proposal_response_schema
 from smarthome.core.config import Settings
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
@@ -33,9 +35,15 @@ class LlmError(Exception):
     key, the prompt or the provider's response body.
     """
 
-    def __init__(self, message: str, reason: str = "unavailable") -> None:
+    def __init__(
+        self, message: str, reason: str = "unavailable", detail: dict[str, Any] | None = None
+    ) -> None:
         super().__init__(message)
         self.reason = reason
+        # Safe diagnostics for operators and the local evaluation report. Never the key, headers,
+        # the request body or household data. Only HTTP status, the provider status name and a
+        # short, scrubbed message excerpt.
+        self.detail: dict[str, Any] = detail or {}
 
 
 @dataclass(frozen=True)
@@ -48,11 +56,17 @@ class Completion:
     text: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # The model version the provider reports for this reply (None when not reported).
+    model_version: str | None = None
 
 
 class LlmProvider(Protocol):
     name: str
     model: str
+    # True for a live provider: its plans must carry intent act or agree. Test doubles and the
+    # scripted evaluation omit it (read with getattr, default False), so historical fixtures keep
+    # their meaning and no intent is ever inferred for a live provider.
+    requires_intent: bool
 
     def complete(self, system: str, user: str) -> str: ...
 
@@ -63,6 +77,8 @@ class AnthropicProvider:
     """Calls the Anthropic Messages API with the standard library (no extra dependency)."""
 
     name = "anthropic"
+    # A live provider's plan must state its intent (see ``smarthome.agent.plan.Intent``).
+    requires_intent = True
 
     def __init__(self, api_key: str, model: str, timeout_s: float) -> None:
         self._api_key = api_key
@@ -116,11 +132,25 @@ class GeminiProvider:
     """Calls the Gemini API ``generateContent``. The key goes in a header, never in the URL."""
 
     name = "gemini"
+    requires_intent = True
 
-    def __init__(self, api_key: str, model: str, timeout_s: float) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        timeout_s: float,
+        response_schema: Mapping[str, Any] | None = None,
+        structured_output: bool = True,
+    ) -> None:
+        """``structured_output=False`` sends JSON mode only (no responseSchema). A custom
+        ``response_schema`` replaces the proposal schema; only the diagnostic probes use that."""
         self._api_key = api_key
         self.model = model
         self._timeout_s = timeout_s
+        self._structured = structured_output
+        self._schema: Mapping[str, Any] | None = (
+            (response_schema or proposal_response_schema()) if structured_output else None
+        )
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
@@ -130,10 +160,12 @@ class GeminiProvider:
             {
                 "systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}],
-                # JSON mode: the reply must be one JSON object, which the planner then validates.
+                # Structured output: the provider must return one JSON object of the proposal shape.
+                # The backend still validates every reply with Pydantic.
                 "generationConfig": {
                     "responseMimeType": "application/json",
                     "maxOutputTokens": MAX_OUTPUT_TOKENS,
+                    **({"responseSchema": self._schema} if self._schema is not None else {}),
                 },
             }
         ).encode("utf-8")
@@ -147,20 +179,29 @@ class GeminiProvider:
             with urllib.request.urlopen(request, timeout=self._timeout_s) as response:
                 payload = json.load(response)
         except urllib.error.HTTPError as failure:
-            # HTTPError is a URLError: check the status first. The body is not read or logged.
-            raise _gemini_http_error(failure.code) from None
-        except (urllib.error.URLError, TimeoutError, OSError):
-            raise LlmError("provider request failed", "unreachable") from None
+            # HTTPError is a URLError: check the status first.
+            raise _gemini_http_error(
+                failure.code, failure, self._api_key, self._structured
+            ) from None
+        except (urllib.error.URLError, TimeoutError, OSError) as failure:
+            kind = type(failure).__name__
+            raise LlmError(
+                "provider request failed",
+                "unreachable",
+                {"error_kind": kind, "structured_output": self._structured},
+            ) from None
         except ValueError:
             raise LlmError("provider returned invalid data", "invalid_response") from None
         text = _gemini_text(payload)
         if not text:
             raise LlmError("provider returned no text", "empty_response")
         usage = payload.get("usageMetadata") if isinstance(payload, dict) else None
+        version = payload.get("modelVersion") if isinstance(payload, dict) else None
         return Completion(
             text=text,
             input_tokens=_count(usage, "promptTokenCount"),
             output_tokens=_count(usage, "candidatesTokenCount"),
+            model_version=version if isinstance(version, str) and len(version) <= 64 else None,
         )
 
 
@@ -172,16 +213,53 @@ def _count(usage: Any, key: str) -> int | None:
     return value
 
 
-def _gemini_http_error(status: int) -> LlmError:
+_ERROR_BODY_LIMIT = 4096
+_EXCERPT_LIMIT = 160
+
+
+def _safe_excerpt(text: str, key: str) -> str:
+    """A short, single-line excerpt of a provider message with the API key removed."""
+    cleaned = text.replace(key, "[redacted]") if key else text
+    return " ".join(cleaned.split())[:_EXCERPT_LIMIT]
+
+
+def _provider_error_fields(failure: urllib.error.HTTPError, key: str) -> tuple[str, str]:
+    """(provider status name, message excerpt) from a Gemini error body, or empty strings.
+
+    Reads at most a few kilobytes and keeps only ``error.status`` and ``error.message``."""
+    try:
+        raw = failure.read(_ERROR_BODY_LIMIT)
+        error = json.loads(raw.decode("utf-8", "replace")).get("error")
+    except (OSError, ValueError, AttributeError):
+        return "", ""
+    if not isinstance(error, dict):
+        return "", ""
+    status = error.get("status")
+    message = error.get("message")
+    name = status[:40] if isinstance(status, str) else ""
+    excerpt = _safe_excerpt(message, key) if isinstance(message, str) else ""
+    return name, excerpt
+
+
+def _gemini_http_error(
+    status: int, failure: urllib.error.HTTPError, key: str, structured_output: bool
+) -> LlmError:
+    provider_status, excerpt = _provider_error_fields(failure, key)
+    detail: dict[str, Any] = {
+        "http_status": status,
+        "provider_status": provider_status,
+        "message_excerpt": excerpt,
+        "structured_output": structured_output,
+    }
     if status in (401, 403):
-        return LlmError("provider rejected the API key", "auth_failed")
+        return LlmError("provider rejected the API key", "auth_failed", detail)
     if status == 429:
-        return LlmError("provider rate limit reached", "rate_limited")
+        return LlmError("provider rate limit reached", "rate_limited", detail)
     if status == 404:
-        return LlmError("model not found or not available to this key", "model_unavailable")
+        return LlmError("model not found or not available to this key", "model_unavailable", detail)
     if status == 400:
-        return LlmError("provider rejected the request", "rejected")
-    return LlmError("provider unavailable", "unavailable")
+        return LlmError("provider rejected the request", "rejected", detail)
+    return LlmError("provider unavailable", "unavailable", detail)
 
 
 def _gemini_text(payload: Any) -> str:

@@ -209,8 +209,8 @@ class Visitor:
     def get(self, path: str) -> Any:
         return self.client.get(f"{H}{path}", headers=self.headers)
 
-    def plan(self) -> Any:
-        return self.post("/plans", {"message": "bật đèn phòng khách"})
+    def plan(self, message: str = "bật đèn phòng khách") -> Any:
+        return self.post("/plans", {"message": message})
 
 
 @pytest.fixture
@@ -266,7 +266,7 @@ def test_demo_owner_may_approve_its_own_sensitive_plan(world: DemoWorld) -> None
     """V5.0.4: demo owners get the same confirmation workflow as private owners."""
     world.app.state.planner_provider = PlanProvider(_UNLOCK)
     owner = Visitor(world, "owner")
-    plan = owner.plan().json()
+    plan = owner.plan("Mở khóa cửa chính giúp tôi.").json()
     assert plan["status"] == "needs_confirmation"
     approved = owner.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
     assert approved.status_code == 200, approved.text
@@ -276,10 +276,19 @@ def test_a_member_never_gets_a_sensitive_plan_confirmed(world: DemoWorld) -> Non
     """V5.0.4: a member's sensitive plan needs the owner; the member cannot approve it."""
     world.app.state.planner_provider = PlanProvider(_UNLOCK)
     member = Visitor(world, "member")
-    plan = member.plan().json()
+    plan = member.plan("Mở khóa cửa chính giúp tôi.").json()
     refused = member.post(f"/plans/{plan['plan_id']}/approve", {"digest": plan["digest"]})
     assert refused.status_code == 403
     assert refused.json()["detail"]["code"] == "OWNER_REQUIRED"
+
+
+def test_an_unrequested_sensitive_step_never_becomes_runnable(world: DemoWorld) -> None:
+    """The gate blocks a lock step the message did not ask for, even when the model proposes it."""
+    world.app.state.planner_provider = PlanProvider(_UNLOCK)
+    owner = Visitor(world, "owner")
+    reply = owner.plan("bật đèn phòng khách").json()
+    assert reply["status"] == "clarify" and reply["can_run"] is False
+    assert reply["steps"] == []
 
 
 def test_demo_conversations_never_mix_between_visitors(world: DemoWorld) -> None:
@@ -524,7 +533,7 @@ def test_future_request_is_advisory_and_stores_no_plan_on_postgres(
     routed_world: DemoWorld,
 ) -> None:
     owner = Visitor(routed_world, "owner")
-    reply = owner.post("/plans", {"message": "Tắt đèn phòng khách lúc 11h đêm"}).json()
+    reply = owner.post("/plans", {"message": "Bật đèn phòng khách lúc 11h đêm"}).json()
     assert reply["status"] == "advisory" and reply["can_run"] is False
     assert owner.get(f"/plans/{reply['plan_id']}").status_code == 404
     record = owner.get("/ai-interactions").json()["items"][0]

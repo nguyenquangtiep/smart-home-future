@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, readErrorDetail } from "../api/client";
-import type { AssistantQuota, CommandRecord, PlanResult, PlanStepResult, StoredPlan } from "../api/types";
+import type {
+  AssistantQuota,
+  CommandRecord,
+  OutstandingPlan,
+  PlanResult,
+  PlanStepResult,
+  StoredPlan,
+} from "../api/types";
 import { buildHistory } from "./conversation";
 
 const CLOCK_MS = 15_000;
@@ -9,6 +16,8 @@ const UNKNOWN_RESULT_TEXT =
   "Chưa rõ kết quả vì mất kết nối. Mở Lịch sử để kiểm tra trước khi thử lại.";
 const APPROVAL_UNKNOWN_TEXT =
   "Chưa rõ kế hoạch đã được xác nhận hay chưa vì mất kết nối. Chưa thực hiện lệnh nào.";
+const WITHDRAW_FAILED_TEXT = "Chưa hủy được kế hoạch này. Kế hoạch vẫn chờ duyệt.";
+const RESTORED_SUMMARY = "Kế hoạch đang chờ duyệt, được khôi phục từ máy chủ.";
 
 export type PlanAction = "run" | "reject";
 
@@ -39,9 +48,6 @@ export interface ReplyEntry {
   error: string | null;
   /** Set when the planning request itself was refused or failed; null for a planner reply. */
   failure: ReplyFailure | null;
-  /** A later turn replaced this plan (a correction, a new plan or a cancellation). It can no
-   *  longer be run: an old plan is never executed implicitly. */
-  superseded: boolean;
 }
 
 export type AssistantEntry = UserEntry | ReplyEntry;
@@ -60,6 +66,9 @@ export interface AssistantState {
 export interface RunOptions {
   /** The owner accepted the self-confirmation dialog for the plan's sensitive steps. */
   confirmSensitive: boolean;
+  /** The person confirmed that this plan replaces another pending plan of theirs. The server
+   *  checks the reference and withdraws the other plan in the same unit as this approval. */
+  replacesPlanId?: string | null;
 }
 
 export interface AssistantActions {
@@ -67,8 +76,9 @@ export interface AssistantActions {
   /** "Xác nhận và thực hiện": approve the exact digest, then run only if that succeeded. */
   run: (entry: ReplyEntry, options?: RunOptions) => Promise<void>;
   reject: (entry: ReplyEntry) => Promise<void>;
-  /** "Cuộc trò chuyện mới": withdraw plans still waiting and forget every turn. */
-  newConversation: () => void;
+  /** "Cuộc trò chuyện mới": withdraw the plans still waiting. The conversation is cleared only
+   *  when every withdrawal is confirmed by the server; otherwise it stays, with the reason shown. */
+  newConversation: () => Promise<void>;
 }
 
 function failureText(status: number, payload: unknown): string {
@@ -109,26 +119,69 @@ export function planFailure(payload: unknown): ReplyFailure {
   };
 }
 
-/** A plan of the conversation that still waits for the person and could be withdrawn. */
+const LIVE_STATUSES: ReadonlySet<string> = new Set(["pending_approval", "approved"]);
+
+/** A plan of the conversation that the server still holds as live (waiting or approved, not run). */
+export function isLive(entry: AssistantEntry): entry is ReplyEntry {
+  if (entry.kind !== "reply" || entry.failure !== null || !entry.result.can_run || entry.result.digest === null) return false;
+  return entry.stored === null || LIVE_STATUSES.has(entry.stored.status);
+}
+
+/** A live plan that the person can still withdraw: approval not given yet. */
 export function isWithdrawable(entry: AssistantEntry): entry is ReplyEntry {
-  if (entry.kind !== "reply" || entry.superseded || !entry.result.can_run || entry.result.digest === null) return false;
-  return entry.stored === null || entry.stored.status === "pending_approval";
+  return isLive(entry) && (entry.stored === null || entry.stored.status === "pending_approval");
 }
 
-/** Marks earlier live plans as superseded when a new plan or a cancellation arrives. */
-export function supersede(entries: AssistantEntry[]): { entries: AssistantEntry[]; withdrawn: ReplyEntry[] } {
-  const withdrawn: ReplyEntry[] = [];
-  const next = entries.map((entry) => {
-    if (entry.kind !== "reply" || entry.superseded || !entry.result.can_run) return entry;
-    const live = entry.stored === null || entry.stored.status === "pending_approval" || entry.stored.status === "approved";
-    if (!live) return entry;
-    if (isWithdrawable(entry)) withdrawn.push(entry);
-    return { ...entry, superseded: true };
-  });
-  return { entries: next, withdrawn };
+/** The other live plans of a conversation, for the replacement choice on one card. */
+export function outstandingPlans(entries: AssistantEntry[], exceptId: string): ReplyEntry[] {
+  return entries.filter((entry): entry is ReplyEntry => isLive(entry) && entry.id !== exceptId);
 }
 
-/** Conversation with the planner for one home. Nothing is persisted: a reload starts a new one. */
+/**
+ * A card for a plan the server still holds, after a page reload. Built from the server's record
+ * only: the conversation text is not stored, so the card shows the steps and the server status.
+ */
+export function restoredReply(item: OutstandingPlan): ReplyEntry {
+  const { plan } = item;
+  const needsOwner = plan.steps.some((step) => step.needs_confirmation);
+  const result: PlanResult = {
+    plan_id: plan.id,
+    status: needsOwner ? "needs_confirmation" : "ready",
+    summary: RESTORED_SUMMARY,
+    steps: plan.steps.map((step) => ({
+      device_id: step.device_id,
+      device_name: step.device_name,
+      capability: step.capability,
+      value: step.value,
+      why: "",
+      outcome: step.needs_confirmation ? "require_confirmation" : "allow",
+      reason_code: null,
+      reason_message: null,
+    })),
+    questions: [],
+    can_run: true,
+    provider: null,
+    model: null,
+    latency_ms: 0,
+    expires_at: plan.expires_at,
+    digest: plan.digest,
+    context: item.context,
+    context_token: item.context_token,
+  };
+  return {
+    id: crypto.randomUUID(),
+    kind: "reply",
+    result,
+    stored: plan,
+    commands: {},
+    pending: null,
+    error: null,
+    failure: null,
+  };
+}
+
+/** Conversation with the planner for one home. Turns are not persisted: after a reload only the
+ *  plans the server still holds are restored, never the text of the conversation. */
 export function useAssistant(homeId: string, csrfToken: string): AssistantState & AssistantActions {
   const [entries, setEntries] = useState<AssistantEntry[]>([]);
   const entriesRef = useRef<AssistantEntry[]>([]);
@@ -138,7 +191,8 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
   const [quota, setQuota] = useState<AssistantQuota | null>(null);
   const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
   const sendingRef = useRef(false);
-  // Bumped by "Cuộc trò chuyện mới": a reply that arrives for an older conversation is dropped.
+  // Bumped by "Cuộc trò chuyện mới": a reply that arrives for an older conversation is shown, not
+  // discarded, so the person can still see the plan and decide on it.
   const generation = useRef(0);
   // Keys of actions already in flight. A second click on the same plan is ignored, not queued.
   const inFlight = useRef(new Set<string>());
@@ -161,6 +215,22 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
   useEffect(() => {
     void loadQuota();
     // Reload only when the home changes; sending reloads it explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeId]);
+
+  // Restore the plans the server still holds (waiting or approved) after a reload.
+  useEffect(() => {
+    const restore = async () => {
+      try {
+        const { status, payload } = await apiFetch(`${base}/plans`);
+        if (status !== 200 || !Array.isArray(payload)) return;
+        const restored = (payload as OutstandingPlan[]).map(restoredReply);
+        setEntries((current) => (current.length === 0 ? restored : current));
+      } catch {
+        // Nothing is restored: the conversation starts empty and the person can still plan.
+      }
+    };
+    void restore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeId]);
 
@@ -205,15 +275,43 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     }
   };
 
+  /** Reads the server's record of a plan by id, for a card that may not be in this conversation
+   *  turn (a withdrawn or replaced plan). The card shows a status only after this read. */
+  const refreshById = async (planId: string) => {
+    try {
+      const { status, payload } = await apiFetch(`${base}/plans/${planId}`);
+      if (status !== 200) return;
+      setEntries((current) =>
+        current.map((entry) =>
+          entry.kind === "reply" && entry.result.plan_id === planId ? { ...entry, stored: payload as StoredPlan } : entry,
+        ),
+      );
+    } catch {
+      // The card keeps the status it already has.
+    }
+  };
+
   const fail = async (entry: ReplyEntry, status: number, payload: unknown) => {
     patchReply(entry.id, { pending: null, error: failureText(status, payload) });
     await refresh(entry);
   };
 
-  /** Best effort: a superseded plan still waiting for approval is withdrawn on the server too. */
-  const withdraw = (plans: ReplyEntry[]) => {
-    for (const plan of plans) {
-      void apiFetch(`${base}/plans/${plan.result.plan_id}/reject`, { method: "POST", csrfToken }).catch(() => undefined);
+  /** Withdraws one plan. True only when the server confirmed it; the card then shows its record. */
+  const withdrawOne = async (entry: ReplyEntry): Promise<boolean> => {
+    try {
+      const { status, payload } = await apiFetch(`${base}/plans/${entry.result.plan_id}/reject`, {
+        method: "POST",
+        csrfToken,
+      });
+      if (status === 200) {
+        patchReply(entry.id, { stored: payload as StoredPlan, error: null });
+        return true;
+      }
+      patchReply(entry.id, { error: failureText(status, payload) });
+      return false;
+    } catch {
+      patchReply(entry.id, { error: WITHDRAW_FAILED_TEXT });
+      return false;
     }
   };
 
@@ -239,7 +337,6 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     pending: null,
     error: null,
     failure,
-    superseded: false,
   });
 
   /** A reply that carries no plan: the error or the planner's own message. Nothing was stored. */
@@ -267,7 +364,6 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     if (blockedUntil !== null && Date.now() < blockedUntil) return;
     sendingRef.current = true;
     setSending(true);
-    const startedIn = generation.current;
     const userEntry: UserEntry = { id: crypto.randomUUID(), kind: "user", text: message };
     // The user's turn shows at once; the reply follows. The history is what came before it.
     const history = buildHistory(entriesRef.current);
@@ -293,30 +389,22 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
       answer = unplannedReply(NETWORK_TEXT, { kind: "error", retryAfterS: null });
     }
     void loadQuota();
-    if (generation.current !== startedIn) {
-      // The person started a new conversation meanwhile: drop the reply, withdraw its plan.
-      if (isWithdrawable(answer)) withdraw([answer]);
-    } else {
-      const replaces = answer.result.can_run || answer.result.cancelled === true;
-      if (replaces) {
-        // Side effects stay outside the state updater (it may run twice in development).
-        const { entries: next, withdrawn } = supersede(entriesRef.current);
-        withdraw(withdrawn);
-        setEntries([...next, answer]);
-      } else {
-        setEntries((current) => [...current, answer]);
-      }
-    }
+    // A new plan never withdraws an older one: each plan is decided on its own card. A
+    // cancellation withdraws only the plan the server linked to it, and the card shows that only
+    // after the server's own record is read.
+    setEntries((current) => [...current, answer]);
+    const withdrawnId = answer.result.withdrawn_plan_id ?? null;
+    if (withdrawnId !== null) void refreshById(withdrawnId);
     sendingRef.current = false;
     setSending(false);
   };
 
-  const run: AssistantActions["run"] = (entry, options = { confirmSensitive: false }) =>
+  const run: AssistantActions["run"] = (entry, options = { confirmSensitive: false, replacesPlanId: null }) =>
     guarded(`run:${entry.id}`, async () => {
-      if (entry.superseded) return;
       const digest = entry.result.digest;
       if (digest === null) return;
       patchReply(entry.id, { pending: "run", error: null });
+      const replaces = options.replacesPlanId ?? null;
 
       // 1. Approve the exact stored plan (skipped when an earlier attempt already approved it).
       if (entry.stored?.status !== "approved") {
@@ -324,15 +412,18 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
           // The digest is the one the backend returned for this exact plan. The server checks it.
           const { status, payload } = await apiFetch(`${base}/plans/${entry.result.plan_id}/approve`, {
             method: "POST",
-            body: { digest },
+            body: { digest, ...(replaces !== null ? { replaces_plan_id: replaces } : {}) },
             csrfToken,
           });
           if (status !== 200) {
-            // Approval refused: nothing is executed.
+            // Approval refused: nothing is executed, and the other plan is not withdrawn either.
             await fail(entry, status, payload);
+            if (replaces !== null) void refreshById(replaces);
             return;
           }
           patchReply(entry.id, { stored: payload as StoredPlan });
+          // The replaced plan is shown as withdrawn only after the server's record says so.
+          if (replaces !== null) void refreshById(replaces);
         } catch {
           // Unknown outcome. Continue only if the server's own record says it is approved.
           const current = await refresh(entry);
@@ -380,10 +471,15 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
       }
     });
 
-  const newConversation: AssistantActions["newConversation"] = () => {
+  const newConversation: AssistantActions["newConversation"] = async () => {
     generation.current += 1;
-    withdraw(entriesRef.current.filter(isWithdrawable));
-    setEntries([]);
+    const waiting = entriesRef.current.filter(isWithdrawable);
+    const outcomes = await Promise.all(waiting.map((entry) => withdrawOne(entry)));
+    if (outcomes.every(Boolean)) {
+      setEntries([]);
+    }
+    // Otherwise the conversation stays: each plan that could not be withdrawn shows the reason on
+    // its card and is still waiting for the person.
   };
 
   return { entries, sending, now, quota, blockedUntil, send, run, reject, newConversation };

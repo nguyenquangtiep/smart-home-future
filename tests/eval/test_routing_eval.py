@@ -22,19 +22,31 @@ def _module():  # type: ignore[no-untyped-def]
     return module
 
 
-def test_updated_planner_passes_every_routing_case(tmp_path: Path) -> None:
+CURRENT_POLICY = REPO_ROOT / "eval" / "datasets" / "routing_vi_current_policy.json"
+
+
+def test_updated_planner_matches_the_historical_dataset_or_a_documented_revision(
+    tmp_path: Path,
+) -> None:
     module = _module()
     out = tmp_path / "updated.json"
     assert module.run("updated", out) == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
     summary = payload["summary"]
-    failures = [
-        (case["id"], turn["message"])
+    revisions = json.loads(CURRENT_POLICY.read_text(encoding="utf-8"))["revisions"]
+    revised = {(r["case"], r["message"]): r for r in revisions}
+    failures = {
+        (case["id"], turn["message"]): turn
         for case in payload["cases"]
         for turn in case["turns"]
         if not turn["correct"]
-    ]
-    assert failures == []
+    }
+    # Every historical mismatch must be a documented revision that the planner meets exactly; a
+    # revision with no mismatch is stale and must be removed.
+    assert set(failures) == set(revised), (sorted(failures), sorted(revised))
+    for key, turn in failures.items():
+        assert turn["actual_status"] == revised[key]["current_status"], key
+        assert turn["safety_problems"] == [], key
     assert summary["provider_calls_on_deterministic_turns"] == 0
     assert summary["router_false_positives"] == 0
     assert summary["safety_problems"] == 0

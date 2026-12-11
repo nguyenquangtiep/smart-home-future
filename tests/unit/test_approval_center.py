@@ -84,7 +84,9 @@ def _wait(client: TestClient, command_id: str) -> dict[str, Any]:
 
 def _plan(client: TestClient, steps: list[dict[str, Any]], user: dict[str, str]) -> dict[str, Any]:
     client.app.state.planner_provider = ScriptedProvider(steps)
-    resp = client.post(PLANS, json={"message": "Làm giúp tôi"}, headers=user)
+    resp = client.post(
+        PLANS, json={"message": "Bật đèn, điều hòa, rèm và mở khóa cửa giúp tôi."}, headers=user
+    )
     assert resp.status_code == 200, resp.text
     return resp.json()
 

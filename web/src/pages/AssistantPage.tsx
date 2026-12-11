@@ -3,7 +3,7 @@ import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
 import { useHome } from "../home/HomeProvider";
 import { quotaLine, suggestCommands } from "../home/assistantPlan";
-import { useAssistant } from "../home/useAssistant";
+import { outstandingPlans, useAssistant } from "../home/useAssistant";
 import { useViewportFill } from "../home/useViewportFill";
 import { isNearBottom } from "../home/chatScroll";
 
@@ -101,7 +101,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
   };
 
   const startOver = () => {
-    assistant.newConversation();
+    void assistant.newConversation();
     setDraft("");
     atBottomRef.current = true;
     setAtBottom(true);
@@ -167,7 +167,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
               )}
             </div>
           )}
-          {assistant.entries.map((entry) =>
+          {assistant.entries.map((entry, index) =>
             entry.kind === "user" ? (
               <div key={entry.id} className="assistant__bubble assistant__bubble--user">
                 <p>{entry.text}</p>
@@ -178,8 +178,12 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
                   entry={entry}
                   role={role}
                   now={assistant.now}
+                  outstanding={outstandingPlans(assistant.entries, entry.id)}
                   onRun={(target, options) => void assistant.run(target, options)}
                   onReject={(target) => void assistant.reject(target)}
+                  // Only the latest turn may answer the withdrawal question: an old question is answered.
+                  isLatest={index === assistant.entries.length - 1}
+                  onSend={(text) => void assistant.send(text)}
                   onOpenHistory={onOpenHistory}
                 />
               </div>

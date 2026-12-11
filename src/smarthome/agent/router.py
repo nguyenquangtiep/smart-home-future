@@ -35,6 +35,7 @@ from smarthome.agent.recommend import Snapshot, describe_reading, describe_value
 from smarthome.agent.vi_text import normalize, parse_time, temporal_label
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device, DeviceType
+from smarthome.domain.satisfaction import requested_state_holds
 
 RouteKind = Literal["plan", "advisory", "answer", "clarify", "cancel", "refuse", "fallback"]
 
@@ -50,6 +51,11 @@ MISSING_TARGET = "MISSING_TARGET"
 STATE_UNKNOWN = "STATE_UNKNOWN"
 TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
+ALREADY_SATISFIED = "ALREADY_SATISFIED"
+ADVICE_REQUEST = "ADVICE_REQUEST"
+# The person does it themselves or later: the words name a device but do not ask for an action now.
+HANDOFF_REQUEST = "HANDOFF_REQUEST"
+FUTURE_REFINEMENT = "FUTURE_REFINEMENT"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 
 
@@ -195,25 +201,30 @@ _HVAC = [
     (re.compile(r"chế độ\s+quạt\b"), "fan_only"),
     (re.compile(r"chế độ\s+(tự động|auto)\b"), "auto"),
 ]
-_GOALS: list[tuple[re.Pattern[str], Goal]] = [
-    (
-        re.compile(r"\b(tiết kiệm (điện|năng lượng)|giảm tiền điện|đỡ tốn điện|bớt tốn điện)\b"),
-        "save_energy",
-    ),
-    (re.compile(r"\b(đi ngủ|chuẩn bị ngủ|sắp ngủ|chế độ ngủ|ngủ đây|giờ ngủ)\b"), "sleep"),
-    (
-        re.compile(r"\b(về nhà|tôi về|mình về|em về|anh về|chị về|sắp về|về tới|về đến)\b"),
-        "arrival",
-    ),
-    (
-        re.compile(
-            r"\b(nóng quá|thấy nóng|hơi nóng|nóng thế|nóng ghê|nóng nực|nóng vậy|nóng quá trời"
-            r"|nực quá|oi bức|oi quá|bức quá|ngột ngạt)\b"
-        ),
-        "cool",
-    ),
-]
+# A question about what to do or whether it is allowed. It needs reasoning, so it goes to the model
+# even when it names a device: "Bật TV có được không?" is not a command.
+_ADVICE_REQUEST = re.compile(
+    r"\bnên\b|\b(được không|có được|thế nào|làm sao|có cần|cần không|ổn không)\b"
+)
+
+
+# "tự bật" (do it myself) or "bật sau" (later): a command verb that the person hands off or defers.
+# It is not a request to act now, so it goes to the model instead of becoming a runnable plan.
+def is_handoff_phrase(text: str) -> bool:
+    """True when the person says they will act themselves ("tự bật sau"). Used by the planner to
+    ask before treating a declined plan as withdrawn; it never decides a cancellation alone."""
+    return _HANDOFF.search(text.lower()) is not None
+
+
+_HANDOFF = re.compile(
+    r"\btự\s+(bật|tắt|mở|đóng|chỉnh|đặt|khóa|hạ|tăng|giảm)\b"
+    r"|\b(bật|tắt|mở|đóng|chỉnh|đặt|khóa)\s+(sau|lát nữa|sau này)\b"
+)
 _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
+# A follow-up that drops or excludes something from an earlier future intent ("không cần bật đèn").
+_EXCLUSION = re.compile(r"\b(không cần|không muốn|bỏ|thôi|khỏi)\b")
+# An explicit request to act now. Only this (or a present arrival) ends a future intent.
+_NOW_MARKER = re.compile(r"\b(bây giờ|ngay bây giờ|lúc này|ngay lập tức)\b")
 _DEFAULT_DELTA = {
     CapabilityKind.TARGET_TEMPERATURE: 1.0,
     CapabilityKind.BRIGHTNESS: 10.0,
@@ -299,6 +310,47 @@ def _actions(text: str) -> list[str]:
     return actions
 
 
+# Verbs that name a state change the person asks for now. Comparatives ("mát hơn") and bare
+# amounts are not in this set: they stay with the model, and the eligibility gate asks again.
+_EXPLICIT_VERBS = frozenset({"on", "off", "open", "close", "lock", "unlock"})
+# Imperatives that set or adjust a device ("đổi", "tăng", "kéo rèm … xuống"). "để" and "cho"
+# are left out on purpose: "để tôi đọc sách" states a need; it is not a command.
+_ADJUST_VERB = re.compile(r"\b(đặt|chỉnh|cài|đổi|tăng|giảm|hạ|nâng|kéo)\b")
+
+
+def requested_devices(text: str, snap: Snapshot) -> set[str] | None:
+    """Device IDs the person explicitly asks to change now, or None when the wording is not an
+    explicit request.
+
+    An explicit request is an imperative with a control verb ("Bật đèn phòng khách", "Đặt 26 độ").
+    Questions, advice, negations, handoffs, conditions and open needs are never explicit, whatever
+    the model says. The IDs are the devices the wording names, or the devices in the named rooms
+    and of the named types; an empty set means the wording names no device at all."""
+    low = text.lower()
+    if _QUESTION_MARK.search(low) or _QUERY_END.search(low) or _ADVICE_REQUEST.search(low):
+        return None
+    if _NEGATION.search(low) or _HANDOFF.search(low) or _CONDITIONAL.search(low):
+        return None
+    if _QUERY_WORDS.search(low):
+        return None
+    actions = _actions(low)
+    if not (any(action in _EXPLICIT_VERBS for action in actions) or _ADJUST_VERB.search(low)):
+        return None
+    targets = _targets(low, snap)
+    if not (targets.named or targets.types):
+        # A command that names only a room ("bật phòng khách") is not specific enough to run.
+        return None
+    ids = {device.id for device in targets.named}
+    if targets.rooms or targets.types:
+        ids |= {
+            device.id
+            for device in snap.devices
+            if (not targets.rooms or device.room_id in targets.rooms)
+            and (not targets.types or device.type in targets.types)
+        }
+    return ids
+
+
 def _numbers(text: str) -> list[tuple[float, str]]:
     values = []
     for match in _NUMBER.finditer(text):
@@ -373,7 +425,8 @@ class _Router:
                 Decision(
                     "cancel",
                     CANCELLED,
-                    "Đã hủy yêu cầu. Không có thao tác nào được thực hiện.",
+                    # Neutral on purpose: the route states the outcome only after the server acts.
+                    "Đã nhận yêu cầu hủy.",
                     context=EMPTY_CONTEXT,
                 )
             )
@@ -394,18 +447,59 @@ class _Router:
         body = expression.rest if expression else text
         if temporal is None and _CONDITIONAL.search(body):
             temporal = Temporal(kind="future")
-        if _PRESENT_ARRIVAL.search(body):
+        inherited = False
+        if _PRESENT_ARRIVAL.search(body) or _NOW_MARKER.search(body):
             temporal = None
+        elif (
+            temporal is None
+            and self.context.temporal is not None
+            and self.context.temporal.kind == "future"
+        ):
+            # A follow-up ("để 25 độ", "không cần bật đèn") refines an earlier future intent,
+            # so it stays advisory. Only an explicit "bây giờ" makes it runnable.
+            temporal = self.context.temporal
+            inherited = True
+        if inherited and _EXCLUSION.search(body):
+            # Dropping a device from a plan needs the conversation, so the model answers it; the
+            # planner keeps the result advisory because the temporal intent is inherited.
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    FUTURE_REFINEMENT,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
 
         if self.context.intent == "goal" and self.context.goal:
             refined = self._refine_goal(body, temporal)
             if refined is not None:
                 return self._done(refined)
 
-        goal = next((g for pattern, g in _GOALS if pattern.search(body)), None)
-        # An explicit command ("nóng quá, bật điều hòa phòng khách") is handled as that command.
-        if goal is not None and not _actions(body):
-            return self._done(self._goal(goal, body, temporal, Refinements()))
+        if _HANDOFF.search(body):
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    HANDOFF_REQUEST,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
+        if _ADVICE_REQUEST.search(body):
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    ADVICE_REQUEST,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
 
         decision = self._command(body, temporal)
         if decision.kind == "fallback":
@@ -416,6 +510,23 @@ class _Router:
     def _done(self, decision: Decision) -> Decision:
         decision.guardrails = sorted(set(decision.guardrails) | set(self.guardrails))
         return decision
+
+    def _without_satisfied(
+        self, steps: list[ProposedStep]
+    ) -> tuple[list[ProposedStep], list[ProposedStep]]:
+        """Split steps into those still needed and those whose target already holds the value.
+
+        Only fresh, trustworthy state counts as satisfied. Offline, stale or unknown state keeps
+        the step, so the executor decides with current data instead of the planner guessing."""
+        needed: list[ProposedStep] = []
+        satisfied: list[ProposedStep] = []
+        for step in steps:
+            view = self.snap.views.get(step.device_id)
+            if view is not None and requested_state_holds(view, step.capability, step.value):
+                satisfied.append(step)
+            else:
+                needed.append(step)
+        return needed, satisfied
 
     @staticmethod
     def _is_cancel(text: str) -> bool:
@@ -567,7 +678,13 @@ class _Router:
         targets = _targets(text_wo_correction, self.snap)
         actions = _actions(text_wo_correction)
         query = self._is_query(text, actions)
-        hints = {"room_ids": targets.rooms, "device_types": targets.types}
+        # A device named by its own name ("điều hòa phòng ngủ") also marks its type, so the model
+        # still sees it. Its room is not added: room and type filters combine, and a room from one
+        # device would hide the others the request names.
+        hints = {
+            "room_ids": targets.rooms,
+            "device_types": list(dict.fromkeys([*targets.types, *(d.type for d in targets.named)])),
+        }
 
         if not query and _NEGATION.search(text_wo_correction):
             self.guardrails.append(NEGATION)
@@ -627,6 +744,10 @@ class _Router:
             return Decision("fallback", NO_MATCH, **hints)
         action = base_action
         if action is None:
+            return Decision("fallback", NO_MATCH, **hints)
+        if devices is None and targets.empty:
+            # No device, room or type named: an open preference such as "mát hơn" needs reasoning
+            # over the household, not a fixed "which device?" question.
             return Decision("fallback", NO_MATCH, **hints)
         if devices is None:
             return self._clarify_target(targets, action, number, mode, temporal)
@@ -915,6 +1036,21 @@ class _Router:
                 UNSUPPORTED_ACTION,
                 "Không có thiết bị nào ở đó hỗ trợ thao tác này.",
                 details=details,
+            )
+
+        steps, satisfied = self._without_satisfied(steps)
+        if satisfied:
+            satisfied_names = _names(
+                [d for d in devices if any(s.device_id == d.id for s in satisfied)]
+            )
+            details.append(f"{satisfied_names} đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.")
+        if not steps:
+            return Decision(
+                "answer",
+                ALREADY_SATISFIED,
+                "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.",
+                details=details,
+                context=EMPTY_CONTEXT,
             )
 
         names = _names([d for d in devices if any(s.device_id == d.id for s in steps)])

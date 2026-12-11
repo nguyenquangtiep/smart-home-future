@@ -41,6 +41,7 @@ from smarthome.control.execution import (
 )
 from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
+from smarthome.domain.satisfaction import requested_state_holds
 
 PLAN_TTL = timedelta(minutes=10)
 MAX_STEPS = 8
@@ -99,11 +100,19 @@ def in_progress() -> PlanError:
     return PlanError("PLAN_IN_PROGRESS", "kế hoạch đang chạy", 409)
 
 
+def withdrawn() -> PlanError:
+    return PlanError("PLAN_WITHDRAWN", "kế hoạch đã bị hủy; không được duyệt hay chạy", 409)
+
+
+def replaces_self() -> PlanError:
+    return PlanError("PLAN_REPLACES_SELF", "kế hoạch không thể thay thế chính nó", 422)
+
+
 class PlanStatus(StrEnum):
     PENDING_APPROVAL = "pending_approval"
     APPROVED = "approved"  # approved, not yet started; expires if not started in time
     EXECUTING = "executing"
-    SUCCEEDED = "succeeded"  # every step verified
+    SUCCEEDED = "succeeded"  # every step verified or already in the requested state
     STOPPED = "stopped"  # a step was not verified or needs confirmation; later steps not run
     BLOCKED = "blocked"  # rechecked just before running: nothing was sent
     REJECTED = "rejected"
@@ -113,10 +122,17 @@ class PlanStatus(StrEnum):
 
 class StepState(StrEnum):
     PENDING = "pending"
-    SUCCEEDED = "succeeded"
+    SUCCEEDED = "succeeded"  # a command was sent and verified
+    # The device already held the requested state when the step was reached on trustworthy data:
+    # nothing was sent. Reported separately from SUCCEEDED, so it is never counted as verified.
+    ALREADY_SATISFIED = "already_satisfied"
     AWAITING_CONFIRMATION = "awaiting_confirmation"
     STOPPED = "stopped"
     NOT_RUN = "not_run"
+
+
+# Steps that let the plan continue and count towards plan success.
+PASSED_STEP_STATES = frozenset({StepState.SUCCEEDED, StepState.ALREADY_SATISFIED})
 
 
 class PlanStep(BaseModel):
@@ -202,6 +218,14 @@ def plan_digest(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _visible_to(actor: Actor, plan: StoredPlan) -> bool:
+    """A demo visitor sees only plans of their own visitor; a plan bound to a demo visitor is
+    invisible to any other session of that account. Others see every plan of their household."""
+    if plan.session_binding == session_binding(actor):
+        return True
+    return not (actor.demo_session or plan.session_binding is not None)
+
+
 class PlanStore(Protocol):
     """Persistence port for plans. Memory and PostgreSQL stores implement it."""
 
@@ -214,6 +238,15 @@ class PlanStore(Protocol):
         what makes approval, the single run and each terminal transition happen once."""
         ...
 
+    async def save_all_if(self, writes: list[tuple[StoredPlan, PlanStatus]]) -> bool:
+        """Apply several compare-and-set writes as one unit: every expected status must still hold
+        and every write happens, or none does. Used to replace a plan atomically."""
+        ...
+
+    async def list_live(self, home_id: str) -> list[StoredPlan]:
+        """Plans of one household that still wait for approval or for their run."""
+        ...
+
     async def interrupt_executing(self, at: datetime) -> list[str]: ...
 
     async def count_by_status(
@@ -221,6 +254,10 @@ class PlanStore(Protocol):
     ) -> dict[str, int]:
         """Stored plans of one household created in [since, until), counted by status."""
         ...
+
+
+# Plans that have not started and can still be withdrawn or approved.
+LIVE_PLAN_STATUSES = frozenset({PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED})
 
 
 def _settled(status: CommandStatus) -> bool:
@@ -276,7 +313,13 @@ class PlanService:
 
     # ---- approval ------------------------------------------------------------------------
 
-    async def approve(self, actor: Actor, plan_id: str, digest: str) -> StoredPlan:
+    async def approve(
+        self, actor: Actor, plan_id: str, digest: str, *, replaces_plan_id: str | None = None
+    ) -> StoredPlan:
+        """Approve the exact stored plan. With ``replaces_plan_id`` the person also confirms that
+        this plan replaces another of their pending plans: that one is withdrawn first. Every
+        check on the new plan runs before the old one is touched, so a refused approval withdraws
+        nothing."""
         plan = await self._load_for_creator(actor, plan_id)
         plan = await self._expire_if_due(plan)
         if plan.status is not PlanStatus.PENDING_APPROVAL:
@@ -285,28 +328,77 @@ class PlanService:
             raise modified()
         if any(step.needs_confirmation for step in plan.steps) and actor.role is not Role.OWNER:
             raise owner_required()
+        old: StoredPlan | None = None
+        if replaces_plan_id is not None:
+            if replaces_plan_id == plan_id:
+                raise replaces_self()
+            old = await self._close_if_due(await self._load_for_creator(actor, replaces_plan_id))
+            if old.status is PlanStatus.EXECUTING:
+                raise in_progress()
+            if old.status not in LIVE_PLAN_STATUSES:
+                raise not_pending()
+        now = self._control.now()
         approved = plan.model_copy(
-            update={
-                "status": PlanStatus.APPROVED,
-                "approved_by": actor.user_id,
-                "approved_at": self._control.now(),
-            }
+            update={"status": PlanStatus.APPROVED, "approved_by": actor.user_id, "approved_at": now}
         )
-        if not await self._store.save_if(approved, PlanStatus.PENDING_APPROVAL):
-            raise not_pending()
+        if old is None:
+            if not await self._store.save_if(approved, PlanStatus.PENDING_APPROVAL):
+                raise await self._conflict(actor, plan.id, running=False)
+        else:
+            # One unit: the old plan is withdrawn only if the new one is approved in the same
+            # transaction, and the new one is approved only if the old one is withdrawn. Each
+            # write keeps its expected status, so a concurrent change to either plan fails both.
+            withdrawn = old.model_copy(update={"status": PlanStatus.REJECTED, "rejected_at": now})
+            writes = [(withdrawn, old.status), (approved, PlanStatus.PENDING_APPROVAL)]
+            if not await self._store.save_all_if(writes):
+                raise await self._replacement_conflict(actor, old.id, plan.id)
+            await self._audit(actor, "plan.superseded", plan_id=old.id, replaced_by=plan.id)
         await self._audit(actor, "plan.approved", plan_id=plan.id, steps=len(plan.steps))
         return approved
 
+    async def _replacement_conflict(self, actor: Actor, old_id: str, new_id: str) -> PlanError:
+        """Why a replacement was not made, from the statuses the store holds now."""
+        current_old = await self._store.get(actor.home_id, old_id)
+        if current_old is not None and current_old.status is PlanStatus.EXECUTING:
+            return in_progress()
+        if current_old is None or current_old.status not in LIVE_PLAN_STATUSES:
+            return not_pending()
+        return await self._conflict(actor, new_id, running=False)
+
+    async def list_for_actor(self, actor: Actor) -> list[StoredPlan]:
+        """The plans this person can still act on, for restoring them after a page reload. Scoped
+        exactly like ``get``: the creator only, the same household, and the same demo visitor."""
+        if actor.role is Role.GUEST:
+            raise forbidden_role()
+        visible: list[StoredPlan] = []
+        for plan in await self._store.list_live(actor.home_id):
+            if plan.created_by != actor.user_id or not _visible_to(actor, plan):
+                continue
+            plan = await self._close_if_due(plan)
+            if plan.status in LIVE_PLAN_STATUSES:
+                visible.append(plan)
+        return visible
+
     async def reject(self, actor: Actor, plan_id: str) -> StoredPlan:
+        """Withdraw a plan that has not started: pending approval, or approved but not yet run.
+        A withdrawn plan can never be approved or run. A running plan cannot be withdrawn, and
+        withdrawing does not undo commands that were already sent."""
         plan = await self._load_for_creator(actor, plan_id)
-        if plan.status is not PlanStatus.PENDING_APPROVAL:
+        return await self._withdraw(actor, plan, "plan.rejected")
+
+    async def _withdraw(self, actor: Actor, plan: StoredPlan, action: str) -> StoredPlan:
+        plan = await self._expire_if_due(plan)
+        if plan.status is PlanStatus.EXECUTING:
+            raise in_progress()
+        if plan.status not in LIVE_PLAN_STATUSES:
             raise not_pending()
         rejected = plan.model_copy(
             update={"status": PlanStatus.REJECTED, "rejected_at": self._control.now()}
         )
-        if not await self._store.save_if(rejected, PlanStatus.PENDING_APPROVAL):
-            raise not_pending()
-        await self._audit(actor, "plan.rejected", plan_id=plan.id)
+        # Compare-and-set on the status just read: a concurrent approval or run wins or loses once.
+        if not await self._store.save_if(rejected, plan.status):
+            raise await self._conflict(actor, plan.id, running=False)
+        await self._audit(actor, action, plan_id=plan.id)
         return rejected
 
     # ---- execution -----------------------------------------------------------------------
@@ -317,6 +409,8 @@ class PlanService:
         plan = await self._load_for_creator(actor, plan_id)
         if plan.status is PlanStatus.EXECUTING:
             raise in_progress()
+        if plan.status is PlanStatus.REJECTED:
+            raise withdrawn()
         if plan.status in (
             PlanStatus.SUCCEEDED,
             PlanStatus.STOPPED,
@@ -338,7 +432,8 @@ class PlanService:
             update={"status": PlanStatus.EXECUTING, "executed_at": self._control.now()}
         )
         if not await self._store.save_if(running, PlanStatus.APPROVED):
-            raise already_executed()
+            # Lost a race: another request claimed the run, or the plan was withdrawn meanwhile.
+            raise await self._conflict(actor, plan.id, running=True)
         await self._audit(actor, "plan.execution.started", plan_id=plan.id, steps=len(plan.steps))
         try:
             return await self._run_checked(actor, running, confirm_sensitive)
@@ -373,12 +468,12 @@ class PlanService:
             if not await self._store.save_if(plan, PlanStatus.EXECUTING):
                 # The stored record was closed elsewhere (for example by a restart): run no more.
                 return plan
-            if state is not StepState.SUCCEEDED:
+            if state not in PASSED_STEP_STATES:
                 break
         for result in plan.results:
             if result.status is StepState.PENDING:
                 result.status = StepState.NOT_RUN
-        succeeded = all(result.status is StepState.SUCCEEDED for result in plan.results)
+        succeeded = all(result.status in PASSED_STEP_STATES for result in plan.results)
         await self._finish(actor, plan, PlanStatus.SUCCEEDED if succeeded else PlanStatus.STOPPED)
         return plan
 
@@ -411,6 +506,15 @@ class PlanService:
             device_id=step.device_id, capability=step.capability, value=step.value
         )
         try:
+            # Checked again just before dispatch: the state may have changed since approval.
+            device = self._control.device_in_home(actor.home_id, step.device_id)
+            if requested_state_holds(self._control.view(device), step.capability, step.value):
+                result.status = StepState.ALREADY_SATISFIED
+                result.reason = "ALREADY_SATISFIED"
+                await self._audit(
+                    actor, "plan.step.already_satisfied", plan_id=plan.id, position=result.position
+                )
+                return result.status
             submitted = await self._control.submit_command(
                 actor, request, idempotency_key=f"plan:{plan.id}:{result.position}"
             )
@@ -479,13 +583,7 @@ class PlanService:
         if actor.role is Role.GUEST:
             raise forbidden_role()
         plan = await self._store.get(actor.home_id, plan_id)
-        if plan is None:
-            raise not_found()
-        # A demo visitor sees only plans of their own session; others look absent (404). A plan
-        # bound to a demo session is likewise invisible to any other session of that account.
-        if plan.session_binding != session_binding(actor) and (
-            actor.demo_session or plan.session_binding is not None
-        ):
+        if plan is None or not _visible_to(actor, plan):
             raise not_found()
         return plan
 
@@ -498,13 +596,38 @@ class PlanService:
     async def _expire_if_due(self, plan: StoredPlan) -> StoredPlan:
         """An approval or run must happen before the plan expires. Expiry is recorded, not just
         checked, so the plan cannot become runnable again."""
-        if plan.status not in (PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED):
-            return plan
-        if self._control.now() < plan.expires_at:
+        if await self._close_if_due(plan) is not plan:
+            raise expired()
+        return plan
+
+    async def _close_if_due(self, plan: StoredPlan) -> StoredPlan:
+        """Records expiry of a live plan whose time has passed. Returns the plan itself when it is
+        not due, so callers can tell whether anything was closed."""
+        if plan.status not in LIVE_PLAN_STATUSES or self._control.now() < plan.expires_at:
             return plan
         expired_plan = plan.model_copy(update={"status": PlanStatus.EXPIRED})
         await self._store.save_if(expired_plan, plan.status)
-        raise expired()
+        return expired_plan
+
+    async def _conflict(self, actor: Actor, plan_id: str, *, running: bool) -> PlanError:
+        """The error for a lost compare-and-set, from the status the store holds now."""
+        current = await self._store.get(actor.home_id, plan_id)
+        if current is None:
+            return not_found()
+        if current.status is PlanStatus.EXECUTING:
+            return in_progress()
+        if current.status is PlanStatus.REJECTED:
+            return withdrawn()
+        if current.status is PlanStatus.EXPIRED:
+            return expired()
+        if running and current.status in (
+            PlanStatus.SUCCEEDED,
+            PlanStatus.STOPPED,
+            PlanStatus.BLOCKED,
+            PlanStatus.INTERRUPTED,
+        ):
+            return already_executed()
+        return not_approved() if running else not_pending()
 
     async def _audit(self, actor: Actor, action: str, **detail: object) -> None:
         await self._control.audit_plan(actor, action, detail)

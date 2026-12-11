@@ -16,6 +16,7 @@ Chỉnh `NODE_PATH` hoặc sao chép thư mục `web/qa` vào thư mục đó.
 |---|---|---|
 | `poc-shots.mjs` | Chụp 3D sạch, có điểm điều khiển, phòng khách (desktop 2x) và mobile | `BASE_URL`, `OUT_DIR` |
 | `perf2.mjs` | Đo tải trang dashboard và trang 3D, FPS (SwiftShader), heap JS | `BASE_URL` |
+| `cp3-smoke.mjs` | Vòng đời kế hoạch trợ lý: hủy rõ ràng, hỏi lại khi từ chối mơ hồ, thay thế có xác nhận, tải lại, cô lập người dùng (máy tính và điện thoại). Đối chiếu từng bước với trạng thái kế hoạch trên máy chủ | `OUT_DIR` (mặc định `shots`). Yêu cầu API chạy `SMARTHOME_DEV_IDENTITY_ENABLED=true`, Vite ở cổng 5173, và bắt đầu từ trạng thái bộ nhớ sạch |
 
 Ví dụ: `BASE_URL=http://127.0.0.1:4173/ OUT_DIR=C:\tmp\shots node poc-shots.mjs`
 

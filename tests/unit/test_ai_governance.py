@@ -492,6 +492,15 @@ class _ScriptedProvider:
         return Completion(reply, input_tokens=10, output_tokens=5)
 
 
+_PLAN_ON_REPLY = json.dumps(
+    {
+        "status": "plan",
+        "summary": "Bật đèn",
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "on_off", "value": True, "why": "x"}
+        ],
+    }
+)
 _PLAN_REPLY = json.dumps(
     {
         "status": "plan",
@@ -507,7 +516,7 @@ def test_planner_records_flow_into_the_right_outcomes(client: TestClient) -> Non
     plans = f"/api/v1/homes/{HOME_ID}/plans"
 
     def ask() -> str:
-        resp = client.post(plans, json={"message": "Tắt đèn phòng khách."}, headers=MEMBER)
+        resp = client.post(plans, json={"message": "Bật đèn phòng khách."}, headers=MEMBER)
         assert resp.status_code == 200, resp.text
         status: str = resp.json()["status"]
         return status
@@ -520,7 +529,7 @@ def test_planner_records_flow_into_the_right_outcomes(client: TestClient) -> Non
     assert disabled_only["provider_failure_rate"] is None
 
     client.app.state.planner_provider = _ScriptedProvider(
-        LlmError("provider rate limit reached", "rate_limited"), "not json", _PLAN_REPLY
+        LlmError("provider rate limit reached", "rate_limited"), "not json", _PLAN_ON_REPLY
     )
     assert [ask(), ask(), ask()] == ["llm_unavailable", "invalid_output", "ready"]
     summary = _summary(client)

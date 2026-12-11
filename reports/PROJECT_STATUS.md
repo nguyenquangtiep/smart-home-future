@@ -50,6 +50,32 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V6 — Trợ lý hội thoại nhận biết ngữ cảnh (PR #56, nháp) — cập nhật 2026-12-11
+
+**Trạng thái: CHẶN PHÁT HÀNH.** Mô hình Gemini thật **chưa được kiểm chứng** theo giao thức v2. Bằng chứng thật duy nhất là lần chạy gốc 7/10 ca theo kiểm tra tự động; đọc lại từng hội thoại thì chỉ 2 ca đạt sạch (`indirect-01`, `occupants-01`). Bằng chứng gốc được giữ nguyên trong `eval/results/real_model_baseline_v6_7of10.json`.
+
+Đã làm trong PR (kiểm thử chức năng và nhà cung cấp mô phỏng):
+
+- Hợp đồng ý định: nhà cung cấp trực tiếp (Gemini, Anthropic) khai báo `requires_intent`; kế hoạch từ mô hình phải có `intent` là `act` hoặc `agree`. Thiếu, `explore` hoặc `advise` là `invalid_output`. Cờ được chuyển qua lớp ngân sách; trước khi sửa, lớp này làm mất cờ và kiểm tra bị bỏ qua. Ý định do mô hình sinh ra, không phải bằng chứng độc lập về ủy quyền của người dùng.
+- Làm rõ thiếu câu hỏi nhận câu hỏi dự phòng theo ngữ cảnh. Phản hồi không thực thi có bước thì bước bị bỏ, kèm mã cảnh báo cố định `CONTRACT_STEPS_DROPPED`.
+- Đường từ chối "tự bật sau" chuyển cho mô hình, không thành lệnh có thể chạy.
+- Bộ đánh giá: giao thức v2 (16 ca, kỳ vọng đã chỉnh có lý do), khối `dimensions` tách chiều đo tự động và thủ công, phản hồi có kịch bản gán theo lượt, bộ gốc được ghim bằng SHA-256.
+- Tập 12 lượt thật: 8 ca một lượt, `v2-advice-alternative` (ca lỗi multi-02) và `v2-accept-proposal`.
+
+**Vòng đời kế hoạch (cập nhật 2026-12-11):** hủy rõ ràng rút đúng kế hoạch mà ngữ cảnh đã ký tham chiếu; kế hoạch đã duyệt nhưng chưa chạy rút được; kế hoạch đang chạy không rút được; thay thế có xác nhận (`replaces_plan_id`) do máy chủ kiểm. Giao diện không còn tự rút kế hoạch cũ khi có kế hoạch mới. 20 test kiểm kho lưu, gồm tranh chấp, khác người, khác hộ và khác khách demo. Chi tiết và giới hạn: báo cáo QA mục 8I.
+
+**Vòng đời kế hoạch và giao diện (đã hoàn tất, cập nhật 2026-12-11):** từ chối mơ hồ được hỏi lại và chỉ rút khi người dùng xác nhận; thay thế nguyên tử trên PostgreSQL và kho bộ nhớ; giao diện có lựa chọn thay thế do người dùng quyết định, khôi phục kế hoạch sau khi tải lại, và kiểm tra cứng "Cuộc trò chuyện mới". Bằng chứng: 35 test đơn vị lifecycle, 6 test PostgreSQL lifecycle, **484 test tích hợp PostgreSQL đạt** trên cụm cô lập, 108 test web, kịch bản trình duyệt 18/18 (máy tính và một bước điện thoại). Chi tiết và giới hạn: báo cáo QA mục 8J.
+
+**Chặn phát hành (release blockers):**
+
+1. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Cần ủy quyền và đúng 12 lượt (lệnh ở báo cáo QA mục 9).
+2. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ được hướng dẫn trong prompt, chưa có kiểm tra cứng.
+3. Kiểm thử trình duyệt còn hẹp: S6 (hủy thất bại khi kế hoạch đã chạy) và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; giao diện điện thoại mới kiểm một bước.
+
+**Giới hạn còn lại:** ca nhiều lượt có lượt thứ hai phụ thuộc câu trả lời thật của lượt đầu; quyết định sản phẩm về nhu cầu gián tiếp (`indirect-03`), câu hỏi dự phòng và bước trong câu trả lời còn mở; chưa chạy bộ hồi quy đầy đủ cục bộ, để CI xác nhận.
+
+Tài liệu: [kiểm chứng V6](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
 ## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận — 2026-12-10
 
 - Nhánh `feat/conversational-ai-approval-ux` tách từ `main` `3c86dfd`, chưa merge, chưa triển khai. Gemini thật vẫn tắt; không đổi CSDL production, cấu hình Render hay policy.
@@ -108,6 +134,19 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 - Kiểm thử: đơn vị 12/12; API 17/17 (ổn định qua 3 lần); PostgreSQL 6/6 trên container cô lập; web 84/84, typecheck và build đạt; trình duyệt 18/18 trên API và Vite cục bộ (chủ nhà, thành viên, khách, đường lỗi, mobile).
 - Ảnh: [docs/08_quality_assurance/assets/scenes/](../docs/08_quality_assurance/assets/scenes/).
 - Chưa làm: CI chưa xác nhận trên commit cuối; chưa kiểm trên Render hay thiết bị thật; chưa có khóa lạc quan khi sửa cảnh; chưa có lịch trình hay trigger (P1-01).
+
+## V6 — Cổng khả năng thực hiện độc lập — 2026-12-11
+
+Trạng thái: **đã triển khai và kiểm mô phỏng; chưa có bằng chứng mô hình thật sau sửa**, chưa được chủ dự án chấp nhận. Chi tiết: [V6_CONVERSATIONAL_VERIFICATION](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md) mục 8K.
+
+- Bằng chứng gốc Real Eval V2 giữ nguyên, SHA-256 `353952f6…f7ba` (CRLF); bản LF trong git `c4253282…9ce9de`: 7/10, 12/12 lần gọi, 0 lệnh, 2 kế hoạch chạy được sai.
+- Đã thêm cổng độc lập: kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi chấp nhận đúng đề xuất đã lưu có chữ ký.
+- Kiểm tập trung 383 đạt; ruff đạt; giao thức v2 16/16 mô phỏng; bộ hội thoại gốc 54/57 mô phỏng (ba ca cũ chờ quyết định); kiểm soát lập kế hoạch 60/61 (một ca bị thay thế có chủ đích).
+- Đánh giá thật 3/3 (5/5 lần gọi, 0 kế hoạch chạy được sai, 0 lệnh): `eval/results/real_model_followup_v3.json`, SHA-256 `fec1ae7f…b795f` (CRLF), `ecc72f69…8586` (LF). Bằng chứng nhỏ, không khẳng định chất lượng mô hình nói chung.
+- Sửa bốn lỗi CI (định tuyến, PostgreSQL, cấu trúc đầu ra): kỳ vọng hiện hành được ghi bằng revision có lý do, không sửa dữ liệu lịch sử.
+- Chủ dự án chấp thuận (D-V6-1 đến D-V6-5, báo cáo QA mục 8M). Sửa lỗi trước phát hành: câu có dấu hỏi không còn là chấp nhận.
+- Còn lại trước khi phát hành: CI xanh trên commit cuối; chủ dự án tự merge. Không có migration hay biến môi trường mới.
+- Vẫn chưa kiểm chứng: chất lượng mô hình sau sửa; nội dung cần kiến thức ngữ cảnh (rèm và thông gió, lập lịch chưa có, người ở, con số năng lượng) chỉ có trong prompt.
 
 ## Lịch sử lệnh có phân trang — 2026-12-08
 

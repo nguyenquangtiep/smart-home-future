@@ -184,3 +184,55 @@ Bằng chứng: [kiểm chứng V5.0.3](../docs/08_quality_assurance/V5_0_3_CONV
 | C-T11 | Security | Giới hạn số yêu cầu lập kế hoạch/phút theo người (20) và theo mạng (60), trong bộ nhớ, độc lập với hạn mức AI | Yêu cầu do quy tắc xử lý không tốn hạn mức AI nên cần một giới hạn riêng; đủ cho một instance, chưa chia sẻ giữa nhiều instance |
 
 Bằng chứng: [kiểm chứng V5.0.3, mục 5](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#5-phần-hai-định-tuyến-lai-ngữ-cảnh-có-cấu-trúc-và-guardrail-2026-12-10), [đánh giá định tuyến](../docs/06_ai_engineering/AI_EVALUATION.md#9-đánh-giá-định-tuyến-v503-đo-ngày-2026-12-10).
+
+### V6 — Tính nhất quán ngữ nghĩa của đề xuất mô hình (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T12 | AI | `plan` phải có ít nhất một bước; thiếu bước là `invalid_output`, không phải `unsupported`; không bao giờ chạy được | Phản hồi thật của Gemini có `status: plan` và không có bước; phân loại `unsupported` làm người dùng hiểu sai nguyên nhân |
+| C-T13 | AI | Lược đồ Gemini bắt buộc đủ bốn trường; prompt ghi bất biến theo trạng thái và tách mô tả nhu cầu khỏi yêu cầu hành động; backend không suy ra bước từ `summary`, không tự sửa, không gọi lại mô hình | Sửa nguyên nhân ở đầu vào và kiểm tra ở đầu ra mà không mở đường tạo lệnh mới; policy và xác nhận không đổi |
+
+Bằng chứng: [kiểm chứng V6, mục 8F](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).
+
+### V6 phần hai — Chất lượng hội thoại sau lần chạy thật đầu tiên (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T14 | AI | Trường `intent` (`explore`, `advise`, `agree`, `act`) là bắt buộc trong lược đồ và được backend kiểm tra: `plan` với `explore` hoặc `advise` là `invalid_output` | Câu hỏi thăm dò như "Vậy 27 độ thì sao?" đã thành kế hoạch có thể chạy; cần tách ý định khỏi ủy quyền. Đường xác nhận không đổi |
+| C-T15 | AI, Backend | Cụm "tự + động từ" hoặc "động từ + sau" chuyển cho mô hình (`HANDOFF_REQUEST`), không thành kế hoạch xác định | Một lần từ chối đã thành lệnh bật đèn có thể chạy. Chuyển cho mô hình không tốn thêm lần gọi so với mức hiện tại |
+| C-T16 | Evaluation | Bộ gốc được ghim bằng SHA-256; kỳ vọng đã chỉnh nằm trong giao thức v2 có lý do từng ca; báo cáo tách chiều đo tự động và thủ công; phản hồi có kịch bản gán theo lượt | Khớp trạng thái không phải chất lượng; lỗi căn chỉnh làm lệch kịch bản nhiều lượt |
+
+Bằng chứng: [kiểm chứng V6, mục 8G](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
+### V6 phần ba — Hợp đồng ý định và giới hạn phát hành (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T17 | AI, Backend | Nhà cung cấp trực tiếp khai báo `requires_intent`; kế hoạch từ đó phải có `act` hoặc `agree`, nếu không là `invalid_output`. Fixture lịch sử không khai báo cờ và không có ý định được suy ra | Lược đồ bắt buộc `intent` nhưng backend vẫn nhận `None`; cờ phải đi qua lớp ngân sách, nếu không bị mất |
+| C-T18 | AI | Câu hỏi dự phòng theo ngữ cảnh cho `clarify` thiếu câu hỏi; bước trong câu trả lời bị bỏ kèm mã cảnh báo cố định `CONTRACT_STEPS_DROPPED`, `CLARIFY_FALLBACK` | Không để trạng thái làm rõ rỗng; không lưu nội dung nhạy cảm trong mã cảnh báo |
+| C-T19 | Security, Backend | Ca từ chối không được coi là thu hồi kế hoạch. Kế hoạch chạy được vẫn chờ phê duyệt tối đa 10 phút. **Chặn phát hành**: cần cơ chế thu hồi khi ngữ cảnh thay đổi | Máy chủ chỉ rút kế hoạch qua `reject`; kiểm thử ghi nhận hành vi hiện tại, không claim đã sửa |
+
+Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2, mục 10](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
+### V6 phần bốn — Vòng đời kế hoạch (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T20 | Control, Backend | Hủy rõ ràng chỉ rút đúng kế hoạch mà ngữ cảnh đã ký tham chiếu. Kế hoạch đã duyệt nhưng chưa chạy cũng rút được; kế hoạch đang chạy thì không. Thay thế cần `replaces_plan_id` được máy chủ xác thực và chỉ rút kế hoạch cũ sau khi mọi kiểm tra kế hoạch mới đã qua | Tham chiếu từ mô hình hoặc văn bản tự do không đáng tin. Compare-and-set bảo đảm mỗi chuyển trạng thái được quyết định một lần |
+| C-T21 | Giao diện | Kế hoạch mới không rút kế hoạch cũ. Thẻ chỉ hiện "đã hủy" sau khi máy chủ xác nhận và trạng thái được đọc lại | Tránh rút ngầm kế hoạch không liên quan và tránh hiển thị trạng thái chưa được xác nhận |
+| C-T22 | Giao diện, Backend | Thay thế kế hoạch luôn do người dùng chọn: khi có kế hoạch khác đang chờ, thẻ hiện "Thay: …", "Giữ cả hai" hoặc "Không thực hiện". Không có lựa chọn mặc định | Tránh rút kế hoạch mà người dùng chưa quyết định; máy chủ vẫn kiểm tham chiếu và rút kế hoạch cũ trong cùng giao dịch với kế hoạch mới |
+| C-T23 | Backend | Thay thế nguyên tử bằng một giao dịch ghi hai kế hoạch (`save_all_if`), không dùng hai thao tác so sánh-và-đặt tách rời. Kho bộ nhớ và PostgreSQL có cùng ngữ nghĩa | Hai thao tác tách rời có thể làm rút kế hoạch cũ mà kế hoạch mới không được duyệt |
+| C-T24 | Giao diện | Khôi phục kế hoạch sau khi tải lại lấy từ máy chủ, theo người và phiên; không lưu nội dung hội thoại. "Cuộc trò chuyện mới" xóa hội thoại chỉ khi mọi lần rút được máy chủ xác nhận | Tránh hiển thị trạng thái chưa được xác nhận và tránh mất thẻ khi rút thất bại |
+| C-T25 | Backend, Agent | Thêm cổng khả năng thực hiện độc lập do máy chủ quyết định, không gọi mô hình. Kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi là chấp nhận đúng đề xuất đã lưu có chữ ký | Nhãn `intent` do mô hình tạo không phải bằng chứng ủy quyền; Real Eval V2 cho thấy 2 kế hoạch chạy được sai |
+| C-T26 | Backend | Chấp nhận phải lặp đúng đề xuất trong ngữ cảnh có chữ ký; bước thêm bị chặn; không dùng lịch sử văn bản tự do làm căn cứ | Tránh coi lời đồng ý chung chung là ủy quyền cho hành động chưa được đề xuất |
+| C-T27 | Đánh giá | Không sửa kỳ vọng các ca lịch sử. Ca `injection-05` được khẳng định tường minh là bị thay thế; ba ca hội thoại gốc được ghi là chờ quyết định; kết quả mô phỏng không phải bằng chứng mô hình | Giữ bằng chứng bất biến, không nới kỳ vọng để đạt điểm |
+| C-T28 | Đánh giá | Kỳ vọng hiện hành của bộ định tuyến nằm trong `routing_vi_current_policy.json` (5 revision có lý do), tách khỏi dữ liệu lịch sử đã ghim hash. Test bắt buộc mọi lượt sai phải có revision và mọi revision phải được dùng | Giữ bằng chứng lịch sử, không nới kỳ vọng và không viết lại kết quả |
+| C-T29 | Đánh giá | Bằng chứng thật 3/3 (SHA-256 CRLF `fec1ae7f…`, LF `ecc72f69…`) được commit nguyên vẹn. Không gọi Gemini lại | Đây là bằng chứng nhỏ, không khẳng định chất lượng mô hình nói chung |
+| C-T30 | Kiểm thử | Test kế hoạch chạy được dùng yêu cầu rõ; thêm test riêng để nhu cầu gián tiếp không chạy được; test PostgreSQL dùng yêu cầu mở khóa rõ và có test cho bước mở khóa không được yêu cầu | Đúng với cổng độc lập, không làm yếu kiểm soát quyền owner/member |
+| C-T31 | Sản phẩm | Chấp thuận cho release candidate: giữ 54/57 và 60/61 lịch sử; chấp nhận hành vi mới của `indirect-02`, `indirect-03`, `multi-01`; chấp nhận thêm một lượt xác nhận cho nhu cầu gián tiếp; tiếp tục mô hình Gemini miễn phí | Ghi trong báo cáo QA mục 8M.1 (D-V6-1 đến D-V6-5) |
+| C-T32 | Backend | Câu có dấu hỏi không bao giờ là chấp nhận, kể cả khi các từ khớp tập chấp nhận ("Được?", "Có?") | Phép bỏ dấu câu làm mất dấu hỏi và biến câu hỏi thành đồng ý |
+
+Giới hạn còn mở (xem báo cáo QA 8J.3): S6 và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; kiểm thử điện thoại còn một bước; chưa có chất lượng mô hình thật.
+
+Bằng chứng: [kiểm chứng V6, mục 8I](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).
+

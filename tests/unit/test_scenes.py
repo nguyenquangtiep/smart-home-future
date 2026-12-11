@@ -151,3 +151,14 @@ def test_memory_store_isolates_homes_and_closes_interrupted_runs() -> None:
         assert interrupted.finished_at == NOW
 
     asyncio.run(scenario())
+
+
+def test_steps_already_in_the_requested_state_count_as_passed_not_verified() -> None:
+    steps = [_step(1, StepStatus.ALREADY_SATISFIED), _step(2, StepStatus.SUCCEEDED)]
+    assert plan_run_outcome(steps) is RunStatus.SUCCEEDED
+    assert sum(step.status is StepStatus.SUCCEEDED for step in steps) == 1
+
+
+def test_a_stopped_step_still_stops_a_run_that_has_satisfied_steps() -> None:
+    steps = [_step(1, StepStatus.ALREADY_SATISFIED), _step(2, StepStatus.STOPPED)]
+    assert plan_run_outcome(steps) is RunStatus.STOPPED

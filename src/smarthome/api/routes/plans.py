@@ -36,7 +36,7 @@ from starlette.concurrency import run_in_threadpool
 from smarthome.agent.context import EMPTY_CONTEXT, ContextSigner, ConversationContext, ground
 from smarthome.agent.conversation import MAX_TURNS, Turn, check_history
 from smarthome.agent.llm import Completion, LlmProvider
-from smarthome.agent.plan import CheckedStep, PlanResult
+from smarthome.agent.plan import CheckedStep, PlanResult, PlanStatus
 from smarthome.agent.planner import CONTEXT_REGROUNDED, CONTEXT_REJECTED, plan_request
 from smarthome.agent.quota import (
     Attempt,
@@ -86,9 +86,21 @@ class ExecuteBody(BaseModel):
     confirm_sensitive: bool = False
 
 
+class OutstandingPlan(BaseModel):
+    """A plan that still waits for the person, returned after a page reload. ``context`` and its
+    token let a later cancellation reference exactly this plan, as a reply from planning would."""
+
+    plan: StoredPlan
+    context: ConversationContext
+    context_token: str
+
+
 class ApproveBody(BaseModel):
     # The digest of the plan as the client saw it. The server compares it with the stored one.
     digest: Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+    # Set only when the person confirms that this plan replaces another pending plan of theirs.
+    # The server validates the reference (creator, household, session) before withdrawing it.
+    replaces_plan_id: Annotated[str | None, Field(default=None, pattern=r"^[0-9a-f]{32}$")] = None
 
 
 def _require_member(actor: Actor) -> None:
@@ -191,7 +203,31 @@ def _plan_error(exc: PlanError) -> HTTPException:
     return HTTPException(exc.http_status, detail={"code": exc.code, "message": str(exc)})
 
 
+# Summaries of a cancellation. They state an outcome only after the server has acted on it.
+CANCEL_WITHDRAWN = "Đã hủy kế hoạch đang chờ. Kế hoạch này sẽ không được duyệt hay chạy."
+CANCEL_NO_TARGET = (
+    "Chưa hủy gì: cuộc trò chuyện này không liên kết với kế hoạch đang chờ nào. Muốn hủy một "
+    "kế hoạch cụ thể, hãy bấm Hủy kế hoạch trên thẻ của kế hoạch đó."
+)
+
+
+async def _withdraw_linked(
+    request: Request, actor: Actor, plan_ref: str | None, result: PlanResult
+) -> PlanResult:
+    """A cancellation withdraws only the plan the verified context references. Without a valid
+    reference nothing is guessed: no plan is touched and the reply says so."""
+    if plan_ref is None:
+        return result.model_copy(update={"summary": CANCEL_NO_TARGET})
+    try:
+        await request.app.state.plans.reject(actor, plan_ref)
+    except PlanError as exc:
+        return result.model_copy(update={"summary": f"Chưa hủy được kế hoạch: {exc}"})
+    return result.model_copy(update={"summary": CANCEL_WITHDRAWN, "withdrawn_plan_id": plan_ref})
+
+
 def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
+    """Only steps that still need a command are stored. A step already in the requested state is
+    left out, so approval can never turn it into an action that was not reviewed."""
     return [
         PlanStep(
             device_id=step.device_id,
@@ -201,6 +237,7 @@ def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
             needs_confirmation=step.outcome == "require_confirmation",
         )
         for step in checked
+        if not step.already_satisfied
     ]
 
 
@@ -240,6 +277,10 @@ async def create_plan(
     except RequestTooLargeError:
         raise request_too_large() from None
     result = outcome.result
+    if result.status is PlanStatus.CANCELLED:
+        # ``context.plan_id`` is set only when the context token verified for this household and
+        # session (see _verified_context); otherwise it is None.
+        result = await _withdraw_linked(request, actor, context.plan_id, result)
     token = _signer(request).sign(result.context, actor.home_id, _binding(actor))
     result = result.model_copy(update={"context_token": token})
     # Recorded before any plan is stored: if the record cannot be written, nothing is stored.
@@ -258,6 +299,23 @@ async def create_plan(
     return result.model_copy(update={"expires_at": stored.expires_at, "digest": stored.digest})
 
 
+@router.get("", response_model=list[OutstandingPlan])
+async def list_outstanding_plans(actor: ActorDep, request: Request) -> list[OutstandingPlan]:
+    """The person's plans that still wait for approval or for their run, in this household and
+    demo visitor only. Restores the cards after a reload; the conversation itself is not stored."""
+    try:
+        plans = await request.app.state.plans.list_for_actor(actor)
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+    signer = _signer(request)
+    outstanding = []
+    for plan in plans:
+        context = ConversationContext(plan_id=plan.id)
+        token = signer.sign(context, actor.home_id, _binding(actor))
+        outstanding.append(OutstandingPlan(plan=plan, context=context, context_token=token))
+    return outstanding
+
+
 @router.get("/{plan_id}", response_model=StoredPlan)
 async def get_plan(plan_id: str, actor: ActorDep, request: Request) -> StoredPlan:
     try:
@@ -272,7 +330,9 @@ async def approve_plan(
 ) -> StoredPlan:
     _allow_demo_simulator_only(actor, control)
     try:
-        return await request.app.state.plans.approve(actor, plan_id, body.digest)
+        return await request.app.state.plans.approve(
+            actor, plan_id, body.digest, replaces_plan_id=body.replaces_plan_id
+        )
     except PlanError as exc:
         raise _plan_error(exc) from None
 

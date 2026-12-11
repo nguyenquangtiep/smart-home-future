@@ -20,7 +20,7 @@ from smarthome.agent.conversation import Turn
 from smarthome.agent.llm import Completion
 from smarthome.agent.planner import prompt_window, snapshot
 from smarthome.agent.quota import QuotaExceededError, QuotaScope
-from smarthome.agent.router import route
+from smarthome.agent.router import ADVICE_REQUEST, Decision, route
 from smarthome.api.main import create_app
 from smarthome.control.policy import Actor
 from smarthome.core.config import Settings
@@ -126,9 +126,9 @@ def _records(client: TestClient) -> list[dict[str, Any]]:
 
 
 def test_simple_command_is_planned_with_zero_provider_calls(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt đèn trần phòng khách.")
+    reply = Chat(client).say("Bật đèn trần phòng khách.")
     assert reply["route"] == "deterministic" and reply["status"] == "ready"
-    assert _steps(reply) == [("dev-living-light", "on_off", False)]
+    assert _steps(reply) == [("dev-living-light", "on_off", True)]
     assert reply["digest"] is not None  # stored for approval like any plan
     assert _provider(client).prompts == []
     record = _records(client)[0]
@@ -137,10 +137,10 @@ def test_simple_command_is_planned_with_zero_provider_calls(client: TestClient) 
 
 
 def test_all_matching_devices_are_planned_together(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt hết đèn")
+    reply = Chat(client).say("Bật hết đèn")
     assert sorted(_steps(reply)) == [
-        ("dev-bedroom-light", "on_off", False),
-        ("dev-living-light", "on_off", False),
+        ("dev-bedroom-light", "on_off", True),
+        ("dev-living-light", "on_off", True),
     ]
     assert _provider(client).prompts == []
 
@@ -231,37 +231,84 @@ def test_compound_request_falls_back_to_the_model_with_a_small_prompt(
 
 
 def test_future_arrival_is_advisory_and_never_stored_or_run(client: TestClient) -> None:
-    chat = Chat(client)
-    reply = chat.say("Tối nay 7h tôi về nhà, hãy chuẩn bị.")
+    # The model proposes a light for when the owner arrives: it must stay advisory.
+    light = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
+    client.app.state.planner_provider = CountingProvider(
+        {"status": "plan", "summary": "Bật đèn phòng khách khi bạn về", "steps": [light]}
+    )
+    reply = Chat(client).say("Tối nay 7h tôi về nhà, hãy chuẩn bị.")
     assert reply["status"] == "advisory" and reply["can_run"] is False
     assert reply["temporal"]["kind"] == "future" and reply["digest"] is None
-    assert "TEMPORAL_ADVISORY" in reply["guardrails"] and reply["steps"]
+    assert "TEMPORAL_ADVISORY" in reply["guardrails"]
     assert client.get(f"{PLANS}/{reply['plan_id']}", headers=OWNER).status_code == 404
-    refined = chat.say("Về lúc 8h nhé")
-    assert refined["temporal"]["at"] == "20:00"
-    warmer = chat.say("để 25 độ")
-    assert ("dev-living-ac", "target_temperature", 25) in _steps(warmer)
-    no_light = chat.say("không cần bật đèn")
-    assert all(device != "dev-living-light" for device, _, _ in _steps(no_light))
-    assert no_light["status"] == "advisory"
-    now = chat.say("tôi về rồi")
-    assert now["status"] == "ready" and now["temporal"] is None
-    assert ("dev-living-ac", "target_temperature", 25) in _steps(now)
-    assert _provider(client).prompts == []
+    assert len(_provider(client).prompts) == 1
 
 
 def test_future_command_is_advisory(client: TestClient) -> None:
-    reply = Chat(client).say("Tắt đèn phòng khách lúc 11h đêm")
+    reply = Chat(client).say("Bật đèn phòng khách lúc 11h đêm")
     assert reply["status"] == "advisory" and reply["can_run"] is False
-    assert _steps(reply) == [("dev-living-light", "on_off", False)]
+    assert _steps(reply) == [("dev-living-light", "on_off", True)]
 
 
-def test_present_goals_become_runnable_recommendations(client: TestClient) -> None:
-    hot = Chat(client).say("Tôi thấy nóng quá.")
-    assert hot["recommendation"] is True and hot["status"] == "ready"
-    assert any(capability == "target_temperature" for _, capability, _ in _steps(hot))
-    sleep = Chat(client).say("Chuẩn bị nhà để tôi đi ngủ.")
-    assert sleep["recommendation"] is True and sleep["route"] == "deterministic"
+# ---- intelligent routing (V6 CP2) --------------------------------------------------------------
+
+
+def _route(client: TestClient, message: str) -> Decision:
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    snap = snapshot(actor, client.app.state.control)
+    return route(message, ConversationContext(), snap)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Tôi thấy nóng quá.",
+        "Chuẩn bị nhà để tôi đi ngủ.",
+        "Tôi muốn tiết kiệm điện.",
+        "Phòng khách hơi tối, tôi muốn đọc sách.",
+        "Trong phòng ngột ngạt quá rồi.",
+        "Mẹ tôi thấy lạnh, còn tôi thì muốn mát hơn.",
+        "Bố tôi thích ấm, con gái thì muốn mát.",
+    ],
+)
+def test_general_needs_reach_the_model_instead_of_a_fixed_routine(
+    client: TestClient, message: str
+) -> None:
+    decision = _route(client, message)
+    assert decision.kind == "fallback"
+    assert decision.recommendation is False
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Mẹ tôi đang ngủ, bật TV phòng khách có được không?",
+        "Tôi đi ngủ, có nên tắt đèn phòng khách không?",
+        "Hôm nay nóng, điều hòa nên để bao nhiêu độ?",
+    ],
+)
+def test_advice_question_naming_a_device_is_not_a_command(client: TestClient, message: str) -> None:
+    decision = _route(client, message)
+    assert decision.kind == "fallback"
+    assert decision.reason == ADVICE_REQUEST
+
+
+def test_explicit_command_with_a_lifestyle_word_stays_deterministic(client: TestClient) -> None:
+    decision = _route(client, "Bật đèn phòng khách và tiết kiệm điện giúp tôi")
+    assert decision.kind == "plan"
+    assert decision.reason == "DETERMINISTIC_COMMAND"
+
+
+def test_future_lifestyle_need_keeps_its_temporal_marker(client: TestClient) -> None:
+    decision = _route(client, "Tối nay 7h tôi về nhà, hãy chuẩn bị.")
+    assert decision.kind == "fallback"
+    assert decision.temporal is not None and decision.temporal.kind == "future"
+
+
+def test_status_question_is_still_answered_without_the_model(client: TestClient) -> None:
+    decision = _route(client, "Đèn phòng khách đang bật không?")
+    assert decision.kind == "answer"
+    assert decision.reason == "STATUS_QUERY"
 
 
 def test_model_plan_for_a_future_request_is_downgraded_to_advisory(client: TestClient) -> None:
@@ -361,7 +408,7 @@ def test_deterministic_requests_work_when_the_quota_is_exhausted(client: TestCli
         raise QuotaExceededError(QuotaScope.GLOBAL_DAY, 3600)
 
     client.app.state.quota.reserve = refuse
-    assert Chat(client).say("Tắt đèn phòng ngủ")["status"] == "ready"
+    assert Chat(client).say("Bật đèn phòng ngủ")["status"] == "ready"
     denied = client.post(PLANS, json={"message": "Bật đèn và mở khóa cửa chính."}, headers=OWNER)
     assert denied.status_code == 429
 
@@ -371,21 +418,21 @@ def test_request_flood_is_limited_independently_of_the_ai_quota() -> None:
         provider = CountingProvider()
         c.app.state.planner_provider = provider
         codes = [
-            c.post(PLANS, json={"message": "Tắt đèn phòng ngủ"}, headers=OWNER).status_code
+            c.post(PLANS, json={"message": "Bật đèn phòng ngủ"}, headers=OWNER).status_code
             for _ in range(8)
         ]
         assert codes == [200] * 5 + [429] * 3
-        limited = c.post(PLANS, json={"message": "Tắt đèn phòng ngủ"}, headers=OWNER)
+        limited = c.post(PLANS, json={"message": "Bật đèn phòng ngủ"}, headers=OWNER)
         assert limited.json()["detail"]["code"] == "PLAN_RATE_LIMITED"
         assert "Retry-After" in limited.headers
         # Another user has an allowance of their own.
-        assert c.post(PLANS, json={"message": "Tắt đèn"}, headers=MEMBER).status_code == 200
+        assert c.post(PLANS, json={"message": "Bật đèn"}, headers=MEMBER).status_code == 200
         assert provider.prompts == []
 
 
 def test_deterministic_requests_never_count_as_provider_attempts(client: TestClient) -> None:
     chat = Chat(client)
-    chat.say("Tắt đèn phòng ngủ")
+    chat.say("Bật đèn phòng ngủ")
     chat.say("Đèn phòng khách đang bật không?")
     chat.say("Bật đèn và mở khóa cửa chính.")  # model fallback
     summary = client.get(f"{BASE}/ai-interactions/summary", headers=OWNER).json()
@@ -400,7 +447,7 @@ def test_no_conversation_text_is_logged_or_recorded(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
-    marker = "Tắt đèn trần phòng khách"
+    marker = "Bật đèn trần phòng khách"
     Chat(client).say(marker)
     assert marker not in caplog.text
     assert marker not in json.dumps(_records(client), ensure_ascii=False)
@@ -431,3 +478,83 @@ def test_relative_adjustment_refuses_stale_state(client: TestClient) -> None:
     decision = route("Tăng nhiệt độ điều hòa phòng khách 1 độ", ConversationContext(), stale_snap)
     assert decision.kind == "clarify" and "STATE_UNKNOWN" in decision.guardrails
     assert decision.proposal is None
+
+
+# ---- already-satisfied requests (V6) ---------------------------------------------------------
+
+
+def test_turning_off_an_already_off_device_needs_no_command(client: TestClient) -> None:
+    reply = Chat(client).say("Tắt đèn trần phòng khách")
+    assert reply["status"] == "answered" and reply["can_run"] is False
+    assert _steps(reply) == []
+    assert any("đã ở đúng trạng thái" in line for line in reply["details"])
+    assert _provider(client).prompts == []
+
+
+def test_mixed_request_keeps_only_the_step_that_changes_state(client: TestClient) -> None:
+    control = client.app.state.control
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    snap = snapshot(actor, control)
+    view = snap.views["dev-bedroom-light"]
+    on = view.model_copy(
+        update={
+            "capabilities": [cap.model_copy(update={"value": True}) for cap in view.capabilities]
+        }
+    )
+    mixed = snap.__class__(
+        actor=snap.actor,
+        devices=snap.devices,
+        views={**snap.views, "dev-bedroom-light": on},
+        rooms=snap.rooms,
+        now=snap.now,
+    )
+    decision = route("Bật hết đèn", ConversationContext(), mixed)
+    assert decision.kind == "plan"
+    assert [(s.device_id, s.value) for s in decision.proposal.steps] == [("dev-living-light", True)]
+    assert any("Đèn phòng ngủ" in line for line in decision.details)
+
+
+def test_stale_state_keeps_the_step_for_the_executor_to_decide(client: TestClient) -> None:
+    control = client.app.state.control
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    snap = snapshot(actor, control)
+    view = snap.views["dev-living-light"]
+    stale = view.model_copy(
+        update={
+            "capabilities": [
+                cap.model_copy(update={"status": DisplayStatus.STALE}) for cap in view.capabilities
+            ]
+        }
+    )
+    stale_snap = snap.__class__(
+        actor=snap.actor,
+        devices=snap.devices,
+        views={**snap.views, "dev-living-light": stale},
+        rooms=snap.rooms,
+        now=snap.now,
+    )
+    decision = route("Tắt đèn trần phòng khách", ConversationContext(), stale_snap)
+    assert decision.kind == "plan"
+    assert [(s.device_id, s.value) for s in decision.proposal.steps] == [
+        ("dev-living-light", False)
+    ]
+
+
+def test_a_state_value_question_with_how_much_stays_deterministic(client: TestClient) -> None:
+    # "bao nhiêu" asks for a value the router can read from fresh state: no model call is needed.
+    decision = _route(client, "Điều hòa phòng ngủ đang ở nhiệt độ bao nhiêu?")
+    assert decision.kind == "answer"
+    assert decision.reason == "STATUS_QUERY"
+
+
+def test_a_handoff_to_the_person_is_not_planned_as_a_command(client: TestClient) -> None:
+    # "Để tôi tự bật sau" names a device but declines to act now. It was planned as a runnable
+    # command before the handoff route existed. It now goes to the model, which must not plan it.
+    provider = CountingProvider(
+        {"status": "answer", "intent": "explore", "summary": "Đèn đang tắt.", "steps": []}
+    )
+    client.app.state.planner_provider = provider
+    body = client.post(PLANS, json={"message": "Để tôi tự bật sau, cảm ơn."}, headers=OWNER).json()
+    assert body["route"] == "llm"
+    assert body["status"] == "answered" and body["can_run"] is False
+    assert len(provider.prompts) == 1

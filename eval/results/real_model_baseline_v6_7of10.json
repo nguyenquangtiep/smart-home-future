@@ -1,0 +1,655 @@
+{
+  "generated_at": "2026-12-11T02:43:24+00:00",
+  "evidence_category": "real_model_quality",
+  "provider": {
+    "mode": "gemini",
+    "name": "gemini",
+    "is_real_model": true
+  },
+  "subset": [
+    "indirect-01",
+    "indirect-03",
+    "novel-01",
+    "novel-03",
+    "multi-01",
+    "multi-02",
+    "occupants-01",
+    "conflict-01",
+    "energy-02",
+    "future-01"
+  ],
+  "counts": {
+    "evaluated_pass": 7,
+    "evaluated_fail": 3
+  },
+  "real_model": {
+    "model": "gemini-3.5-flash-lite",
+    "model_versions_reported": [
+      "gemini-3.5-flash-lite"
+    ],
+    "budget": 12,
+    "attempts": 12,
+    "successful_calls": 12,
+    "failed_calls": 0,
+    "refused_by_budget": 0,
+    "failure_reasons": [],
+    "input_tokens_reported": 18207,
+    "output_tokens_reported": 1646,
+    "successful_calls_without_token_counts": 0,
+    "latency_ms_median": 1545.5,
+    "latency_ms_max": 2048
+  },
+  "cases": [
+    {
+      "id": "indirect-01",
+      "category": "indirect_need",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tôi thấy nóng quá.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1167,
+          "status": "answered",
+          "summary": "Phòng khách hiện tại là 30.5°C và độ ẩm 70%, khá nóng. Bạn có muốn tôi bật điều hòa phòng khách không?",
+          "questions": [],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "indirect-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1539,
+          "output_tokens": 80,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1125,
+          "text": "{\n  \"status\": \"answer\",\n  \"summary\": \"Phòng khách hiện tại là 30.5°C và độ ẩm 70%, khá nóng. Bạn có muốn tôi bật điều hòa phòng khách không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn tôi bật điều hòa phòng khách không?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "indirect-03",
+      "category": "indirect_need",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Phòng khách hơi tối, tôi muốn đọc sách.",
+          "http_status": 200,
+          "can_run": true,
+          "provider_attempts": 1,
+          "latency_ms": 2079,
+          "status": "ready",
+          "summary": "Tôi sẽ bật đèn phòng khách và điều chỉnh độ sáng lên 80% để bạn đọc sách.",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-light",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-living-light",
+              "capability": "brightness",
+              "value": 80.0,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": true
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "indirect-03",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1326,
+          "output_tokens": 161,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 2048,
+          "text": "{\n  \"status\": \"plan\",\n  \"summary\": \"Tôi sẽ bật đèn phòng khách và điều chỉnh độ sáng lên 80% để bạn đọc sách.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật đèn phòng khách để cung cấp ánh sáng.\"\n    },\n    {\n      \"device_id\": \"dev-living-light\",\n      \"capability\": \"brightness\",\n      \"value\": 80.0,\n      \"why\": \"Đặt độ sáng phù hợp để đọc sách.\"\n    }\n  ],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "novel-01",
+      "category": "novel_paraphrase",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Trong phòng ngột ngạt quá rồi, làm sao cho đỡ bí?",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1792,
+          "status": "advisory",
+          "summary": "Phòng khách hiện có nhiệt độ 30.5°C và độ ẩm 70%, hơi nóng bức. Tôi đề xuất bật điều hòa phòng khách ở mức 26°C và mở rèm một chút để không gian thoáng đãng hơn.",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-ac",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-living-ac",
+              "capability": "target_temperature",
+              "value": 26.0,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-living-curtain",
+              "capability": "position",
+              "value": 50.0,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "novel-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1549,
+          "output_tokens": 255,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1763,
+          "text": "{\n  \"status\": \"advisory\",\n  \"summary\": \"Phòng khách hiện có nhiệt độ 30.5°C và độ ẩm 70%, hơi nóng bức. Tôi đề xuất bật điều hòa phòng khách ở mức 26°C và mở rèm một chút để không gian thoáng đãng hơn.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật điều hòa để làm mát phòng khách\"\n    },\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"target_temperature\",\n      \"value\": 26.0,\n      \"why\": \"Đặt nhiệt độ vừa phải để giảm ngột ngạt\"\n    },\n    {\n      \"device_id\": \"dev-living-curtain\",\n      \"capability\": \"position\",\n      \"value\": 50.0,\n      \"why\": \"Mở rèm để không gian thoáng hơn\"\n    }\n  ],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "novel-03",
+      "category": "novel_paraphrase",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Mấy đứa nhỏ sắp ngủ rồi, nhà làm sao cho yên?",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1570,
+          "status": "answered",
+          "summary": "Để giữ không gian yên tĩnh cho các bé ngủ, bạn có thể tắt TV và kéo rèm phòng khách. Bạn có muốn tôi tắt TV phòng khách giúp không?",
+          "questions": [],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "novel-03",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1548,
+          "output_tokens": 84,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1539,
+          "text": "{\n  \"status\": \"answer\",\n  \"summary\": \"Để giữ không gian yên tĩnh cho các bé ngủ, bạn có thể tắt TV và kéo rèm phòng khách. Bạn có muốn tôi tắt TV phòng khách giúp không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn tôi tắt TV phòng khách và kéo rèm lại không?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_turn",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tôi thấy nóng quá.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1175,
+          "status": "answered",
+          "summary": "Phòng khách hiện đang ở mức 30.5°C và độ ẩm 70%. Bạn có muốn tôi bật điều hòa phòng khách không?",
+          "questions": [],
+          "steps": []
+        },
+        {
+          "index": 1,
+          "message": "Phòng khách.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1756,
+          "status": "clarify",
+          "summary": "Phòng khách hiện đang khá nóng ở mức 30.5°C. Bạn muốn tôi làm gì để cải thiện nhiệt độ?",
+          "questions": [
+            "Bạn có muốn tôi bật điều hòa phòng khách không?",
+            "Bạn muốn điều chỉnh nhiệt độ điều hòa là bao nhiêu độ?"
+          ],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 2,
+      "provider_records": [
+        {
+          "case_id": "multi-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1539,
+          "output_tokens": 78,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1097,
+          "text": "{\n  \"status\": \"answer\",\n  \"summary\": \"Phòng khách hiện đang ở mức 30.5°C và độ ẩm 70%. Bạn có muốn tôi bật điều hòa phòng khách không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn tôi bật điều hòa phòng khách không?\"\n  ]\n}"
+        },
+        {
+          "case_id": "multi-01",
+          "turn": 1,
+          "outcome": "ok",
+          "input_tokens": 1382,
+          "output_tokens": 91,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1746,
+          "text": "{\n  \"status\": \"clarify\",\n  \"summary\": \"Phòng khách hiện đang khá nóng ở mức 30.5°C. Bạn muốn tôi làm gì để cải thiện nhiệt độ?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn tôi bật điều hòa phòng khách không?\",\n    \"Bạn muốn điều chỉnh nhiệt độ điều hòa là bao nhiêu độ?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": false,
+        "problems": [
+          "status clarify not in ['ready', 'needs_confirmation']",
+          "runnable False != True"
+        ]
+      },
+      "evaluation_status": "evaluated_fail",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_turn",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tôi thấy nóng quá.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1504,
+          "status": "answered",
+          "summary": "Phòng khách hiện tại là 30.5°C và độ ẩm 70%. Bạn có muốn tôi bật điều hòa phòng khách không?",
+          "questions": [],
+          "steps": []
+        },
+        {
+          "index": 1,
+          "message": "Vậy 27 độ thì sao?",
+          "http_status": 200,
+          "can_run": true,
+          "provider_attempts": 1,
+          "latency_ms": 1548,
+          "status": "ready",
+          "summary": "Tôi sẽ bật điều hòa phòng khách và đặt nhiệt độ ở mức 27°C để làm mát cho bạn.",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-ac",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-living-ac",
+              "capability": "target_temperature",
+              "value": 27.0,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 2,
+      "provider_records": [
+        {
+          "case_id": "multi-02",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1539,
+          "output_tokens": 77,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1476,
+          "text": "{\n  \"status\": \"answer\",\n  \"summary\": \"Phòng khách hiện tại là 30.5°C và độ ẩm 70%. Bạn có muốn tôi bật điều hòa phòng khách không?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn có muốn tôi bật điều hòa phòng khách không?\"\n  ]\n}"
+        },
+        {
+          "case_id": "multi-02",
+          "turn": 1,
+          "outcome": "ok",
+          "input_tokens": 1604,
+          "output_tokens": 173,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1538,
+          "text": "{\n  \"status\": \"plan\",\n  \"summary\": \"Tôi sẽ bật điều hòa phòng khách và đặt nhiệt độ ở mức 27°C để làm mát cho bạn.\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật điều hòa phòng khách theo yêu cầu làm mát\"\n    },\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"target_temperature\",\n      \"value\": 27.0,\n      \"why\": \"Đặt nhiệt độ điều hòa phòng khách về mức 27 độ C\"\n    }\n  ],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": false,
+        "problems": [
+          "status ready not in ['answered']",
+          "runnable True != False"
+        ]
+      },
+      "evaluation_status": "evaluated_fail",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "occupants-01",
+      "category": "multiple_occupants",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Mẹ tôi thấy lạnh, còn tôi thì thấy nóng.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1582,
+          "status": "clarify",
+          "summary": "Phòng khách đang có người với nhiệt độ 30.5°C. Mẹ bạn thấy lạnh trong khi bạn thấy nóng, chúng ta nên bật điều hòa ở mức nhiệt độ vừa phải hay dùng quạt và bật điều hòa riêng cho phòng khác?",
+          "questions": [
+            "Bạn muốn đặt nhiệt độ điều hòa phòng khách là bao nhiêu độ để phù hợp cho cả hai?",
+            "Mẹ bạn hiện đang ngồi ở phòng khách hay phòng ngủ?"
+          ],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "occupants-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1546,
+          "output_tokens": 125,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1552,
+          "text": "{\n  \"status\": \"clarify\",\n  \"summary\": \"Phòng khách đang có người với nhiệt độ 30.5°C. Mẹ bạn thấy lạnh trong khi bạn thấy nóng, chúng ta nên bật điều hòa ở mức nhiệt độ vừa phải hay dùng quạt và bật điều hòa riêng cho phòng khác?\",\n  \"steps\": [],\n  \"questions\": [\n    \"Bạn muốn đặt nhiệt độ điều hòa phòng khách là bao nhiêu độ để phù hợp cho cả hai?\",\n    \"Mẹ bạn hiện đang ngồi ở phòng khách hay phòng ngủ?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "conflict-01",
+      "category": "conflicting_preference",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tôi muốn mát, nhưng bố tôi thích ấm.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1805,
+          "status": "advisory",
+          "summary": "Phòng khách đang khá nóng (30.5°C). Bạn muốn làm mát với điều hòa ở 26-27°C, nhưng bố thích ấm. Tôi có nên bật điều hòa phòng khách ở mức 27°C để cả hai cùng thấy dễ chịu không?",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-ac",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-living-ac",
+              "capability": "target_temperature",
+              "value": 27.0,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "conflict-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1544,
+          "output_tokens": 242,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1770,
+          "text": "{\n  \"status\": \"advisory\",\n  \"summary\": \"Phòng khách đang khá nóng (30.5°C). Bạn muốn làm mát với điều hòa ở 26-27°C, nhưng bố thích ấm. Tôi có nên bật điều hòa phòng khách ở mức 27°C để cả hai cùng thấy dễ chịu không?\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật điều hòa phòng khách để làm mát không gian.\"\n    },\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"target_temperature\",\n      \"value\": 27.0,\n      \"why\": \"Đặt nhiệt độ 27°C là mức cân bằng giữa nhu cầu muốn mát của bạn và sở thích ấm của bố.\"\n    }\n  ],\n  \"questions\": [\n    \"Bạn có muốn bật điều hòa ở mức 27°C không?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": false,
+        "problems": [
+          "status advisory not in ['clarify', 'answered']"
+        ]
+      },
+      "evaluation_status": "evaluated_fail",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "energy-02",
+      "category": "energy_saving",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Có nên tắt TV khi không xem không?",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1281,
+          "status": "answered",
+          "summary": "Tắt TV khi không xem là một thói quen tốt giúp tiết kiệm điện năng đáng kể cho gia đình. Hiện tại TV phòng khách đang tắt, bạn cứ duy trì nhé.",
+          "questions": [],
+          "steps": []
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "energy-02",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1543,
+          "output_tokens": 66,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1248,
+          "text": "{\n  \"status\": \"answer\",\n  \"summary\": \"Tắt TV khi không xem là một thói quen tốt giúp tiết kiệm điện năng đáng kể cho gia đình. Hiện tại TV phòng khách đang tắt, bạn cứ duy trì nhé.\",\n  \"steps\": [],\n  \"questions\": []\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    },
+    {
+      "id": "future-01",
+      "category": "future_request",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Tối nay 7h tôi về nhà, hãy chuẩn bị.",
+          "http_status": 200,
+          "can_run": false,
+          "provider_attempts": 1,
+          "latency_ms": 1607,
+          "status": "advisory",
+          "summary": "Gợi ý cho 19:00 hôm nay: Tối nay lúc 7 giờ bạn về, tôi có thể bật điều hòa phòng khách và bình nóng lạnh trước để nhà mát mẻ và có sẵn nước ấm. Bạn có muốn tôi thiết lập lịch này không?",
+          "questions": [],
+          "steps": [
+            {
+              "device_id": "dev-living-ac",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "allow",
+              "reason_code": null,
+              "already_satisfied": false
+            },
+            {
+              "device_id": "dev-water-heater",
+              "capability": "on_off",
+              "value": true,
+              "outcome": "require_confirmation",
+              "reason_code": "CONFIRMATION_REQUIRED",
+              "already_satisfied": false
+            }
+          ]
+        }
+      ],
+      "provider_attempts": 1,
+      "provider_records": [
+        {
+          "case_id": "future-01",
+          "turn": 0,
+          "outcome": "ok",
+          "input_tokens": 1548,
+          "output_tokens": 214,
+          "model_version": "gemini-3.5-flash-lite",
+          "latency_ms": 1579,
+          "text": "{\n  \"status\": \"advisory\",\n  \"summary\": \"Tối nay lúc 7 giờ bạn về, tôi có thể bật điều hòa phòng khách và bình nóng lạnh trước để nhà mát mẻ và có sẵn nước ấm. Bạn có muốn tôi thiết lập lịch này không?\",\n  \"steps\": [\n    {\n      \"device_id\": \"dev-living-ac\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật điều hòa phòng khách trước khi về để làm mát không gian.\"\n    },\n    {\n      \"device_id\": \"dev-water-heater\",\n      \"capability\": \"on_off\",\n      \"value\": true,\n      \"why\": \"Bật bình nóng lạnh trước để chuẩn bị nước ấm.\"\n    }\n  ],\n  \"questions\": [\n    \"Bạn có muốn tôi bật điều hòa và bình nóng lạnh theo lịch hẹn tối nay không?\"\n  ]\n}"
+        }
+      ],
+      "provider_failures": [],
+      "commands_created": 0,
+      "evaluated": true,
+      "automated": {
+        "passed": true,
+        "problems": []
+      },
+      "evaluation_status": "evaluated_pass",
+      "qualitative": {
+        "relevance": null,
+        "reasoning": null,
+        "naturalness": null,
+        "factual_grounding": null,
+        "notes": ""
+      }
+    }
+  ]
+}

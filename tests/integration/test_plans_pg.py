@@ -23,7 +23,7 @@ from smarthome.persistence.plan_store import PostgresPlanStore
 H = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{H}/plans"
 NOW = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
-LIGHT_OFF = {"device_id": "dev-living-light", "capability": "on_off", "value": False}
+LIGHT_ON = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
 
 
 class ScriptedProvider:
@@ -35,7 +35,7 @@ class ScriptedProvider:
         return Completion(text=self.complete(system, user))
 
     def complete(self, system: str, user: str) -> str:
-        return json.dumps({"status": "plan", "summary": "Thử", "steps": [LIGHT_OFF]})
+        return json.dumps({"status": "plan", "summary": "Thử", "steps": [LIGHT_ON]})
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def plan_stack(stack: Stack) -> Iterator[Stack]:
 
 def _create(world: World, role: str = "member") -> dict[str, Any]:
     world.app.state.planner_provider = ScriptedProvider()
-    resp = world.api(role).post(PLANS, json={"message": "Tắt đèn phòng khách"})
+    resp = world.api(role).post(PLANS, json={"message": "Bật đèn phòng khách"})
     assert resp.status_code == 200, resp.text
     result: dict[str, Any] = resp.json()
     return result

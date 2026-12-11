@@ -254,6 +254,8 @@ export interface CheckedStep {
   outcome: StepOutcome;
   reason_code: string | null;
   reason_message: string | null;
+  /** The device already holds the requested state: the step is left out, nothing is sent. */
+  already_satisfied?: boolean;
 }
 /** Response of POST /api/v1/homes/{id}/plans. Planning runs nothing. */
 export interface PlanResult {
@@ -271,6 +273,8 @@ export interface PlanResult {
   digest: string | null;
   /** True when the person withdrew the request in this turn (V5.0.3). */
   cancelled?: boolean;
+  /** Set only when the server withdrew this plan in this turn, after it confirmed the withdrawal. */
+  withdrawn_plan_id?: string | null;
   /** V5.0.3: "deterministic" = handled by rules without an AI call; "llm" = the model was asked. */
   route?: "deterministic" | "llm" | null;
   /** Extra lines: device status answers, skipped devices, advisory notes. */
@@ -296,6 +300,13 @@ export interface TemporalIntent {
 /** Mirrors src/smarthome/agent/context.py. Opaque to the client: echoed back unchanged. */
 export type ConversationContext = Record<string, unknown>;
 
+/** A plan the server still holds, returned after a reload with a fresh signed context for it. */
+export interface OutstandingPlan {
+  plan: StoredPlan;
+  context: ConversationContext;
+  context_token: string;
+}
+
 /** One earlier turn sent with POST /plans (V5.0.3). Untrusted context for the model only. */
 export interface ConversationTurn {
   role: "user" | "assistant";
@@ -311,7 +322,13 @@ export type StoredPlanStatus =
   | "rejected"
   | "expired"
   | "interrupted";
-export type PlanStepState = "pending" | "succeeded" | "awaiting_confirmation" | "stopped" | "not_run";
+export type PlanStepState =
+  | "pending"
+  | "succeeded"
+  | "already_satisfied"
+  | "awaiting_confirmation"
+  | "stopped"
+  | "not_run";
 export interface StoredPlanStep {
   device_id: string;
   device_name: string;

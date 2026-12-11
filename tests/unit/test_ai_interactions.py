@@ -48,9 +48,24 @@ MEMBER = {"x-dev-user": "user-member", "Origin": ORIGIN}
 REQUEST_MARKER = "MARKER-REQUEST-TEXT-7731"
 REPLY_MARKER = "MARKER-RAW-REPLY-9942"
 KEY = "AIza-sentinel-key-do-not-store"
+LIGHT_ON_JSON = json.dumps(
+    {
+        "status": "plan",
+        "intent": "act",
+        "summary": f"Bật đèn {REPLY_MARKER}",
+        "steps": [
+            {
+                "device_id": "dev-living-light",
+                "capability": "on_off",
+                "value": True,
+            }
+        ],
+    }
+)
 LIGHT_OFF_JSON = json.dumps(
     {
         "status": "plan",
+        "intent": "act",
         "summary": f"Tắt đèn {REPLY_MARKER}",
         "steps": [
             {
@@ -145,9 +160,9 @@ def test_successful_gemini_plan_records_usage_and_links_to_the_plan(
     client.app.state.planner_provider = GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0)
     monkeypatch.setattr(
         "smarthome.agent.llm.urllib.request.urlopen",
-        lambda *a, **k: _Reply(_gemini_payload(LIGHT_OFF_JSON, prompt=120, candidates=40)),
+        lambda *a, **k: _Reply(_gemini_payload(LIGHT_ON_JSON, prompt=120, candidates=40)),
     )
-    plan = _plan(client)
+    plan = _plan(client, "Bật đèn phòng khách.")
 
     record = _only_record(client)
     assert record["status"] == "ready"

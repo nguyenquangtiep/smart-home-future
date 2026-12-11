@@ -23,6 +23,7 @@ from smarthome.control.execution import (
 )
 from smarthome.control.policy import Actor, CommandRequest, binding_of
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role, role_at_least
+from smarthome.domain.satisfaction import requested_state_holds
 
 MAX_STEPS = 20
 MAX_NAME_LENGTH = 60
@@ -67,9 +68,15 @@ class SceneIdempotencyConflictError(SceneError):
 class StepStatus(StrEnum):
     PENDING = "pending"  # not started yet
     SUCCEEDED = "succeeded"  # the command was verified
+    # The device already held the requested state on trustworthy data: nothing was sent.
+    ALREADY_SATISFIED = "already_satisfied"
     AWAITING_CONFIRMATION = "awaiting_confirmation"  # policy needs a person to approve it
     STOPPED = "stopped"  # the command ended without verification; the run stopped here
     NOT_RUN = "not_run"  # an earlier step stopped the run
+
+
+# Steps that let a run continue and count towards its success.
+PASSED_STEP_STATUSES = frozenset({StepStatus.SUCCEEDED, StepStatus.ALREADY_SATISFIED})
 
 
 class RunStatus(StrEnum):
@@ -170,8 +177,9 @@ def _settled(status: CommandStatus) -> bool:
 
 
 def plan_run_outcome(steps: list[SceneRunStep]) -> RunStatus:
-    """Whole-run result from the step results: succeeded only when every step was verified."""
-    if all(step.status is StepStatus.SUCCEEDED for step in steps):
+    """Whole-run result from the step results: succeeded when every step was verified or already
+    in the requested state, so no step is left unfinished."""
+    if all(step.status in PASSED_STEP_STATUSES for step in steps):
         return RunStatus.SUCCEEDED
     return RunStatus.STOPPED
 
@@ -394,7 +402,7 @@ class SceneService:
         for index in range(len(run.steps)):
             status = await self._run_step(actor, run, index)
             await self._store.save_run(run)
-            if status is not StepStatus.SUCCEEDED:
+            if status not in PASSED_STEP_STATUSES:
                 break
         for step in run.steps:
             if step.status is StepStatus.PENDING:
@@ -409,6 +417,12 @@ class SceneService:
             device_id=step.device_id, capability=step.capability, value=step.value
         )
         try:
+            # Checked again just before dispatch: the state may have changed since the run started.
+            device = self._control.device_in_home(actor.home_id, step.device_id)
+            if requested_state_holds(self._control.view(device), step.capability, step.value):
+                step.status = StepStatus.ALREADY_SATISFIED
+                step.reason = "ALREADY_SATISFIED"
+                return step.status
             result = await self._control.submit_command(
                 actor, request, idempotency_key=f"scene:{run.id}:{step.position}"
             )

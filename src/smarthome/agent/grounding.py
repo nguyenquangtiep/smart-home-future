@@ -1,8 +1,9 @@
 """What the LLM may see about a household (P0-15A data minimization).
 
-Only what planning needs: room names, device names and types, capability definitions and current
-values. Never credentials, gateway or network references, member identities, emails, coordinates
-or timestamps. The data is the actor's own home only; other homes never reach the prompt.
+Only what planning needs: room names, device names and types, capability definitions, current
+values and how fresh each value is, plus the household's local clock (added by the planner).
+Never credentials, gateway or network references, member identities, emails or coordinates. The
+data is the actor's own home only; other homes never reach the prompt.
 """
 
 import json
@@ -29,6 +30,9 @@ def _capability(cap: Capability, view: CapabilityView | None) -> dict[str, objec
         entry["unit"] = cap.unit
     if view is not None and view.value is not None:
         entry["current_value"] = view.value
+    if view is not None:
+        # Freshness: a stale or unknown value is shown as such, so it is never presented as current.
+        entry["state"] = view.status.value
     return entry
 
 
@@ -52,16 +56,18 @@ def household_context(
 ) -> dict[str, object]:
     """Rooms and devices of the actor's home, reduced to the fields a plan needs.
 
-    ``room_ids`` and ``device_types`` (V5.0.3) keep only the devices a request is about, so the
-    prompt stays small. When the selection would leave no device, the whole home is used."""
+    ``room_ids`` and ``device_types`` (V5.0.3) keep the devices a request is about, so the prompt
+    stays small: a device in a named room or of a named type. When the selection would leave no
+    device, the whole home is used."""
     home = control.home(actor.home_id)
     devices = []
     candidates = list(control.home_devices(actor.home_id))
+    # A device is relevant when it is in a named room OR of a named type. Combining the two with
+    # AND hid devices a mixed request names ("đèn phòng ngủ và điều hòa phòng khách").
     selected = [
         d
         for d in candidates
-        if (not room_ids or d.room_id in room_ids)
-        and (not device_types or d.type.value in device_types)
+        if not (room_ids or device_types) or d.room_id in room_ids or d.type.value in device_types
     ]
     for device in selected or candidates:
         view = control.view(device)
