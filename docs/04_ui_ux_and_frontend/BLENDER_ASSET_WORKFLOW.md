@@ -100,13 +100,28 @@ Từ thư mục gốc repo:
 "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python web/blender/build_living_assets.py
 ```
 
-Script xuất hai tệp: `web/public/models/living/sofa-l-silver.glb` và `web/public/models/living/plant-indoor.glb`, cùng hai tệp nguồn `.blend` trong `web/blender/source/`. Chạy lại cho cùng kích thước byte.
+Script xuất hai tệp: `web/public/models/living/sofa-l-silver.glb` và `web/public/models/living/plant-indoor.glb`, cùng hai tệp nguồn `.blend` trong `web/blender/source/`.
+
+### Kiểm tra tái tạo xác định (phase 3E)
+
+Kích thước tệp không được dùng làm bằng chứng. Quy trình kiểm tra bằng băm SHA-256:
+
+1. Băm hai tệp GLB hiện có, lưu kết quả.
+2. Chạy lại lệnh Blender ở trên.
+3. Băm lại và so sánh.
+
+```
+certutil -hashfile web/public/models/living/sofa-l-silver.glb SHA256
+certutil -hashfile web/public/models/living/plant-indoor.glb SHA256
+```
+
+Kết quả đo ngày 11/12/2026: sofa `7cbf4fcb16e286b587a7bfb978947ad7bd810605a71b82284704b36600929367` và cây `82233c41afeb5f70f039b96b33d67c26a496fb7946156f76c179804a02bbc7be` trùng khớp giữa hai lần dựng. Chưa băm và so sánh hai tệp `.blend` nguồn; kết luận xác định chỉ áp dụng cho hai GLB.
 
 ### Quy ước tọa độ
 
 | Quy ước | Giá trị |
 |---|---|
-| Vị trí trong nhà | Lấy đúng từ `web/src/twin/livingFurniture.ts`; GLB không cần biến đổi khi đặt |
+| Vị trí trong nhà | Lấy từ `web/src/twin/livingFurniture.ts`. Sofa được dịch 0,9 m về phía đông trong `build_sofa()` (số toạ độ viết trực tiếp, có chú thích đồng bộ với `livingFurniture.ts`). GLB không cần biến đổi khi đặt |
 | Ánh xạ | Mặt bằng (x, z) và chiều cao y → Blender (x, −z, y); bộ xuất glTF đổi lại thành (x, y, z) |
 | Biến đổi | Được áp dụng vào đỉnh trước khi xuất, nên `accessor.min/max` là tọa độ thế giới |
 | Đơn vị | Mét, tỉ lệ 1,0 |

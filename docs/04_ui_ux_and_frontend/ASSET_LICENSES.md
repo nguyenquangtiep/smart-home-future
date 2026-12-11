@@ -75,6 +75,13 @@ Các tệp `.webp` được tạo bằng một bước canvas tạm trong môi t
 
 Đã loại bỏ: `wood_planks_grey` của Poly Haven, vì ván tối và có vết đinh, không khớp tham chiếu. Tệp đã được xóa khỏi repo.
 
+### Cập nhật phase 3D (xác minh) và 3E
+
+- Không có tài sản bên thứ ba mới trong phase 3E. Nội thất các phòng khác là hình học tự tạo viết trong mã TypeScript (`livingInterior.ts`, `livingFurniture.ts`, `livingPrimitives.ts`); không có tệp nguồn bên ngoài nào được thêm vào.
+- `sofa-l-silver.glb` được dựng lại sau khi dịch 0,9 m về phía đông. Giấy phép không đổi: tài sản tự tạo của dự án. Băm SHA-256 hai lần dựng trùng khớp: `7cbf4fcb16e286b587a7bfb978947ad7bd810605a71b82284704b36600929367`.
+- `plant-indoor.glb` không đổi nội dung; băm SHA-256: `82233c41afeb5f70f039b96b33d67c26a496fb7946156f76c179804a02bbc7be`.
+- Texture `rough-linen` và `oak-pale` giữ nguyên nguồn và giấy phép đã ghi ở trên.
+
 ### Tài sản tự tạo cho nhà Living (V6.1 phase 3D)
 
 Nguồn: tự tạo bằng script `web/blender/build_living_assets.py` chạy Blender 5.3.1 ở chế độ nền. Không dùng mô hình, texture hay mã của bên thứ ba. Giấy phép: thuộc dự án, không có điều kiện bổ sung. Blender là công cụ (GPL), tệp xuất không chứa mã hay tài sản GPL của Blender.
@@ -84,7 +91,7 @@ Nguồn: tự tạo bằng script `web/blender/build_living_assets.py` chạy Bl
 | `models/living/sofa-l-silver.glb` | Sofa chữ L bạc, đệm có đường viền, chân kim loại | 19.320 | 555.444 B | `build_living_assets.py`, nguồn `living_sofa_l.blend` |
 | `models/living/plant-indoor.glb` | Cây trong chậu thuôn, thân cong, cành và lá hẹp | 1.234 | 57.856 B | `build_living_assets.py`, nguồn `living_plant_indoor.blend` |
 
-Tệp xuất được dựng lại bất định: chạy lại script cho cùng kích thước byte. Các tệp `.blend` nguồn nằm trong `web/blender/source/`. Vật liệu trong GLB dùng tên `Upholstery`, `Cushion`, `Piping`, `Metal`, `Stem`, `Leaf`, `Pot`, `Soil`; renderer đọc các tên này.
+Tệp xuất được dựng lại xác định: hai lần chạy cho cùng băm SHA-256 (mục "Kiểm tra tái tạo xác định (phase 3E)" trong `BLENDER_ASSET_WORKFLOW.md`). Kích thước byte không được dùng làm bằng chứng. Các tệp `.blend` nguồn nằm trong `web/blender/source/`. Vật liệu trong GLB dùng tên `Upholstery`, `Cushion`, `Piping`, `Metal`, `Stem`, `Leaf`, `Pot`, `Soil`; renderer đọc các tên này.
 
 Sofa của Poly Haven (`sofa_02`, `Sofa_01`, `sofa_03`, `ArmChair_01`, `chinese_sofa`, `painted_wooden_sofa`) đã được xem xét nhưng **không dùng**: đều là kiểu cổ điển, khắc hoa hoặc da, không khớp tham chiếu phòng khách.
 

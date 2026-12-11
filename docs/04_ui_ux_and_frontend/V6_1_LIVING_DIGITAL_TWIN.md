@@ -926,3 +926,309 @@ Commit cục bộ của giai đoạn này: `db96017` (tài sản và renderer), 
 - Tài sản GLB là **hình học tự tạo**, không phải dữ liệu thực tế hay telemetry.
 - Chưa có thiết bị nào được nối vào nhà Living; sofa và cây không điều khiển được gì.
 - Hiệu năng đo trên SwiftShader, không đại diện cho điện thoại.
+
+## 14. Giai đoạn 3D (xác minh) và 3E: nhà Living đầy đủ nội thất
+
+### 14.1 Tóm tắt điều hành
+
+Giai đoạn này làm hai việc. Thứ nhất, **xác minh lại phase 3D** trong ứng dụng thật: GLB tải được, dự phòng hoạt động khi thiếu tài sản, và quá trình dựng tài sản cho cùng kết quả byte-by-byte khi chạy lại. Thứ hai, **đặt nội thất cho cả 13 không gian** của nhà Living (hai tầng, gồm 11 không gian trong nhà và 2 không gian ngoài trời), dùng chung một danh sách vị trí cho cả 3D lẫn mặt bằng 2D.
+
+Kết quả thực tế:
+
+- **75 mục nội thất**, gồm **318 khối hình học** (primitive), đặt trong đúng 13 không gian. Không gian cầu thang có tay vịn riêng.
+- **47 điểm gắn thiết bị tương lai** (đèn, rèm, máy lạnh, cửa, cửa sổ, bếp). Chúng chỉ là vị trí ngữ nghĩa; **không đăng ký thiết bị nào** và không có điều khiển nào.
+- **11 phòng trong nhà có góc nhìn ngang mắt** được tính từ góc còn trống, xa cửa nhất có thể.
+- **20 ảnh chụp thật** từ ứng dụng (`phase3e-01` đến `phase3e-20`), không có lỗi trang trong lần chụp cuối.
+- Hai lỗi đã sửa: camera từng đứng sát cửa (quy tắc chọn góc đã đổi) và nhãn phòng trên mặt bằng bị nội thất đè lên (nhãn đã chuyển về góc trên trái, có viền trắng). **Phòng tắm tầng lầu vẫn còn hạn chế**: phòng 3 × 3 m, tường che một phần khung.
+
+Chưa đạt: **năm mục trong yêu cầu nội thất còn thiếu** (ghế dài ở sảnh, rèm ở ba phòng: phòng khách ngủ, phòng ngủ chính và phòng ngủ 2, kệ ở phòng ngủ 2). Nội thất ngoài phòng khách vẫn là hình học thủ tục, chưa có tài sản Blender cho giường và ghế. Số tam giác của cảnh tăng mạnh so với phase 3D, và cần giảm trước khi làm tiếp.
+
+### 14.2 Xác minh lại phase 3D
+
+| Hạng mục yêu cầu | Kết quả | Bằng chứng |
+|---|---|---|
+| GLB tải được trong ứng dụng | **Đạt.** Phòng khách hiển thị sofa và cây từ GLB; không có lỗi trang trong lần chụp phase 3E. | `phase3e-04-living-room.png`; `PAGE_ERRORS []` |
+| So sánh GLB và thủ tục với cùng camera | Đã làm trong phase 3D, **không lặp lại** trong phase này. | `phase3d-01`, `phase3d-05` |
+| Dự phòng khi thiếu hoặc lỗi tài sản | Cảnh vẫn hiển thị bằng hình học thủ tục. Lỗi trang do `useGLTF` khi GLB trả về 404 **vẫn còn** (ghi nhận từ phase 3D, chưa sửa). | `phase3d-07-fallback-404.png`; `livingAssets.test.ts` |
+| Kích thước và gốc (pivot) | Sofa GLB sau khi dịch 0,9 m: giới hạn đọc từ accessor là x 4,549 đến 5,662; y 0 đến 1,37; z 1,041 đến 4,549. Registry đã cập nhật. Kiểm thử đối chiếu với vùng hình học thủ tục. | `livingAssets.test.ts` (placement consistency) |
+| UV và vật liệu | Vải linen dùng UV từ Blender. **Chưa có kiểm tra UV bằng công cụ riêng**; chỉ kiểm bằng mắt trên ảnh. | `phase3d-02` |
+| Tái tạo xác định | Dựng lại hai lần, băm SHA-256 **trùng khớp**: sofa `7cbf4fcb…0929367`, cây `82233c41…a02bbc7be`. Kích thước tệp không được dùng làm bằng chứng. | Lệnh băm (mục 14.12) |
+| Đo tải và hiệu năng | Có số đo trong phần 14.8, chỉ trên phần mềm SwiftShader. | — |
+
+Kết luận phase 3D: **đạt về tải tài sản, dự phòng và tái tạo**; còn lại là kiểm tra UV bằng công cụ và lỗi 404 chưa xử lý.
+
+### 14.3 Kiến trúc nội thất dùng chung
+
+```mermaid
+flowchart LR
+  A[livingFurniture.ts<br/>phòng khách] --> C[livingFurnishing.ts<br/>HOUSE_FURNITURE]
+  B[livingInterior.ts<br/>12 không gian khác] --> C
+  C --> D[LivingFurniture3D.tsx<br/>3D theo tầng hiển thị]
+  C --> E[LivingPlan2D.tsx<br/>mặt bằng 2D]
+  C --> F[livingRoomCamera.ts<br/>góc ngang mắt]
+  G[livingLayout.ts<br/>kiểm tra bố cục] --> C
+  H[livingAssets.ts<br/>registry GLB] --> D
+  I[livingAttachments.ts<br/>điểm gắn thiết bị] -. chỉ là vị trí .-> J[Phase 4: ánh xạ thiết bị]
+```
+
+Nguyên tắc: **vị trí chỉ được khai báo một lần**. Renderer 3D và mặt bằng 2D đọc cùng `HOUSE_FURNITURE`; mỗi tầng được nâng lên độ cao sàn của nó (tầng lầu cao 3,2 m). Không có bảng tọa độ riêng cho từng renderer, và kiểm thử ngăn việc đưa màu xanh lá cây của cây vào vật thể không phải cây.
+
+Bộ kiểm tra bố cục (`livingLayout.ts`) báo cáo các lỗi sau. Hiện tại **không còn lỗi nào** trên toàn nhà:
+
+| Mã lỗi | Ý nghĩa |
+|---|---|
+| `unknown_room` | Mục nội thất trỏ tới phòng không tồn tại |
+| `duplicate_id` | Hai mục hoặc hai khối có cùng mã |
+| `outside_room` | Vật thể nằm ngoài ranh giới phòng |
+| `overlap` | Hai vật thể chồng nhau |
+| `blocks_door` | Vật thể chắn vùng đi qua cửa (rộng 0,8 m) |
+| `in_stair_well` | Vật thể nằm trong lỗ cầu thang |
+| `door_into_void` | Cửa mở vào lỗ cầu thang |
+
+Trong quá trình chạy bộ kiểm tra, có hai lỗi thật đã được sửa: sofa chắn cửa sảnh và cửa phòng ăn (sofa đã dời 0,9 m về phía đông), và hành lang tầng lầu chồng lên lỗ cầu thang nên hai cửa mở ra khoảng trống (hành lang được thu hẹp còn 2 m, lan can được thêm quanh lỗ cầu thang, trừ cạnh đến).
+
+### 14.4 Kiểm kê nội thất theo không gian
+
+| Không gian | Tầng | Mục | Khối | Nội thất chính | Còn thiếu so với yêu cầu |
+|---|---|---|---|---|---|
+| Sảnh vào | Trệt | 5 | 17 | Tủ giày, giá treo áo, chậu cây, gương, đèn trần | **Ghế dài (slim bench)** |
+| Phòng khách | Trệt | 10 | 107 | Sofa chữ L, bàn oval, thảm, đèn sàn, cây, rèm, tranh, TV, máy lạnh, đèn trần | — |
+| Bếp | Trệt | 5 | 11 | Quầy có bồn rửa và vòi, bếp từ, lò nướng, tủ lạnh, máy hút mùi, tủ treo có dải đèn dưới tủ | — (vòi và đèn ở mức hình khối đơn giản) |
+| Phòng ăn | Trệt | 8 | 37 | Bàn oval, 4 ghế, đèn thả, tủ buffet, chậu cây | — |
+| Phòng khách ngủ | Trệt | 4 | 10 | Giường, tủ đầu giường có đèn, tủ quần áo, đèn trần | **Rèm** |
+| WC tầng trệt | Trệt | 5 | 8 | Bồn cầu, chậu rửa, gương, vách tắm kính, đèn trần | Tường chắn một phần khung (xem mục 14.6) |
+| Sân vườn | Trệt (ngoài trời) | 8 | 34 | Bàn và 2 ghế, chậu lớn, đá lát, 3 cột đèn sân | — |
+| Phòng ngủ chính | Lầu | 6 | 13 | Giường có đầu giường, 2 tủ đầu giường có đèn, tủ quần áo, thảm, đèn trần | **Rèm** |
+| Phòng ngủ 2 | Lầu | 6 | 13 | Giường, tủ đầu giường, tủ quần áo, bàn làm việc, thảm, đèn trần | **Rèm**, **kệ** |
+| WC tầng lầu | Lầu | 5 | 8 | Bồn cầu, bàn rửa, gương, vách tắm kính, đèn trần | Tường chắn một phần khung (xem mục 14.6) |
+| Hành lang và cầu thang | Lầu | 2 | 2 | Bàn console, dải đèn âm trần; tay vịn cầu thang là mục riêng (`lh-stair-handrail`) | — |
+| Phòng làm việc | Lầu | 4 | 15 | Bàn có màn hình, bàn phím, đèn bàn, ghế, tủ sách, đèn trần | — |
+| Ban công | Lầu (ngoài trời) | 6 | 30 | 2 ghế, bàn, 2 chậu cây, cột đèn | — |
+
+Ghi chú về ánh sáng: đèn đầu giường hiện chỉ là khối hình trụ, **không phát sáng**. Cột đèn sân và đèn trần dải được đánh dấu phát sáng trong hình học. Đây là hình minh họa kiến trúc, không phải dữ liệu thiết bị.
+
+### 14.5 Điểm gắn thiết bị tương lai
+
+| Loại | Số điểm | Ghi chú |
+|---|---|---|
+| Đèn trần | 4 | Phòng khách, bếp, phòng ăn (đèn thả), phòng ngủ chính |
+| Đèn đầu giường | 4 | Hai ở phòng ngủ chính, một ở phòng khách ngủ, một ở phòng ngủ 2 |
+| Đèn sàn | 1 | Phòng khách |
+| Tivi | 1 | Phòng khách |
+| Rèm | 2 | Phòng khách (hai bên cửa sổ) |
+| Máy lạnh | 1 | Phòng khách |
+| Thiết bị bếp | 3 | Bếp từ, tủ lạnh, lò nướng |
+| Cửa | 13 | Lấy từ các đoạn tường có cửa trong mô hình |
+| Cửa sổ và cửa kính | 18 | Lấy từ các đoạn tường có kính |
+
+Mỗi điểm có mã duy nhất, phòng, vị trí, bộ phận hình học tương ứng (`visualRef`) và danh sách khả năng dự kiến. Kiểm thử bảo đảm: mọi `visualRef` trỏ tới một khối thật, mọi điểm nằm trong phòng của nó, và khả năng của mỗi điểm phù hợp với loại thiết bị.
+
+**Chưa có** điểm cho cảm biến, ổ cắm thông minh, quạt trần: trong cảnh chưa có bộ phận hình học tương ứng, nên chưa đưa vào (xem nguyên tắc ở mục 14.14).
+
+### 14.6 Camera ngang mắt cho từng phòng
+
+Hàm `roomInspectionPose` đặt camera ở **độ cao mắt 1,5 m** tính từ mặt sàn của tầng, tại một trong bốn góc phòng đã lùi vào 0,59 m so với tường. Quy tắc chọn góc:
+
+1. Loại các góc bị đồ đạc chiếm (cách vật thể ít hơn 0,2 m).
+2. Trong các góc còn lại, chọn góc **xa cửa nhất** (cửa là điểm đi qua, không nên đứng cạnh).
+3. Hòa thì chọn góc xa tâm phòng nhất để thấy được nhiều phòng hơn.
+
+Nhìn vào tâm phòng, góc nhìn 62°. Kiểm thử bảo đảm camera nằm trong phòng, không nằm trong vật thể nào, và luôn chọn góc tốt nhất trong các góc còn trống.
+
+| Phòng | Đánh giá từ ảnh | Giới hạn |
+|---|---|---|
+| Phòng ngủ chính | **Tốt**: thấy đủ giường, tủ đầu giường, thảm và cửa sổ | Mép dưới khung cắt bớt chân giường |
+| Phòng khách | Tốt (như phase 3D) | — |
+| Bếp | Đủ quầy, tủ lạnh và hai cửa sổ | Cửa sổ là mảng sáng trắng |
+| Phòng làm việc | Tốt: bàn, màn hình, ghế và cửa sổ | — |
+| WC tầng trệt | Thấy bồn cầu, bồn rửa và vách tắm; bồn cầu ở tiền cảnh | Tường chắn một phần khung bên trái |
+| **WC tầng lầu** | **Kém**: phòng 3 × 3 m, camera cách tường đông khoảng 0,5 m nên bức tường che một phần khung | Cần góc nhìn riêng cho phòng nhỏ (mục 14.10) |
+| Sảnh vào | Thấy tủ giày, cây và đèn sàn ở tiền cảnh | Tường trái bề mặt phẳng, ít chi tiết |
+| Phòng ăn | Đủ bàn oval, 4 ghế, đèn thả và chậu cây | — |
+| Phòng khách ngủ | Giường, tủ đầu giường có đèn, cửa sổ | Thiếu rèm |
+| Phòng ngủ 2 | Giường, bàn làm việc, TV treo tường, thảm | Thiếu rèm và kệ |
+| Hành lang | Nhìn qua cửa kính thấy ban công; cột tường nằm giữa khung | Cột tường che khung |
+
+### 14.7 Ảnh chụp và đánh giá
+
+Ảnh được chụp từ ứng dụng chạy thật (Vite và API cục bộ, trình duyệt Chrome với SwiftShader) bằng kịch bản Playwright. Tất cả nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/`.
+
+| Ảnh | Nội dung |
+|---|---|
+| [phase3e-01-whole-house.png](assets/v6-1-living/phase3e-01-whole-house.png) | Toàn nhà, hai tầng có nội thất |
+| [phase3e-02-ground-floor.png](assets/v6-1-living/phase3e-02-ground-floor.png) | Tầng trệt, 3D |
+| [phase3e-03-upper-floor.png](assets/v6-1-living/phase3e-03-upper-floor.png) | Tầng lầu, 3D |
+| [phase3e-04-living-room.png](assets/v6-1-living/phase3e-04-living-room.png) | Phòng khách, ngang mắt |
+| [phase3e-05-kitchen.png](assets/v6-1-living/phase3e-05-kitchen.png) | Bếp |
+| [phase3e-06-dining.png](assets/v6-1-living/phase3e-06-dining.png) | Phòng ăn |
+| [phase3e-07-guest-bedroom.png](assets/v6-1-living/phase3e-07-guest-bedroom.png) | Phòng khách ngủ |
+| [phase3e-08-master-bedroom.png](assets/v6-1-living/phase3e-08-master-bedroom.png) | Phòng ngủ chính |
+| [phase3e-09-secondary-bedroom.png](assets/v6-1-living/phase3e-09-secondary-bedroom.png) | Phòng ngủ 2 |
+| [phase3e-10-study.png](assets/v6-1-living/phase3e-10-study.png) | Phòng làm việc |
+| [phase3e-11-bathroom-ground.png](assets/v6-1-living/phase3e-11-bathroom-ground.png) | WC tầng trệt |
+| [phase3e-12-bathroom-upper.png](assets/v6-1-living/phase3e-12-bathroom-upper.png) | WC tầng lầu (còn hạn chế) |
+| [phase3e-13-hallway-stairs.png](assets/v6-1-living/phase3e-13-hallway-stairs.png) | Hành lang và cầu thang |
+| [phase3e-14-entrance.png](assets/v6-1-living/phase3e-14-entrance.png) | Sảnh vào |
+| [phase3e-15-balcony-top-down.png](assets/v6-1-living/phase3e-15-balcony-top-down.png) | Tầng lầu nhìn từ trên, có ban công |
+| [phase3e-16-garden-top-down.png](assets/v6-1-living/phase3e-16-garden-top-down.png) | Tầng trệt nhìn từ trên, có sân vườn |
+| [phase3e-17-plan-2d-both-floors.png](assets/v6-1-living/phase3e-17-plan-2d-both-floors.png) | Mặt bằng 2D, tầng đang chọn |
+| [phase3e-18-plan-2d-ground.png](assets/v6-1-living/phase3e-18-plan-2d-ground.png) | Mặt bằng 2D tầng trệt (nhãn đã sửa) |
+| [phase3e-19-plan-2d-upper.png](assets/v6-1-living/phase3e-19-plan-2d-upper.png) | Mặt bằng 2D tầng lầu |
+| [phase3e-20-mobile-living-3d.png](assets/v6-1-living/phase3e-20-mobile-living-3d.png) | Di động 390 px, 3D |
+
+**Đánh giá bằng mắt (chủ quan):**
+
+- Toàn nhà và hai tầng đã đọc được như một ngôi nhà có nội thất; các phòng dùng cùng bảng màu trắng-xám, nhất quán với phòng khách.
+- Phòng ngủ chính và phòng làm việc là hai phòng rõ nhất. Phòng khách vẫn là phòng có chi tiết cao nhất.
+- Bếp đọc được rõ (quầy, bếp từ, máy hút mùi, tủ lạnh) nhưng nhiều mặt phẳng. Hành lang còn thưa.
+- Mặt bằng 2D đã nhận ra được giường, bàn ăn, ghế, bồn rửa, bồn cầu, thảm và cây. Nhãn phòng nằm ở góc trên trái, có viền trắng, không còn bị đè lên nội thất.
+- Ảnh 390 px cho thấy phần 3D và các nút điều khiển xếp dọc được; khung 3D chỉ hiện một phần chiều cao màn hình.
+
+Ảnh trước và sau của phòng khách đã có ở phase 3C và 3D (`phase3b-01`, `phase3c-01`, `phase3d-01`); phase này không thay đổi phòng khách ngoài việc dịch sofa 0,9 m.
+
+### 14.8 Hiệu năng (chỉ phần mềm, không đại diện cho điện thoại)
+
+Đo bằng cùng một kịch bản (`perf-living.mjs`, và bản `perf-house.mjs` đo chế độ "Toàn nhà"). Môi trường: Chrome headless, SwiftShader (kết xuất bằng CPU, không có GPU), 8 đến 10 khung hình mỗi lần đo.
+
+| Cảnh | Lệnh vẽ (trung vị / tối đa) | Tam giác (trung vị) | FPS xấp xỉ | Bộ nhớ JS |
+|---|---|---|---|---|
+| Phòng khách, ngang mắt (tầng trệt đầy đủ nội thất) | 501 / 909 | 163.662 | ~1,0 | 105 MB |
+| Toàn nhà | 900 / 942 | 332.808 | ~1,3 | 82 MB |
+
+Tham chiếu từ phase 3D (chỉ phòng khách, chế độ GLB): 323 lệnh vẽ, 50.564 tam giác. **Hai con số không so sánh trực tiếp được**: phase 3E thêm toàn bộ nội thất tầng trệt vào cảnh. Dù vậy, số tam giác đã tăng khoảng 3,2 lần, và đây là điểm cần xử lý trước khi thêm tầng lầu vào chế độ mặc định.
+
+| Kích thước | Giá trị | Ghi chú |
+|---|---|---|
+| GLB sofa và cây | 613.300 byte (555.444 + 57.856) | Chưa nén Draco hay meshopt |
+| Texture vật liệu sống (đĩa) | 1.059.616 byte (oak 43.026 + rough-linen 1.016.590) | Con số 2,7 MB ở phase 3C là tổng trước khi tối ưu; con số hiện tại là đo trên đĩa |
+| Gói JS `ModelPage` | 1.159,79 kB (gzip 318,32 kB) | Phase 3C: 1.139,14 kB |
+| Gói JS chính | 396,65 kB (gzip 118,69 kB) | — |
+
+**Chưa đo được tin cậy:** thời gian dựng cảnh, thời gian chuyển phòng, thời gian đến khung đầu tiên (kịch bản báo 1 đến 2 ms, không đáng tin, nên không công bố), và thời gian tải GLB qua mạng. Không có số đo trên điện thoại hay máy có GPU.
+
+### 14.9 Kiểm thử
+
+| Kiểm tra | Lệnh | Kết quả |
+|---|---|---|
+| Biên dịch TypeScript | `npx tsc --noEmit` (trong `web/`) | **Đạt**, không lỗi |
+| Bộ kiểm thử frontend | `npx vitest run` (trong `web/`) | **343/343 đạt**, 40 tệp |
+| Gói production | `npm run build` | **Đạt**, `ModelPage` 1.159,79 kB |
+| Kiểm thử tài liệu | `pytest tests/unit/test_docs.py` | **243 đạt** (trước khi cập nhật tài liệu này) |
+| Kiểm thử backend | — | **Không chạy** trong phase này: không có thay đổi backend |
+| Trình duyệt | Kịch bản chụp 20 ảnh | **Đạt**, `PAGE_ERRORS []` |
+
+Kiểm thử mới trong phase này:
+
+- `livingLayout.test.ts`: không có lỗi bố cục trên toàn nhà; mỗi phòng có ít nhất một mục; khoảng cách cửa sảnh; phát hiện chồng lấn, vật thể ngoài phòng, mã trùng, mã không tồn tại.
+- `livingFurnishing.test.ts`: mọi mục gắn được vào tầng; nâng độ cao đúng tầng và không sửa dữ liệu gốc; màu chỉ thuộc bảng màu, màu xanh lá chỉ dùng cho cây; hình vẽ mặt bằng đúng dạng.
+- `livingAttachments.test.ts`: mã duy nhất; khả năng đúng loại; điểm nằm trong phòng; mọi cửa và cửa sổ có điểm gắn.
+- `livingRoomCamera.test.ts`: có góc cho mọi phòng trong nhà; không có góc cho phòng ngoài trời hay phòng không tồn tại; camera nằm trong phòng, cao 1,5 m trên sàn, không nằm trong vật thể; chọn góc tốt nhất theo quy tắc cửa.
+- `livingMaterials.test.ts`: bảo vệ tách khỏi thiết bị được mở rộng sang các mô-đun mới; bình luận được bỏ qua khi kiểm tra.
+- `livingGeometry.test.ts`: lan can quanh lỗ cầu thang tầng lầu; sảnh để mở nơi cầu thang đến.
+
+Lỗi trong quá trình kiểm thử đã được sửa: hai kiểm thử cũ ghi cứng tọa độ bàn và sofa cũ (đã cập nhật); kiểm thử bảo vệ tách thiết bị bắt cả chữ "devices" trong phần bình luận (đã chỉ kiểm tra mã).
+
+### 14.10 Lỗi và giới hạn còn lại
+
+| Mục | Mức độ | Mô tả | Đường khắc phục |
+|---|---|---|---|
+| Thiếu ghế dài ở sảnh | Trung bình | Yêu cầu có ghế dài, chưa có | Thêm mục vào `INTERIOR_ITEMS` và kiểm tra lối đi (đường đi từ cửa chính) |
+| Thiếu rèm ở phòng khách ngủ, phòng ngủ chính, phòng ngủ 2 | Trung bình | Chỉ phòng khách có rèm | Dùng lại họ hình rèm của phòng khách (`curtains`) |
+| Thiếu kệ ở phòng ngủ 2 | Thấp | Yêu cầu có kệ | Thêm một tủ sách nông |
+| WC tầng trệt và WC tầng lầu: tường che khung | Trung bình đến cao | Hai phòng 2 × 3 m và 3 × 3 m; camera ở góc cách tường khoảng 0,5 m nên một tường lớn che một phần khung | Cần góc nhìn riêng cho phòng nhỏ, ví dụ đặt camera ở ngưỡng cửa nhìn vào, hoặc giảm khoảng lùi vào tường cho phòng dưới 4 m² |
+| Số tam giác tăng | Cao | Toàn nhà khoảng 333k tam giác mỗi khung (phần mềm) | Gộp hình học nhỏ, dùng lại mesh cho ghế và giường, hạ số đoạn của mặt cong |
+| Nội thất ngoài phòng khách là hình khối | Cao | Giường, ghế, tủ là khối bo tròn, chưa có chi tiết đường may hay đệm | Tài sản Blender (mục 14.11) |
+| Lỗi 404 của GLB | Thấp | Khi GLB trả về 404, `useGLTF` vẫn ghi lỗi trang (đã ghi nhận ở phase 3D) | Bắt lỗi ở tầng tải, không để lan ra `pageerror` |
+| Kiểm tra UV | Thấp | Chưa kiểm tra UV bằng công cụ | Thêm kiểm tra vùng UV trong script Blender |
+| Đèn đầu giường không phát sáng | Thấp | Chỉ là hình trụ | Chờ giai đoạn ánh sáng và trạng thái thiết bị |
+| Bóng tiếp xúc chỉ có ở phòng khách | Trung bình | `ContactDecals3D` chỉ nhận chân đế của phòng khách | Mở rộng nhận chân đế theo từng phòng |
+| Hiệu năng chưa đo trên thiết bị thật | Cao | Mọi số liệu là SwiftShader | Đo trên điện thoại và máy có GPU trước khi công bố |
+
+### 14.11 Khuyến nghị về Blender
+
+Blender 5.3.1 đã đủ cho giai đoạn này, và không cần cài thêm. Nên dựng bằng Blender các tài sản sau, vì hình học procedural không đạt độ chi tiết mong muốn:
+
+| Họ tài sản | Lý do | Ưu tiên |
+|---|---|---|
+| Giường (đầu giường, nệm, gối, chăn) | Ba phòng ngủ đều cần; khối bo tròn trông thô | Cao |
+| Ghế ăn và ghế làm việc có lưng cong | Được nhìn gần; ghế hiện là hình khối | Cao |
+| Rèm có nếp gấp | Yêu cầu rèm ở ba phòng; rèm procedural là tấm phẳng | Cao |
+| Tủ quần áo và tủ bếp có cánh | Lặp lại nhiều lần; nên dùng chung một mesh | Trung bình |
+| Ghế dài sảnh và chậu cây thứ hai | Thiếu trong yêu cầu | Trung bình |
+
+Không cần tài sản bên thứ ba: mọi tài sản nên tự dựng để giữ giấy phép rõ ràng.
+
+### 14.12 Lệnh tái tạo
+
+Dựng lại tài sản (trong thư mục gốc của repo):
+
+```bash
+"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python web/blender/build_living_assets.py
+```
+
+Băm nội dung để kiểm tra tái tạo xác định (Windows, PowerShell hoặc cmd):
+
+```bash
+certutil -hashfile web/public/models/living/sofa-l-silver.glb SHA256
+certutil -hashfile web/public/models/living/plant-indoor.glb SHA256
+```
+
+Kiểm tra frontend (trong `web/`):
+
+```bash
+npx tsc --noEmit
+npx vitest run
+npm run build
+```
+
+Chạy ứng dụng cục bộ để xem nhà Living: chọn "Nhà Living (xem trước)" trong trang Mô hình 3D, rồi mở "Kiểm tra chi tiết" và chọn phòng trong ô "Phòng". Xem thêm mục 8.7 (Chạy và xem cục bộ).
+
+### 14.13 Tệp và commit
+
+| Commit | Nội dung |
+|---|---|
+| `5464a35` | Dịch sofa GLB 0,9 m, dựng lại tài sản, cập nhật registry |
+| `9399122` | Mô hình nội thất chung, kiểm tra bố cục, điểm gắn thiết bị, sửa hành lang tầng lầu |
+| `a3ce47c` | Render nội thất theo tầng, mặt bằng 2D, camera ngang mắt, nhãn mặt bằng |
+| (commit tài liệu) | Mục 14, `ASSET_LICENSES.md`, `BLENDER_ASSET_WORKFLOW.md`, 20 ảnh `phase3e-*` |
+
+Tệp chính đã thay đổi:
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/blender/build_living_assets.py` | Dịch sofa 0,9 m, khai báo lại vị trí |
+| `web/public/models/living/sofa-l-silver.glb` | Dựng lại, 19.320 tam giác, 555.444 byte |
+| `web/src/twin/livingPrimitives.ts` | Mới: khối hình học và các hàm tạo |
+| `web/src/twin/livingFurniture.ts` | Viết lại dưới dạng mục nội thất có tầng và vị trí |
+| `web/src/twin/livingInterior.ts` | Mới: nội thất 12 không gian còn lại |
+| `web/src/twin/livingFurnishing.ts` | Mới: danh sách chung, nâng tầng, hình vẽ mặt bằng |
+| `web/src/twin/livingLayout.ts` | Mới: kiểm tra bố cục |
+| `web/src/twin/livingAttachments.ts` | Mới: điểm gắn thiết bị (không đăng ký thiết bị) |
+| `web/src/twin/livingRoomCamera.ts` | Mới: camera ngang mắt theo phòng |
+| `web/src/twin/livingGeometry.ts`, `houseModel.ts` | Lan can cầu thang tầng lầu; hành lang thu hẹp |
+| `web/src/twin/LivingFurniture3D.tsx`, `LivingHouse3D.tsx`, `LivingPlan2D.tsx` | Render theo tầng hiển thị; nhãn mặt bằng |
+| `web/src/pages/ModelPage.tsx`, `web/src/styles.css` | Ô chọn phòng trong "Kiểm tra chi tiết" |
+| `web/src/twin/livingAssets.ts` | Cập nhật vùng giới hạn của sofa |
+
+Không đụng tới: nhà mẫu cũ (`demo_home.py`), backend, cơ sở dữ liệu, API, quyền hạn, phê duyệt, nhật ký kiểm toán. Không thêm thiết bị backend, không có migration.
+
+### 14.14 Sẵn sàng cho Phase 4
+
+| Điều kiện | Trạng thái |
+|---|---|
+| Mỗi phòng có nội thất để gắn trạng thái | **Đạt** (13/13 không gian, 2 không gian ngoài trời) |
+| Điểm gắn thiết bị có phòng, vị trí, khả năng và bộ phận hình học | **Đạt** (47 điểm, kiểm thử bảo đảm) |
+| Điểm gắn không tạo thiết bị giả | **Đạt** (không có đăng ký hay điều khiển) |
+| Thiết bị cảm biến, ổ cắm, quạt trần có bộ phận hình học | **Chưa** (không đưa vào khi chưa có hình học) |
+| Ngân sách tam giác chấp nhận được | **Chưa** (333k tam giác toàn nhà, cần giảm) |
+| Đo hiệu năng trên thiết bị thật | **Chưa** |
+| Nội thất đầy đủ theo yêu cầu | **Chưa** (thiếu 5 mục, xem mục 14.4 và 14.10) |
+
+Kết luận: **có thể bắt đầu Phase 4 về mặt kiến trúc và ngữ nghĩa**, vì các điểm gắn thiết bị và cấu trúc dùng chung đã có. Nên làm xong mục thiếu và giảm số tam giác trước khi nối thiết bị thật vào cảnh, để tránh ánh xạ trạng thái lên một cảnh quá nặng.
+
+### 14.15 Ranh giới
+
+- Mọi thứ trong nhà Living là **kiến trúc xem trước**. Không có thiết bị nào được nối, không có trạng thái nào được hiển thị như dữ liệu thật.
+- Đèn, rèm, máy lạnh và TV chỉ là hình minh họa; không điều khiển được gì.
+- Số đo hiệu năng chỉ là phần mềm và chỉ so sánh tương đối trong cùng môi trường.
+- Chưa push, chưa merge, chưa deploy.
