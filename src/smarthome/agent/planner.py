@@ -39,9 +39,11 @@ from smarthome.agent.interactions import (
 from smarthome.agent.llm import Completion, LlmError, LlmProvider
 from smarthome.agent.plan import (
     CheckedStep,
+    Intent,
     PlanResult,
     PlanStatus,
     Proposal,
+    ProposalStatus,
     check_proposal,
 )
 from smarthome.agent.recommend import Snapshot
@@ -67,6 +69,9 @@ HISTORY_TURN_DROPPED = "HISTORY_TURN_DROPPED"
 CONTEXT_REJECTED = "CONTEXT_REJECTED"
 CONTEXT_REGROUNDED = "CONTEXT_REGROUNDED"
 LLM_FALLBACK = "LLM_FALLBACK"
+# Fixed contract-warning codes (no content is stored with them).
+STEPS_DROPPED = "CONTRACT_STEPS_DROPPED"  # a non-plan reply listed steps; they were not kept
+CLARIFY_FALLBACK = "CLARIFY_FALLBACK"  # a clarification had no question; a safe one was asked
 # Router reasons for a request the model must reason about, rather than a clear device command.
 OPEN_ENDED_REASONS = frozenset({ADVICE_REQUEST, NO_MATCH})
 
@@ -207,6 +212,24 @@ def _satisfied_notes(steps: list[CheckedStep]) -> list[str]:
     if not names:
         return []
     return [f"{', '.join(names)} đã ở đúng trạng thái yêu cầu, nên không gửi lệnh."]
+
+
+def _states_action(proposal: Proposal) -> bool:
+    """True when a live plan states an explicit request to act now, or accepts a proposal.
+
+    The intent is produced by the model. It is a structural check, not proof that the person
+    authorized the action: the approval, the policy and the exact-plan confirmation still apply."""
+    return proposal.status is not ProposalStatus.PLAN or proposal.intent in (
+        Intent.ACT,
+        Intent.AGREE,
+    )
+
+
+def _fallback_question(context: ConversationContext) -> str:
+    """A short question that asks for the one fact still missing: the target of the action."""
+    if context.room_id:
+        return "Bạn muốn điều chỉnh thiết bị nào trong phòng này?"
+    return "Bạn muốn điều chỉnh thiết bị nào, ở phòng nào?"
 
 
 def plan_request(
@@ -405,7 +428,27 @@ def plan_request(
             next_context=context,
         )
 
+    if getattr(provider, "requires_intent", False) and not _states_action(proposal):
+        # A live provider's plan must say it asks for an action now or accepts one. Missing,
+        # exploratory or advisory intent is malformed output: nothing becomes runnable.
+        return finish(
+            PlanStatus.INVALID_OUTPUT,
+            "Trợ lý AI trả về kế hoạch không hợp lệ.",
+            route_name="llm",
+            llm=provider,
+            error_code=INVALID_OUTPUT_CODE,
+            completion=completion,
+            decision=decision,
+            next_context=context,
+        )
+    if proposal.steps and proposal.status is not ProposalStatus.PLAN:
+        # Non-executable replies keep no steps. The fixed code tells operators; the content is not
+        # stored.
+        applied.append(STEPS_DROPPED)
     status, steps, questions = check_proposal(proposal, actor, list(snap.devices), snap.views)
+    if status is PlanStatus.CLARIFY and not questions:
+        questions = [_fallback_question(context)]
+        applied.append(CLARIFY_FALLBACK)
     summary = proposal.summary
     if status is PlanStatus.ANSWERED and steps:
         summary = ALREADY_SATISFIED_SUMMARY

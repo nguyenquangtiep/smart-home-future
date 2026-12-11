@@ -48,6 +48,7 @@ MEMBER = {"x-dev-user": "user-member", "Origin": ORIGIN}
 PLAN_JSON = json.dumps(
     {
         "status": "plan",
+        "intent": "act",
         "summary": "Tắt đèn phòng khách.",
         "steps": [{"device_id": "dev-living-light", "capability": "on_off", "value": False}],
     }
@@ -57,6 +58,7 @@ PLAN_JSON = json.dumps(
 PLAN_ON_JSON = json.dumps(
     {
         "status": "plan",
+        "intent": "act",
         "summary": "Bật đèn phòng khách.",
         "steps": [{"device_id": "dev-living-light", "capability": "on_off", "value": True}],
     }

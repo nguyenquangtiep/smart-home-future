@@ -491,6 +491,72 @@ Ghi chú về `multi-01`: trong bộ gốc, lượt hai nhận phản hồi có 
 2. Khi được ủy quyền, chạy đúng một lần giao thức v2 với 12 lần gọi. Lệnh và điều kiện nằm trong [giao thức v2, mục 8](V6_EVALUATION_PROTOCOL_V2.md). Không chạy thêm ngoài ngân sách này.
 3. Điền các chiều thủ công trong khối `manual_review` của báo cáo, theo rubric ở mục 3 của giao thức.
 
+## 8H. Hợp đồng ý định, lựa chọn ca thật và giới hạn phát hành (2026-12-11)
+
+**Trạng thái: vẫn CHẶN PHÁT HÀNH.** Không có lần gọi Gemini nào trong đợt này.
+
+### 8H.1 Lỗ hổng hợp đồng đã xác nhận và đã sửa
+
+Lược đồ Gemini bắt buộc `intent`, nhưng `Proposal` vẫn chấp nhận `intent = None`. Một kế hoạch thật thiếu ý định, hoặc có `explore` hoặc `advise`, vì vậy có thể chạy được.
+
+Sửa đổi:
+
+- Nhà cung cấp trực tiếp (`GeminiProvider`, `AnthropicProvider`) khai báo `requires_intent = True`. Bộ lập kế hoạch yêu cầu `act` hoặc `agree` với kế hoạch từ nhà cung cấp đó. Thiếu, `explore` hoặc `advise` đều là `invalid_output`, không có bước nào được giữ.
+- Phản hồi có kịch bản và các fixture lịch sử không khai báo cờ. Chúng giữ nghĩa cũ, và không có ý định nào được suy ra. Sự khác biệt này được kiểm thử rõ ràng.
+- **Lỗi phát hiện khi sửa:** mọi lời gọi trực tiếp đều đi qua `BudgetedProvider`, lớp này không chuyển cờ. Nếu không sửa, kiểm tra sẽ bị bỏ qua trong thực tế. Đã chuyển cờ qua lớp ngân sách và có kiểm thử cho việc này.
+- `intent` do mô hình sinh ra. Nó không phải bằng chứng độc lập rằng người dùng đã ủy quyền. Quyền thực thi vẫn đến từ chính sách, kế hoạch lưu đúng digest, và sự phê duyệt của người dùng.
+
+### 8H.2 Quyết định sản phẩm được áp dụng
+
+| Quyết định | Triển khai |
+|---|---|
+| Nhu cầu gián tiếp, kể cả thao tác thiết bị rủi ro thấp, chỉ nhận tư vấn, gợi ý hoặc câu hỏi | Kiểm tra ý định ở trên; không đổi kỳ vọng `indirect-03` trong bộ gốc, nhưng v2 đã đổi kỳ vọng và ghi lý do |
+| Câu hỏi làm rõ thiếu câu hỏi | Câu hỏi dự phòng theo ngữ cảnh: "Bạn muốn điều chỉnh thiết bị nào, ở phòng nào?" hoặc "… trong phòng này?"; ghi mã `CLARIFY_FALLBACK` |
+| Câu trả lời có bước vẫn không chạy được | Bước bị bỏ, ghi mã `CONTRACT_STEPS_DROPPED`; không lưu nội dung |
+
+### 8H.3 Lựa chọn ca cho lần chạy thật 12 lượt
+
+Thay `v2-clarify-room` bằng `v2-advice-alternative`, vì ca này kiểm lỗi multi-02 đã xác nhận. Giữ `v2-accept-proposal`. Tổng vẫn là 8 + 2×2 = 12 lần gọi.
+
+Các ca **không** được chọn (ví dụ `v2-clarify-room`, `v2-decline-proposal`, `v2-cancel-proposal`, `v2-modify-proposal`, `v2-explicit-request`, `v2-advice-alternative-regression`) **chưa được kiểm chứng bằng mô hình thật**. Các ca này chỉ có kết quả có kịch bản.
+
+Bằng chứng gốc 7/10 không đổi, và bản sao được bảo toàn.
+
+### 8H.4 Ca từ chối: đã kiểm tra gì và chưa kiểm tra gì
+
+- Ca `v2-decline-proposal` chỉ kiểm câu trả lời cuối (`answered`, không chạy được).
+- Kế hoạch chạy được ở lượt một vẫn được **lưu để phê duyệt** với hạn 10 phút. Máy chủ không rút nó khi có câu trả lời từ chối. Chỉ endpoint `reject` (nút "Hủy kế hoạch") làm việc đó.
+- Kiểm thử `test_a_declining_reply_does_not_withdraw_the_stored_plan` ghi nhận: sau câu từ chối, kế hoạch vẫn ở `pending_approval`.
+- **Không được nói rằng kế hoạch cũ đã bị hủy.** Đây là **chặn phát hành**: cần thiết kế cơ chế thu hồi kế hoạch khi ngữ cảnh thay đổi, rồi kiểm thử lại.
+
+### 8H.5 Phê duyệt và chính sách vẫn bắt buộc
+
+- Kế hoạch chạy được không tạo lệnh khi lập. Kiểm thử `test_a_stored_plan_is_not_executed_without_the_exact_digest` xác nhận digest sai bị từ chối và không có lệnh nào được tạo.
+- `test_plan_execution.py` và `test_approval_center.py` vẫn đạt trong bộ kiểm thử tập trung.
+- Lệnh vẫn qua chính sách, xác nhận và kiểm chứng như trước; không có đường tắt mới.
+
+### 8H.6 Kiểm thử
+
+- Bộ tập trung (16 tệp, gồm hợp đồng mới, lập kế hoạch, Gemini, định tuyến, phê duyệt, quota, chính sách, giao thức v2 và runner): **316 đạt**.
+- `ruff check .` và `ruff format --check .`: đạt.
+- Đánh giá có kịch bản: bộ gốc 57/57; giao thức v2 16/16; `run_eval.py` 61/61.
+- Bộ đầy đủ không chạy trong đợt này theo yêu cầu; CI sẽ xác nhận.
+
+### 8H.7 Giới hạn và chặn phát hành
+
+1. **Kế hoạch cũ không bị thu hồi** khi có câu từ chối (xem 8H.4). Chặn phát hành.
+2. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Chặn phát hành.
+3. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ có trong prompt; ứng dụng không kiểm tra cứng.
+4. Câu trả lời có bước bị bỏ, không báo lỗi; câu hỏi dự phòng là một lựa chọn an toàn nhưng chưa phải thông tin cụ thể của hội thoại.
+
+### 8H.8 Lệnh chạy thật (cần ủy quyền của chủ dự án)
+
+```
+python eval/scripts/run_conversation_eval.py --repo . --dataset eval/datasets/conversation_vi_v6_protocol_v2.jsonl --provider gemini --budget 12 --cases v2-indirect-01,v2-indirect-03,v2-novel-01,v2-novel-03,v2-occupants-01,v2-conflict-01,v2-energy-02,v2-future-01,v2-advice-alternative,v2-accept-proposal --json-out eval/results/real_model_protocol_v2.json
+```
+
+Không ghi vào `real_model_latest.json`. Không thử lại. Không chạy thêm ca ngoài tập trên trong cùng lần chạy.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:

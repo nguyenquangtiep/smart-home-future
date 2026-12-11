@@ -39,11 +39,14 @@ class ProposalStatus(StrEnum):
 
 
 class Intent(StrEnum):
-    """What the latest message asks for. It is stated by the model and checked by the backend.
+    """What the latest message asks for. The model generates it; it is not independent proof that
+    the person authorized anything.
 
     Only ``ACT`` (an explicit request to do something now) and ``AGREE`` (the person accepts an
     action the assistant just proposed) may yield a plan. An explanation, advice or a question
-    about a value ("27 độ thì sao?") is not authorization, whatever the history says."""
+    about a value ("27 độ thì sao?") is not authorization, whatever the history says. Authorization
+    is enforced by the rest of the chain: the policy, the stored exact plan, and the approval that
+    a person gives before any command is created."""
 
     EXPLORE = "explore"  # a question about a state or a value; no action is requested
     ADVISE = "advise"  # the person asks what to do, or for an opinion
@@ -80,8 +83,9 @@ class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: ProposalStatus
-    # Optional for compatibility with earlier scripted replies. The provider schema always asks for
-    # it, so a real reply without it is still accepted only if its status is not a plan.
+    # None for deterministic proposals and historical scripted replies. A live provider's plan
+    # without ACT or AGREE is rejected by the planner (``LlmProvider.requires_intent``); nothing
+    # infers a missing intent.
     intent: Intent | None = None
     summary: str = Field(default="", max_length=MAX_SUMMARY)
     steps: list[ProposedStep] = Field(default_factory=list, max_length=MAX_STEPS)
@@ -185,8 +189,9 @@ def check_proposal(
         # A reply changes nothing: any steps the model listed are dropped, not executed.
         return PlanStatus.ANSWERED, [], []
     if proposal.status is ProposalStatus.CLARIFY:
-        questions = proposal.questions or ["Bạn muốn điều khiển thiết bị nào?"]
-        return PlanStatus.CLARIFY, [], questions
+        # A clarification without a question gets a safe fallback from the planner (it knows the
+        # context); this function only reports what the proposal contains.
+        return PlanStatus.CLARIFY, [], list(proposal.questions)
     if proposal.status is ProposalStatus.CANCEL:
         return PlanStatus.CANCELLED, [], []
     if proposal.status is ProposalStatus.UNSUPPORTED:

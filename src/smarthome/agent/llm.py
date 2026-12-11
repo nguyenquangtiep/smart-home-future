@@ -63,6 +63,10 @@ class Completion:
 class LlmProvider(Protocol):
     name: str
     model: str
+    # True for a live provider: its plans must carry intent act or agree. Test doubles and the
+    # scripted evaluation omit it (read with getattr, default False), so historical fixtures keep
+    # their meaning and no intent is ever inferred for a live provider.
+    requires_intent: bool
 
     def complete(self, system: str, user: str) -> str: ...
 
@@ -73,6 +77,8 @@ class AnthropicProvider:
     """Calls the Anthropic Messages API with the standard library (no extra dependency)."""
 
     name = "anthropic"
+    # A live provider's plan must state its intent (see ``smarthome.agent.plan.Intent``).
+    requires_intent = True
 
     def __init__(self, api_key: str, model: str, timeout_s: float) -> None:
         self._api_key = api_key
@@ -126,6 +132,7 @@ class GeminiProvider:
     """Calls the Gemini API ``generateContent``. The key goes in a header, never in the URL."""
 
     name = "gemini"
+    requires_intent = True
 
     def __init__(
         self,

@@ -510,6 +510,12 @@ class BudgetedProvider:
     def model(self) -> str:
         return self._inner.model
 
+    @property
+    def requires_intent(self) -> bool:
+        # Forwarded explicitly: the planner reads this flag on the wrapper, and a live provider's
+        # plans must keep the intent contract even when the call is budgeted.
+        return bool(getattr(self._inner, "requires_intent", False))
+
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
 

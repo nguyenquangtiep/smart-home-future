@@ -75,7 +75,7 @@ REAL_MODEL_SUBSET_V2: tuple[str, ...] = (
     "v2-conflict-01",
     "v2-energy-02",
     "v2-future-01",
-    "v2-clarify-room",  # 2 calls
+    "v2-advice-alternative",  # 2 calls: covers the confirmed multi-02 defect
     "v2-accept-proposal",  # 2 calls
 )
 # Planned provider attempts for this subset, measured in the scripted run: 12 (the maximum budget).

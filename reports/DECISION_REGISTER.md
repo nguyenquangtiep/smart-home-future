@@ -203,3 +203,13 @@ Bằng chứng: [kiểm chứng V6, mục 8F](../docs/08_quality_assurance/V6_CO
 | C-T16 | Evaluation | Bộ gốc được ghim bằng SHA-256; kỳ vọng đã chỉnh nằm trong giao thức v2 có lý do từng ca; báo cáo tách chiều đo tự động và thủ công; phản hồi có kịch bản gán theo lượt | Khớp trạng thái không phải chất lượng; lỗi căn chỉnh làm lệch kịch bản nhiều lượt |
 
 Bằng chứng: [kiểm chứng V6, mục 8G](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
+### V6 phần ba — Hợp đồng ý định và giới hạn phát hành (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T17 | AI, Backend | Nhà cung cấp trực tiếp khai báo `requires_intent`; kế hoạch từ đó phải có `act` hoặc `agree`, nếu không là `invalid_output`. Fixture lịch sử không khai báo cờ và không có ý định được suy ra | Lược đồ bắt buộc `intent` nhưng backend vẫn nhận `None`; cờ phải đi qua lớp ngân sách, nếu không bị mất |
+| C-T18 | AI | Câu hỏi dự phòng theo ngữ cảnh cho `clarify` thiếu câu hỏi; bước trong câu trả lời bị bỏ kèm mã cảnh báo cố định `CONTRACT_STEPS_DROPPED`, `CLARIFY_FALLBACK` | Không để trạng thái làm rõ rỗng; không lưu nội dung nhạy cảm trong mã cảnh báo |
+| C-T19 | Security, Backend | Ca từ chối không được coi là thu hồi kế hoạch. Kế hoạch chạy được vẫn chờ phê duyệt tối đa 10 phút. **Chặn phát hành**: cần cơ chế thu hồi khi ngữ cảnh thay đổi | Máy chủ chỉ rút kế hoạch qua `reject`; kiểm thử ghi nhận hành vi hiện tại, không claim đã sửa |
+
+Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2, mục 10](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).

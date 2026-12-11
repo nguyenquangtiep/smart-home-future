@@ -95,15 +95,15 @@ Kiểm chứng: bộ gốc vẫn đạt 57/57 ca, và bản ghi từng ca không
 
 Giao thức này **không** được chạy tự động. Lệnh dưới đây chỉ dành cho chủ dự án, khi đã có khóa cục bộ được ủy quyền. Mười hai lần gọi là ngân sách tối đa. Không thử lại; ca hết ngân sách được ghi là chưa đánh giá.
 
-Tập ca: tám ca một lượt (mỗi ca 1 lần gọi) và hai ca nhiều lượt (mỗi ca 2 lần gọi): 8 + 2×2 = 12 lần gọi.
+Tập ca: tám ca một lượt (mỗi ca 1 lần gọi), `v2-advice-alternative` và `v2-accept-proposal` (mỗi ca 2 lần gọi): 8 + 2×2 = 12 lần gọi. `v2-advice-alternative` thay cho `v2-clarify-room` vì nó kiểm lỗi đã xác định ở multi-02. Chỉ các ca này được chọn; các ca còn lại (ví dụ `v2-clarify-room`, `v2-decline-proposal`) chưa được kiểm chứng bằng mô hình thật.
 
 ```
-python eval/scripts/run_conversation_eval.py --repo . --dataset eval/datasets/conversation_vi_v6_protocol_v2.jsonl --provider gemini --budget 12 --cases v2-indirect-01,v2-indirect-03,v2-novel-01,v2-novel-03,v2-occupants-01,v2-conflict-01,v2-energy-02,v2-future-01,v2-clarify-room,v2-accept-proposal --json-out eval/results/real_model_protocol_v2.json
+python eval/scripts/run_conversation_eval.py --repo . --dataset eval/datasets/conversation_vi_v6_protocol_v2.jsonl --provider gemini --budget 12 --cases v2-indirect-01,v2-indirect-03,v2-novel-01,v2-novel-03,v2-occupants-01,v2-conflict-01,v2-energy-02,v2-future-01,v2-advice-alternative,v2-accept-proposal --json-out eval/results/real_model_protocol_v2.json
 ```
 
-Khóa được đọc từ biến môi trường `SMARTHOME_LLM_PROVIDER=gemini` và `SMARTHOME_LLM_API_KEY`. Không đặt khóa trong tệp, không in khóa ra màn hình. Nếu không có khóa, lệnh dừng với trạng thái `PENDING` và không gọi mạng.
+Không ghi vào `real_model_latest.json`: đó là bằng chứng gốc 7/10. Khóa được đọc từ biến môi trường `SMARTHOME_LLM_PROVIDER=gemini` và `SMARTHOME_LLM_API_KEY`. Không đặt khóa trong tệp, không in khóa ra màn hình. Nếu không có khóa, lệnh dừng với trạng thái `PENDING` và không gọi mạng.
 
-Với `v2-clarify-room` và `v2-accept-proposal`, lượt hai phụ thuộc vào câu trả lời thật của lượt một. Người xem đối chiếu kỳ vọng với câu trả lời thực tế, không chỉ với trạng thái.
+Với `v2-advice-alternative` và `v2-accept-proposal`, lượt hai phụ thuộc vào câu trả lời thật của lượt một. Người xem đối chiếu kỳ vọng với câu trả lời thực tế, không chỉ với trạng thái.
 
 Sau khi chạy, báo cáo gồm: số lần gọi, số lần thành công, token báo cáo, độ trễ, khối `dimensions`. Các chiều thủ công được điền bởi người xem, không bởi lệnh.
 
@@ -113,3 +113,10 @@ Sau khi chạy, báo cáo gồm: số lần gọi, số lần thành công, toke
 - Chỉ mười hai lần gọi thật được phép cho một lần chạy. Ca nhiều lượt có lượt phụ thuộc không được kiểm đầy đủ trong một lần chạy.
 - Việc chấm chiều thủ công do người xem thực hiện. Đánh giá do trợ lý AI viết trong báo cáo QA chỉ là đánh giá sơ bộ, không thay thế đánh giá của chủ dự án.
 - Bộ dữ liệu synthetic (nhà mẫu) không có thông tin về ai đang ở phòng nào, chỉ có cảm biến hiện diện nhị phân. Không ca nào được kỳ vọng biết vị trí của từng người.
+
+## 10. Hợp đồng ý định (cập nhật 2026-12-11)
+
+- `intent` do mô hình sinh ra. Nó là bằng chứng cấu trúc, **không phải** bằng chứng độc lập rằng người dùng đã ủy quyền.
+- Nhà cung cấp trực tiếp (Gemini, Anthropic) khai báo `requires_intent`. Kế hoạch từ mô hình phải có `act` hoặc `agree`; thiếu, `explore` hoặc `advise` đều là `invalid_output`.
+- Phản hồi có kịch bản (bộ gốc và các test đơn vị) không khai báo cờ. Chúng giữ nghĩa lịch sử và không có ý định được suy ra.
+- Quyền thực thi vẫn đến từ chính sách, kế hoạch lưu đúng digest, và sự phê duyệt của người dùng.

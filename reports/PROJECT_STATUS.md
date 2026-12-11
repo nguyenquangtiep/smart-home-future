@@ -50,6 +50,28 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V6 — Trợ lý hội thoại nhận biết ngữ cảnh (PR #56, nháp) — cập nhật 2026-12-11
+
+**Trạng thái: CHẶN PHÁT HÀNH.** Mô hình Gemini thật **chưa được kiểm chứng** theo giao thức v2. Bằng chứng thật duy nhất là lần chạy gốc 7/10 ca theo kiểm tra tự động; đọc lại từng hội thoại thì chỉ 2 ca đạt sạch (`indirect-01`, `occupants-01`). Bằng chứng gốc được giữ nguyên trong `eval/results/real_model_baseline_v6_7of10.json`.
+
+Đã làm trong PR (kiểm thử chức năng và nhà cung cấp mô phỏng):
+
+- Hợp đồng ý định: nhà cung cấp trực tiếp (Gemini, Anthropic) khai báo `requires_intent`; kế hoạch từ mô hình phải có `intent` là `act` hoặc `agree`. Thiếu, `explore` hoặc `advise` là `invalid_output`. Cờ được chuyển qua lớp ngân sách; trước khi sửa, lớp này làm mất cờ và kiểm tra bị bỏ qua. Ý định do mô hình sinh ra, không phải bằng chứng độc lập về ủy quyền của người dùng.
+- Làm rõ thiếu câu hỏi nhận câu hỏi dự phòng theo ngữ cảnh. Phản hồi không thực thi có bước thì bước bị bỏ, kèm mã cảnh báo cố định `CONTRACT_STEPS_DROPPED`.
+- Đường từ chối "tự bật sau" chuyển cho mô hình, không thành lệnh có thể chạy.
+- Bộ đánh giá: giao thức v2 (16 ca, kỳ vọng đã chỉnh có lý do), khối `dimensions` tách chiều đo tự động và thủ công, phản hồi có kịch bản gán theo lượt, bộ gốc được ghim bằng SHA-256.
+- Tập 12 lượt thật: 8 ca một lượt, `v2-advice-alternative` (ca lỗi multi-02) và `v2-accept-proposal`.
+
+**Chặn phát hành (release blockers):**
+
+1. **Kế hoạch cũ không bị thu hồi khi có câu trả lời từ chối.** Máy chủ không rút kế hoạch đã lưu; chỉ nút "Hủy kế hoạch" gọi `reject`. Kế hoạch chạy được có hạn 10 phút. Kiểm thử `test_a_declining_reply_does_not_withdraw_the_stored_plan` ghi nhận hành vi này. Cần thiết kế riêng.
+2. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Cần ủy quyền và đúng 12 lượt.
+3. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ được hướng dẫn trong prompt, chưa có kiểm tra cứng.
+
+**Giới hạn còn lại:** ca nhiều lượt có lượt thứ hai phụ thuộc câu trả lời thật của lượt đầu; quyết định sản phẩm về nhu cầu gián tiếp (`indirect-03`), câu hỏi dự phòng và bước trong câu trả lời còn mở; chưa chạy bộ hồi quy đầy đủ cục bộ, để CI xác nhận.
+
+Tài liệu: [kiểm chứng V6](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).
+
 ## V5.0.3 — Hội thoại nhiều lượt và trải nghiệm xác nhận — 2026-12-10
 
 - Nhánh `feat/conversational-ai-approval-ux` tách từ `main` `3c86dfd`, chưa merge, chưa triển khai. Gemini thật vẫn tắt; không đổi CSDL production, cấu hình Render hay policy.
