@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from smarthome.agent.conversation import MAX_HISTORY_CHARS, MAX_TURN_CHARS, MAX_TURNS
 from smarthome.agent.llm import Completion
+from smarthome.agent.planner import SYSTEM_PROMPT
 from smarthome.api.main import create_app
 from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
@@ -235,14 +236,31 @@ def test_out_of_bound_history_is_refused_before_any_provider_call(
     assert provider.prompts == []
 
 
-def test_history_counts_toward_the_prompt_size_limit() -> None:
+def _first_request_chars() -> int:
+    """The size the backend measures for one plain request: system prompt plus user prompt."""
     settings = Settings(
         _env_file=None,
         environment="test",
         dev_identity_enabled=True,
         **MODEL_PATH,
         allowed_origins=(ORIGIN,),
-        ai_max_prompt_chars=6_000,
+    )
+    with TestClient(create_app(settings), base_url=ORIGIN) as client:
+        provider = _use(client, _ac_planner)
+        assert _plan(client, ANSWER).status_code == 200
+        return len(SYSTEM_PROMPT) + len(provider.prompts[0])
+
+
+def test_history_counts_toward_the_prompt_size_limit() -> None:
+    # The budget is set just above one plain request, so only the history can exceed it. Deriving
+    # it from the measured size keeps the test valid when the system prompt changes.
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        **MODEL_PATH,
+        allowed_origins=(ORIGIN,),
+        ai_max_prompt_chars=_first_request_chars() + 200,
     )
     with TestClient(create_app(settings), base_url=ORIGIN) as client:
         provider = _use(client, _ac_planner)

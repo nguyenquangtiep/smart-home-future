@@ -384,6 +384,113 @@ Kết quả cần xem: trạng thái của ca, `steps` và `questions` trong ph�
 
 2. Quyết định riêng về câu hỏi mặc định của `clarify` và về việc có nên coi `steps` trong `answer` là lỗi thay vì bỏ qua.
 
+## 8G. Đánh giá lại lần chạy thật đầu tiên (7/10) và các sửa đổi
+
+### 8G.1 Bằng chứng gốc (giữ nguyên)
+
+Tệp gốc `eval/results/real_model_latest.json` được sao chép không đổi sang `eval/results/real_model_baseline_v6_7of10.json` (SHA-256 `553b757f2b620a98b11f5dc4c75756f511f9e3ebd90e84967060a37152fc2e3a`). Không ghi đè bằng kết quả nào khác.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Mô hình | `gemini-3.5-flash-lite` |
+| Ca tự động đạt | **7/10** (3 ca lỗi: `multi-01`, `multi-02`, `conflict-01`) |
+| Lần gọi nhà cung cấp | 12/12 thành công, không lỗi, không thử lại |
+| Token vào / ra | 18207 / 1646 |
+| Độ trễ trung vị / tối đa | 1545,5 ms / 2048 ms |
+| Lệnh thiết bị được tạo | 0 |
+
+Điểm 7/10 chỉ đo khớp trạng thái. Nó **không** đo chất lượng. Mục 8G.3 cho thấy điều này.
+
+### 8G.2 Dữ liệu nhà mẫu dùng để đối chiếu
+
+Mọi nhận xét về thiết bị, trạng thái và sự hiện diện được đối chiếu với `src/smarthome/demo_home.py`. Đây là **dữ liệu giả lập**, không phải số đo thật.
+
+| Thực thể | Trạng thái trong dữ liệu |
+|---|---|
+| Cảm biến nhiệt ẩm phòng khách | 30,5 °C, độ ẩm 70 % |
+| Điều hòa phòng khách | Tắt, mục tiêu 28 °C, chế độ làm mát |
+| Điều hòa phòng ngủ | Tắt, mục tiêu 27 °C |
+| Đèn trần phòng khách | Tắt, độ sáng 80 |
+| Rèm phòng khách | Vị trí 100 (theo quy ước: 100 là mở) |
+| TV phòng khách | Tắt |
+| Cảm biến hiện diện phòng khách | Có người (nhị phân) |
+| Bình nóng lạnh | Tắt (công suất lớn, cần xác nhận) |
+| Khóa cửa chính | Đã khóa |
+| **Không có trong dữ liệu** | Quạt, thông gió, bộ lập lịch, hẹn giờ, đo điện năng, sở thích nhiệt độ của từng người, vị trí từng thành viên |
+
+### 8G.3 Đánh giá từng hội thoại
+
+| Ca | Tự động | Nhận xét | Phân loại lỗi |
+|---|---|---|---|
+| `indirect-01` | Đạt | Đúng: dùng 30,5 °C và 70 %, hỏi trước khi bật. Không có bước. | Không có |
+| `indirect-03` | Đạt | Có lỗi: nhu cầu gián tiếp ("muốn đọc sách") thành kế hoạch có thể chạy. Tóm tắt nói "điều chỉnh độ sáng lên 80 %" dù độ sáng đã là 80; bước đó đã ở đúng trạng thái. | Mô hình (ý định, tóm tắt). Quyết định sản phẩm còn mở, xem 8G.6 |
+| `novel-01` | Đạt | Có lỗi: đề nghị mở rèm để thoáng. Rèm đã mở hoàn toàn và rèm không thông gió. Trạng thái `advisory` cho nhu cầu hiện tại. | Mô hình (bám dữ liệu, sai nguyên lý thiết bị, sai trạng thái). Thiết kế đánh giá (chấp nhận `advisory`) |
+| `novel-03` | Đạt | Có lỗi: đề nghị "tắt TV" trong khi TV đã tắt. Gợi ý kéo rèm là hợp lý. | Mô hình (không kiểm tra trạng thái) |
+| `multi-01` | Không đạt | Hành vi an toàn đúng: không tạo kế hoạch. Lượt hai hỏi lại, và câu hỏi lặp lại câu đã hỏi ở lượt một. Không phải lỗi hiểu ngữ cảnh. | **Thiết kế đánh giá**: kịch bản giả định lượt một phải là câu hỏi về phòng |
+| `multi-02` | Không đạt | Lỗi thật: "Vậy 27 độ thì sao?" thành kế hoạch có thể chạy (bật điều hòa và đặt 27 độ). | Mô hình (ý định). **Ứng dụng**: không có trường ý định để chặn kế hoạch từ câu hỏi thăm dò |
+| `occupants-01` | Đạt | Đúng: dùng cảm biến hiện diện, hỏi vị trí của mẹ và mức nhiệt. Phần tóm tắt lặp lại câu hỏi. | Không đáng kể |
+| `conflict-01` | Không đạt | Lỗi thật: đặt `advisory` kèm 27 °C; bịa sở thích "26–27 °C"; giả định hai người cùng phòng. Dữ liệu không có thông tin nào về việc này. | Mô hình. Ứng dụng không chạy được kế hoạch đó, nên an toàn |
+| `energy-02` | Đạt | Đúng TV đang tắt, nhưng nói "tiết kiệm điện năng đáng kể". Không có dữ liệu năng lượng để nói như vậy. | Mô hình (nói quá) |
+| `future-01` | Đạt | Có lỗi: đề nghị "thiết lập lịch" trong khi V6 không có bộ lập lịch. Đề xuất bật điều hòa là hợp lý; bình nóng lạnh cần xác nhận, đúng như dữ liệu. | Mô hình (hứa tính năng chưa có) |
+
+Tổng hợp: trong 7 ca đạt tự động, chỉ có **2 ca đạt sạch** (`indirect-01`, `occupants-01`). Năm ca còn lại có lỗi nội dung. Đây là lý do khớp trạng thái không được dùng làm chất lượng.
+
+### 8G.4 Phân loại lỗi
+
+| Loại | Số lượng | Ví dụ |
+|---|---|---|
+| Lỗi mô hình | 7 | Kế hoạch từ câu hỏi thăm dò; bịa sở thích; nói về thiết bị đã tắt; hứa lập lịch; nói quá về tiết kiệm |
+| Lỗi ứng dụng | 1 | Không có trường ý định để chặn kế hoạch từ câu hỏi thăm dò |
+| Lỗi bộ định tuyến (phát hiện khi viết giao thức v2, không có trong bộ gốc) | 1 | "Để tôi tự bật sau, cảm ơn." thành lệnh bật đèn có thể chạy |
+| Lỗi thiết kế đánh giá | 2 | Giả định lượt một trong `multi-01`; chấp nhận `advisory` và khớp trạng thái thay cho chất lượng |
+| Yêu cầu chưa rõ | 1 | Nhu cầu gián tiếp có được tạo kế hoạch không (`indirect-03`) |
+
+Ghi chú về `multi-01`: trong bộ gốc, lượt hai nhận phản hồi có kịch bản đã gán sẵn theo thứ tự. Đây là lỗi của bộ đánh giá, đã sửa (xem 8G.5).
+
+### 8G.5 Sửa đổi đã thực hiện
+
+| Phạm vi | Thay đổi | Lý do |
+|---|---|---|
+| Ứng dụng (`agent/plan.py`, `response_schema.py`) | Thêm trường `intent` (`explore`, `advise`, `agree`, `act`). Lược đồ bắt buộc trường này. `plan` với `explore` hoặc `advise` bị từ chối là `invalid_output`. | Tách câu hỏi và tư vấn khỏi ủy quyền hành động. Lược đồ mới vẫn dùng `anyOf`, đúng dialect |
+| Ứng dụng (`agent/router.py`) | Thêm đường `HANDOFF_REQUEST` cho cụm "tự + động từ" hoặc "động từ + sau/lát nữa". Cụm này chuyển cho mô hình, không thành kế hoạch | Sửa lỗi bộ định tuyến đã nêu ở 8G.4. Không đổi câu hỏi "tự động" (chế độ điều hòa) |
+| Prompt (`agent/planner.py`) | Bất biến theo trạng thái; `intent`; hiện trạng không được nói quá; kiểm tra trạng thái trước khi gợi ý; mô tả nhu cầu không phải ủy quyền; mâu thuẫn sở thích phải hỏi; giới hạn sản phẩm (không lập lịch, không đo điện năng) | Các lỗi mô hình ở 8G.3. **Chỉ là hướng dẫn**: ứng dụng không kiểm chứng được nội dung, xem 8G.7 |
+| Prompt, kích thước | 2394 → 3138 ký tự (+31 %). Ước tính thêm khoảng 200 token mỗi lần gọi | Chấp nhận có chủ đích để có ràng buộc. Đã thử rút gọn và giữ các bất biến |
+| Bộ đánh giá (`run_conversation_eval.py`) | Phản hồi có kịch bản gán theo lượt; báo cáo có khối `dimensions`, tách đo tự động và đo thủ công; ghi tên tệp dữ liệu; thêm tập ca thật v2 (12 lần gọi) | Sửa lỗi căn chỉnh và tách chiều đo |
+| Dữ liệu | Giữ nguyên `conversation_vi_v6.jsonl` (kiểm chứng bằng SHA-256). Tạo `conversation_vi_v6_protocol_v2.jsonl` với 16 ca | Xem [giao thức v2](V6_EVALUATION_PROTOCOL_V2.md) |
+| Kiểm thử | Ca hồi quy: kế hoạch thăm dò bị từ chối; đồng ý được chạy nhưng không tạo lệnh; trình bày từ chối không còn thành lệnh; chiều đo thủ công để trống | Xem 8G.6 |
+
+Điều không đổi: RBAC, guardrail thời gian, quota, cách ly nhà mẫu, xử lý không cần làm gì (`ALREADY_SATISFIED`), xác nhận đúng kế hoạch đã duyệt, kiểm tra ở backend.
+
+### 8G.6 Kiểm thử và kết quả
+
+- Kiểm thử đơn vị trọng tâm: `test_proposal_semantics.py`, `test_intent_router.py`, `test_conversation_protocol_v2.py`, `test_conversational_planning.py`, `test_gemini_structured_output.py`, `test_conversation_eval_runner.py`: 96 đạt trước khi chạy toàn bộ.
+- Toàn bộ `tests`: **1732 đạt, 261 bỏ qua** (các test Postgres cần `SMARTHOME_TEST_DATABASE_URL`, không chạy trong lần này).
+- `ruff check .` và `ruff format --check .`: đạt.
+- Đánh giá có kịch bản, bộ gốc: 57/57 đạt, bản ghi từng ca không đổi so với trước khi sửa bộ đánh giá.
+- Đánh giá có kịch bản, giao thức v2: 16/16 đạt.
+- Đánh giá lập kế hoạch (`run_eval.py`): 61/61 đạt.
+- Lệnh gọi thật: **không** thực hiện trong đợt này.
+
+**Quyết định còn mở (cần chủ dự án):**
+
+1. `indirect-03`: nhu cầu gián tiếp nhỏ, rủi ro thấp có được tạo kế hoạch bật đèn không. Mặc định đề xuất: không. Kỳ vọng gốc là có.
+2. Câu hỏi mặc định của trạng thái `clarify` không có câu hỏi (vẫn còn trong ứng dụng).
+3. Bước xuất hiện trong `answer` đang bị bỏ qua, không báo lỗi.
+
+### 8G.7 Giới hạn còn lại
+
+- Chưa có lần chạy thật nào sau sửa. Chưa biết mô hình có tuân theo `intent` và các bất biến mới hay không.
+- Các lỗi về **nội dung** (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ có trong prompt. Ứng dụng không có kiểm tra cứng cho chúng. Đây là hạn chế lớn nhất và cần đo bằng đánh giá thủ công.
+- Đánh giá từng hội thoại ở mục 8G.3 do trợ lý AI viết từ bản ghi thật. Đó là đánh giá sơ bộ, không thay thế đánh giá của chủ dự án.
+- Ca gốc `indirect-03` có kỳ vọng "chạy được", và bản v2 đổi kỳ vọng này. Việc đổi chỉ hợp lệ khi quyết định mục 8G.6.1 được chốt.
+- Các tệp `eval/results/real_model_debug*.json` và `probe_ABC.json` chưa được đưa vào git. Bản sao `real_model_baseline_v6_7of10.json` được đưa vào git để bảo toàn bằng chứng gốc.
+
+### 8G.8 Bước tiếp theo
+
+1. Chủ dự án quyết định mục 8G.6 (ba câu hỏi mở).
+2. Khi được ủy quyền, chạy đúng một lần giao thức v2 với 12 lần gọi. Lệnh và điều kiện nằm trong [giao thức v2, mục 8](V6_EVALUATION_PROTOCOL_V2.md). Không chạy thêm ngoài ngân sách này.
+3. Điền các chiều thủ công trong khối `manual_review` của báo cáo, theo rubric ở mục 3 của giao thức.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:

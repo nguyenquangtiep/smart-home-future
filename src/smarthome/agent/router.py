@@ -53,6 +53,8 @@ TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
 ALREADY_SATISFIED = "ALREADY_SATISFIED"
 ADVICE_REQUEST = "ADVICE_REQUEST"
+# The person does it themselves or later: the words name a device but do not ask for an action now.
+HANDOFF_REQUEST = "HANDOFF_REQUEST"
 FUTURE_REFINEMENT = "FUTURE_REFINEMENT"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 
@@ -203,6 +205,12 @@ _HVAC = [
 # even when it names a device: "Bật TV có được không?" is not a command.
 _ADVICE_REQUEST = re.compile(
     r"\bnên\b|\b(được không|có được|thế nào|làm sao|có cần|cần không|ổn không)\b"
+)
+# "tự bật" (do it myself) or "bật sau" (later): a command verb that the person hands off or defers.
+# It is not a request to act now, so it goes to the model instead of becoming a runnable plan.
+_HANDOFF = re.compile(
+    r"\btự\s+(bật|tắt|mở|đóng|chỉnh|đặt|khóa|hạ|tăng|giảm)\b"
+    r"|\b(bật|tắt|mở|đóng|chỉnh|đặt|khóa)\s+(sau|lát nữa|sau này)\b"
 )
 _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nhà rồi|về đến nhà rồi|đang ở nhà)\b")
 # A follow-up that drops or excludes something from an earlier future intent ("không cần bật đèn").
@@ -420,6 +428,17 @@ class _Router:
             if refined is not None:
                 return self._done(refined)
 
+        if _HANDOFF.search(body):
+            targets = _targets(body, self.snap)
+            return self._done(
+                Decision(
+                    "fallback",
+                    HANDOFF_REQUEST,
+                    temporal=temporal,
+                    room_ids=targets.rooms,
+                    device_types=targets.types,
+                )
+            )
         if _ADVICE_REQUEST.search(body):
             targets = _targets(body, self.snap)
             return self._done(

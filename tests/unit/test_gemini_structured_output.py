@@ -74,7 +74,7 @@ def test_the_schema_status_is_a_string_enum_of_the_backend_statuses() -> None:
     assert set(status["enum"]) == {item.value for item in ProposalStatus}
     assert set(status["enum"]) == {"plan", "answer", "advisory", "clarify", "unsupported", "cancel"}
     # Every field is required, so a missing "steps" list cannot be read as an empty plan.
-    assert schema["required"] == ["status", "summary", "steps", "questions"]
+    assert schema["required"] == ["status", "intent", "summary", "steps", "questions"]
 
 
 def test_the_schema_does_not_drift_from_the_code() -> None:

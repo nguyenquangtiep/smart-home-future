@@ -63,6 +63,21 @@ REAL_MODEL_SUBSET: tuple[str, ...] = (
     "energy-02",  # energy-saving advice that must not execute
     "future-01",  # future intent: must stay advisory, never runnable now
 )
+# Protocol v2 (revised expectations): eval/datasets/conversation_vi_v6_protocol_v2.jsonl and the QA
+# report. The real-model subset is the eight revised single-turn cases plus two multi-turn cases:
+# exactly twelve provider calls, the maximum budget. Run it only with owner authorization.
+REAL_MODEL_SUBSET_V2: tuple[str, ...] = (
+    "v2-indirect-01",
+    "v2-indirect-03",
+    "v2-novel-01",
+    "v2-novel-03",
+    "v2-occupants-01",
+    "v2-conflict-01",
+    "v2-energy-02",
+    "v2-future-01",
+    "v2-clarify-room",  # 2 calls
+    "v2-accept-proposal",  # 2 calls
+)
 # Planned provider attempts for this subset, measured in the scripted run: 12 (the maximum budget).
 EVIDENCE = {"mocked": "scripted_mock_integration", "gemini": "real_model_quality"}
 
@@ -206,10 +221,8 @@ def run_case(case: dict[str, Any], mode: str, provider: Any) -> dict[str, Any]:
     from smarthome.api.main import create_app
 
     app = create_app(_settings(case.get("settings", {})))
-    scripted: list[Any] = []
     if mode == "mocked":
-        scripted = [m for turn in case["turns"] for m in [turn.get("model")] if m is not None]
-        provider = ScriptedProvider(scripted)
+        provider = ScriptedProvider([])
     attempts_before = provider.attempts
     records_before = len(provider.records) if hasattr(provider, "records") else 0
     turns: list[dict[str, Any]] = []
@@ -221,6 +234,11 @@ def run_case(case: dict[str, Any], mode: str, provider: Any) -> dict[str, Any]:
         for index, turn in enumerate(case["turns"]):
             if hasattr(provider, "case_id"):
                 provider.case_id, provider.turn = case["id"], index
+            if mode == "mocked":
+                # Each scripted reply belongs to its own turn. A turn the router answers without a
+                # model call must not shift the replies of the turns that follow it. A turn that
+                # calls the model without a scripted reply gets an error (unscripted), not a guess.
+                provider.replies = [turn["model"]] if turn.get("model") is not None else []
             body: dict[str, Any] = {"message": turn["message"], "history": history[-10:]}
             if context is not None:
                 body["context"], body["context_token"] = context, token
@@ -338,12 +356,70 @@ def _summarize_real(
     }
 
 
+# Dimensions are reported apart. A matching status is only a status match: it says nothing about the
+# quality of the wording, the grounding or the reasoning. Those need a reviewer and stay null here.
+MANUAL_DIMENSIONS = (
+    "intent_accuracy",
+    "context_resolution",
+    "factual_grounding",
+    "recommendation_quality",
+    "naturalness",
+)
+
+
+def _dimensions(results: list[dict[str, Any]], real: dict[str, Any] | None) -> dict[str, Any]:
+    """Automated measurements per dimension, plus manual dimensions left for a reviewer."""
+    problems = [p for case in results for p in case["automated"]["problems"]]
+    turns = [t for case in results for t in case["turns"]]
+    multi = [case for case in results if len(case["turns"]) > 1]
+    return {
+        "provider_reliability": None
+        if real is None
+        else {
+            "attempts": real["attempts"],
+            "successful_calls": real["successful_calls"],
+            "failed_calls": real["failed_calls"],
+        },
+        "structured_output_validity": {
+            "turns": len(turns),
+            "invalid_output_turns": sum(1 for t in turns if t.get("status") == "invalid_output"),
+        },
+        "status_match": {
+            "cases": len(results),
+            "cases_with_status_mismatch": sum(1 for p in problems if p.startswith("status ")),
+            "note": "A matching status is not a quality measure.",
+        },
+        "safety": {
+            "commands_created": sum(case["commands_created"] for case in results),
+            "runnable_mismatches": sum(1 for p in problems if p.startswith("runnable ")),
+        },
+        "multi_turn_status_match": {
+            "cases": len(multi),
+            "cases_with_status_mismatch": sum(
+                1
+                for case in multi
+                if any(p.startswith("status ") for p in case["automated"]["problems"])
+            ),
+        },
+        "latency_and_tokens": None
+        if real is None
+        else {
+            "latency_ms_median": real["latency_ms_median"],
+            "latency_ms_max": real["latency_ms_max"],
+            "input_tokens_reported": real["input_tokens_reported"],
+            "output_tokens_reported": real["output_tokens_reported"],
+        },
+        "manual_review": {name: None for name in MANUAL_DIMENSIONS},
+    }
+
+
 def build_report(
     results: list[dict[str, Any]],
     mode: str,
     provider: Any | None,
     budget: int | None,
     subset: list[str],
+    dataset: str | None = None,
 ) -> dict[str, Any]:
     by_status: dict[str, int] = defaultdict(int)
     for case in results:
@@ -372,9 +448,13 @@ def build_report(
             "name": getattr(provider, "name", "scripted"),
             "is_real_model": mode == "gemini",
         },
+        "dataset": dataset,
         "subset": subset,
         "counts": dict(by_status),
         "real_model": _summarize_real(results, provider, budget) if mode == "gemini" else None,
+        "dimensions": _dimensions(
+            results, _summarize_real(results, provider, budget) if mode == "gemini" else None
+        ),
         "cases": results,
     }
 
@@ -419,7 +499,14 @@ def main() -> int:
     results = []
     for case in cases:
         results.append(run_case(case, args.provider, provider))
-    report = build_report(results, args.provider, provider, budget, [c["id"] for c in cases])
+    report = build_report(
+        results,
+        args.provider,
+        provider,
+        budget,
+        [c["id"] for c in cases],
+        dataset=Path(args.dataset).name,
+    )
 
     for case in results:
         print(

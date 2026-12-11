@@ -545,3 +545,16 @@ def test_a_state_value_question_with_how_much_stays_deterministic(client: TestCl
     decision = _route(client, "Điều hòa phòng ngủ đang ở nhiệt độ bao nhiêu?")
     assert decision.kind == "answer"
     assert decision.reason == "STATUS_QUERY"
+
+
+def test_a_handoff_to_the_person_is_not_planned_as_a_command(client: TestClient) -> None:
+    # "Để tôi tự bật sau" names a device but declines to act now. It was planned as a runnable
+    # command before the handoff route existed. It now goes to the model, which must not plan it.
+    provider = CountingProvider(
+        {"status": "answer", "intent": "explore", "summary": "Đèn đang tắt.", "steps": []}
+    )
+    client.app.state.planner_provider = provider
+    body = client.post(PLANS, json={"message": "Để tôi tự bật sau, cảm ơn."}, headers=OWNER).json()
+    assert body["route"] == "llm"
+    assert body["status"] == "answered" and body["can_run"] is False
+    assert len(provider.prompts) == 1

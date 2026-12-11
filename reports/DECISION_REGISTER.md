@@ -193,3 +193,13 @@ Bằng chứng: [kiểm chứng V5.0.3, mục 5](../docs/08_quality_assurance/V5
 | C-T13 | AI | Lược đồ Gemini bắt buộc đủ bốn trường; prompt ghi bất biến theo trạng thái và tách mô tả nhu cầu khỏi yêu cầu hành động; backend không suy ra bước từ `summary`, không tự sửa, không gọi lại mô hình | Sửa nguyên nhân ở đầu vào và kiểm tra ở đầu ra mà không mở đường tạo lệnh mới; policy và xác nhận không đổi |
 
 Bằng chứng: [kiểm chứng V6, mục 8F](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).
+
+### V6 phần hai — Chất lượng hội thoại sau lần chạy thật đầu tiên (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T14 | AI | Trường `intent` (`explore`, `advise`, `agree`, `act`) là bắt buộc trong lược đồ và được backend kiểm tra: `plan` với `explore` hoặc `advise` là `invalid_output` | Câu hỏi thăm dò như "Vậy 27 độ thì sao?" đã thành kế hoạch có thể chạy; cần tách ý định khỏi ủy quyền. Đường xác nhận không đổi |
+| C-T15 | AI, Backend | Cụm "tự + động từ" hoặc "động từ + sau" chuyển cho mô hình (`HANDOFF_REQUEST`), không thành kế hoạch xác định | Một lần từ chối đã thành lệnh bật đèn có thể chạy. Chuyển cho mô hình không tốn thêm lần gọi so với mức hiện tại |
+| C-T16 | Evaluation | Bộ gốc được ghim bằng SHA-256; kỳ vọng đã chỉnh nằm trong giao thức v2 có lý do từng ca; báo cáo tách chiều đo tự động và thủ công; phản hồi có kịch bản gán theo lượt | Khớp trạng thái không phải chất lượng; lỗi căn chỉnh làm lệch kịch bản nhiều lượt |
+
+Bằng chứng: [kiểm chứng V6, mục 8G](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md), [giao thức đánh giá v2](../docs/08_quality_assurance/V6_EVALUATION_PROTOCOL_V2.md).

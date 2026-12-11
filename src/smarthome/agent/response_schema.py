@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from smarthome.agent.plan import MAX_QUESTIONS, MAX_STEPS, ProposalStatus
+from smarthome.agent.plan import MAX_QUESTIONS, MAX_STEPS, Intent, ProposalStatus
 from smarthome.domain.capabilities import CapabilityKind
 
 _STRING: dict[str, Any] = {"type": "STRING"}
@@ -53,6 +53,11 @@ def proposal_response_schema() -> dict[str, Any]:
                 "enum": [status.value for status in ProposalStatus],
                 "description": "One string: the kind of reply. Never an object.",
             },
+            "intent": {
+                "type": "STRING",
+                "enum": [intent.value for intent in Intent],
+                "description": "What the latest request asks for. One string.",
+            },
             "summary": {
                 "type": "STRING",
                 "description": "Natural, concise Vietnamese for the person.",
@@ -68,7 +73,7 @@ def proposal_response_schema() -> dict[str, Any]:
                 "maxItems": str(MAX_QUESTIONS),
             },
         },
-        "required": ["status", "summary", "steps", "questions"],
+        "required": ["status", "intent", "summary", "steps", "questions"],
     }
 
 

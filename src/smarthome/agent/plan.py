@@ -38,6 +38,19 @@ class ProposalStatus(StrEnum):
     CANCEL = "cancel"
 
 
+class Intent(StrEnum):
+    """What the latest message asks for. It is stated by the model and checked by the backend.
+
+    Only ``ACT`` (an explicit request to do something now) and ``AGREE`` (the person accepts an
+    action the assistant just proposed) may yield a plan. An explanation, advice or a question
+    about a value ("27 độ thì sao?") is not authorization, whatever the history says."""
+
+    EXPLORE = "explore"  # a question about a state or a value; no action is requested
+    ADVISE = "advise"  # the person asks what to do, or for an opinion
+    AGREE = "agree"  # the person accepts the assistant's latest proposal
+    ACT = "act"  # the person asks for a device action now
+
+
 class PlanStatus(StrEnum):
     READY = "ready"  # every step is allowed
     NEEDS_CONFIRMATION = "needs_confirmation"  # allowed once the owner confirms
@@ -67,6 +80,9 @@ class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: ProposalStatus
+    # Optional for compatibility with earlier scripted replies. The provider schema always asks for
+    # it, so a real reply without it is still accepted only if its status is not a plan.
+    intent: Intent | None = None
     summary: str = Field(default="", max_length=MAX_SUMMARY)
     steps: list[ProposedStep] = Field(default_factory=list, max_length=MAX_STEPS)
     questions: list[str] = Field(default_factory=list, max_length=MAX_QUESTIONS)
@@ -86,6 +102,8 @@ class Proposal(BaseModel):
             raise ValueError("an answer or advisory reply needs a summary")
         if self.status is ProposalStatus.PLAN and not self.steps:
             raise ValueError("a plan needs at least one step")
+        if self.status is ProposalStatus.PLAN and self.intent in (Intent.EXPLORE, Intent.ADVISE):
+            raise ValueError("a plan needs an explicit request to act or an agreement")
         return self
 
 

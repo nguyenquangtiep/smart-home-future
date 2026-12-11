@@ -18,6 +18,7 @@ from tests.unit.test_conversational_contract import OWNER, PLANS, ScriptedProvid
 
 from smarthome.agent.plan import Proposal, ProposalStatus
 from smarthome.agent.planner import SYSTEM_PROMPT
+from smarthome.agent.response_schema import proposal_response_schema
 
 client = contract.client
 
@@ -236,5 +237,56 @@ def test_the_prompt_states_the_status_invariants(client: TestClient) -> None:
     _say(client)
     system, _user = provider.prompts[0]
     assert system == SYSTEM_PROMPT
-    assert 'Never "plan" with empty steps.' in system
-    assert "Describing a need" in system
+    # Line wrapping in the prompt is not part of the rule: compare on normalized whitespace.
+    flat = " ".join(system.split())
+    assert 'a plan needs intent "act" or "agree"' in flat
+    assert "Never empty steps." in flat
+    assert "is not authorizing an action" in flat
+
+
+# ---- intent: exploration and advice are not authorization ------------------------------------
+
+
+@pytest.mark.parametrize("intent", ["explore", "advise"])
+def test_a_plan_whose_intent_is_not_an_action_is_not_a_valid_proposal(intent: str) -> None:
+    raw = _reply(status="plan", intent=intent, steps=[LIVING_LIGHT_ON])
+    with pytest.raises(ValidationError, match="explicit request to act"):
+        Proposal.model_validate_json(raw)
+
+
+@pytest.mark.parametrize("intent", ["act", "agree"])
+def test_a_plan_with_an_action_or_agreement_intent_is_valid(intent: str) -> None:
+    raw = _reply(status="plan", intent=intent, steps=[LIVING_LIGHT_ON])
+    assert Proposal.model_validate_json(raw).intent is not None
+
+
+def test_an_exploratory_plan_creates_no_command(client: TestClient) -> None:
+    # The confirmed defect: "Vậy 27 độ thì sao?" turned into a runnable plan.
+    client.app.state.planner_provider = ScriptedProvider(
+        _reply(
+            status="plan",
+            intent="explore",
+            summary="Đặt 27 độ.",
+            steps=[{"device_id": "dev-living-ac", "capability": "target_temperature", "value": 27}],
+        )
+    )
+    body = _say(client, "Vậy 27 độ thì sao?")
+    assert body["status"] == "invalid_output" and body["can_run"] is False
+    assert _commands(client) == []
+
+
+def test_an_agreement_to_a_proposal_is_runnable_but_creates_no_command(client: TestClient) -> None:
+    client.app.state.planner_provider = ScriptedProvider(
+        _reply(status="plan", intent="agree", summary="Bật điều hòa.", steps=[LIVING_LIGHT_ON])
+    )
+    body = _say(client, "Ừ, làm đi.")
+    assert body["status"] in {"ready", "needs_confirmation"} and body["can_run"] is True
+    assert _commands(client) == []
+
+
+def test_the_schema_intent_is_the_backend_enum() -> None:
+    from smarthome.agent.plan import Intent
+
+    intent = proposal_response_schema()["properties"]["intent"]
+    assert set(intent["enum"]) == {item.value for item in Intent}
+    assert set(intent["enum"]) == {"explore", "advise", "agree", "act"}
