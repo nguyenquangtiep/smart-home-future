@@ -147,7 +147,7 @@ def test_a_model_plan_is_checked_and_stored_only_for_confirmation(client: TestCl
     client.app.state.planner_provider = ScriptedProvider(
         _reply("plan", "Bật bình nóng lạnh.", steps=[WATER_HEATER_ON])
     )
-    body = _ask(client, "Nên bật bình nóng lạnh giúp tôi không?")
+    body = _ask(client, "Bật bình nóng lạnh giúp tôi.")
     assert body["status"] == "needs_confirmation" and body["can_run"] is True
     assert body["digest"] is not None
     assert _commands(client) == []
@@ -162,11 +162,11 @@ def test_a_model_plan_for_an_unknown_device_is_rejected(client: TestClient) -> N
 
 
 def test_a_new_answer_replaces_a_stored_plan_without_running_it(client: TestClient) -> None:
+    # The explicit request is planned deterministically; the model is only asked the follow-up.
     client.app.state.planner_provider = ScriptedProvider(
-        _reply("plan", "Bật đèn phòng khách.", steps=[LIVING_LIGHT_ON]),
         _reply("answer", "Đèn phòng khách đang tắt. Bạn có muốn bật không?"),
     )
-    first = _ask(client, "Nên bật đèn phòng khách không?")
+    first = _ask(client, "Bật đèn phòng khách giúp tôi.")
     assert first["can_run"] is True and first["digest"] is not None
     second = _ask(client, "Thôi, chỉ cần hỏi thôi, đèn đang thế nào?")
     assert second["status"] == "answered" and second["can_run"] is False

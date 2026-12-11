@@ -112,7 +112,7 @@ def test_a_model_plan_that_is_already_satisfied_stores_no_step_for_approval(
         )
     )
     created = client.post(
-        PLANS, json={"message": "Nên khóa cửa và bật đèn phòng khách không?"}, headers=OWNER
+        PLANS, json={"message": "Khóa cửa và bật đèn phòng khách giúp tôi."}, headers=OWNER
     ).json()
     assert created["can_run"] is True and created["digest"] is not None
     approved = client.post(

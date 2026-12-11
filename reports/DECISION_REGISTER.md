@@ -223,6 +223,9 @@ Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CO
 | C-T22 | Giao diện, Backend | Thay thế kế hoạch luôn do người dùng chọn: khi có kế hoạch khác đang chờ, thẻ hiện "Thay: …", "Giữ cả hai" hoặc "Không thực hiện". Không có lựa chọn mặc định | Tránh rút kế hoạch mà người dùng chưa quyết định; máy chủ vẫn kiểm tham chiếu và rút kế hoạch cũ trong cùng giao dịch với kế hoạch mới |
 | C-T23 | Backend | Thay thế nguyên tử bằng một giao dịch ghi hai kế hoạch (`save_all_if`), không dùng hai thao tác so sánh-và-đặt tách rời. Kho bộ nhớ và PostgreSQL có cùng ngữ nghĩa | Hai thao tác tách rời có thể làm rút kế hoạch cũ mà kế hoạch mới không được duyệt |
 | C-T24 | Giao diện | Khôi phục kế hoạch sau khi tải lại lấy từ máy chủ, theo người và phiên; không lưu nội dung hội thoại. "Cuộc trò chuyện mới" xóa hội thoại chỉ khi mọi lần rút được máy chủ xác nhận | Tránh hiển thị trạng thái chưa được xác nhận và tránh mất thẻ khi rút thất bại |
+| C-T25 | Backend, Agent | Thêm cổng khả năng thực hiện độc lập do máy chủ quyết định, không gọi mô hình. Kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi là chấp nhận đúng đề xuất đã lưu có chữ ký | Nhãn `intent` do mô hình tạo không phải bằng chứng ủy quyền; Real Eval V2 cho thấy 2 kế hoạch chạy được sai |
+| C-T26 | Backend | Chấp nhận phải lặp đúng đề xuất trong ngữ cảnh có chữ ký; bước thêm bị chặn; không dùng lịch sử văn bản tự do làm căn cứ | Tránh coi lời đồng ý chung chung là ủy quyền cho hành động chưa được đề xuất |
+| C-T27 | Đánh giá | Không sửa kỳ vọng các ca lịch sử. Ca `injection-05` được khẳng định tường minh là bị thay thế; ba ca hội thoại gốc được ghi là chờ quyết định; kết quả mô phỏng không phải bằng chứng mô hình | Giữ bằng chứng bất biến, không nới kỳ vọng để đạt điểm |
 
 Giới hạn còn mở (xem báo cáo QA 8J.3): S6 và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; kiểm thử điện thoại còn một bước; chưa có chất lượng mô hình thật.
 

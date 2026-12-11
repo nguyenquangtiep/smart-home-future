@@ -33,7 +33,9 @@ PLANS = f"{BASE}/plans"
 OWNER = {"x-dev-user": "user-owner", "Origin": ORIGIN}
 MEMBER = {"x-dev-user": "user-member", "Origin": ORIGIN}
 GUEST = {"x-dev-user": "user-guest", "Origin": ORIGIN}
-EXAMPLE = "Tắt đèn phòng khách và đặt điều hòa phòng ngủ ở 26 độ."
+# An explicit request that names every device type the steps below change. The gate runs a
+# plan only when the wording asks for those devices.
+EXAMPLE = "Bật đèn, điều hòa, rèm và mở khóa cửa giúp tôi."
 
 
 class ScriptedProvider:

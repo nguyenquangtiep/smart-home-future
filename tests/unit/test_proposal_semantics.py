@@ -276,10 +276,29 @@ def test_an_exploratory_plan_creates_no_command(client: TestClient) -> None:
 
 
 def test_an_agreement_to_a_proposal_is_runnable_but_creates_no_command(client: TestClient) -> None:
+    # The first reply offers its checked steps; only an acceptance that carries the server's offer
+    # makes them runnable, and planning still sends no command.
     client.app.state.planner_provider = ScriptedProvider(
-        _reply(status="plan", intent="agree", summary="Bật điều hòa.", steps=[LIVING_LIGHT_ON])
+        _reply(
+            status="plan", intent="act", summary="Bật đèn phòng khách.", steps=[LIVING_LIGHT_ON]
+        ),
+        _reply(
+            status="plan", intent="agree", summary="Bật đèn phòng khách.", steps=[LIVING_LIGHT_ON]
+        ),
     )
-    body = _say(client, "Ừ, làm đi.")
+    offered = _say(client, "Phòng khách hơi tối, tôi muốn đọc sách.")
+    assert offered["can_run"] is False and offered["context"]["offer"]
+    resp = client.post(
+        PLANS,
+        json={
+            "message": "Ừ, làm đi.",
+            "history": [],
+            "context": offered["context"],
+            "context_token": offered["context_token"],
+        },
+        headers=OWNER,
+    )
+    body = resp.json()
     assert body["status"] in {"ready", "needs_confirmation"} and body["can_run"] is True
     assert _commands(client) == []
 

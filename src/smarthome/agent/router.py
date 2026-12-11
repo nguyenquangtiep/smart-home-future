@@ -310,6 +310,47 @@ def _actions(text: str) -> list[str]:
     return actions
 
 
+# Verbs that name a state change the person asks for now. Comparatives ("mát hơn") and bare
+# amounts are not in this set: they stay with the model, and the eligibility gate asks again.
+_EXPLICIT_VERBS = frozenset({"on", "off", "open", "close", "lock", "unlock"})
+# Imperatives that set or adjust a device ("đổi", "tăng", "kéo rèm … xuống"). "để" and "cho"
+# are left out on purpose: "để tôi đọc sách" states a need; it is not a command.
+_ADJUST_VERB = re.compile(r"\b(đặt|chỉnh|cài|đổi|tăng|giảm|hạ|nâng|kéo)\b")
+
+
+def requested_devices(text: str, snap: Snapshot) -> set[str] | None:
+    """Device IDs the person explicitly asks to change now, or None when the wording is not an
+    explicit request.
+
+    An explicit request is an imperative with a control verb ("Bật đèn phòng khách", "Đặt 26 độ").
+    Questions, advice, negations, handoffs, conditions and open needs are never explicit, whatever
+    the model says. The IDs are the devices the wording names, or the devices in the named rooms
+    and of the named types; an empty set means the wording names no device at all."""
+    low = text.lower()
+    if _QUESTION_MARK.search(low) or _QUERY_END.search(low) or _ADVICE_REQUEST.search(low):
+        return None
+    if _NEGATION.search(low) or _HANDOFF.search(low) or _CONDITIONAL.search(low):
+        return None
+    if _QUERY_WORDS.search(low):
+        return None
+    actions = _actions(low)
+    if not (any(action in _EXPLICIT_VERBS for action in actions) or _ADJUST_VERB.search(low)):
+        return None
+    targets = _targets(low, snap)
+    if not (targets.named or targets.types):
+        # A command that names only a room ("bật phòng khách") is not specific enough to run.
+        return None
+    ids = {device.id for device in targets.named}
+    if targets.rooms or targets.types:
+        ids |= {
+            device.id
+            for device in snap.devices
+            if (not targets.rooms or device.room_id in targets.rooms)
+            and (not targets.types or device.type in targets.types)
+        }
+    return ids
+
+
 def _numbers(text: str) -> list[tuple[float, str]]:
     values = []
     for match in _NUMBER.finditer(text):

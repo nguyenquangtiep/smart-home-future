@@ -62,16 +62,23 @@ def test_short_answer_to_a_clarifying_question_keeps_the_original_need(client: T
             questions=["Bạn đang ở phòng nào?"],
         ),
         _reply("plan", "Hạ điều hòa phòng khách xuống 25 độ.", steps=[LIVING_AC_25]),
+        _reply("plan", "Hạ điều hòa phòng khách xuống 25 độ.", steps=[LIVING_AC_25]),
     )
     client.app.state.planner_provider = provider
     chat = Chat(client)
     first = chat.say("Tôi thấy nóng quá.")
     assert first["status"] == "clarify" and first["questions"]
     second = chat.say("Phòng khách.")
-    # The short answer is read together with the earlier need, not as a standalone request.
+    # The short answer is read together with the earlier need, not as a standalone request. The
+    # earlier need is indirect, so the model's plan is not run: the server offers its checked steps.
     prompt = _household(provider, 1)
     assert "Tôi thấy nóng quá." in prompt and "Phòng khách." in prompt
-    assert second["status"] in {"ready", "needs_confirmation"} and second["can_run"] is True
+    assert second["can_run"] is False and second["steps"] == []
+    assert second["context"]["offer"] and "Bạn có muốn" in second["questions"][0]
+    assert _commands(client) == []
+    # Only an acceptance of that offer runs exactly its steps.
+    accepted = chat.say("Ừ, làm đi.")
+    assert accepted["status"] in {"ready", "needs_confirmation"} and accepted["can_run"] is True
     assert _commands(client) == []  # the plan is only proposed; nothing was sent
 
 
@@ -127,12 +134,11 @@ def test_a_topic_change_does_not_inherit_the_earlier_need(client: TestClient) ->
 
 def test_an_answer_after_a_plan_replaces_it_without_running_it(client: TestClient) -> None:
     provider = ScriptedProvider(
-        _reply("plan", "Bật đèn phòng khách.", steps=[LIVING_LIGHT_ON]),
         _reply("answer", "Đèn phòng khách đang tắt. Bạn muốn tôi bật không?"),
     )
     client.app.state.planner_provider = provider
     chat = Chat(client)
-    first = chat.say("Nên bật đèn phòng khách không?")
+    first = chat.say("Bật đèn phòng khách giúp tôi.")
     assert first["can_run"] is True
     second = chat.say("Cho tôi biết đèn đang thế nào đã, có nên bật không?")
     assert second["status"] == "answered" and second["can_run"] is False

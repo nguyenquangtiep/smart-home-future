@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from smarthome.agent import eligibility
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext
 from smarthome.agent.conversation import Turn, neutralize, render
 from smarthome.agent.grounding import household_context, serialize
@@ -73,6 +74,9 @@ LLM_FALLBACK = "LLM_FALLBACK"
 # Fixed contract-warning codes (no content is stored with them).
 STEPS_DROPPED = "CONTRACT_STEPS_DROPPED"  # a non-plan reply listed steps; they were not kept
 CLARIFY_FALLBACK = "CLARIFY_FALLBACK"  # a clarification had no question; a safe one was asked
+ELIGIBILITY_BLOCKED = (
+    eligibility.BLOCKED
+)  # the model's plan was not an explicit or accepted request
 # Router reasons for a request the model must reason about, rather than a clear device command.
 OPEN_ENDED_REASONS = frozenset({ADVICE_REQUEST, NO_MATCH})
 
@@ -520,6 +524,29 @@ def plan_request(
         applied.append(TEMPORAL_ADVISORY)
         status = PlanStatus.ADVISORY
         summary = f"Gợi ý cho {temporal_label(temporal, snap.now)}: {summary}"[:300]
+    if status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION) and (
+        eligibility.decide(message, snap, context, steps) is None
+    ):
+        # Independent gate. The model's declared intent is not evidence: a plan runs only when the
+        # wording explicitly asks for these devices, or accepts an offer the server holds. Otherwise
+        # the steps are dropped and the reply offers the same checked steps as a question.
+        applied.append(ELIGIBILITY_BLOCKED)
+        offered = eligibility.offer_from(steps)
+        questions = (
+            [f"Bạn có muốn {eligibility.describe(steps)} không?"]
+            if offered
+            else [_fallback_question(context)]
+        )
+        return finish(
+            PlanStatus.CLARIFY,
+            "Tôi chưa thực hiện gì.",
+            questions=questions,
+            route_name="llm",
+            llm=provider,
+            completion=completion,
+            decision=decision,
+            next_context=ConversationContext(offer=offered, room_id=context.room_id),
+        )
     next_context = EMPTY_CONTEXT
     if status is not PlanStatus.CANCELLED:
         targets = list(dict.fromkeys(step.device_id for step in steps if step.device_name))

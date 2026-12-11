@@ -64,6 +64,16 @@ class Refinements(BaseModel):
     )
 
 
+class OfferStep(BaseModel):
+    """One checked action the assistant offered last turn. Accepting it runs exactly these."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    device_id: Identifier
+    capability: CapabilityKind
+    value: bool | Number | Annotated[str, Field(max_length=16)] | None = None
+
+
 class ConversationContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -89,6 +99,11 @@ class ConversationContext(BaseModel):
     recommendation_id: Annotated[str | None, Field(pattern=r"^[0-9a-f]{32}$")] = None
     temporal: Temporal | None = None
     refinements: Refinements | None = None
+    # Set by the server only, from the checked steps of the previous reply that asked the person
+    # what to do. A short acceptance ("Ừ, làm đi") can run exactly these steps and nothing else.
+    offer: Annotated[list[OfferStep], Field(max_length=MAX_CONTEXT_DEVICES)] = Field(
+        default_factory=list
+    )
 
 
 EMPTY_CONTEXT = ConversationContext()
@@ -138,12 +153,16 @@ def ground(
                 ],
             }
         )
+    # An offer is all or nothing: a step on a device that no longer exists voids the whole offer.
+    offer_kept = all(step.device_id in device_ids for step in context.offer)
+    offer = context.offer if offer_kept else []
     dropped = (
         len(kept) != len(context.device_ids)
         or room != context.room_id
         or refinements != context.refinements
+        or not offer_kept
     )
     cleaned = context.model_copy(
-        update={"device_ids": kept, "room_id": room, "refinements": refinements}
+        update={"device_ids": kept, "room_id": room, "refinements": refinements, "offer": offer}
     )
     return cleaned, dropped

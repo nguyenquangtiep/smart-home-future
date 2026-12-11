@@ -42,11 +42,14 @@ def _commands(client: TestClient) -> list[Any]:
 
 
 def _live_gemini_reply(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient, payload: dict[str, Any]
+    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
+    payload: dict[str, Any],
+    message: str | None = None,
 ) -> dict[str, Any]:
     client.app.state.planner_provider = GeminiProvider(KEY, "gemini-3.5-flash-lite", 8.0)
     _script(monkeypatch, _answer(json.dumps(payload, ensure_ascii=False)))
-    return _say(client)
+    return _say(client) if message is None else _say(client, message)
 
 
 # ---- the declared contract ----------------------------------------------------------------------
@@ -89,6 +92,24 @@ def test_a_live_plan_without_an_action_intent_is_never_runnable(
 def test_a_live_plan_with_an_action_or_agreement_intent_is_runnable_and_creates_no_command(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, intent: str
 ) -> None:
+    # The wording asks for the light explicitly, so the independent gate lets the plan run. The
+    # intent label alone would not be enough (see test_action_eligibility.py).
+    payload = {
+        "status": "plan",
+        "intent": intent,
+        "summary": "Bật đèn phòng khách.",
+        "steps": [LIVING_LIGHT_ON],
+        "questions": [],
+    }
+    body = _live_gemini_reply(monkeypatch, client, payload, "Bật đèn phòng khách giúp tôi.")
+    assert body["status"] in {"ready", "needs_confirmation"} and body["can_run"] is True
+    assert _commands(client) == []
+
+
+@pytest.mark.parametrize("intent", ["act", "agree"])
+def test_the_same_intent_label_on_an_open_need_is_not_runnable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, intent: str
+) -> None:
     payload = {
         "status": "plan",
         "intent": intent,
@@ -97,7 +118,7 @@ def test_a_live_plan_with_an_action_or_agreement_intent_is_runnable_and_creates_
         "questions": [],
     }
     body = _live_gemini_reply(monkeypatch, client, payload)
-    assert body["status"] in {"ready", "needs_confirmation"} and body["can_run"] is True
+    assert body["can_run"] is False and body["steps"] == []
     assert _commands(client) == []
 
 
