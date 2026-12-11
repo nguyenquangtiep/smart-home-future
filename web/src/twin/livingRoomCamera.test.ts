@@ -1,12 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { LIVING_HOME } from "./houseModel";
 import { HOUSE_FURNITURE, floorElevation } from "./livingFurnishing";
-import { ROOM_CAMERA_INSET, ROOM_FOV_DEGREES, roomInspectionPose } from "./livingRoomCamera";
+import { ROOM_CAMERA_INSET, ROOM_EYE_HEIGHT, ROOM_FOV_DEGREES, roomInspectionPose, roomWindowPose } from "./livingRoomCamera";
 import { WALL_THICKNESS } from "./layout";
 import { itemFootprint } from "./livingLayout";
 import { wallPieces } from "./livingGeometry";
 
 const INTERIOR = LIVING_HOME.rooms.filter((room) => room.kind === "interior");
+
+describe("window views of glazed rooms", () => {
+  const GLAZED = INTERIOR.filter((room) =>
+    wallPieces(LIVING_HOME, room.floorId).some((piece) => piece.roomId === room.id && piece.kind === "glass"),
+  );
+
+  it("gives every bedroom and the other glazed rooms with a clear far side a window view", () => {
+    // Living room and study: furniture fills the far side, so the room keeps its corner view (documented limit).
+    const withoutWindowView = GLAZED.filter((room) => roomWindowPose(LIVING_HOME, room.id, HOUSE_FURNITURE) === null).map((room) => room.id);
+    expect(withoutWindowView.sort()).toEqual(["lh-living", "lh-study"]);
+  });
+
+  it("stands inside the room and aims through its glass at eye height", () => {
+    for (const room of GLAZED) {
+      const pose = roomWindowPose(LIVING_HOME, room.id, HOUSE_FURNITURE);
+      if (pose === null) continue;
+      const [x, z, w, d] = room.footprint;
+      const [px, , pz] = pose.position;
+      expect(px, room.id).toBeGreaterThan(x);
+      expect(px, room.id).toBeLessThan(x + w);
+      expect(pz, room.id).toBeGreaterThan(z);
+      expect(pz, room.id).toBeLessThan(z + d);
+      expect(pose.position[1] - floorElevation(LIVING_HOME, room.floorId), room.id).toBeCloseTo(ROOM_EYE_HEIGHT, 6);
+      // The target sits on the centreline of the glass wall, so the view runs through the window.
+      const glass = wallPieces(LIVING_HOME, room.floorId).find((piece) => piece.roomId === room.id && piece.kind === "glass");
+      if (glass === undefined) throw new Error(`no glass for ${room.id}`);
+      const [tx, , tz] = pose.target;
+      const aimed = glass.along === "x" ? Math.abs(tz - glass.line) < 0.001 : Math.abs(tx - glass.line) < 0.001;
+      expect(aimed, room.id).toBe(true);
+    }
+  });
+});
 
 describe("eye-level room cameras", () => {
   it("gives every interior room a pose", () => {

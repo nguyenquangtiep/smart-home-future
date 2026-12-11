@@ -89,6 +89,8 @@ interface Props {
   /** State markers of registered device, one per binding. Empty when Living Home is only a preview. */
   markers?: readonly SceneMarker[];
   onSelectMarker?: (deviceId: string) => void;
+  /** Confirmed closure of each curtain panel, keyed by panel id. Empty keeps the architectural default. */
+  curtainClosures?: ReadonlyMap<string, number>;
 }
 
 /** One state marker per device. A click only reports the device id; the page decides what the click opens. */
@@ -404,6 +406,7 @@ function Scene({
   cutaway,
   markers,
   onSelectMarker,
+  curtainClosures,
 }: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
   const profile = QUALITY_PROFILES[quality];
@@ -503,7 +506,7 @@ function Scene({
         </mesh>
       )}
       <DeviceMarkers3D markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
-      <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} />
+      <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
@@ -528,6 +531,7 @@ export function LivingHouse3D({
   cutaway,
   markers,
   onSelectMarker,
+  curtainClosures,
 }: Props) {
   const profile = QUALITY_PROFILES[quality];
   const initial = useMemo(() => {
@@ -558,6 +562,7 @@ export function LivingHouse3D({
         cutaway={cutaway}
         markers={markers}
         onSelectMarker={onSelectMarker}
+        curtainClosures={curtainClosures}
       />
     </Canvas>
   );

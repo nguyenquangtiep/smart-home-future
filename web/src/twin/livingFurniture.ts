@@ -119,7 +119,8 @@ function floorLamp(): Primitive[] {
 }
 
 /** Plant position: beside the north glass wall, away from the eye-level camera. */
-const PLANT_CENTRE = { x: 4.9, z: 0.7 } as const;
+// 0.1 m into the room from the window line, so the top leaves stay clear of a closed curtain (z up to 0.31).
+export const PLANT_CENTRE = { x: 4.9, z: 0.8 } as const;
 const PLANT_LEAVES = 64;
 const PLANT_REACH = 0.36;
 const PLANT_POT_RADIUS = 0.21;

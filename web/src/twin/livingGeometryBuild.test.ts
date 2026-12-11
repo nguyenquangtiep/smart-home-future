@@ -3,8 +3,15 @@ import { BufferGeometry, Color } from "three";
 import { buildFurnitureChunks, isMergeable, mergeBoxes, primitivePieces, triangleCount } from "./livingGeometryBuild";
 import { DETAIL_SEGMENTS, OVERVIEW_SEGMENTS } from "./livingLod";
 import { boxAt, cylinderAt, softAt, sphereAt, type Primitive } from "./livingPrimitives";
+import type { CurtainPanelSource } from "./livingCurtains";
 
 const ROOM = "lh-test";
+
+/** A window source for the curtain fixtures. Only the primitive shape matters to the chunk builder. */
+const CURTAIN_SOURCE: CurtainPanelSource = {
+  spec: { roomId: ROOM, idPrefix: "c", wallLine: 0, inward: 0.1, windowFrom: 0, windowTo: 1, height: 2, closure: 0 },
+  side: "west",
+};
 
 function extent(geometry: BufferGeometry, axis: "x" | "y" | "z"): number {
   const box = geometry.boundingBox ?? (geometry.computeBoundingBox(), geometry.boundingBox);
@@ -84,7 +91,7 @@ describe("primitivePieces geometry", () => {
   });
 
   it("refuses to build a curtain here, because curtains keep their own mesh", () => {
-    const curtain: Primitive = { id: "c", roomId: ROOM, shape: "curtain", at: [0, 1, 0], width: 1, height: 2, folds: 4, amplitude: 0.05, color: "#989d9f", material: "fabric" };
+    const curtain: Primitive = { id: "c", roomId: ROOM, shape: "curtain", at: [0, 1, 0], width: 1, height: 2, folds: 4, amplitude: 0.05, color: "#989d9f", material: "fabric", curtain: CURTAIN_SOURCE };
     expect(() => primitivePieces(curtain, DETAIL_SEGMENTS, true)).toThrow(/curtain/);
   });
 });
@@ -119,7 +126,7 @@ describe("buildFurnitureChunks", () => {
   it("never merges curtains, artwork or glowing parts", () => {
     const glow = { ...room("glow"), glow: true };
     const artwork = boxAt(ROOM, "art", [0, 0, 0], [0.5, 0.5, 0.02], "#ffffff", "plain", { texture: "artwork" });
-    const curtain: Primitive = { id: "curtain", roomId: ROOM, shape: "curtain", at: [0, 1, 0], width: 1, height: 2, folds: 4, amplitude: 0.05, color: "#989d9f", material: "fabric" };
+    const curtain: Primitive = { id: "curtain", roomId: ROOM, shape: "curtain", at: [0, 1, 0], width: 1, height: 2, folds: 4, amplitude: 0.05, color: "#989d9f", material: "fabric", curtain: CURTAIN_SOURCE };
     const plan = { groupOf: () => ROOM, detailOf: () => "detail" as const, kept: new Set<string>() };
     const { chunks, separate } = buildFurnitureChunks([glow, artwork, curtain], plan);
     expect(chunks).toEqual([]);

@@ -5,6 +5,8 @@
 // is height above the floor surface of the primitive's floor.
 
 import type { MaterialRole } from "./livingMaterials";
+// Type-only: the curtain module builds these primitives, so the cycle exists only at compile time.
+import type { CurtainPanelSource } from "./livingCurtains";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -58,7 +60,17 @@ export type Primitive =
       /** Adds a piping seam around the equator. */
       piped: boolean;
     })
-  | (PrimitiveBase & { shape: "curtain"; width: number; height: number; folds: number; amplitude: number });
+  | CurtainPrimitive;
+
+/** A curtain panel. `curtain` names its window, so the panel can be redrawn at another closure. */
+export type CurtainPrimitive = PrimitiveBase & {
+  shape: "curtain";
+  width: number;
+  height: number;
+  folds: number;
+  amplitude: number;
+  curtain: CurtainPanelSource;
+};
 
 export interface BoxOptions {
   radius?: number;

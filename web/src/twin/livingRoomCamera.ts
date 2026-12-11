@@ -60,6 +60,43 @@ function distanceToNearestDoor(house: HouseConfig, roomId: string, point: [numbe
  * covered by furniture. Among the corners clear of furniture, the camera takes the one farthest from the room's
  * doors, and breaks ties by the distance from the room centre, so it sees the whole room rather than its door wall.
  */
+/** Height of the window view's target: the middle of the glass, so the curtains above and the sill below are both in frame. */
+const WINDOW_TARGET_HEIGHT = 1.4;
+
+/**
+ * Eye-level pose that looks at the first glass wall of a room, from the far side of the room. It shows the window, its
+ * curtains and the furniture in front of them. Null when the room has no glass, or when the far side is blocked by
+ * furniture; the caller then falls back to the room corner view.
+ */
+export function roomWindowPose(house: HouseConfig, roomId: string, items: readonly FurnitureItem[]): RoomPose | null {
+  const room = house.rooms.find((r) => r.id === roomId);
+  if (room === undefined || room.kind !== "interior") return null;
+  const glass = wallPieces(house, room.floorId).find((piece) => piece.roomId === roomId && piece.kind === "glass");
+  if (glass === undefined) return null;
+  const [x, z, w, d] = room.footprint;
+  const inset = WALL_THICKNESS + ROOM_CAMERA_INSET;
+  const windowCentre = (glass.from + glass.to) / 2;
+  const alongX = glass.along === "x";
+  // The camera stands on the side opposite the glass, at the window's centre line along the wall.
+  const towardRoomCentre = alongX ? glass.line < z + d / 2 : glass.line < x + w / 2;
+  const cameraX = alongX ? windowCentre : towardRoomCentre ? x + w - inset : x + inset;
+  const cameraZ = alongX ? (towardRoomCentre ? z + d - inset : z + inset) : windowCentre;
+  const rects = items
+    .filter((item) => item.roomId === roomId && furnitureFloorId(house, item) === room.floorId)
+    .map(itemFootprint)
+    .filter((rect): rect is Rect => rect !== null);
+  if (!clearOf(rects, cameraX, cameraZ)) return null;
+  const elevation = floorElevation(house, room.floorId);
+  const target: Vec3 = alongX ? [windowCentre, elevation + WINDOW_TARGET_HEIGHT, glass.line] : [glass.line, elevation + WINDOW_TARGET_HEIGHT, windowCentre];
+  return {
+    position: [cameraX, elevation + ROOM_EYE_HEIGHT, cameraZ],
+    target,
+    fov: ROOM_FOV_DEGREES,
+    near: 0.05,
+    far: 40,
+  };
+}
+
 export function roomInspectionPose(house: HouseConfig, roomId: string, items: readonly FurnitureItem[]): RoomPose | null {
   const room = house.rooms.find((r) => r.id === roomId);
   if (room === undefined || room.kind !== "interior") return null;

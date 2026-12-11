@@ -12,9 +12,10 @@ import type { CameraView } from "../twin/cameraViews";
 import { FLOOR_VIEWS, roomVisibleInView, type FloorView, type HouseChoice } from "../twin/housePreview";
 import { LIVING_HOME } from "../twin/houseModel";
 import { LIVING_HOME_ID, livingBindings, sceneMarkers } from "../twin/livingDevices";
+import { useConfirmedCurtainClosures } from "../twin/useConfirmedCurtains";
 import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
-import { roomInspectionPose } from "../twin/livingRoomCamera";
+import { roomInspectionPose, roomWindowPose } from "../twin/livingRoomCamera";
 import { isQualitySetting, QUALITY_LEVELS, readQualitySetting, resolveQuality, writeQualitySetting, type DeviceSignals, type QualitySetting } from "../twin/livingQuality";
 
 /** Static device signals used by the automatic quality choice. Read once per setting change, not per frame. */
@@ -80,6 +81,8 @@ export function ModelPage({
   const [preset, setPreset] = useState<LivingCameraId | null>(null);
   // Interior room chosen for an eye-level inspection view. Any other camera move clears it.
   const [inspectRoomId, setInspectRoomId] = useState<string | null>(null);
+  /** When set, the room inspection looks at its window instead of a room corner. */
+  const [inspectWindow, setInspectWindow] = useState(false);
   // Rendering quality chosen by the user (saved in this browser). Automatic resolves to a level from the device.
   const [qualitySetting, setQualitySetting] = useState<QualitySetting>(() => readQualitySetting(window.localStorage));
   const quality = useMemo(() => resolveQuality(qualitySetting, deviceSignals()), [qualitySetting]);
@@ -104,6 +107,8 @@ export function ModelPage({
   const selected = living && !liveHome ? null : (devices.find((d) => d.id === selectedId) ?? null);
   // Living device markers exist only when the Living home is active. Each one carries a backend-derived state.
   const markers = useMemo(() => (liveHome ? sceneMarkers(LIVING_BINDINGS.bindings, devices, commands) : []), [liveHome, devices, commands]);
+  // Curtain panels follow the confirmed backend position. Held values are cleared when Living Home is not active.
+  const curtainClosures = useConfirmedCurtainClosures(LIVING_BINDINGS.bindings, devices, liveHome);
   const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
   const livingRoom = living ? (LIVING_HOME.rooms.find((r) => r.id === roomId) ?? null) : null;
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
@@ -152,10 +157,11 @@ export function ModelPage({
     if (id !== null) focusLivingRoom(id);
   };
 
-  const roomPose = useMemo(
-    () => (inspectRoomId === null ? null : roomInspectionPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE)),
-    [inspectRoomId],
-  );
+  const roomPose = useMemo(() => {
+    if (inspectRoomId === null) return null;
+    const windowPose = inspectWindow ? roomWindowPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE) : null;
+    return windowPose ?? roomInspectionPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE);
+  }, [inspectRoomId, inspectWindow]);
 
   /** Eye-level view of one interior room. The room's floor is shown, as plan selection does. */
   const inspectRoom = (id: string | null) => {
@@ -278,6 +284,10 @@ export function ModelPage({
                     </select>
                   </label>
                   <label className="inspect__check">
+                    <input type="checkbox" checked={inspectWindow} onChange={(event) => setInspectWindow(event.target.checked)} />
+                    <span>Nhìn về cửa sổ khi xem phòng</span>
+                  </label>
+                  <label className="inspect__check">
                     <input type="checkbox" checked={cutaway} onChange={(event) => setCutaway(event.target.checked)} />
                     <span>Ẩn tường gần camera khi xem phòng</span>
                   </label>
@@ -398,6 +408,7 @@ export function ModelPage({
                 cutaway={cutaway}
                 markers={markers}
                 onSelectMarker={liveHome ? selectDevice : undefined}
+                curtainClosures={curtainClosures}
               />
             </SceneBoundary>
           </div>

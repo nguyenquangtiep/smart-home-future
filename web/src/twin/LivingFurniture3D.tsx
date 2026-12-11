@@ -1,4 +1,5 @@
-import { Component, Suspense, useMemo, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { useThree } from "@react-three/fiber";
 import {
   BufferGeometry,
   CanvasTexture,
@@ -19,7 +20,8 @@ import { buildFurnitureChunks, primitivePieces, type FurnitureChunk } from "./li
 import { detailFor, segmentsFor } from "./livingLod";
 import { MATERIAL_SPECS, curtainFoldProfile, type MaterialRole } from "./livingMaterials";
 import { paintArtwork } from "./livingArtwork";
-import type { Primitive } from "./livingPrimitives";
+import { liftedCurtainPanel } from "./livingCurtains";
+import type { CurtainPrimitive, Primitive } from "./livingPrimitives";
 import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
 import type { AssetPolicy, QualityProfile } from "./livingQuality";
 
@@ -80,13 +82,21 @@ function artworkTexture(): Texture {
   return texture;
 }
 
-type CurtainPrimitive = Extract<Primitive, { shape: "curtain" }>;
-
-function CurtainMesh({ primitive, maps }: { primitive: CurtainPrimitive; maps: PbrMaps | null }) {
-  const geometry = useCurtainGeometry(primitive.width, primitive.height, primitive.folds, primitive.amplitude);
+/**
+ * One curtain panel, redrawn at its confirmed closure. The panel geometry comes from curtainPanel, so the same
+ * numbers place the panel in the static set and in the redraw. An identical closure reuses the geometry, and a
+ * change asks the on-demand canvas for a frame.
+ */
+function CurtainMesh({ primitive, closure, maps }: { primitive: CurtainPrimitive; closure: number; maps: PbrMaps | null }) {
+  const panel = useMemo(() => liftedCurtainPanel(primitive, closure), [primitive, closure]);
+  const geometry = useCurtainGeometry(panel.width, panel.height, panel.folds, panel.amplitude);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [geometry, panel.at, invalidate]);
   return (
-    <mesh position={primitive.at} rotation={[0, primitive.rotationY ?? 0, 0]} castShadow receiveShadow geometry={geometry}>
-      <meshStandardMaterial {...surfaceProps(primitive.material, primitive.color, maps)} side={DoubleSide} />
+    <mesh position={panel.at} rotation={[0, panel.rotationY ?? 0, 0]} castShadow receiveShadow geometry={geometry}>
+      <meshStandardMaterial {...surfaceProps(panel.material, panel.color, maps)} side={DoubleSide} />
     </mesh>
   );
 }
@@ -127,7 +137,10 @@ interface FurnitureSet {
   curtains: readonly CurtainPrimitive[];
 }
 
-function FurnitureMeshes({ set, maps }: { set: FurnitureSet; maps: PbrMaps | null }) {
+/** Closure of each curtain panel, keyed by panel id. A panel with no entry keeps its architectural default. */
+type CurtainClosures = ReadonlyMap<string, number>;
+
+function FurnitureMeshes({ set, maps, curtainClosures }: { set: FurnitureSet; maps: PbrMaps | null; curtainClosures: CurtainClosures }) {
   return (
     <group>
       {set.chunks.map((chunk) => (
@@ -139,30 +152,35 @@ function FurnitureMeshes({ set, maps }: { set: FurnitureSet; maps: PbrMaps | nul
         <SeparateMesh key={`${piece.id}-${index}`} piece={piece} maps={maps} />
       ))}
       {set.curtains.map((curtain) => (
-        <CurtainMesh key={curtain.id} primitive={curtain} maps={maps} />
+        <CurtainMesh
+          key={curtain.id}
+          primitive={curtain}
+          closure={curtainClosures.get(curtain.id) ?? curtain.curtain.spec.closure ?? 0}
+          maps={maps}
+        />
       ))}
     </group>
   );
 }
 
 /** Loads the linen maps and tiles them across the furniture. Suspends until the images arrive. */
-function TexturedFurniture({ set }: { set: FurnitureSet }) {
+function TexturedFurniture({ set, curtainClosures }: { set: FurnitureSet; curtainClosures: CurtainClosures }) {
   const maps = usePbrMaps(LIVING_FABRIC_URLS);
   const tiled = useMemo(() => tiledMaps(maps, FABRIC_TILES, FABRIC_TILES), [maps]);
-  return <FurnitureMeshes set={set} maps={tiled} />;
+  return <FurnitureMeshes set={set} maps={tiled} curtainClosures={curtainClosures} />;
 }
 
 /**
  * Shows the flat furniture until the linen maps arrive, then the textured furniture. A texture that fails to load
  * keeps the flat furniture, so a missing image never switches the page to a fallback view.
  */
-function FurnitureSurface({ set, textured }: { set: FurnitureSet; textured: boolean }) {
-  const flat = <FurnitureMeshes set={set} maps={null} />;
+function FurnitureSurface({ set, textured, curtainClosures }: { set: FurnitureSet; textured: boolean; curtainClosures: CurtainClosures }) {
+  const flat = <FurnitureMeshes set={set} maps={null} curtainClosures={curtainClosures} />;
   if (!textured) return flat;
   return (
     <TextureBoundary fallback={flat}>
       <Suspense fallback={flat}>
-        <TexturedFurniture set={set} />
+        <TexturedFurniture set={set} curtainClosures={curtainClosures} />
       </Suspense>
     </TextureBoundary>
   );
@@ -261,7 +279,11 @@ interface Props {
   /** The room being inspected, or null. Its furniture is drawn in detail. */
   inspectedRoomId: string | null;
   quality: QualityProfile;
+  /** Confirmed closure of each curtain panel, keyed by panel id. Only confirmed positions are passed in. */
+  curtainClosures?: CurtainClosures;
 }
+
+const NO_CURTAIN_CLOSURES: CurtainClosures = new Map();
 
 /**
  * The furniture of the floors on screen, from livingFurnishing.ts. Static parts are merged into chunks per room or
@@ -269,7 +291,7 @@ interface Props {
  * their own meshes. A GLB asset replaces its procedural twin only once it has loaded and the quality preset allows
  * it; otherwise the twin is drawn.
  */
-export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality }: Props) {
+export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality, curtainClosures = NO_CURTAIN_CLOSURES }: Props) {
   const useAssets = useMemo(() => assetsEnabled(window.location.search), []);
   const shownKey = floorIds.join(",");
   // A glass screen in the room being inspected is left out, so it does not fill the eye-level frame of that room.
@@ -329,7 +351,7 @@ export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality }:
 
   return (
     <>
-      <FurnitureSurface set={set} textured={quality.furnitureMaps} />
+      <FurnitureSurface set={set} textured={quality.furnitureMaps} curtainClosures={curtainClosures} />
       {readyAssets.map(({ asset, scene }) => (
         <GlbAssetMesh key={asset.id} source={scene} />
       ))}

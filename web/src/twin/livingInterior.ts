@@ -334,7 +334,7 @@ const masterItems: FurnitureItem[] = [
 const BEDROOM_2 = "lh-bedroom-2";
 const bedroom2Items: FurnitureItem[] = [
   { id: "bedroom2-rug", roomId: BEDROOM_2, placement: "flat", primitives: [boxAt(BEDROOM_2, "bedroom2-rug", [8.0, 0.012, 3.2], [2.0, 0.024, 1.8], NEUTRAL.stoneGrey, "fabric", { radius: 0.01 })] },
-  { id: "bedroom2-bed", roomId: BEDROOM_2, placement: "floor", primitives: bed(BEDROOM_2, "bedroom2-bed", [8.0, 1.14], NORTH, 2.0, 1.6, false) },
+  { id: "bedroom2-bed", roomId: BEDROOM_2, placement: "floor", primitives: bed(BEDROOM_2, "bedroom2-bed", [8.0, 1.4], NORTH, 2.0, 1.6, false) },
   {
     id: "bedroom2-nightstand",
     roomId: BEDROOM_2,
@@ -355,8 +355,9 @@ const bedroom2Items: FurnitureItem[] = [
     ],
   },
   { id: "bedroom2-ceiling", roomId: BEDROOM_2, placement: "ceiling", primitives: ceilingStrip(BEDROOM_2, "bedroom2-ceiling-strip", [8.0, 3.6], 2.2) },
-  // Curtains on the north window (glass x 7.1 to 8.9). The open panels sit beside the headboard (x 7.2 to 8.8) and
-  // clear of the nightstand (z from 0.3), so the default open state does not overlap the bed.
+  // Curtains on the north window (glass x 7.1 to 8.9). The panels reach z 0.27 when closed, so the bed head sits at
+  // z 0.45 (centre 1.40), which keeps the headboard clear at every position. The clearance test measures this.
+  // The nightstand (z from 0.3) stays beside the bed head and clear of the closed panels.
   {
     id: "bedroom2-curtains",
     roomId: BEDROOM_2,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LIVING_HOME } from "./houseModel";
 import { paletteColors } from "./livingPalette";
-import { LIVING_ROOM_FURNITURE, type Primitive } from "./livingFurniture";
+import { LIVING_ROOM_FURNITURE, PLANT_CENTRE, type Primitive } from "./livingFurniture";
 import { WALL_HEIGHT } from "./livingGeometry";
 
 const room = LIVING_HOME.rooms.find((r) => r.id === "lh-living")!;
@@ -87,8 +87,8 @@ describe("living room furniture", () => {
     const leaves = LIVING_ROOM_FURNITURE.filter((p) => p.id.startsWith("plant-leaf"));
     expect(leaves.length).toBe(64);
     for (const leaf of leaves) {
-      const dx = leaf.at[0] - 4.9;
-      const dz = leaf.at[2] - 0.7;
+      const dx = leaf.at[0] - PLANT_CENTRE.x;
+      const dz = leaf.at[2] - PLANT_CENTRE.z;
       expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(0.36 + 1e-6);
       expect(extent(leaf).y1).toBeLessThan(WALL_HEIGHT);
     }

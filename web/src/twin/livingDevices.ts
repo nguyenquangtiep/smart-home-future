@@ -16,6 +16,7 @@ import {
   type AttachmentCapability,
   type AttachmentPoint,
 } from "./livingAttachments";
+import { closureForPosition } from "./livingCurtains";
 import { MARKER_LABEL, type MarkerState, type SceneMarker } from "./livingMarkers";
 import type { Vec3 } from "./livingPrimitives";
 
@@ -236,6 +237,51 @@ export function sceneMarkers(bindings: readonly LivingDeviceBinding[], devices: 
       valueLabel: valueLabelOf(device),
     };
   });
+}
+
+/** Curtain attachment id -> the curtain panel it drives (its visual reference, e.g. "curtain-west"). */
+const CURTAIN_PANEL_BY_ATTACHMENT: ReadonlyMap<string, string> = new Map(
+  FURNITURE_ATTACHMENTS.filter((point) => point.kind === "curtain").map((point) => [point.id, point.visualRef]),
+);
+
+/**
+ * The closure of each curtain panel, taken only from a confirmed backend position. A pending, stale, unknown or
+ * offline value is left out, so the caller keeps the last confirmed geometry. A device with no attachment for its
+ * panels contributes nothing.
+ */
+export function confirmedCurtainClosures(bindings: readonly LivingDeviceBinding[], devices: readonly DeviceView[]): Map<string, number> {
+  const deviceById = new Map(devices.map((device) => [device.id, device]));
+  const closures = new Map<string, number>();
+  for (const binding of bindings) {
+    const device = deviceById.get(binding.id);
+    if (device === undefined || device.connectivity === "offline") continue;
+    const position = device.capabilities.find((capability) => capability.kind === "position");
+    if (position === undefined) continue;
+    if (position.status !== "confirmed" && position.status !== "simulated") continue;
+    if (typeof position.value !== "number") continue;
+    const closure = closureForPosition(position.value);
+    if (closure === null) continue;
+    for (const attachmentId of binding.attachments) {
+      const panel = CURTAIN_PANEL_BY_ATTACHMENT.get(attachmentId);
+      if (panel !== undefined) closures.set(panel, closure);
+    }
+  }
+  return closures;
+}
+
+/**
+ * The closures to draw now. Each panel keeps its last confirmed closure and takes a newer one only when the backend
+ * confirms it. This is what stops a pending or failed command from moving a curtain: such a command never produces a
+ * confirmed value. When Living Home is not the active home, nothing is held, so no closure carries into another home.
+ */
+export function heldCurtainClosures(
+  held: ReadonlyMap<string, number>,
+  bindings: readonly LivingDeviceBinding[],
+  devices: readonly DeviceView[],
+  livingActive: boolean,
+): Map<string, number> {
+  if (!livingActive) return new Map();
+  return new Map([...held, ...confirmedCurtainClosures(bindings, devices)]);
 }
 
 /**

@@ -4,7 +4,15 @@ import type { TrackedCommand } from "../home/commandTracking";
 import contract from "./livingHomeContract.json";
 import { LIVING_HOME } from "./houseModel";
 import { FURNITURE_ATTACHMENTS, openingAttachments } from "./livingAttachments";
-import { activeSessionHome, livingBindings, markerStateOf, sceneMarkers, LIVING_HOME_ID } from "./livingDevices";
+import {
+  activeSessionHome,
+  confirmedCurtainClosures,
+  heldCurtainClosures,
+  livingBindings,
+  markerStateOf,
+  sceneMarkers,
+  LIVING_HOME_ID,
+} from "./livingDevices";
 import { MARKER_LABEL } from "./livingMarkers";
 
 const CAPABILITY: CapabilityView = {
@@ -245,5 +253,65 @@ describe("active home selection", () => {
 
   it("returns nothing for an empty session", () => {
     expect(activeSessionHome([], true)).toBeUndefined();
+  });
+});
+
+describe("curtain state drives the panels", () => {
+  const BINDINGS = livingBindings().bindings;
+
+  function curtain(status: CapabilityView["status"], value: CapabilityView["value"], connectivity: DeviceView["connectivity"] = "online"): DeviceView[] {
+    return [
+      device({
+        id: "lh-curtain-living",
+        name: "Rèm phòng khách",
+        type: "curtain",
+        room_id: "lh-living",
+        connectivity,
+        capabilities: [{ ...CAPABILITY, kind: "position", status, value }],
+      }),
+    ];
+  }
+
+  it("sets both panels of a window to the confirmed position", () => {
+    const closures = confirmedCurtainClosures(BINDINGS, curtain("confirmed", 50));
+    expect(closures.get("curtain-west")).toBeCloseTo(0.5, 9);
+    expect(closures.get("curtain-east")).toBeCloseTo(0.5, 9);
+  });
+
+  it("accepts a simulated confirmed position, which is how this home reports it", () => {
+    expect(confirmedCurtainClosures(BINDINGS, curtain("simulated", 25)).get("curtain-west")).toBeCloseTo(0.75, 9);
+  });
+
+  it("ignores a position that is not confirmed, so a pending, stale or unknown value never moves a panel", () => {
+    for (const status of ["pending", "stale", "unknown", "offline"] as const) {
+      expect(confirmedCurtainClosures(BINDINGS, curtain(status, 50)).size, status).toBe(0);
+    }
+  });
+
+  it("ignores every reading of an offline device", () => {
+    expect(confirmedCurtainClosures(BINDINGS, curtain("confirmed", 50, "offline")).size).toBe(0);
+  });
+
+  it("ignores a registered curtain that is not in the device list, and a value that is not a percentage", () => {
+    expect(confirmedCurtainClosures(BINDINGS, []).size).toBe(0);
+    expect(confirmedCurtainClosures(BINDINGS, curtain("confirmed", "open")).size).toBe(0);
+    expect(confirmedCurtainClosures(BINDINGS, curtain("confirmed", 140)).size).toBe(0);
+  });
+
+  it("keeps the last confirmed closure when a later read is pending, so a command in flight does not move the panel", () => {
+    const confirmed = confirmedCurtainClosures(BINDINGS, curtain("confirmed", 50));
+    const next = heldCurtainClosures(confirmed, BINDINGS, curtain("pending", 0), true);
+    expect(next.get("curtain-west")).toBeCloseTo(0.5, 9);
+  });
+
+  it("takes a newer confirmed position, so the panel follows the verified state", () => {
+    const held = heldCurtainClosures(new Map(), BINDINGS, curtain("confirmed", 50), true);
+    const next = heldCurtainClosures(held, BINDINGS, curtain("confirmed", 100), true);
+    expect(next.get("curtain-west")).toBe(0);
+  });
+
+  it("clears every held closure when Living Home is not the active home", () => {
+    const held = heldCurtainClosures(new Map(), BINDINGS, curtain("confirmed", 50), true);
+    expect(heldCurtainClosures(held, BINDINGS, [], false).size).toBe(0);
   });
 });

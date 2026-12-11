@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIVING_ROOM_FURNITURE } from "./livingFurniture";
+import { LIVING_ROOM_FURNITURE, PLANT_CENTRE } from "./livingFurniture";
 import { furnitureContactDecals, MAX_CONTACT_STRENGTH, wallBaseDecals } from "./livingContact";
 
 const decals = furnitureContactDecals(LIVING_ROOM_FURNITURE);
@@ -9,7 +9,7 @@ describe("furniture contact shading", () => {
     const footprints = decals.map((d) => `${d.x.toFixed(2)},${d.z.toFixed(2)}`);
     expect(footprints.length).toBeGreaterThanOrEqual(12);
     expect(decals.some((d) => Math.abs(d.x - 6.2) < 0.01 && Math.abs(d.z - 2.4) < 0.01)).toBe(true);
-    expect(decals.some((d) => Math.abs(d.x - 4.9) < 0.01 && Math.abs(d.z - 0.7) < 0.01)).toBe(true);
+    expect(decals.some((d) => Math.abs(d.x - PLANT_CENTRE.x) < 0.01 && Math.abs(d.z - PLANT_CENTRE.z) < 0.01)).toBe(true);
   });
 
   it("keeps every strength between 0 and the maximum, so no outline reads as a hard edge", () => {
