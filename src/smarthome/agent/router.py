@@ -57,6 +57,8 @@ ADVICE_REQUEST = "ADVICE_REQUEST"
 HANDOFF_REQUEST = "HANDOFF_REQUEST"
 FUTURE_REFINEMENT = "FUTURE_REFINEMENT"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
+# The request names a device kind this system does not know at all (for example a washing machine).
+DEVICE_TYPE_UNSUPPORTED = "DEVICE_TYPE_UNSUPPORTED"
 
 
 @dataclass
@@ -383,6 +385,24 @@ def _numbers(text: str) -> list[tuple[float, str]]:
     return values
 
 
+# A fraction word of a curtain amount ("mở một nửa rèm" = 50 %). "nửa đêm" (midnight) and "nửa giờ"
+# times, so a fraction followed by a time unit is not an amount.
+_FRACTION = re.compile(
+    r"\b(ba phần tư|một phần tư|một nửa|nửa)\b"
+    r"(?!\s+(?:đêm|giờ|tiếng|ngày|tuần|tháng|năm|phút|buổi|sáng|chiều|tối|trưa)\b)"
+)
+_FRACTION_PERCENT = {"ba phần tư": 75.0, "một phần tư": 25.0, "một nửa": 50.0, "nửa": 50.0}
+_CURTAIN_WORD = re.compile(r"\brèm\b|\bmàn\b")
+
+
+def _fraction(text: str) -> float | None:
+    """The percentage named by a fraction word in a curtain request, or None when there is none."""
+    if not _CURTAIN_WORD.search(text):
+        return None
+    match = _FRACTION.search(text)
+    return _FRACTION_PERCENT[match.group(1)] if match else None
+
+
 def _hvac_mode(text: str) -> str | None:
     return next((mode for pattern, mode in _HVAC if pattern.search(text)), None)
 
@@ -419,6 +439,85 @@ def _number_value(cap: CapabilityKind, number: float) -> int | float:
     if cap is CapabilityKind.TARGET_TEMPERATURE:
         return int(number) if number == int(number) else number
     return int(round(number))
+
+
+# "bật máy giặt": one verb and a short noun phrase that names no known device type. Particles,
+# reference words, scene and mode words, door words and conjunctions never make a device name, so
+# those requests keep their existing routing.
+_BARE_COMMAND = re.compile(
+    r"^(?:hãy |làm ơn |giúp (?:tôi |mình ))?(?:bật|tắt|mở|đóng)\s+(?P<noun>[^\d.,!?;:]+?)\s*[.!?]*$"
+)
+_NOT_A_DEVICE_NAME = frozenset(
+    {
+        "lên",
+        "xuống",
+        "lại",
+        "đi",
+        "nhé",
+        "giúp",
+        "với",
+        "ạ",
+        "xem",
+        "cho",
+        "để",
+        "đang",
+        "đó",
+        "này",
+        "nó",
+        "kia",
+        "đấy",
+        "đây",
+        "ấy",
+        "gì",
+        "cái",
+        "thiết",
+        "bị",
+        "tất",
+        "cả",
+        "hết",
+        "mọi",
+        "thứ",
+        "và",
+        "hoặc",
+        "lúc",
+        "sau",
+        "trước",
+        "khi",
+        "vào",
+        "trong",
+        "khóa",
+        "cửa",
+        "chế",
+        "độ",
+        "cảnh",
+        "kịch",
+        "bản",
+        "tự",
+        "động",
+        "lịch",
+        "hẹn",
+        "rèm",
+        "đèn",
+    }
+)
+
+
+def _unsupported_device_request(text: str, targets: Targets, actions: list[str]) -> Decision | None:
+    """Refuse a bare command for an unknown device kind; None when the request is not one."""
+    if not targets.empty or len(actions) != 1:
+        return None
+    match = _BARE_COMMAND.match(text)
+    if match is None:
+        return None
+    noun = match.group("noun").strip()
+    words = noun.split()
+    if not 1 <= len(words) <= 4 or any(word in _NOT_A_DEVICE_NAME for word in words):
+        return None
+    return Decision(
+        "refuse",
+        DEVICE_TYPE_UNSUPPORTED,
+        f"Hệ thống chưa hỗ trợ loại thiết bị “{noun}”, nên không thể điều khiển thiết bị này.",
+    )
 
 
 def _names(devices: list[Device]) -> str:
@@ -741,10 +840,29 @@ class _Router:
                 **hints,
             )
 
+        unsupported = _unsupported_device_request(text_wo_correction, targets, actions)
+        if unsupported is not None:
+            return unsupported
         numbers = _numbers(text_wo_correction)
         mode = _hvac_mode(text_wo_correction)
         if len(actions) > 1:
             return Decision("fallback", COMPOUND, **hints)
+        fraction = _fraction(text_wo_correction)
+        if fraction is not None and not numbers and actions:
+            if actions[0] == "open":
+                numbers = [(fraction, "%")]  # "mở một nửa rèm" opens to 50 %, not to 100 %
+            elif actions[0] == "close":
+                # "đóng một nửa" could mean 50 % open or 50 % closed: ask, never guess.
+                self.guardrails.append(AMBIGUOUS_VALUE)
+                return Decision(
+                    "clarify",
+                    AMBIGUOUS_VALUE,
+                    questions=[
+                        "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)"
+                    ],
+                    context=self.context,
+                    **hints,
+                )
         if len(numbers) > 1:
             return Decision("fallback", AMBIGUOUS_VALUE, **hints)
         number = numbers[0] if numbers else None
