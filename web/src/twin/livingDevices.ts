@@ -187,13 +187,17 @@ export function markerStateOf(device: DeviceView | undefined, commands: readonly
       case "dispatched":
         return "pending";
       case "failed":
-      case "timed_out":
-      case "rejected":
-      case "expired":
-      case "interrupted":
         return "failed";
-      case "succeeded":
+      case "rejected":
+        return "denied"; // policy or permission denial: the device was never asked to act
       case "cancelled":
+        return "cancelled"; // the owner declined the plan before any device action
+      case "expired":
+        return "expired";
+      case "timed_out":
+      case "interrupted":
+        return "unverified"; // the outcome is unknown; never reported as success or as failure
+      case "succeeded":
         break;
     }
   }

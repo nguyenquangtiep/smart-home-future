@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CapabilityView, DeviceView } from "../api/types";
+import type { CapabilityView, CommandStatus, DeviceView } from "../api/types";
 import type { TrackedCommand } from "../home/commandTracking";
 import contract from "./livingHomeContract.json";
 import { LIVING_HOME } from "./houseModel";
@@ -192,10 +192,33 @@ describe("marker state", () => {
     expect(markerStateOf(device({ id: "d" }), [command({ id: "c1", status: "dispatched", deviceId: "d" })])).toBe("pending");
   });
 
-  it("shows a denied, failed or timed-out command as failed, never as confirmed", () => {
-    for (const status of ["rejected", "failed", "timed_out"] as const) {
-      expect(markerStateOf(device({ id: "d" }), [command({ id: "c1", status, deviceId: "d" })]), status).toBe("failed");
+  it("shows each command outcome under its own state, so a denial is not reported as a device failure", () => {
+    const expected = {
+      rejected: "denied",
+      cancelled: "cancelled",
+      expired: "expired",
+      failed: "failed",
+      timed_out: "unverified",
+      interrupted: "unverified",
+    } as const;
+    for (const [status, state] of Object.entries(expected)) {
+      expect(markerStateOf(device({ id: "d" }), [command({ id: "c1", status: status as CommandStatus, deviceId: "d" })]), status).toBe(state);
     }
+  });
+
+  it("never shows a non-success outcome as confirmed", () => {
+    for (const status of ["rejected", "cancelled", "expired", "failed", "timed_out", "interrupted"] as const) {
+      expect(markerStateOf(device({ id: "d" }), [command({ id: "c1", status, deviceId: "d" })]), status).not.toBe("confirmed");
+    }
+  });
+
+  it("keeps a denied or cancelled command apart from an execution failure", () => {
+    const denied = markerStateOf(device({ id: "d" }), [command({ id: "c1", status: "rejected", deviceId: "d" })]);
+    const cancelled = markerStateOf(device({ id: "d" }), [command({ id: "c1", status: "cancelled", deviceId: "d" })]);
+    expect(denied).not.toBe("failed");
+    expect(cancelled).not.toBe("failed");
+    expect(MARKER_LABEL[denied]).not.toBe(MARKER_LABEL.failed);
+    expect(MARKER_LABEL[cancelled]).not.toBe(MARKER_LABEL.failed);
   });
 
   it("uses the most recent command for the device only", () => {

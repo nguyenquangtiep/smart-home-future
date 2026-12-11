@@ -4,8 +4,24 @@
 
 import type { Vec3 } from "./livingPrimitives";
 
-/** Confirmed by the backend, pending, waiting for owner approval, failed, offline, stale, unknown, or not registered. */
-export type MarkerState = "confirmed" | "pending" | "approval" | "failed" | "offline" | "stale" | "unknown" | "unregistered";
+/**
+ * Confirmed by the backend, pending, waiting for owner approval, denied by policy or permission, cancelled, expired,
+ * failed, outcome not verified, offline, stale, unknown, or not registered. The command states stay apart from the
+ * confirmed device state: a denied or cancelled command never changes the marker of a confirmed device.
+ */
+export type MarkerState =
+  | "confirmed"
+  | "pending"
+  | "approval"
+  | "denied"
+  | "cancelled"
+  | "expired"
+  | "failed"
+  | "unverified"
+  | "offline"
+  | "stale"
+  | "unknown"
+  | "unregistered";
 
 export interface SceneMarker {
   deviceId: string;
@@ -20,13 +36,30 @@ export interface SceneMarker {
 }
 
 /** Every state, in the order the legend shows them. */
-export const MARKER_STATES: readonly MarkerState[] = ["confirmed", "pending", "approval", "failed", "offline", "stale", "unknown", "unregistered"];
+export const MARKER_STATES: readonly MarkerState[] = [
+  "confirmed",
+  "pending",
+  "approval",
+  "denied",
+  "cancelled",
+  "expired",
+  "failed",
+  "unverified",
+  "offline",
+  "stale",
+  "unknown",
+  "unregistered",
+];
 
 export const MARKER_LABEL: Readonly<Record<MarkerState, string>> = {
   confirmed: "Đã xác nhận (mô phỏng)",
   pending: "Đang chờ xác minh",
   approval: "Cần chủ nhà xác nhận",
+  denied: "Không được phép",
+  cancelled: "Đã hủy lệnh",
+  expired: "Hết hạn phê duyệt",
   failed: "Lệnh gần nhất thất bại",
+  unverified: "Chưa xác minh kết quả",
   offline: "Mất kết nối",
   stale: "Trạng thái cũ",
   unknown: "Chưa rõ trạng thái",
@@ -38,7 +71,11 @@ export const MARKER_COLOUR: Readonly<Record<MarkerState, string>> = {
   confirmed: "#4f8a6b",
   pending: "#c9a227",
   approval: "#3b6ea8",
+  denied: "#7a4a6e",
+  cancelled: "#6f7a84",
+  expired: "#a8855a",
   failed: "#b3412e",
+  unverified: "#6b5fa0",
   offline: "#5f6368",
   stale: "#8f7a3a",
   unknown: "#9aa0a6",
