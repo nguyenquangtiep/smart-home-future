@@ -184,3 +184,12 @@ Bằng chứng: [kiểm chứng V5.0.3](../docs/08_quality_assurance/V5_0_3_CONV
 | C-T11 | Security | Giới hạn số yêu cầu lập kế hoạch/phút theo người (20) và theo mạng (60), trong bộ nhớ, độc lập với hạn mức AI | Yêu cầu do quy tắc xử lý không tốn hạn mức AI nên cần một giới hạn riêng; đủ cho một instance, chưa chia sẻ giữa nhiều instance |
 
 Bằng chứng: [kiểm chứng V5.0.3, mục 5](../docs/08_quality_assurance/V5_0_3_CONVERSATION_APPROVAL_VERIFICATION.md#5-phần-hai-định-tuyến-lai-ngữ-cảnh-có-cấu-trúc-và-guardrail-2026-12-10), [đánh giá định tuyến](../docs/06_ai_engineering/AI_EVALUATION.md#9-đánh-giá-định-tuyến-v503-đo-ngày-2026-12-10).
+
+### V6 — Tính nhất quán ngữ nghĩa của đề xuất mô hình (2026-12-11)
+
+| ID | Phạm vi | Quyết định | Lý do |
+|---|---|---|---|
+| C-T12 | AI | `plan` phải có ít nhất một bước; thiếu bước là `invalid_output`, không phải `unsupported`; không bao giờ chạy được | Phản hồi thật của Gemini có `status: plan` và không có bước; phân loại `unsupported` làm người dùng hiểu sai nguyên nhân |
+| C-T13 | AI | Lược đồ Gemini bắt buộc đủ bốn trường; prompt ghi bất biến theo trạng thái và tách mô tả nhu cầu khỏi yêu cầu hành động; backend không suy ra bước từ `summary`, không tự sửa, không gọi lại mô hình | Sửa nguyên nhân ở đầu vào và kiểm tra ở đầu ra mà không mở đường tạo lệnh mới; policy và xác nhận không đổi |
+
+Bằng chứng: [kiểm chứng V6, mục 8F](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).

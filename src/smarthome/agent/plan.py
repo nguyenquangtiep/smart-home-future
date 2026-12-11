@@ -72,13 +72,20 @@ class Proposal(BaseModel):
     questions: list[str] = Field(default_factory=list, max_length=MAX_QUESTIONS)
 
     @model_validator(mode="after")
-    def _replies_carry_text(self) -> "Proposal":
-        """An answer or a suggestion must say something; an empty reply is malformed output."""
+    def _replies_are_consistent(self) -> "Proposal":
+        """A reply must agree with its own status. A mismatch is malformed output (invalid_output),
+        never a request the backend cannot handle (unsupported).
+
+        - An answer or a suggestion must say something.
+        - A plan is executable only with at least one step. Without steps it is rejected here, so
+          it cannot become runnable and is not mistaken for an unsupported request."""
         if (
             self.status in (ProposalStatus.ANSWER, ProposalStatus.ADVISORY)
             and not self.summary.strip()
         ):
             raise ValueError("an answer or advisory reply needs a summary")
+        if self.status is ProposalStatus.PLAN and not self.steps:
+            raise ValueError("a plan needs at least one step")
         return self
 
 
@@ -167,9 +174,9 @@ def check_proposal(
     if proposal.status is ProposalStatus.UNSUPPORTED:
         return PlanStatus.UNSUPPORTED, [], []
     if not proposal.steps:
-        if proposal.status is ProposalStatus.ADVISORY:
-            return PlanStatus.ADVISORY, [], []
-        return PlanStatus.UNSUPPORTED, [], []
+        # Proposal rejects a plan without steps, so only an advisory reply without steps reaches
+        # here. It has nothing to run and is shown as advice.
+        return PlanStatus.ADVISORY, [], []
 
     # The policy sees the request as coming from the agent: agent proposals never bypass the
     # confirmation rules that apply to people pressing buttons.

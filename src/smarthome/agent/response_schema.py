@@ -41,7 +41,10 @@ def _step_schema() -> dict[str, Any]:
 
 
 def proposal_response_schema() -> dict[str, Any]:
-    """The schema sent as ``generationConfig.responseSchema``. ``status`` is always one string."""
+    """The schema sent as ``generationConfig.responseSchema``. ``status`` is always one string.
+
+    All four fields are required, so the provider always writes ``steps`` and ``questions``
+    (possibly as empty lists). A missing list is then never read as an empty plan."""
     return {
         "type": "OBJECT",
         "properties": {
@@ -65,7 +68,7 @@ def proposal_response_schema() -> dict[str, Any]:
                 "maxItems": str(MAX_QUESTIONS),
             },
         },
-        "required": ["status"],
+        "required": ["status", "summary", "steps", "questions"],
     }
 
 

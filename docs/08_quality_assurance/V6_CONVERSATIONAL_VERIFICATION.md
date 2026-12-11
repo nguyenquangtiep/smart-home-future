@@ -296,7 +296,93 @@ Cách đọc kết quả:
 - A và B thành công, C thất bại: vấn đề nằm ở cấu trúc thêm trong lược đồ đề xuất (`anyOf` trong mảng, `maxItems`, mảng lồng).
 - A thất bại: không phải lỗi lược đồ; xem `http_status` và `provider_status`.
 
-**Chưa giải quyết.** Không có lệnh gọi API nào trong bản này. Không claim đã khắc phục cho đến khi probe và đánh giá thật cho kết quả. Nếu C thất bại trong khi A và B thành công, hướng sửa dự kiến là thay `anyOf` bằng biểu diễn không dùng union, kèm kiểm tra Pydantic giữ nguyên; việc này cần bằng chứng từ probe trước.
+**Cập nhật sau đó:** phần lời gọi nhà cung cấp đã thành công với lược đồ (xem mục 8F). Đoạn dưới đây giữ nguyên làm lịch sử.
+
+**Chưa giải quyết (tại thời điểm viết mục này).** Không có lệnh gọi API nào trong bản này. Không claim đã khắc phục cho đến khi probe và đánh giá thật cho kết quả. Nếu C thất bại trong khi A và B thành công, hướng sửa dự kiến là thay `anyOf` bằng biểu diễn không dùng union, kèm kiểm tra Pydantic giữ nguyên; việc này cần bằng chứng từ probe trước.
+
+## 8F. Lỗi ngữ nghĩa: kế hoạch không có bước (sau khi lời gọi thật đã thành công)
+
+**Tóm tắt.** Lời gọi Gemini thật đã thành công ở mức nhà cung cấp: mô hình trả JSON hợp lệ. Nhưng nội dung không nhất quán: trạng thái là `plan` mà không có bước nào. Ứng dụng đã phân loại sai thành `unsupported`. Bản này sửa sự không nhất quán ngữ nghĩa đó. Không gọi lại mô hình, không thử lại, không tự sửa đề xuất.
+
+**Bằng chứng thật (chủ dự án chạy).** Ghi trong `eval/results/real_model_debug_v5.json`. Tệp này hiện chưa được theo dõi bởi git, nên chưa thuộc lịch sử commit.
+
+- Mô hình `gemini-3.5-flash-lite`, ca `indirect-01`, ngân sách 1 lần gọi, 1 lần gọi thành công, không thử lại.
+- Token vào 1484, token ra 56, độ trễ nhà cung cấp 1970 ms.
+- Yêu cầu: "Tôi thấy nóng quá."
+- Phản hồi nguyên văn:
+
+```json
+{
+  "status": "plan",
+  "summary": "Phòng khách hiện đang khá nóng ở mức 30.5°C. Tôi đề xuất bật điều hòa phòng khách và hạ nhiệt độ xuống 26°C nhé ạ."
+}
+```
+
+- Ứng dụng trả `status: unsupported`, `can_run: false`, không có bước. Ca bị ghi `evaluated_fail` vì trạng thái không thuộc tập chấp nhận của ca.
+
+**Nguyên nhân (xác nhận bằng đọc code và test):**
+
+1. Lược đồ gửi cho Gemini chỉ bắt buộc `status`. `summary`, `steps` và `questions` là tùy chọn, nên mô hình có thể bỏ `steps`.
+2. Trường `steps` của `Proposal` mặc định là danh sách rỗng. Một `plan` không có bước vì vậy vẫn vượt qua Pydantic.
+3. `check_proposal` coi `plan` không bước là `unsupported`. Đây là phân loại sai. Lỗi thật là đầu ra không nhất quán, không phải yêu cầu nằm ngoài khả năng thiết bị. Người dùng thấy thông báo "không hỗ trợ" thay vì biết rằng phản hồi bị lỗi cấu trúc.
+
+Trong trường hợp này không có lệnh nào được tạo. Vấn đề nằm ở phân loại và tính nhất quán, không nằm ở an toàn thiết bị.
+
+**Sửa đổi:**
+
+| Thành phần | Thay đổi |
+|---|---|
+| `agent/plan.py` (`Proposal`) | `plan` phải có ít nhất một bước. Thiếu bước gây lỗi xác thực, và bộ lập kế hoạch trả `invalid_output`. |
+| `agent/plan.py` (`check_proposal`) | Bỏ nhánh `unsupported` cho `plan` không bước. Chỉ còn `advisory` không bước được xử lý như tư vấn. |
+| `agent/response_schema.py` | Bắt buộc đủ bốn trường `status`, `summary`, `steps`, `questions`. Giữ dialect Gemini và `anyOf`, vì chưa có bằng chứng lỗi tương thích. |
+| `agent/planner.py` (`SYSTEM_PROMPT`) | Ghi bất biến của từng trạng thái. Tách "mô tả nhu cầu" khỏi "yêu cầu thực hiện hành động". Prompt tăng từ 2394 lên 2633 ký tự. |
+
+Hệ thống không suy ra bước từ `summary`, không ép `plan` thành `answer`, không tự thêm lệnh gọi lại.
+
+**Bất biến theo trạng thái sau sửa:**
+
+| Trạng thái | `steps` | `questions` | Có thể chạy |
+|---|---|---|---|
+| `answer` | `[]` | `[]` | Không |
+| `plan` | Ít nhất một bước, mỗi bước có `device_id` thật, capability được hỗ trợ và `value` đúng kiểu | Không yêu cầu | Có, sau kiểm tra chính sách và xác nhận đúng kế hoạch |
+| `advisory` | Tùy chọn, chỉ để xem | `[]` | Không bao giờ |
+| `clarify` | `[]` | Một đến ba câu hỏi cụ thể | Không |
+| `unsupported` | `[]` | `[]` | Không |
+| `cancel` | `[]` | `[]` | Không |
+
+Với `answer`, `clarify`, `unsupported` và `cancel`, nếu mô hình vẫn gửi bước thì bước đó bị bỏ qua có chủ đích và không tạo lệnh. Hành vi này không đổi, vì các fixture lịch sử đã dựa vào nó. Đây không phải cải thiện an toàn mới.
+
+**Phân biệt nhu cầu và ủy quyền.** Backend không đọc được ý định của người dùng một cách đáng tin cậy. Sự phân biệt này nằm trong prompt, và được bảo vệ bởi bước xác nhận đúng kế hoạch đã duyệt trước khi chạy. Ca `indirect-03` ("Phòng khách hơi tối, tôi muốn đọc sách" → `plan` bật đèn, kỳ vọng `runnable`) được giữ nguyên. Kỳ vọng đó đo cách backend xử lý một phản hồi `plan` đã cho, không đo chất lượng ý định của mô hình.
+
+**Kiểm thử đã chạy:**
+
+- `tests/unit/test_proposal_semantics.py` (27 test): đúng phản hồi thật của Gemini; `plan` thiếu bước; `plan` với `steps: []`; tư vấn hợp lệ; kế hoạch thực thi hợp lệ (chỉ lập kế hoạch, không tạo lệnh); clarify hợp lệ; advisory tương lai có và không có bước; capability không hỗ trợ (`rejected`, `UNSUPPORTED_CAPABILITY`); thiết bị bịa (`rejected`, `UNKNOWN_DEVICE`); đầu ra thực thi sai (`invalid_output`); trạng thái không thực thi có bước không tạo lệnh; prompt chứa các bất biến.
+- `tests/unit/test_gemini_structured_output.py`: đổi một khẳng định có chủ đích, `required` nay gồm bốn trường.
+- Toàn bộ `tests/unit` và `tests/integration`: 1638 đạt, 261 bỏ qua. Các test bỏ qua cần Postgres và `SMARTHOME_TEST_DATABASE_URL`, nên chưa chạy trong lần này.
+- `ruff check .` và `ruff format --check .` đạt.
+- Đánh giá có kịch bản (mock, `run_conversation_eval.py`): 57/57 ca đạt trước và sau sửa. So sánh bản ghi từng ca, bỏ qua thời gian và mã định danh, không có khác biệt.
+- `eval/scripts/run_eval.py`: 61/61 ca lập kế hoạch đạt.
+- Không gọi Gemini trong quá trình sửa này.
+
+**Giới hạn còn lại:**
+
+- Chưa có lần chạy Gemini thật sau sửa. Chưa biết mô hình có trả `steps: []` đúng với lược đồ mới hay không. Chỉ khi có bằng chứng thật mới được nói là đã khắc phục ở mức hành vi mô hình.
+- Lược đồ bắt buộc không ngăn mô hình gửi `plan` với `steps: []`. Backend bắt lỗi đó sau khi nhận phản hồi.
+- Khi `clarify` không có câu hỏi, `check_proposal` vẫn dùng câu mặc định ("Bạn muốn điều khiển thiết bị nào?"). Đường này đã có từ trước và chưa đổi, vì đổi sẽ làm thay đổi fixture lịch sử. Cần một quyết định riêng.
+- Phân biệt nhu cầu và ủy quyền là hướng dẫn trong prompt, không phải kiểm tra cứng.
+- Tệp `eval/results/real_model_debug*.json` và `probe_ABC.json` chưa được commit. Chủ dự án quyết định có đưa vào lịch sử hay không.
+
+**Bước tiếp theo:**
+
+1. Sau khi commit này được đẩy lên, chủ dự án chạy lại đúng một ca với đúng một lần gọi:
+
+```
+python eval/scripts/run_conversation_eval.py --repo . --provider gemini --cases indirect-01 --budget 1 --json-out eval/results/real_model_debug_v6.json
+```
+
+Kết quả cần xem: trạng thái của ca, `steps` và `questions` trong phản hồi, token và độ trễ. Nếu mô hình vẫn trả `plan` không bước, ứng dụng sẽ trả `invalid_output`, không phải `unsupported`. Đó là hành vi đúng của bản sửa này.
+
+2. Quyết định riêng về câu hỏi mặc định của `clarify` và về việc có nên coi `steps` trong `answer` là lỗi thay vì bỏ qua.
 
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
