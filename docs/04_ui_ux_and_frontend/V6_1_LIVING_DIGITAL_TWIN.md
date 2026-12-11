@@ -78,3 +78,63 @@ Các bài kiểm thử PostgreSQL và lint/format của CI chưa chạy trên m�
 - Không sửa hợp đồng API, không đổi schema cơ sở dữ liệu, không đổi luồng điều khiển thiết bị. Mọi
   thao tác điều khiển vẫn đi qua API lệnh và chính sách hiện có ([ARCHITECTURE](../03_architecture/ARCHITECTURE.md)).
 - Thư mục 3D liên quan: [DIGITAL_TWIN_3D.md](DIGITAL_TWIN_3D.md).
+
+## 7. Cập nhật lần 2: mô hình nhà chung và nhà Living
+
+> **Tóm tắt.** Đã có một mô hình kiến trúc chung (`web/src/twin/houseModel.ts`) mô tả nhà bằng dữ liệu: tầng, phòng,
+> cầu thang, và bộ kiểm tra tính hợp lệ. Đã định nghĩa **Nhà Living** hai tầng với 13 không gian chức năng (11 trong nhà,
+> 2 ngoài trời). Mô hình này **chưa được nối vào cảnh 3D hay sơ đồ 2D**, nên giao diện hiện tại chưa thay đổi.
+
+### 7.1 Vị trí trong hệ thống
+
+```mermaid
+flowchart LR
+  H[houseModel.ts<br/>LIVING_HOME + validateHouse] -->|chưa nối| S3[HouseScene 3D]
+  H -->|chưa nối| S2[FloorPlan2D]
+  D[demo_home.py<br/>nhà một tầng hiện tại] --> S3
+  D --> S2
+  E[environment.ts<br/>đồng hồ mô phỏng] --> S3
+```
+
+Nhà cũ (`demo_home.py`) vẫn là nguồn duy nhất cho thiết bị và trạng thái. Mô hình mới chỉ mô tả hình học.
+
+### 7.2 Kiểm tra hợp lệ
+
+| Quy tắc | Mã lỗi |
+|---|---|
+| Mã định danh không trùng (tầng, phòng, cầu thang) | `duplicate_id` |
+| Kích thước phòng dương và hữu hạn | `invalid_footprint` |
+| Phòng và cầu thang tham chiếu tầng có tồn tại | `unknown_floor` |
+| Hai phòng trong nhà trên cùng tầng không chồng lấn; không gian ngoài trời được phép chạm | `room_overlap` |
+| Cầu thang nối hai tầng liền kề | `floor_mismatch` |
+
+Kiểm thử: 9 kiểm thử trong `houseModel.test.ts` (kèm 1 kiểm thử của nhà Living đạt hợp lệ, có đủ không gian bắt buộc,
+có cầu thang). Kết quả: đạt.
+
+### 7.3 Bố cục nhà Living
+
+| Tầng | Không gian (kích thước m, x×z) |
+|---|---|
+| Tầng trệt | Sảnh vào 3×3, Phòng khách 5×5, Bếp 4×4, Phòng ăn 3×4, Phòng khách ngủ 4×4, WC 2×3, Sân vườn 12×3 (ngoài trời) |
+| Tầng lầu | Phòng ngủ chính 6×5, Phòng ngủ 2 4×5, WC 3×3, Hành lang 5×3, Phòng làm việc 4×4, Ban công 8×2 (ngoài trời) |
+
+Cầu thang 3×3 m, đặt ở (5, 5) trên tầng trệt, nối hai tầng.
+
+### 7.4 Trạng thái các checkpoint (cập nhật)
+
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| Mô hình kiến trúc chung và kiểm tra hợp lệ | **Đã triển khai và kiểm thử đơn vị** | `houseModel.ts`, `houseModel.test.ts` |
+| Nhà Living hai tầng (13 không gian) | **Đã định nghĩa, chưa hiển thị** | Kiểm thử hợp lệ đạt |
+| Nối nhà Living vào 3D và 2D | **Chưa triển khai** | — |
+| Thiết bị mô phỏng 30–40 thiết bị | **Chưa triển khai**: cần thêm vào backend (`demo_home.py` hoặc cấu hình nhà riêng) và chọn nhà qua cơ chế tường minh | — |
+| Bộ chọn giờ và điều khiển môi trường trên giao diện | **Chưa triển khai** | — |
+| Rèm ảnh hưởng ánh sáng theo phòng | **Chưa triển khai** | — |
+| Ảnh chụp thực tế, đo hiệu năng, kiểm thử chat trên điện thoại | **Chưa thực hiện** | — |
+
+### 7.5 Việc tiếp theo
+
+1. Thêm cơ chế chọn cấu hình nhà (`LIVING_HOME` hoặc nhà cũ) qua tham số rõ ràng, mặc định vẫn là nhà cũ.
+2. Thêm thiết bị mô phỏng cho nhà Living vào backend, dùng cấu hình nhà riêng, kèm kiểm thử xác nhận thiết bị nhà này
+   không điều khiển được thiết bị nhà khác.
+3. Dựng phòng và cầu thang từ `LIVING_HOME` trong `Apartment.tsx`, rồi chụp ảnh thật để đánh giá.
