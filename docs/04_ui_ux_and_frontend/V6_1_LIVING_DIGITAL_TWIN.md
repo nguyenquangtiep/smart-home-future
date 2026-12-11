@@ -919,6 +919,8 @@ Không cần tài sản bên thứ ba cho các bước này. Nếu dùng tài s�
 | `docs/04_ui_ux_and_frontend/BLENDER_ASSET_WORKFLOW.md` | Thêm mục quy trình cho sofa và cây |
 | `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase3d-*.png` | Ảnh bằng chứng |
 
+Commit cục bộ của giai đoạn này: `db96017` (tài sản và renderer), `3cb9b3f` (tài liệu và bằng chứng). Chưa push, chưa merge, chưa deploy.
+
 ### 13.12 Ranh giới
 
 - Tài sản GLB là **hình học tự tạo**, không phải dữ liệu thực tế hay telemetry.
