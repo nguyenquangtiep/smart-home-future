@@ -9,6 +9,7 @@ import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { Appliances, Architecture, Furniture } from "./Apartment";
 import { visualAnchors } from "./anchors";
 import { isLitLight } from "./deviceVisual";
+import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { FOV_DEGREES, houseBounds, poseFor, type CameraPose, type CameraView, type HouseBounds, type Vec3 } from "./cameraViews";
 
 const ICON: Record<string, LucideIcon> = {
@@ -179,6 +180,8 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
     return ranks;
   }, [devices, selectedId]);
 
+  const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
+
   return (
     <>
     <Canvas
@@ -188,12 +191,13 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
       dpr={[1, 2]}
       gl={{ antialias: true }}
     >
-      <color attach="background" args={["#f3efe8"]} />
-      <hemisphereLight args={["#ffffff", "#e2e8f0", 1.5]} />
-      <directionalLight position={[-6, 6, -4]} intensity={0.5} />
+      {/* Simulated clock (environment.ts): midday keeps the original lighting values. */}
+      <color attach="background" args={[environment.skyColor]} />
+      <hemisphereLight args={["#ffffff", "#e2e8f0", environment.ambientIntensity]} />
+      <directionalLight position={[-6, 6, -4]} intensity={environment.fillIntensity} />
       <directionalLight
         position={[6, 12, 5]}
-        intensity={1.0}
+        intensity={environment.sunIntensity}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-8}

@@ -9,6 +9,7 @@ Nhận mục tiêu từ Quản lý dự án và yêu cầu từ Product/BA; đ�
 ## Tài liệu chính
 
 - [DIGITAL_TWIN_3D.md](DIGITAL_TWIN_3D.md)
+- [V6_1_LIVING_DIGITAL_TWIN.md](V6_1_LIVING_DIGITAL_TWIN.md): khảo sát nền V6.1 và tiến độ các checkpoint
 - [ui-desktop.md](product/ui-desktop.md)
 - [VISUAL_DESIGN_STANDARD.md](VISUAL_DESIGN_STANDARD.md)
 
