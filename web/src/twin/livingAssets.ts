@@ -33,7 +33,7 @@ export const LIVING_ASSETS: readonly AssetEntry[] = [
     id: "living-sofa-l",
     path: "models/living/sofa-l-silver.glb",
     replaces: ["sofa-"],
-    bounds: { min: [3.649, 0, 1.041], max: [4.762, 1.37, 4.549] },
+    bounds: { min: [4.549, 0, 1.041], max: [5.662, 1.37, 4.549] },
     triangles: 19320,
     generator: "web/blender/build_living_assets.py",
     license: CUSTOM_LICENCE,

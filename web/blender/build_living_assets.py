@@ -218,8 +218,9 @@ def leg(name: str, plan: tuple[float, float], mat: bpy.types.Material) -> bpy.ty
     return obj
 
 
-# Positions copied from web/src/twin/livingFurniture.ts (SOFA_LEG_POSITIONS and the sofa parts).
-SOFA_LEG_POSITIONS = [(3.72, 1.12), (4.68, 1.12), (3.72, 3.38), (4.68, 3.38), (3.72, 4.48), (4.68, 4.48)]
+# Positions copied from web/src/twin/livingFurniture.ts (SOFA_LEG_POSITIONS and the sofa parts), including the
+# 0.9 m shift east that keeps both west doors clear. Keep these in step with livingFurniture.ts.
+SOFA_LEG_POSITIONS = [(4.62, 1.12), (5.58, 1.12), (4.62, 3.38), (5.58, 3.38), (4.62, 4.48), (5.58, 4.48)]
 
 
 def build_sofa() -> list[bpy.types.Object]:
@@ -230,25 +231,25 @@ def build_sofa() -> list[bpy.types.Object]:
 
     objects: list[bpy.types.Object] = []
     # Bases and arms: wider rounding, no crown.
-    objects.append(soft_block("Sofa_Base", (4.2, 0.35, 2.25), (1.1, 2.4, 0.5), upholstery, round_radius=0.07, seed=1))
-    objects.append(soft_block("Sofa_Chaise_Base", (4.2, 0.35, 4.0), (1.1, 1.1, 0.5), upholstery, round_radius=0.07, seed=2))
-    objects.append(soft_block("Sofa_Back", (3.9, 0.7, 2.25), (0.32, 2.4, 0.8), upholstery, lean=-0.08, round_radius=0.06, seed=3))
-    objects.append(soft_block("Sofa_Arm_North", (4.2, 0.85, 1.15), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=4))
-    objects.append(soft_block("Sofa_Arm_South", (4.2, 0.85, 3.35), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=5))
+    objects.append(soft_block("Sofa_Base", (5.1, 0.35, 2.25), (1.1, 2.4, 0.5), upholstery, round_radius=0.07, seed=1))
+    objects.append(soft_block("Sofa_Chaise_Base", (5.1, 0.35, 4.0), (1.1, 1.1, 0.5), upholstery, round_radius=0.07, seed=2))
+    objects.append(soft_block("Sofa_Back", (4.8, 0.7, 2.25), (0.32, 2.4, 0.8), upholstery, lean=-0.08, round_radius=0.06, seed=3))
+    objects.append(soft_block("Sofa_Arm_North", (5.1, 0.85, 1.15), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=4))
+    objects.append(soft_block("Sofa_Arm_South", (5.1, 0.85, 3.35), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=5))
 
     # Seat cushions: crowned, with piping on their equator.
-    seats = [("Sofa_Seat_North", (4.3, 0.7, 1.7), (0.92, 1.05, 0.2)), ("Sofa_Seat_South", (4.3, 0.7, 2.85), (0.92, 1.05, 0.2)), ("Sofa_Chaise_Seat", (4.3, 0.7, 4.0), (0.92, 1.0, 0.2))]
+    seats = [("Sofa_Seat_North", (5.2, 0.7, 1.7), (0.92, 1.05, 0.2)), ("Sofa_Seat_South", (5.2, 0.7, 2.85), (0.92, 1.05, 0.2)), ("Sofa_Chaise_Seat", (5.2, 0.7, 4.0), (0.92, 1.0, 0.2))]
     for index, (seat_name, centre, size) in enumerate(seats):
         objects.append(soft_block(seat_name, centre, size, cushion, crown=0.05, round_radius=0.05, subdivisions=1, seed=10 + index))
         objects.append(piping(f"{seat_name}_Piping", centre, size[0] / 2, size[1] / 2, piping_mat))
 
     # Back cushions: leaning, crowned.
     for index, z in enumerate((1.7, 2.85)):
-        objects.append(soft_block(f"Sofa_Back_Cushion_{index + 1}", (4.0, 1.0, z), (0.2, 1.0, 0.6), cushion, crown=0.07, lean=-0.1, round_radius=0.09, bevel_segments=6, subdivisions=1, seed=20 + index))
+        objects.append(soft_block(f"Sofa_Back_Cushion_{index + 1}", (4.9, 1.0, z), (0.2, 1.0, 0.6), cushion, crown=0.07, lean=-0.1, round_radius=0.09, bevel_segments=6, subdivisions=1, seed=20 + index))
 
     # Decorative pillows.
     for index, (z, tone) in enumerate(((1.3, cushion), (2.25, upholstery), (3.2, cushion))):
-        objects.append(soft_block(f"Sofa_Pillow_{index + 1}", (4.2, 1.0, z), (0.16, 0.42, 0.42), tone, crown=0.1, round_radius=0.08, bevel_segments=6, subdivisions=1, seed=30 + index))
+        objects.append(soft_block(f"Sofa_Pillow_{index + 1}", (5.1, 1.0, z), (0.16, 0.42, 0.42), tone, crown=0.1, round_radius=0.08, bevel_segments=6, subdivisions=1, seed=30 + index))
 
     for index, plan in enumerate(SOFA_LEG_POSITIONS):
         objects.append(leg(f"Sofa_Leg_{index + 1}", plan, metal))
