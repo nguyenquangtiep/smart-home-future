@@ -785,4 +785,11 @@ button, input, select { font: inherit; color: inherit; }
 .inspect__choices { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); align-items: center; }
 .inspect__room { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 13px; }
 .inspect__check { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 13px; }
+
+/* Giờ mô phỏng (V6.1 phase 5): điều khiển ánh sáng mô phỏng, tách biệt với thiết bị thật. */
+.timectl { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; font-size: 13px; }
+.timectl__label { font-weight: 600; }
+.timectl__slider { width: 140px; max-width: 100%; }
+.timectl__value { font-variant-numeric: tabular-nums; min-width: 4ch; }
+.timectl__note { color: var(--muted, #5b5f63); font-size: 12px; }
 .inspect__room select { font-size: 13px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); max-width: 100%; }

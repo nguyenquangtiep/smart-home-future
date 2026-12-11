@@ -16,6 +16,7 @@ import { useConfirmedCurtainClosures } from "../twin/useConfirmedCurtains";
 import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
 import { roomInspectionPose, roomWindowPose } from "../twin/livingRoomCamera";
+import { DEFAULT_SIMULATED_HOUR, ENVIRONMENT_PRESETS, formatSimulatedHour, presetForHour } from "../twin/environment";
 import { isQualitySetting, QUALITY_LEVELS, readQualitySetting, resolveQuality, writeQualitySetting, type DeviceSignals, type QualitySetting } from "../twin/livingQuality";
 
 /** Static device signals used by the automatic quality choice. Read once per setting change, not per frame. */
@@ -83,6 +84,8 @@ export function ModelPage({
   const [inspectRoomId, setInspectRoomId] = useState<string | null>(null);
   /** When set, the room inspection looks at its window instead of a room corner. */
   const [inspectWindow, setInspectWindow] = useState(false);
+  // Simulated clock for the lighting only. It never sends a command or changes a confirmed device state.
+  const [simulatedHour, setSimulatedHour] = useState<number>(DEFAULT_SIMULATED_HOUR);
   // Rendering quality chosen by the user (saved in this browser). Automatic resolves to a level from the device.
   const [qualitySetting, setQualitySetting] = useState<QualitySetting>(() => readQualitySetting(window.localStorage));
   const quality = useMemo(() => resolveQuality(qualitySetting, deviceSignals()), [qualitySetting]);
@@ -256,6 +259,35 @@ export function ModelPage({
               </button>
             )}
             {mode === "3d" && living && (
+              <div className="timectl" role="group" aria-label="Giờ mô phỏng ánh sáng">
+                <span className="timectl__label">Giờ mô phỏng</span>
+                {ENVIRONMENT_PRESETS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="button button--quiet"
+                    aria-pressed={presetForHour(simulatedHour) === item.id}
+                    onClick={() => setSimulatedHour(item.hour)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <input
+                  type="range"
+                  className="timectl__slider"
+                  min={0}
+                  max={23.5}
+                  step={0.5}
+                  value={simulatedHour}
+                  aria-label="Chỉnh giờ mô phỏng"
+                  aria-valuetext={formatSimulatedHour(simulatedHour)}
+                  onChange={(event) => setSimulatedHour(Number(event.target.value))}
+                />
+                <span className="timectl__value">{formatSimulatedHour(simulatedHour)}</span>
+                <span className="timectl__note">Ánh sáng mô phỏng, không phải số đo thực tế</span>
+              </div>
+            )}
+            {mode === "3d" && living && (
               <details className="inspect">
                 <summary>Kiểm tra chi tiết</summary>
                 <div className="inspect__choices">
@@ -409,6 +441,7 @@ export function ModelPage({
                 markers={markers}
                 onSelectMarker={liveHome ? selectDevice : undefined}
                 curtainClosures={curtainClosures}
+                simulatedHour={simulatedHour}
               />
             </SceneBoundary>
           </div>

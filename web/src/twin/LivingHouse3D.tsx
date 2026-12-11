@@ -91,6 +91,8 @@ interface Props {
   onSelectMarker?: (deviceId: string) => void;
   /** Confirmed closure of each curtain panel, keyed by panel id. Empty keeps the architectural default. */
   curtainClosures?: ReadonlyMap<string, number>;
+  /** Simulated clock hour from the time control (environment.ts). Changes lighting only, never device state. */
+  simulatedHour?: number;
 }
 
 /** One state marker per device. A click only reports the device id; the page decides what the click opens. */
@@ -407,8 +409,9 @@ function Scene({
   markers,
   onSelectMarker,
   curtainClosures,
+  simulatedHour = DEFAULT_SIMULATED_HOUR,
 }: Omit<Props, "active"> & { house: HouseConfig }) {
-  const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
+  const environment = useMemo(() => environmentAt(simulatedHour), [simulatedHour]);
   const profile = QUALITY_PROFILES[quality];
   // Every living-room camera preset except the overview looks into the living room, so that room is drawn in detail.
   const detailRoomId = inspectedRoomId ?? (preset !== null && preset !== "overview" ? LIVING_ROOM_ID : null);
@@ -532,6 +535,7 @@ export function LivingHouse3D({
   markers,
   onSelectMarker,
   curtainClosures,
+  simulatedHour,
 }: Props) {
   const profile = QUALITY_PROFILES[quality];
   const initial = useMemo(() => {
@@ -563,6 +567,7 @@ export function LivingHouse3D({
         markers={markers}
         onSelectMarker={onSelectMarker}
         curtainClosures={curtainClosures}
+        simulatedHour={simulatedHour}
       />
     </Canvas>
   );

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SIMULATED_HOUR, daylightAt, dayPhase, environmentAt, normalizeHour } from "./environment";
+import {
+  DEFAULT_SIMULATED_HOUR,
+  ENVIRONMENT_PRESETS,
+  daylightAt,
+  dayPhase,
+  environmentAt,
+  formatSimulatedHour,
+  normalizeHour,
+  presetForHour,
+} from "./environment";
 
 describe("simulated day/night clock", () => {
   it("wraps any hour into [0, 24)", () => {
@@ -52,5 +61,41 @@ describe("simulated day/night clock", () => {
     for (let hour = 0; hour < 24; hour += 0.5) {
       expect(environmentAt(hour).skyColor).toMatch(/^#[0-9a-f]{6}$/);
     }
+  });
+});
+
+describe("simulated time presets", () => {
+  it("offers morning, noon, sunset and night, each in a different phase or light level", () => {
+    const hours = ENVIRONMENT_PRESETS.map((preset) => preset.hour);
+    expect(new Set(hours).size).toBe(4);
+    expect(ENVIRONMENT_PRESETS.map((preset) => dayPhase(preset.hour))).toEqual([
+      "morning",
+      "midday",
+      "evening",
+      "night",
+    ]);
+  });
+
+  it("orders the presets by daylight so the sunset preset is dimmer than noon", () => {
+    const daylightOf = (id: (typeof ENVIRONMENT_PRESETS)[number]["id"]): number => {
+      const preset = ENVIRONMENT_PRESETS.find((item) => item.id === id);
+      return preset ? environmentAt(preset.hour).daylight : Number.NaN;
+    };
+    expect(daylightOf("noon")).toBeGreaterThan(daylightOf("morning"));
+    expect(daylightOf("sunset")).toBeLessThan(daylightOf("morning"));
+    expect(daylightOf("night")).toBe(0);
+  });
+
+  it("formats the simulated clock as HH:MM, including values that round up to the next hour", () => {
+    expect(formatSimulatedHour(17.5)).toBe("17:30");
+    expect(formatSimulatedHour(8)).toBe("08:00");
+    expect(formatSimulatedHour(23.999)).toBe("00:00");
+    expect(formatSimulatedHour(-0.5)).toBe("23:30");
+  });
+
+  it("finds the preset only when the hour matches one exactly", () => {
+    expect(presetForHour(12)).toBe("noon");
+    expect(presetForHour(12.5)).toBeNull();
+    expect(presetForHour(36)).toBe("noon");
   });
 });

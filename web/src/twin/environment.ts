@@ -79,3 +79,30 @@ export function environmentAt(hour: number): Environment {
     skyColor: mixHex(NIGHT_SKY, DAY_SKY, daylight),
   };
 }
+
+/** Named demonstration times for the time control. Each preset is a simulated hour, not a measurement. */
+export const ENVIRONMENT_PRESETS = [
+  { id: "morning", label: "Sáng", hour: 8 },
+  { id: "noon", label: "Trưa", hour: 12 },
+  { id: "sunset", label: "Hoàng hôn", hour: 17.5 },
+  { id: "night", label: "Đêm", hour: 22 },
+] as const;
+
+export type EnvironmentPresetId = (typeof ENVIRONMENT_PRESETS)[number]["id"];
+
+/** "07:30"-style text for the simulated clock, shown next to the time control. */
+export function formatSimulatedHour(hour: number): string {
+  const normalized = normalizeHour(hour);
+  const hours = Math.floor(normalized);
+  const minutes = Math.round((normalized - hours) * 60);
+  const carry = minutes === 60 ? 1 : 0;
+  const displayHour = (hours + carry) % 24;
+  const displayMinutes = minutes === 60 ? 0 : minutes;
+  return `${String(displayHour).padStart(2, "0")}:${String(displayMinutes).padStart(2, "0")}`;
+}
+
+/** The preset whose hour equals the given hour, or null when the slider is between presets. */
+export function presetForHour(hour: number): EnvironmentPresetId | null {
+  const match = ENVIRONMENT_PRESETS.find((preset) => preset.hour === normalizeHour(hour));
+  return match ? match.id : null;
+}
