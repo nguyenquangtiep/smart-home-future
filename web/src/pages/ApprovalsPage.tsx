@@ -31,7 +31,7 @@ export function ApprovalsPage({ approvals, onOpenHistory }: Props) {
         <div>
           <h1 className="page-title">Phê duyệt</h1>
           <p className="page-sub">
-            Lệnh nhạy cảm của thành viên chờ bạn duyệt tại đây. Hệ thống kiểm tra lại trước khi gửi.
+            Lệnh nhạy cảm đang chờ chủ nhà xác nhận tại đây, dù người gửi là ai. Hệ thống kiểm tra lại trước khi gửi.
           </p>
         </div>
         <button type="button" className="button" onClick={reload} disabled={state.status === "loading"}>
