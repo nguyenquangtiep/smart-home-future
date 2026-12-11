@@ -121,6 +121,7 @@ describe("asset manifest and device isolation", () => {
       "livingExterior.ts",
       "LivingDecals3D.tsx",
       "LivingStats3D.tsx",
+      "livingAssets.ts",
     ];
     for (const name of sources) {
       const code = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");

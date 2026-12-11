@@ -1,11 +1,14 @@
 import { Component, Suspense, useMemo, type ReactNode } from "react";
-import { RoundedBox } from "@react-three/drei";
+import { RoundedBox, useGLTF } from "@react-three/drei";
 import {
   BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
   DoubleSide,
   Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
   TubeGeometry,
@@ -13,6 +16,14 @@ import {
   type Texture,
 } from "three";
 import { LIVING_ROOM_FURNITURE, type Primitive } from "./livingFurniture";
+import {
+  assetsEnabled,
+  fallbackPrimitives,
+  LIVING_ASSETS,
+  proceduralPrimitives,
+  type AssetEntry,
+  type AssetId,
+} from "./livingAssets";
 import { curtainFoldProfile, MATERIAL_SPECS, type MaterialRole } from "./livingMaterials";
 import { paintArtwork } from "./livingArtwork";
 import { equatorLoop, softBlockMesh } from "./livingShapes";
@@ -188,10 +199,10 @@ function PrimitiveMesh({ primitive, maps }: { primitive: Primitive; maps: PbrMap
   );
 }
 
-function FurnitureMeshes({ maps }: { maps: PbrMaps | null }) {
+function FurnitureMeshes({ maps, primitives = LIVING_ROOM_FURNITURE }: { maps: PbrMaps | null; primitives?: readonly Primitive[] }) {
   return (
     <group>
-      {LIVING_ROOM_FURNITURE.map((primitive) => (
+      {primitives.map((primitive) => (
         <PrimitiveMesh key={primitive.id} primitive={primitive} maps={maps} />
       ))}
     </group>
@@ -199,10 +210,59 @@ function FurnitureMeshes({ maps }: { maps: PbrMaps | null }) {
 }
 
 /** Loads the linen maps and tiles them across the furniture. Suspends until the images arrive. */
-function TexturedFurniture() {
+function TexturedFurniture({ primitives }: { primitives: readonly Primitive[] }) {
   const maps = usePbrMaps(LIVING_FABRIC_URLS);
   const tiled = useMemo(() => tiledMaps(maps, FABRIC_TILES, FABRIC_TILES), [maps]);
-  return <FurnitureMeshes maps={tiled} />;
+  return <FurnitureMeshes maps={tiled} primitives={primitives} />;
+}
+
+/** Material names that take the linen maps when they come from a GLB. Colours stay as exported. */
+const FABRIC_MATERIAL_NAMES = new Set(["Upholstery", "Cushion", "Piping"]);
+
+/**
+ * Copies a loaded GLB scene for this slot and gives its fabric materials the linen maps. The copy shares
+ * geometry with the cached file, and only the materials are replaced.
+ */
+function preparedScene(source: Group, maps: PbrMaps | null): Group {
+  const scene = source.clone(true);
+  scene.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+    const material = node.material;
+    if (maps !== null && material instanceof MeshStandardMaterial && FABRIC_MATERIAL_NAMES.has(material.name)) {
+      node.material = new MeshStandardMaterial({
+        color: material.color,
+        map: maps.map,
+        normalMap: maps.normalMap,
+        roughnessMap: maps.roughnessMap,
+        roughness: 1,
+        metalness: 0,
+      });
+    }
+  });
+  return scene;
+}
+
+/** One custom GLB asset. Suspends until the file arrives; the caller supplies the procedural fallback. */
+function GlbAsset({ asset }: { asset: AssetEntry }) {
+  const { scene } = useGLTF(`${import.meta.env.BASE_URL}${asset.path}`);
+  const maps = usePbrMaps(LIVING_FABRIC_URLS);
+  const prepared = useMemo(() => preparedScene(scene, tiledMaps(maps, FABRIC_TILES, FABRIC_TILES)), [scene, maps]);
+  return <primitive object={prepared} />;
+}
+
+/** A GLB asset with its procedural twin on screen while it loads, or if it fails. */
+function AssetSlot({ asset }: { asset: AssetEntry }) {
+  const procedural = useMemo(() => fallbackPrimitives(asset), [asset]);
+  const fallback = <FurnitureMeshes maps={null} primitives={procedural} />;
+  return (
+    <TextureBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <GlbAsset asset={asset} />
+      </Suspense>
+    </TextureBoundary>
+  );
 }
 
 interface BoundaryProps {
@@ -226,14 +286,24 @@ export class TextureBoundary extends Component<BoundaryProps, { failed: boolean 
   }
 }
 
-/** The living room's furniture, curtains, artwork and television, drawn from livingFurniture.ts. */
+const ASSET_IDS = new Set<AssetId>(LIVING_ASSETS.map((asset) => asset.id));
+
+/**
+ * The living room's furniture, from livingFurniture.ts. Primitives that a custom asset replaces are drawn
+ * by that asset, with their procedural twin as fallback. Everything else stays procedural.
+ */
 export function LivingFurniture3D() {
-  const flat = <FurnitureMeshes maps={null} />;
+  const useAssets = useMemo(() => assetsEnabled(window.location.search), []);
+  const rest = useMemo(() => (useAssets ? proceduralPrimitives(ASSET_IDS) : LIVING_ROOM_FURNITURE), [useAssets]);
+  const flat = <FurnitureMeshes maps={null} primitives={rest} />;
   return (
-    <TextureBoundary fallback={flat}>
-      <Suspense fallback={flat}>
-        <TexturedFurniture />
-      </Suspense>
-    </TextureBoundary>
+    <>
+      <TextureBoundary fallback={flat}>
+        <Suspense fallback={flat}>
+          <TexturedFurniture primitives={rest} />
+        </Suspense>
+      </TextureBoundary>
+      {useAssets && LIVING_ASSETS.map((asset) => <AssetSlot key={asset.id} asset={asset} />)}
+    </>
   );
 }
