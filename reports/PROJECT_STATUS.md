@@ -139,7 +139,7 @@ Tài liệu: [kiểm chứng V6](../docs/08_quality_assurance/V6_CONVERSATIONAL_
 
 Trạng thái: **đã triển khai và kiểm mô phỏng; chưa có bằng chứng mô hình thật sau sửa**, chưa được chủ dự án chấp nhận. Chi tiết: [V6_CONVERSATIONAL_VERIFICATION](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md) mục 8K.
 
-- Bằng chứng gốc Real Eval V2 giữ nguyên, SHA-256 `353952f6…f7ba`: 7/10, 12/12 lần gọi, 0 lệnh, 2 kế hoạch chạy được sai.
+- Bằng chứng gốc Real Eval V2 giữ nguyên, SHA-256 `353952f6…f7ba` (CRLF); bản LF trong git `c4253282…9ce9de`: 7/10, 12/12 lần gọi, 0 lệnh, 2 kế hoạch chạy được sai.
 - Đã thêm cổng độc lập: kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi chấp nhận đúng đề xuất đã lưu có chữ ký.
 - Kiểm tập trung 383 đạt; ruff đạt; giao thức v2 16/16 mô phỏng; bộ hội thoại gốc 54/57 mô phỏng (ba ca cũ chờ quyết định); kiểm soát lập kế hoạch 60/61 (một ca bị thay thế có chủ đích).
 - Chặn trước khi nói "hoàn tất": quyết định về ba ca hội thoại gốc và về đánh đổi thêm một lượt "Ừ"; lần đánh giá thật tiếp theo (tối đa 5 lần gọi, chưa chạy) cần chủ dự án ủy quyền.

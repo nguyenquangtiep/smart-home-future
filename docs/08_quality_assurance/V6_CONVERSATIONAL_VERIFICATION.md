@@ -713,7 +713,8 @@ Bản này thêm một **cổng khả năng thực hiện độc lập** do máy
 | Mục | Giá trị |
 |---|---|
 | Tệp | `eval/results/real_model_protocol_v2.json` |
-| SHA-256 | `353952f68a6876c4bcbfe7d22c3e20270f2683b5f32f03c197caafee37a0f7ba` |
+| SHA-256 | `353952f68a6876c4bcbfe7d22c3e20270f2683b5f32f03c197caafee37a0f7ba` (bản làm việc Windows, CRLF) |
+| SHA-256 canonical (LF, blob trong git) | `c42532821ad61d560cb7d0df79e55896382dbf4221d9464fe9b5fbd45c3ce9de` |
 | Mô hình | gemini-3.5-flash-lite |
 | Kết quả tự động | 7/10 |
 | Lần gọi nhà cung cấp thành công | 12/12 |
