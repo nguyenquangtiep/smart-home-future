@@ -5,7 +5,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
 import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { type FloorView, floorsShown } from "./housePreview";
-import { LIVING_HOME, type FloorFinish, type HouseConfig } from "./houseModel";
+import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import {
   FLOOR_THICKNESS,
   floorPlates,
@@ -15,19 +15,23 @@ import {
   type WallPiece,
 } from "./livingGeometry";
 import { WALL_THICKNESS } from "./layout";
+import {
+  NEUTRAL,
+  DOOR_COLOR,
+  FINISH_COLOR,
+  GLASS_COLOR,
+  GROUND_COLOR,
+  RAILING_COLOR,
+  SELECTED_COLOR,
+  SELECTED_EMISSIVE,
+  STAIR_COLOR,
+  WALL_COLOR,
+} from "./livingPalette";
 
 const HOUSE = LIVING_HOME;
 
 /** Upper-floor walls are cut to this height in the overview so the lower floor stays readable. */
 const CUT_HEIGHT = 1.0;
-const PLATE_COLOR: Record<FloorFinish, string> = { wood: "#b98c5e", tile: "#dcd8cf", stone: "#a7ab9b" };
-const SELECTED_COLOR = "#f59e0b";
-const STAIR_COLOR = "#c9a77c";
-const WALL_COLOR = "#f3eee6";
-const GLASS_COLOR = "#cfeaf7";
-const DOOR_COLOR = "#8b5e3c";
-const RAILING_COLOR = "#9aa3ad";
-const GROUND_COLOR = "#e6e0d4";
 
 /** Heights of the upper floor's top surface and the house's outer box, used to fit the camera. */
 function topOf(house: HouseConfig): number {
@@ -110,7 +114,7 @@ function FloorLayer({
           event.stopPropagation();
           onSelectRoom(selected ? null : plate.id);
         };
-        const color = selected ? SELECTED_COLOR : isRoom ? PLATE_COLOR[plate.finish] : STAIR_COLOR;
+        const color = selected ? SELECTED_COLOR : isRoom ? FINISH_COLOR[plate.finish] : STAIR_COLOR;
         return (
           <mesh
             key={`${plate.id}-${index}`}
@@ -119,7 +123,7 @@ function FloorLayer({
             onClick={onClick}
           >
             <boxGeometry args={[w, FLOOR_THICKNESS, d]} />
-            <meshStandardMaterial color={color} roughness={0.7} emissive={selected ? "#7c4a00" : "#000000"} />
+            <meshStandardMaterial color={color} roughness={0.7} emissive={selected ? SELECTED_EMISSIVE : "#000000"} />
           </mesh>
         );
       })}
@@ -175,7 +179,7 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, house
   return (
     <>
       <color attach="background" args={[environment.skyColor]} />
-      <hemisphereLight args={["#ffffff", "#e2e8f0", environment.ambientIntensity]} />
+      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity]} />
       <directionalLight position={[-8, 8, -6]} intensity={environment.fillIntensity} />
       <directionalLight
         position={[8, 14, 6]}

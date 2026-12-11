@@ -261,3 +261,63 @@ trở lại bằng nút **Nhà mẫu hiện tại**.
 | Nhà mẫu không đổi | **Đạt** (ảnh 01, 08; toàn bộ kiểm thử cũ đạt) |
 | Thiết bị nhà Living không điều khiển được gì | **Đạt** (không có thiết bị; kiểm thử cô lập) |
 | Kiểm thử điện thoại thật, hiệu năng | **Chưa thực hiện** |
+
+## 9. Tiêu chuẩn thiết kế nội thất: phong cách tối giản đương đại, đơn sắc
+
+> **Tóm tắt.** Toàn bộ nhà Living dùng một bảng màu trung tính đơn sắc, lấy từ tiêu chuẩn thiết kế V6.1. Mọi màu nằm
+> trong một mô-đun duy nhất (`web/src/twin/livingPalette.ts`), có kiểm thử chặn các màu ấm hoặc bão hòa. Đây là bước
+> đầu: đồ nội thất chi tiết (sofa, bàn, TV, rèm) **chưa được dựng**. Hai ảnh tham chiếu phòng khách được nêu trong
+> yêu cầu **không có trong phiên làm việc này**, nên chưa so sánh được hình dựng với ảnh tham chiếu.
+
+### 9.1 Bảng màu chuẩn
+
+| Tên | Mã màu | Dùng cho |
+|---|---|---|
+| Trần và bề mặt trắng chính | `#EBEBEA` | Tường, trần, gạch |
+| Xám nhạt tường và tủ | `#D7DBDC` | Màu nền sân và phần tường phụ |
+| Xám đá nhạt | `#C5C3C0` | Sàn đá (sân vườn, ban công) |
+| Xám bạc vải và rèm | `#B1B4B4` | Bậc thang, vật liệu vải |
+| Xám vừa (bọc nệm) | `#959797` | Lan can, phòng được chọn |
+| Xám đậm và chi tiết | `#525351` | Cánh cửa, lớp phủ phòng được chọn |
+| Đen than kim loại | `#202020` | Viền khung 2D, chữ nhãn |
+
+Các mã này là giá trị tham chiếu, không phải giá trị pixel cuối cùng. Kiểm thử `livingPalette.test.ts` xác nhận:
+mọi màu là mã hex hợp lệ, chênh lệch giữa các kênh không quá 24 (không có màu ấm hay bão hòa), và mọi màu sàn đều sáng.
+
+### 9.2 Áp dụng trong giai đoạn này
+
+- Sàn gỗ, gạch và đá đều chuyển sang tông trung tính (xem bảng 9.1). Sàn gỗ không còn màu nâu cam.
+- Tường trắng ngà đổi thành `#EBEBEA`; ánh sáng môi trường của cảnh dùng xám nhạt thay vì xanh nhạt.
+- Phòng được chọn không dùng màu cam nữa mà nâng lên thành xám vừa; viền 2D là đen than.
+- Lan can dùng xám vừa, không dùng đen than (đen than làm các khối nặng và chói).
+- Kính có tông lạnh rất nhẹ; cửa là xám đậm.
+
+### 9.3 Ảnh chụp sau khi áp dụng bảng màu
+
+| Ảnh | Nội dung |
+|---|---|
+| [10](assets/v6-1-living/10-palette-02-living-3d-toan-nha.png) | Nhà Living toàn nhà, 3D |
+| [11](assets/v6-1-living/11-palette-03-living-3d-tang-tret.png) | Tầng trệt, 3D |
+| [12](assets/v6-1-living/12-palette-04-living-3d-tang-lau.png) | Tầng lầu, 3D |
+| [13](assets/v6-1-living/13-palette-05-living-2d-tang-tret.png) | Sơ đồ 2D tầng trệt |
+
+Ảnh 02–06 (chụp trước khi áp dụng bảng màu) vẫn được giữ làm mốc so sánh.
+
+**Đã thấy:** toàn nhà đơn sắc, không còn màu cam hay vàng; cầu thang, sàn và tường đọc được.
+**Chưa đạt:** cửa vẫn gần đen; bóng đổ mềm, chưa có phản xạ môi trường.
+
+### 9.4 Chưa làm và cần làm tiếp
+
+| Hạng mục theo tiêu chuẩn | Trạng thái | Bước tiếp theo |
+|---|---|---|
+| Sofa chữ L, bàn cà phê, thảm, kệ TV, tranh, cây xanh | **Chưa dựng** | Dựng hình học chi tiết hoặc nạp GLB có giấy phép CC0 (xem `ASSET_LICENSES.md`); không dùng hộp chữ nhật thô |
+| Rèm sàn đến trần, cửa kính toàn phần, rãnh trần đen | **Chưa dựng** | Thêm vào mô-đun hình học; rèm gắn với trạng thái thiết bị khi có thiết bị |
+| Vật liệu PBR (roughness, normal, texture vải và đá) | **Chưa làm** | Chưa có texture hợp lệ trong repo cho nhà Living; cần chọn nguồn có giấy phép |
+| Chế độ nhìn ngang mắt trong phòng | **Chưa làm** | Thêm camera "trong phòng" vào hệ camera hiện có |
+| So sánh với hai ảnh tham chiếu | **Chưa thực hiện** | Cần ảnh tham chiếu được cung cấp lại trong phiên làm việc |
+
+### 9.5 Ranh giới
+
+Bảng màu không thay đổi hành vi thiết bị, quyền điều khiển hay dữ liệu. Nhà Living vẫn chỉ là bản xem trước kiến
+trúc. Không có màu nào được gắn với trạng thái thiết bị: trạng thái chỉ được thể hiện khi thiết bị được tích hợp,
+và khi đó phải tuân theo nguyên tắc "trạng thái xác nhận, không phải trạng thái yêu cầu".

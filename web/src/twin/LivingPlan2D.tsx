@@ -1,15 +1,10 @@
 import { houseBounds } from "./cameraViews";
 import { type FloorView, floorsShown } from "./housePreview";
-import { LIVING_HOME, type FloorFinish, type HouseConfig } from "./houseModel";
+import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { floorPlates, stairSteps, wallPieces, type WallPiece } from "./livingGeometry";
 import { WALL_THICKNESS } from "./layout";
+import { FINISH_COLOR, PLAN, STAIR_COLOR, SELECTED_STROKE } from "./livingPalette";
 
-const FINISH_FILL: Record<FloorFinish, string> = { wood: "#e7d3b8", tile: "#f1efea", stone: "#d6d8cc" };
-const WALL_FILL = "#3b3530";
-const GLASS_STROKE = "#60a5fa";
-const DOOR_FILL = "#8b5e3c";
-const RAILING_STROKE = "#6b7280";
-const SELECTED_STROKE = "#d97706";
 const PAD_M = 0.8;
 /** Approximate width of one label character in metres at the label size used below. */
 const LABEL_CHAR_M = 0.27;
@@ -61,7 +56,7 @@ function FloorSvg({
           const [x, z, w, d] = plate.footprint;
           const isRoom = rooms.some((room) => room.id === plate.id);
           const selected = isRoom && plate.id === selectedRoomId;
-          const fill = isRoom ? FINISH_FILL[plate.finish] : "#c9a77c";
+          const fill = isRoom ? FINISH_COLOR[plate.finish] : STAIR_COLOR;
           return (
             <rect
               key={`plate-${plate.id}-${index}`}
@@ -79,19 +74,19 @@ function FloorSvg({
         })}
         {steps.map((step, index) => {
           const [x, z, w, d] = step.footprint;
-          return <rect key={`step-${index}`} x={x} y={z} width={w} height={d} fill="none" stroke="#9a7650" strokeWidth={0.03} />;
+          return <rect key={`step-${index}`} x={x} y={z} width={w} height={d} fill="none" stroke={PLAN.stair} strokeWidth={0.03} />;
         })}
         {walls.map((piece, index) => {
           const rect = wallRect(piece);
           if (piece.kind === "wall") {
-            return <rect key={`wall-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={WALL_FILL} />;
+            return <rect key={`wall-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={PLAN.wall} />;
           }
           if (piece.kind === "door") {
-            return <rect key={`door-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={DOOR_FILL} />;
+            return <rect key={`door-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={PLAN.door} />;
           }
           if (piece.kind === "glass") {
             return (
-              <rect key={`glass-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={GLASS_STROKE} fillOpacity={0.5} />
+              <rect key={`glass-${index}`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill={PLAN.glass} fillOpacity={0.6} />
             );
           }
           return (
@@ -101,7 +96,7 @@ function FloorSvg({
               y1={piece.along === "x" ? piece.line : piece.from}
               x2={piece.along === "x" ? piece.to : piece.line}
               y2={piece.along === "x" ? piece.line : piece.to}
-              stroke={RAILING_STROKE}
+              stroke={PLAN.railing}
               strokeWidth={0.06}
               strokeDasharray="0.3 0.2"
             />
@@ -119,7 +114,7 @@ function FloorSvg({
               fontSize={LABEL_SIZE_M}
               textAnchor="middle"
               dominantBaseline="middle"
-              fill="#1f2937"
+              fill={PLAN.label}
               pointerEvents="none"
             >
               {room.name}
