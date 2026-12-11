@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { INSPECTION_PRESET_ORDER, LIVING_CAMERA_PRESETS, type LivingCameraId } from "../twin/livingCamera";
 import { Maximize2, Minimize2, RotateCcw, ScanLine, Box, CircleDot } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
@@ -11,6 +11,8 @@ import { SceneBoundary } from "../twin/SceneBoundary";
 import type { CameraView } from "../twin/cameraViews";
 import { FLOOR_VIEWS, roomVisibleInView, useHouseChoice, type FloorView, type HouseChoice } from "../twin/housePreview";
 import { LIVING_HOME } from "../twin/houseModel";
+import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
+import { roomInspectionPose } from "../twin/livingRoomCamera";
 
 /** WebGL is optional: without it the same data stays usable on the 2D plan. */
 function probeWebGL(): boolean {
@@ -46,6 +48,8 @@ export function ModelPage({ active }: { active: boolean }) {
   const [view, setView] = useState<CameraView>({ kind: "fit" });
   // Living camera preset (reference or inspection view). Any other camera move turns it off.
   const [preset, setPreset] = useState<LivingCameraId | null>(null);
+  // Interior room chosen for an eye-level inspection view. Any other camera move clears it.
+  const [inspectRoomId, setInspectRoomId] = useState<string | null>(null);
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
   const [showHotspots, setShowHotspots] = useState(true);
@@ -64,6 +68,7 @@ export function ModelPage({ active }: { active: boolean }) {
 
   const moveCamera = (next: CameraView) => {
     setPreset(null);
+    setInspectRoomId(null);
     setView(next);
     setViewToken((t) => t + 1);
   };
@@ -103,6 +108,28 @@ export function ModelPage({ active }: { active: boolean }) {
   const chooseLivingRoom = (id: string | null) => {
     setRoomId(id);
     if (id !== null) focusLivingRoom(id);
+  };
+
+  const roomPose = useMemo(
+    () => (inspectRoomId === null ? null : roomInspectionPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE)),
+    [inspectRoomId],
+  );
+
+  /** Eye-level view of one interior room. The room's floor is shown, as plan selection does. */
+  const inspectRoom = (id: string | null) => {
+    const target = id === null ? undefined : LIVING_HOME.rooms.find((r) => r.id === id);
+    if (target === undefined) {
+      moveCamera({ kind: "fit" });
+      return;
+    }
+    setRoomId(id);
+    if (!roomVisibleInView(LIVING_HOME, target.id, floorView)) {
+      const floorLevel = LIVING_HOME.floors.find((floor) => floor.id === target.floorId)?.level;
+      setFloorView(floorLevel === 0 ? "ground" : "upper");
+    }
+    setPreset(null);
+    setInspectRoomId(target.id);
+    setViewToken((t) => t + 1);
   };
 
   /** Changing floor keeps the room only when that room is on the newly shown floor. */
@@ -170,6 +197,7 @@ export function ModelPage({ active }: { active: boolean }) {
                 onClick={() => {
                   setFloorView("ground");
                   setRoomId("lh-living");
+                  setInspectRoomId(null);
                   setPreset("reference");
                   setViewToken((t) => t + 1);
                 }}
@@ -181,6 +209,19 @@ export function ModelPage({ active }: { active: boolean }) {
               <details className="inspect">
                 <summary>Kiểm tra chi tiết</summary>
                 <div className="inspect__choices">
+                  <label className="inspect__room">
+                    <span>Phòng</span>
+                    <select value={inspectRoomId ?? ""} onChange={(event) => inspectRoom(event.target.value === "" ? null : event.target.value)}>
+                      <option value="">Chọn phòng để xem ngang mắt</option>
+                      {LIVING_HOME.rooms
+                        .filter((room) => room.kind === "interior")
+                        .map((room) => (
+                          <option key={room.id} value={room.id}>
+                            {room.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
                   {INSPECTION_PRESET_ORDER.map((id) => (
                     <button
                       key={id}
@@ -190,6 +231,7 @@ export function ModelPage({ active }: { active: boolean }) {
                       onClick={() => {
                         setFloorView(id === "overview" ? "overview" : "ground");
                         if (id !== "overview") setRoomId("lh-living");
+                        setInspectRoomId(null);
                         setPreset(id);
                         setViewToken((t) => t + 1);
                       }}
@@ -285,6 +327,7 @@ export function ModelPage({ active }: { active: boolean }) {
                 viewToken={viewToken}
                 active={active}
                 preset={preset}
+                roomPose={roomPose}
               />
             </SceneBoundary>
           </div>

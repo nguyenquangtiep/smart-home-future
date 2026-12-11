@@ -10,6 +10,7 @@ import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { type FloorView, floorsShown } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { LIVING_CAMERA_PRESETS, type LivingCameraId } from "./livingCamera";
+import type { RoomPose } from "./livingRoomCamera";
 import { ContactDecals3D } from "./LivingDecals3D";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
@@ -72,6 +73,8 @@ interface Props {
   active: boolean;
     /** Inspection or reference preset from livingCamera.ts. Null means the normal orbit and house views. */
   preset: LivingCameraId | null;
+  /** Eye-level pose of one interior room, from livingRoomCamera.ts. Used only when no preset is set. */
+  roomPose: RoomPose | null;
 }
 
 function floorElevation(house: HouseConfig, floorId: string): number {
@@ -264,7 +267,7 @@ function LivingEnvironment() {
 }
 
 /** Frames the camera on the house, or on a room focus, through the shared camera poses. */
-function CameraRig({ house, view, viewToken, preset }: { house: HouseConfig; view: CameraView; viewToken: number; preset: LivingCameraId | null }) {
+function CameraRig({ house, view, viewToken, preset, roomPose }: { house: HouseConfig; view: CameraView; viewToken: number; preset: LivingCameraId | null; roomPose: RoomPose | null }) {
   const camera = useThree((state) => state.camera);
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const controls = useThree((state) => state.controls) as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null;
@@ -279,12 +282,12 @@ function CameraRig({ house, view, viewToken, preset }: { house: HouseConfig; vie
 
   useEffect(() => {
     const livingPreset = preset === null ? null : LIVING_CAMERA_PRESETS[preset];
-    const pose = livingPreset !== null ? livingPreset.pose : poseFor(view, bounds, aspect, anchors);
-    const lift = livingPreset === null && view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
+    const pose = livingPreset !== null ? livingPreset.pose : roomPose ?? poseFor(view, bounds, aspect, anchors);
+    const lift = livingPreset === null && roomPose === null && view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
     const perspective = camera as PerspectiveCamera;
-    perspective.fov = livingPreset !== null ? livingPreset.fov : FOV_DEGREES;
-    perspective.near = livingPreset !== null ? livingPreset.near : 0.1;
-    perspective.far = livingPreset !== null ? livingPreset.far : 200;
+    perspective.fov = livingPreset !== null ? livingPreset.fov : roomPose?.fov ?? FOV_DEGREES;
+    perspective.near = livingPreset !== null ? livingPreset.near : roomPose?.near ?? 0.1;
+    perspective.far = livingPreset !== null ? livingPreset.far : roomPose?.far ?? 200;
     perspective.updateProjectionMatrix();
     const [px, py, pz] = pose.position;
     const [tx, ty, tz] = pose.target;
@@ -297,12 +300,12 @@ function CameraRig({ house, view, viewToken, preset }: { house: HouseConfig; vie
     }
     // Only a new view request moves the camera; orbiting and zooming by the user stay as they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewToken, controls, preset]);
+  }, [viewToken, controls, preset, roomPose]);
 
   return null;
 }
 
-function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, preset, house }: Omit<Props, "active"> & { house: HouseConfig }) {
+function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, preset, roomPose, house }: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
   const shown = floorsShown(house, floorView);
   const steps = useMemo(() => stairSteps(house), [house]);
@@ -371,15 +374,15 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, prese
           </mesh>
         );
       })}
-      {shown.includes(GROUND_FLOOR_ID) && <LivingFurniture3D />}
-      <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} />
+      <LivingFurniture3D house={house} floorIds={shown} />
+      <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
   );
 }
 
 /** Three-dimensional view of the Living House. It shows architecture only: no device is drawn or controlled. */
-export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset }: Props) {
+export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset, roomPose }: Props) {
   const initial = useMemo(() => {
     const pose = poseFor({ kind: "fit" }, houseBounds(HOUSE.rooms.map((room) => room.footprint)), 1.5, []);
     return pose.position;
@@ -401,6 +404,7 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
         view={view}
         viewToken={viewToken}
         preset={preset}
+        roomPose={roomPose}
       />
     </Canvas>
   );

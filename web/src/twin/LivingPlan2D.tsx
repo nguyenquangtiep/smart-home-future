@@ -3,12 +3,17 @@ import { type FloorView, floorsShown } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { floorPlates, stairSteps, wallPieces, type WallPiece } from "./livingGeometry";
 import { WALL_THICKNESS } from "./layout";
-import { FINISH_COLOR, PLAN, STAIR_COLOR, SELECTED_STROKE } from "./livingPalette";
+import { FINISH_COLOR, NEUTRAL, PLAN, STAIR_COLOR, SELECTED_STROKE } from "./livingPalette";
+import { furniturePlanShapes } from "./livingFurnishing";
 
 const PAD_M = 0.8;
 /** Approximate width of one label character in metres at the label size used below. */
 const LABEL_CHAR_M = 0.27;
-const LABEL_SIZE_M = 0.4;
+const LABEL_SIZE_M = 0.34;
+/** Room labels sit in the top-left corner, inside the wall, so furniture in the middle of a room does not hide them. */
+const LABEL_INSET_M = 0.22;
+/** A white halo keeps a label legible over a piece of furniture that crosses it. */
+const LABEL_HALO = "#FFFFFF";
 
 interface Props {
   floorView: FloorView;
@@ -42,6 +47,7 @@ function FloorSvg({
   const walls = wallPieces(house, floorId);
   const steps = stairSteps(house).filter((step) => house.stairs.some((s) => s.id === step.stairId && s.fromFloorId === floorId));
   const rooms = house.rooms.filter((room) => room.floorId === floorId);
+  const furniture = furniturePlanShapes(house, floorId);
 
   return (
     <figure className="plan2d__floor">
@@ -76,6 +82,31 @@ function FloorSvg({
           const [x, z, w, d] = step.footprint;
           return <rect key={`step-${index}`} x={x} y={z} width={w} height={d} fill="none" stroke={PLAN.stair} strokeWidth={0.03} />;
         })}
+        {furniture.map((shape) =>
+          shape.kind === "rect" ? (
+            <rect
+              key={`furniture-${shape.id}`}
+              x={shape.x}
+              y={shape.z}
+              width={shape.w}
+              height={shape.d}
+              fill={shape.color}
+              stroke={NEUTRAL.darkGrey}
+              strokeWidth={0.02}
+            />
+          ) : (
+            <ellipse
+              key={`furniture-${shape.id}`}
+              cx={shape.x}
+              cy={shape.z}
+              rx={shape.rx}
+              ry={shape.rz}
+              fill={shape.color}
+              stroke={NEUTRAL.darkGrey}
+              strokeWidth={0.02}
+            />
+          ),
+        )}
         {walls.map((piece, index) => {
           const rect = wallRect(piece);
           if (piece.kind === "wall") {
@@ -109,12 +140,15 @@ function FloorSvg({
           return (
             <text
               key={`label-${room.id}`}
-              x={x + w / 2}
-              y={z + d / 2}
+              x={x + LABEL_INSET_M}
+              y={z + LABEL_INSET_M + LABEL_SIZE_M * 0.5}
               fontSize={LABEL_SIZE_M}
-              textAnchor="middle"
+              textAnchor="start"
               dominantBaseline="middle"
               fill={PLAN.label}
+              stroke={LABEL_HALO}
+              strokeWidth={0.07}
+              paintOrder="stroke"
               pointerEvents="none"
             >
               {room.name}

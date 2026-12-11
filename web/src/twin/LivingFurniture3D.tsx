@@ -16,6 +16,8 @@ import {
   type Texture,
 } from "three";
 import { LIVING_ROOM_FURNITURE, type Primitive } from "./livingFurniture";
+import type { HouseConfig } from "./houseModel";
+import { floorPrimitives } from "./livingFurnishing";
 import {
   assetsEnabled,
   fallbackPrimitives,
@@ -289,12 +291,17 @@ export class TextureBoundary extends Component<BoundaryProps, { failed: boolean 
 const ASSET_IDS = new Set<AssetId>(LIVING_ASSETS.map((asset) => asset.id));
 
 /**
- * The living room's furniture, from livingFurniture.ts. Primitives that a custom asset replaces are drawn
- * by that asset, with their procedural twin as fallback. Everything else stays procedural.
+ * The furniture of the floors on screen, from livingFurnishing.ts. Primitives that a custom asset replaces are drawn
+ * by that asset, with their procedural twin as fallback. Everything else stays procedural. The GLB assets stand in
+ * the living room, so they are drawn only while the ground floor is shown.
  */
-export function LivingFurniture3D() {
+export function LivingFurniture3D({ house, floorIds }: { house: HouseConfig; floorIds: readonly string[] }) {
   const useAssets = useMemo(() => assetsEnabled(window.location.search), []);
-  const rest = useMemo(() => (useAssets ? proceduralPrimitives(ASSET_IDS) : LIVING_ROOM_FURNITURE), [useAssets]);
+  const shownKey = floorIds.join(",");
+  const primitives = useMemo(() => floorPrimitives(house, shownKey.split(",").filter((id) => id !== "")), [house, shownKey]);
+  const livingFloor = house.rooms.find((room) => room.id === "lh-living")?.floorId;
+  const assetsShown = useAssets && livingFloor !== undefined && floorIds.includes(livingFloor);
+  const rest = useMemo(() => (useAssets ? proceduralPrimitives(ASSET_IDS, primitives) : primitives), [useAssets, primitives]);
   const flat = <FurnitureMeshes maps={null} primitives={rest} />;
   return (
     <>
@@ -303,7 +310,7 @@ export function LivingFurniture3D() {
           <TexturedFurniture primitives={rest} />
         </Suspense>
       </TextureBoundary>
-      {useAssets && LIVING_ASSETS.map((asset) => <AssetSlot key={asset.id} asset={asset} />)}
+      {assetsShown && LIVING_ASSETS.map((asset) => <AssetSlot key={asset.id} asset={asset} />)}
     </>
   );
 }

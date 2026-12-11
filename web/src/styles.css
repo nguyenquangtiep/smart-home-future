@@ -778,3 +778,10 @@ button, input, select { font: inherit; color: inherit; }
 .plan2d__rooms { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .plan2d__room-button { font-size: 13px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); }
 .plan2d__room-button[aria-pressed="true"] { border-color: #202020; box-shadow: inset 0 0 0 1px #202020; }
+
+/* Kiểm tra chi tiết (V6.1 phase 3E): chọn phòng để xem ngang mắt, các nút góc nhìn. */
+.inspect { position: relative; }
+.inspect > summary { cursor: pointer; font-size: 13px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); list-style: none; }
+.inspect__choices { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); align-items: center; }
+.inspect__room { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 13px; }
+.inspect__room select { font-size: 13px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); max-width: 100%; }
