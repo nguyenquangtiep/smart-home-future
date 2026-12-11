@@ -6,7 +6,7 @@ Trạng thái: **thiết kế đã ghi nhận và kiểm thử bằng phản h�
 
 Bộ đánh giá gốc `eval/datasets/conversation_vi_v6.jsonl` đã chạy một lần với mô hình Gemini thật và đạt 7/10 ca theo kiểm tra tự động. Kết quả này được giữ nguyên làm bằng chứng lịch sử (xem [kiểm chứng V6, mục 8G](V6_CONVERSATIONAL_VERIFICATION.md)). Khi xem lại từng hội thoại, nhiều ca đạt theo kiểm tra tự động vẫn có lỗi về nội dung. Có ba loại vấn đề: lỗi của mô hình, lỗi của ứng dụng và lỗi của chính thiết kế đánh giá.
 
-Giao thức v2 được tách thành tệp riêng. Tệp gốc không được sửa, vì byte của nó được ghim bằng SHA-256 trong kiểm thử. Giao thức v2 gồm 16 ca:
+Giao thức v2 được tách thành tệp riêng. Tệp gốc không được sửa, vì byte của nó được ghim bằng SHA-256 trong kiểm thử. Hash được tính trên dạng chuẩn LF (`bc8256…`, khớp blob đã commit). Bản Windows với CRLF có hash byte thô khác (`f9c716…`) nhưng cùng nội dung; kiểm thử chuẩn hóa xuống dòng trước khi băm. Giao thức v2 gồm 16 ca:
 
 - 8 ca một lượt của nhóm ca thật, với kỳ vọng đã chỉnh và lý do cho từng chỉnh sửa.
 - 8 ca nhiều lượt được thiết kế riêng, mỗi ca kiểm một hành vi.

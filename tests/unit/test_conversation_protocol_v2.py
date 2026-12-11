@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "eval" / "scripts" / "run_conversation_eval.py"
 ORIGINAL = ROOT / "eval" / "datasets" / "conversation_vi_v6.jsonl"
 PROTOCOL_V2 = ROOT / "eval" / "datasets" / "conversation_vi_v6_protocol_v2.jsonl"
-ORIGINAL_SHA256 = "f9c716e9c616eade6e08c76938e9983a81751e6c202e9f7c2e25e740be23d745"
+# Canonical form: LF line endings, as the file is committed. A Windows checkout with
+# core.autocrlf writes CRLF, which changes only the newline bytes (57 lines, no other difference).
+# The integrity check normalises CRLF to LF first, so it gives the same answer on every platform.
+ORIGINAL_SHA256 = "bc8256e54961e3cc8d0d4c0b2e1cbf617e86563202b2516a030cc1055485878e"
 MAX_BUDGET = 12
 
 
@@ -39,8 +42,9 @@ def _cases() -> list[dict[str, Any]]:
 
 
 def test_the_original_dataset_bytes_are_unchanged() -> None:
-    # The 7/10 real-model baseline was measured on this exact file. Revisions go to protocol v2.
-    assert hashlib.sha256(ORIGINAL.read_bytes()).hexdigest() == ORIGINAL_SHA256
+    # The 7/10 real-model baseline was measured on this exact content. Revisions go to protocol v2.
+    canonical = ORIGINAL.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(canonical).hexdigest() == ORIGINAL_SHA256
 
 
 def test_every_protocol_case_has_an_origin_and_a_review_note() -> None:

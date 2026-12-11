@@ -51,6 +51,7 @@ KEY = "AIza-sentinel-key-do-not-store"
 LIGHT_ON_JSON = json.dumps(
     {
         "status": "plan",
+        "intent": "act",
         "summary": f"Bật đèn {REPLY_MARKER}",
         "steps": [
             {
@@ -64,6 +65,7 @@ LIGHT_ON_JSON = json.dumps(
 LIGHT_OFF_JSON = json.dumps(
     {
         "status": "plan",
+        "intent": "act",
         "summary": f"Tắt đèn {REPLY_MARKER}",
         "steps": [
             {

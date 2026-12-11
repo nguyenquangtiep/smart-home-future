@@ -687,6 +687,17 @@ Các mục 8I.5 đến 8I.6 vẫn đúng ở phần giới hạn không liên qu
 - Không khẳng định giao diện điện thoại đã được kiểm đầy đủ.
 - Không khẳng định kết quả trên PostgreSQL thật của môi trường sản xuất; mọi kiểm thử PostgreSQL chạy trên cụm cô lập.
 
+### 8J.6 Sửa lỗi CI sau commit `3b59951`
+
+CI chạy `48711233943`: 2047 đạt, 2 lỗi. Docker đạt. Chỉ sửa hai lỗi này, không thêm tính năng.
+
+| Lỗi | Nguyên nhân gốc | Sửa |
+|---|---|---|
+| `test_ai_interactions.py:166`: kế hoạch Gemini thiếu `intent` | Hai fixture `LIGHT_ON_JSON` và `LIGHT_OFF_JSON` được viết trước hợp đồng ý định. Cả hai đều phục vụ yêu cầu hành động rõ ràng ("Bật đèn", "Tắt đèn"), nên `intent` đúng là `act` | Thêm `"intent": "act"` vào cả hai. Hợp đồng vẫn nghiêm: thiếu `intent` vẫn là `invalid_output` |
+| `test_conversation_protocol_v2.py:43`: SHA-256 không khớp | Không phải khác nội dung. Blob đã commit dùng LF (SHA `bc8256…`, CI đo đúng). Bản Windows có CRLF cho `f9c716…`. Đã kiểm: file có 57 dòng, tất cả CRLF; bỏ CR thì băm ra `bc8256…`, chỉ khác ký tự xuống dòng | Kiểm thử chuẩn hóa CRLF → LF trước khi băm, và ghim giá trị LF. Không thay SHA để khớp CI mà không giải thích |
+
+Kiểm thử tập trung: `test_ai_interactions.py`, `test_conversation_protocol_v2.py`, `test_gemini_provider.py`, `test_contract_hardening.py`, `test_proposal_semantics.py`: **106 đạt**. Không chạy lại toàn bộ bộ test cục bộ; CI sẽ xác nhận phần còn lại. Không gọi Gemini.
+
 ---
 
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
