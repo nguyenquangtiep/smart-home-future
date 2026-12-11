@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { INSPECTION_PRESET_ORDER, LIVING_CAMERA_PRESETS, type LivingCameraId } from "../twin/livingCamera";
 import { Maximize2, Minimize2, RotateCcw, ScanLine, Box, CircleDot } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
 import { DeviceDrawer } from "../components/DeviceDrawer";
@@ -43,8 +44,8 @@ export function ModelPage({ active }: { active: boolean }) {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [floorView, setFloorView] = useState<FloorView>("overview");
   const [view, setView] = useState<CameraView>({ kind: "fit" });
-  // Eye-level camera inside the living room (reference composition). Any other camera move turns it off.
-  const [eyeLevel, setEyeLevel] = useState(false);
+  // Living camera preset (reference or inspection view). Any other camera move turns it off.
+  const [preset, setPreset] = useState<LivingCameraId | null>(null);
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
   const [showHotspots, setShowHotspots] = useState(true);
@@ -62,7 +63,7 @@ export function ModelPage({ active }: { active: boolean }) {
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
 
   const moveCamera = (next: CameraView) => {
-    setEyeLevel(false);
+    setPreset(null);
     setView(next);
     setViewToken((t) => t + 1);
   };
@@ -165,16 +166,39 @@ export function ModelPage({ active }: { active: boolean }) {
               <button
                 type="button"
                 className="button button--quiet"
-                aria-pressed={eyeLevel}
+                aria-pressed={preset === "reference"}
                 onClick={() => {
                   setFloorView("ground");
                   setRoomId("lh-living");
-                  setEyeLevel(true);
+                  setPreset("reference");
                   setViewToken((t) => t + 1);
                 }}
               >
                 Phòng khách · ngang mắt
               </button>
+            )}
+            {mode === "3d" && living && (
+              <details className="inspect">
+                <summary>Kiểm tra chi tiết</summary>
+                <div className="inspect__choices">
+                  {INSPECTION_PRESET_ORDER.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="button button--quiet"
+                      aria-pressed={preset === id}
+                      onClick={() => {
+                        setFloorView(id === "overview" ? "overview" : "ground");
+                        if (id !== "overview") setRoomId("lh-living");
+                        setPreset(id);
+                        setViewToken((t) => t + 1);
+                      }}
+                    >
+                      {LIVING_CAMERA_PRESETS[id].label}
+                    </button>
+                  ))}
+                </div>
+              </details>
             )}
             {mode === "3d" && (
               <>
@@ -260,7 +284,7 @@ export function ModelPage({ active }: { active: boolean }) {
                 view={view}
                 viewToken={viewToken}
                 active={active}
-                eyeLevel={eyeLevel}
+                preset={preset}
               />
             </SceneBoundary>
           </div>

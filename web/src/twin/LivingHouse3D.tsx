@@ -5,11 +5,16 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
 import { Object3D, PerspectiveCamera } from "three";
 import { LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
-import { neutralizedMaps, PALE_FLOOR_FILTER, tiledMaps, usePbrMaps, WOOD_FLOOR_URLS } from "./materials";
+import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { type FloorView, floorsShown } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
-import { EYE_FOV, EYE_POSE } from "./livingCamera";
+import { LIVING_CAMERA_PRESETS, type LivingCameraId } from "./livingCamera";
+import { ContactDecals3D } from "./LivingDecals3D";
+import { LivingStats3D, statsRequested } from "./LivingStats3D";
+import { glazingFrame } from "./livingWindow";
+import { MATERIAL_SPECS } from "./livingMaterials";
+import { exteriorBackdropTexture } from "./livingExterior";
 import {
   FLOOR_THICKNESS,
   floorPlates,
@@ -22,7 +27,6 @@ import { WALL_THICKNESS } from "./layout";
 import {
   NEUTRAL,
   DOOR_COLOR,
-  EXTERIOR_GREEN,
   FINISH_COLOR,
   GLASS_COLOR,
   GROUND_COLOR,
@@ -40,6 +44,15 @@ const GROUND_FLOOR_ID = "living-ground";
 const FLOOR_TILE_METRES = 2.4;
 /** Living room centre, the point the daylight and the shadows are aimed at. */
 const LIVING_CENTRE: readonly [number, number, number] = [5.5, 0, 2.5];
+/** Living room footprint [x, z, width, depth], used for wall-base shading. */
+const LIVING_ROOM_FOOTPRINT: readonly [number, number, number, number] = [3, 0, 5, 5];
+/** Window light sits just outside the north glass wall and falls into the room. */
+const WINDOW_LIGHT_POSITION: [number, number, number] = [5.5, 1.9, -0.6];
+const WINDOW_LIGHT_INTENSITY = 6;
+/** Hemisphere ambient share. Lower than before, so the far side of the room falls off from the window. */
+const AMBIENT_SCALE = 0.38;
+/** Tone-mapping exposure. Slightly under 1 keeps the walls grey rather than white. */
+const EXPOSURE = 0.95;
 
 /** Upper-floor walls are cut to this height in the overview so the lower floor stays readable. */
 const CUT_HEIGHT = 1.0;
@@ -57,8 +70,8 @@ interface Props {
   view: CameraView;
   viewToken: number;
   active: boolean;
-  /** Eye-level camera inside the living room, as in the approved reference image. */
-  eyeLevel: boolean;
+    /** Inspection or reference preset from livingCamera.ts. Null means the normal orbit and house views. */
+  preset: LivingCameraId | null;
 }
 
 function floorElevation(house: HouseConfig, floorId: string): number {
@@ -101,11 +114,8 @@ function WallMesh({ piece, elevation, cut }: { piece: WallPiece; elevation: numb
 
 /** A wood-floor plate with the plank texture, tiled to keep the boards at a real scale. */
 function WoodFloorPlate({ position, size, color, emissive, onClick }: { position: [number, number, number]; size: [number, number, number]; color: string; emissive: string; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
-  const maps = usePbrMaps(WOOD_FLOOR_URLS);
-  const tiled = useMemo(
-    () => tiledMaps(neutralizedMaps(maps, PALE_FLOOR_FILTER), size[0] / FLOOR_TILE_METRES, size[2] / FLOOR_TILE_METRES),
-    [maps, size],
-  );
+  const maps = usePbrMaps(LIVING_FLOOR_URLS);
+  const tiled = useMemo(() => tiledMaps(maps, size[0] / FLOOR_TILE_METRES, size[2] / FLOOR_TILE_METRES), [maps, size]);
   return (
     <mesh position={position} receiveShadow onClick={onClick}>
       <boxGeometry args={size} />
@@ -191,13 +201,46 @@ function LivingRoomCeiling({ house }: { house: HouseConfig }) {
   );
 }
 
-/** Muted hedge beyond the north glass wall. Shown only in the eye-level view, where the glass is visible. */
+/** Bright sky over a muted hedge, seen through the north glass wall. Unlit, so it stays bright at any time. */
 function ExteriorBackdrop() {
   return (
     <mesh position={[LIVING_CENTRE[0], 3, -6]}>
       <planeGeometry args={[40, 8]} />
-      <meshStandardMaterial color={EXTERIOR_GREEN} roughness={1} />
+      <meshBasicMaterial map={exteriorBackdropTexture()} />
     </mesh>
+  );
+}
+
+/** Slim graphite frame over the living-room glass wall: head, sill, jambs and mullions. */
+function LivingWindowFrame({ house }: { house: HouseConfig }) {
+  const bars = useMemo(() => {
+    const room = house.rooms.find((r) => r.id === "lh-living");
+    if (room === undefined) return [];
+    return wallPieces(house, room.floorId)
+      .filter((piece) => piece.roomId === room.id && piece.kind === "glass")
+      .flatMap((piece) =>
+        glazingFrame({
+          from: piece.from,
+          to: piece.to,
+          line: piece.line,
+          bottom: piece.bottom,
+          top: piece.top,
+          along: piece.along,
+          mullionSpacing: 1.4,
+          barWidth: 0.05,
+        }),
+      );
+  }, [house]);
+  const elevation = floorElevation(house, "living-ground");
+  return (
+    <group>
+      {bars.map((bar, index) => (
+        <mesh key={`frame-${index}`} position={[bar.centre[0], elevation + bar.centre[1], bar.centre[2]]} castShadow>
+          <boxGeometry args={bar.size} />
+          <meshStandardMaterial color={NEUTRAL.graphite} roughness={MATERIAL_SPECS.metal.roughness} metalness={MATERIAL_SPECS.metal.metalness} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -221,7 +264,7 @@ function LivingEnvironment() {
 }
 
 /** Frames the camera on the house, or on a room focus, through the shared camera poses. */
-function CameraRig({ house, view, viewToken, eyeLevel }: { house: HouseConfig; view: CameraView; viewToken: number; eyeLevel: boolean }) {
+function CameraRig({ house, view, viewToken, preset }: { house: HouseConfig; view: CameraView; viewToken: number; preset: LivingCameraId | null }) {
   const camera = useThree((state) => state.camera);
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const controls = useThree((state) => state.controls) as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null;
@@ -235,10 +278,13 @@ function CameraRig({ house, view, viewToken, eyeLevel }: { house: HouseConfig; v
   }, [bounds, house]);
 
   useEffect(() => {
-    const pose = eyeLevel ? EYE_POSE : poseFor(view, bounds, aspect, anchors);
-    const lift = !eyeLevel && view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
+    const livingPreset = preset === null ? null : LIVING_CAMERA_PRESETS[preset];
+    const pose = livingPreset !== null ? livingPreset.pose : poseFor(view, bounds, aspect, anchors);
+    const lift = livingPreset === null && view.kind === "room" ? elevationOfFootprint(house, view.footprint) : 0;
     const perspective = camera as PerspectiveCamera;
-    perspective.fov = eyeLevel ? EYE_FOV : FOV_DEGREES;
+    perspective.fov = livingPreset !== null ? livingPreset.fov : FOV_DEGREES;
+    perspective.near = livingPreset !== null ? livingPreset.near : 0.1;
+    perspective.far = livingPreset !== null ? livingPreset.far : 200;
     perspective.updateProjectionMatrix();
     const [px, py, pz] = pose.position;
     const [tx, ty, tz] = pose.target;
@@ -251,12 +297,12 @@ function CameraRig({ house, view, viewToken, eyeLevel }: { house: HouseConfig; v
     }
     // Only a new view request moves the camera; orbiting and zooming by the user stay as they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewToken, controls, eyeLevel]);
+  }, [viewToken, controls, preset]);
 
   return null;
 }
 
-function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLevel, house }: Omit<Props, "active"> & { house: HouseConfig }) {
+function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, preset, house }: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
   const shown = floorsShown(house, floorView);
   const steps = useMemo(() => stairSteps(house), [house]);
@@ -275,7 +321,7 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLe
       <color attach="background" args={[environment.skyColor]} />
       <LivingEnvironment />
       <primitive object={sunTarget} />
-      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity * 0.6]} />
+      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity * AMBIENT_SCALE]} />
       <directionalLight
         position={[LIVING_CENTRE[0] + 4, 9, LIVING_CENTRE[2] - 8]}
         target={sunTarget}
@@ -293,7 +339,12 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLe
       />
       {/* Light that enters through the window and spreads into the room without casting shadows. */}
       <directionalLight position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} intensity={0.5} />
-      {eyeLevel && <ExteriorBackdrop />}
+      {preset !== null && preset !== "overview" && <ExteriorBackdrop />}
+      {preset !== null && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
+      <LivingWindowFrame house={house} />
+      {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
+      <pointLight position={WINDOW_LIGHT_POSITION} intensity={WINDOW_LIGHT_INTENSITY} distance={12} decay={2} />
+      {statsRequested() && <LivingStats3D />}
       {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>
         <planeGeometry args={[60, 60]} />
@@ -321,14 +372,14 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLe
         );
       })}
       {shown.includes(GROUND_FLOOR_ID) && <LivingFurniture3D />}
-      <CameraRig house={house} view={view} viewToken={viewToken} eyeLevel={eyeLevel} />
+      <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
   );
 }
 
 /** Three-dimensional view of the Living House. It shows architecture only: no device is drawn or controlled. */
-export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, eyeLevel }: Props) {
+export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset }: Props) {
   const initial = useMemo(() => {
     const pose = poseFor({ kind: "fit" }, houseBounds(HOUSE.rooms.map((room) => room.footprint)), 1.5, []);
     return pose.position;
@@ -339,7 +390,7 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
       frameloop={active ? "always" : "never"}
       shadows
       dpr={[1, 2]}
-      gl={{ antialias: true }}
+      gl={{ antialias: true, toneMappingExposure: EXPOSURE }}
       onPointerMissed={() => onSelectRoom(null)}
     >
       <Scene
@@ -349,7 +400,7 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
         onSelectRoom={onSelectRoom}
         view={view}
         viewToken={viewToken}
-        eyeLevel={eyeLevel}
+        preset={preset}
       />
     </Canvas>
   );

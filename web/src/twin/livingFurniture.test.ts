@@ -18,6 +18,7 @@ function extent(p: Primitive) {
   const [hx, hz, height] =
     p.shape === "box" ? [p.size[0] / 2, p.size[2] / 2, p.size[1]]
     : p.shape === "curtain" ? [p.width / 2, 0.01, p.height]
+    : p.shape === "soft" ? [p.halfSize[0], p.halfSize[2], p.halfSize[1] * 2]
     : p.shape === "cylinder" ? [p.radius, p.radius, p.height]
     : [p.radius, p.radius, p.radius * 2];
   return { x0: p.at[0] - hx, x1: p.at[0] + hx, z0: p.at[2] - hz, z1: p.at[2] + hz, y0: p.at[1] - height / 2, y1: p.at[1] + height / 2 };

@@ -1,15 +1,35 @@
 import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { RoundedBox } from "@react-three/drei";
-import { DoubleSide, PlaneGeometry, type BufferGeometry } from "three";
+import {
+  BufferGeometry,
+  CanvasTexture,
+  CatmullRomCurve3,
+  DoubleSide,
+  Float32BufferAttribute,
+  PlaneGeometry,
+  SRGBColorSpace,
+  TubeGeometry,
+  Vector3,
+  type Texture,
+} from "three";
 import { LIVING_ROOM_FURNITURE, type Primitive } from "./livingFurniture";
 import { curtainFoldProfile, MATERIAL_SPECS, type MaterialRole } from "./livingMaterials";
-import { LIVING_FABRIC_URLS, neutralizedMaps, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
+import { paintArtwork } from "./livingArtwork";
+import { equatorLoop, softBlockMesh } from "./livingShapes";
+import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
+import { NEUTRAL } from "./livingPalette";
 
 /** Number of columns the curtain surface is split into; enough for smooth pleats. */
 const CURTAIN_COLUMNS = 48;
 
 /** Tile count of the linen across one furniture face. */
 const FABRIC_TILES = 2;
+
+/** Latitude and longitude segments of a curved upholstery block. */
+const SOFT_SEGMENTS: readonly [number, number] = [24, 40];
+
+/** Radius of the piping cord around a cushion, in metres. */
+const PIPING_RADIUS = 0.007;
 
 /**
  * Material for one primitive. With `maps` the fabric uses the woven linen; otherwise it falls back to
@@ -45,6 +65,49 @@ function useCurtainGeometry(width: number, height: number, folds: number, amplit
   }, [width, height, folds, amplitude]);
 }
 
+/** Curved block geometry (crown, lean, rounded edges) built from the pure mesh in livingShapes.ts. */
+function useSoftGeometry(primitive: Extract<Primitive, { shape: "soft" }>): BufferGeometry {
+  return useMemo(() => {
+    const mesh = softBlockMesh({
+      halfSize: primitive.halfSize,
+      exponent: primitive.exponent,
+      crown: primitive.crown,
+      lean: primitive.lean,
+      segments: SOFT_SEGMENTS,
+    });
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(mesh.positions, 3));
+    geometry.setIndex(mesh.indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  }, [primitive]);
+}
+
+/** A thin seam cord around the equator of a piped cushion. */
+function usePipingGeometry(primitive: Extract<Primitive, { shape: "soft" }>): BufferGeometry | null {
+  return useMemo(() => {
+    if (!primitive.piped) return null;
+    const loop = equatorLoop(primitive.halfSize[0], primitive.halfSize[2], primitive.exponent, 48, 0.02);
+    const curve = new CatmullRomCurve3(loop.map(([x, y, z]) => new Vector3(x, y, z)), true);
+    return new TubeGeometry(curve, 96, PIPING_RADIUS, 6, true);
+  }, [primitive]);
+}
+
+/** Painted artwork texture, drawn once from the mark list in livingArtwork.ts. */
+let artworkCache: Texture | null = null;
+function artworkTexture(): Texture {
+  if (artworkCache !== null) return artworkCache;
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (context !== null) paintArtwork(context, canvas.width, canvas.height);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  artworkCache = texture;
+  return texture;
+}
+
 function CurtainMesh({ primitive, maps }: { primitive: Extract<Primitive, { shape: "curtain" }>; maps: PbrMaps | null }) {
   const geometry = useCurtainGeometry(primitive.width, primitive.height, primitive.folds, primitive.amplitude);
   return (
@@ -54,9 +117,28 @@ function CurtainMesh({ primitive, maps }: { primitive: Extract<Primitive, { shap
   );
 }
 
-/** Draws one furniture primitive. Upholstery uses rounded boxes; metal and hardware use sharp shapes. */
+function SoftMesh({ primitive, maps }: { primitive: Extract<Primitive, { shape: "soft" }>; maps: PbrMaps | null }) {
+  const geometry = useSoftGeometry(primitive);
+  const piping = usePipingGeometry(primitive);
+  const surface = surfaceProps(primitive.material, primitive.color, maps);
+  return (
+    <group position={primitive.at} rotation={[0, primitive.rotationY ?? 0, 0]}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial {...surface} />
+      </mesh>
+      {piping !== null && (
+        <mesh geometry={piping} castShadow>
+          <meshStandardMaterial color={NEUTRAL.upholsteryGrey} roughness={0.9} metalness={0} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+/** Draws one furniture primitive. Upholstery uses curved or rounded blocks; metal and hardware use sharp shapes. */
 function PrimitiveMesh({ primitive, maps }: { primitive: Primitive; maps: PbrMaps | null }) {
   if (primitive.shape === "curtain") return <CurtainMesh primitive={primitive} maps={maps} />;
+  if (primitive.shape === "soft") return <SoftMesh primitive={primitive} maps={maps} />;
 
   const { at, color, material, rotationY = 0 } = primitive;
   const glow = primitive.glow === true ? { emissive: "#ffffff", emissiveIntensity: 0.9 } : {};
@@ -64,6 +146,14 @@ function PrimitiveMesh({ primitive, maps }: { primitive: Primitive; maps: PbrMap
 
   if (primitive.shape === "box") {
     const size: [number, number, number] = [primitive.size[0], primitive.size[1], primitive.size[2]];
+    if (primitive.texture === "artwork") {
+      return (
+        <mesh position={at} rotation={[0, rotationY, 0]} castShadow receiveShadow>
+          <boxGeometry args={size} />
+          <meshStandardMaterial color="#ffffff" map={artworkTexture()} roughness={0.9} metalness={0} />
+        </mesh>
+      );
+    }
     if (primitive.radius > 0) {
       return (
         <RoundedBox args={size} radius={primitive.radius} smoothness={4} position={at} rotation={[0, rotationY, 0]} castShadow receiveShadow>
@@ -81,9 +171,10 @@ function PrimitiveMesh({ primitive, maps }: { primitive: Primitive; maps: PbrMap
 
   if (primitive.shape === "cylinder") {
     const [sx, sz] = primitive.scale;
+    const topRadius = primitive.topRadius ?? primitive.radius;
     return (
       <mesh position={at} scale={[sx, 1, sz]} castShadow receiveShadow>
-        <cylinderGeometry args={[primitive.radius, primitive.radius, primitive.height, 28]} />
+        <cylinderGeometry args={[topRadius, primitive.radius, primitive.height, 28]} />
         <meshStandardMaterial {...surface} />
       </mesh>
     );
@@ -110,7 +201,7 @@ function FurnitureMeshes({ maps }: { maps: PbrMaps | null }) {
 /** Loads the linen maps and tiles them across the furniture. Suspends until the images arrive. */
 function TexturedFurniture() {
   const maps = usePbrMaps(LIVING_FABRIC_URLS);
-  const tiled = useMemo(() => tiledMaps(neutralizedMaps(maps), FABRIC_TILES, FABRIC_TILES), [maps]);
+  const tiled = useMemo(() => tiledMaps(maps, FABRIC_TILES, FABRIC_TILES), [maps]);
   return <FurnitureMeshes maps={tiled} />;
 }
 

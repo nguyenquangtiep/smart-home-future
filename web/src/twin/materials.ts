@@ -2,7 +2,7 @@
 // and are listed with their origin in docs/04_ui_ux_and_frontend/ASSET_LICENSES.md.
 import { useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { RepeatWrapping, SRGBColorSpace, type Texture } from "three";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -25,11 +25,25 @@ export const WOOD_FLOOR_URLS: PbrUrls = {
   roughnessMap: `${BASE}textures/wood-floor-001/roughness.jpg`,
 };
 
-/** Woven linen for upholstery, cushions, rug and curtains, Poly Haven Rough Linen (CC0). */
+/**
+ * Pale ash oak for the Living House floor. The colour map is a neutral offline variant of the CC0 light oak
+ * above (grayscale and lifted, generated in headless Chrome; see ASSET_LICENSES.md). Normal and roughness maps
+ * are the originals, so only the colour data changes.
+ */
+export const LIVING_FLOOR_URLS: PbrUrls = {
+  map: `${BASE}textures/living/oak-pale/color.webp`,
+  normalMap: WOOD_FLOOR_URLS.normalMap,
+  roughnessMap: WOOD_FLOOR_URLS.roughnessMap,
+};
+
+/**
+ * Woven linen for upholstery, cushions, rug and curtains. Offline variants of Poly Haven Rough Linen (CC0):
+ * the colour map is grayscale (the source is blue), and all three maps are WebP.
+ */
 export const LIVING_FABRIC_URLS: PbrUrls = {
-  map: `${BASE}textures/living/rough-linen/color.jpg`,
-  normalMap: `${BASE}textures/living/rough-linen/normalgl.jpg`,
-  roughnessMap: `${BASE}textures/living/rough-linen/roughness.jpg`,
+  map: `${BASE}textures/living/rough-linen/color-neutral.webp`,
+  normalMap: `${BASE}textures/living/rough-linen/normal.webp`,
+  roughnessMap: `${BASE}textures/living/rough-linen/roughness.webp`,
 };
 
 /** Interior plaster, ambientCG Plaster001 (CC0). */
@@ -69,38 +83,4 @@ export function tiledMaps(maps: PbrMaps, tilesX: number, tilesY: number): PbrMap
     return copy;
   };
   return { map: tile(maps.map), normalMap: tile(maps.normalMap), roughnessMap: tile(maps.roughnessMap) };
-}
-
-/**
- * Canvas filter that turns a colour map neutral grey and lifts it to a pale tone. Applied in code so the
- * CC0 source files stay unchanged; the Living House needs grey, not the warm or blue cast of the originals.
- */
-export const NEUTRAL_LIVING_FILTER = "grayscale(1) brightness(1.18) contrast(0.92)";
-
-/** Pale ash tone for the wood floor: lighter than the fabric so the floor does not read as concrete. */
-export const PALE_FLOOR_FILTER = "grayscale(1) brightness(1.4) contrast(0.85)";
-
-const neutralCache = new WeakMap<Texture, Texture>();
-
-/**
- * The colour map drawn through `filter` onto a canvas, cached per source texture. The normal and
- * roughness maps are data, not colour, so they are returned unchanged.
- */
-export function neutralizedMaps(maps: PbrMaps, filter: string = NEUTRAL_LIVING_FILTER): PbrMaps {
-  const cached = neutralCache.get(maps.map);
-  if (cached !== undefined) return { ...maps, map: cached };
-  const source = maps.map.image as CanvasImageSource & { width: number; height: number };
-  const canvas = document.createElement("canvas");
-  canvas.width = source.width;
-  canvas.height = source.height;
-  const context = canvas.getContext("2d");
-  if (context === null) return maps;
-  context.filter = filter;
-  context.drawImage(source, 0, 0);
-  const neutral = new CanvasTexture(canvas);
-  neutral.colorSpace = SRGBColorSpace;
-  neutral.wrapS = RepeatWrapping;
-  neutral.wrapT = RepeatWrapping;
-  neutralCache.set(maps.map, neutral);
-  return { ...maps, map: neutral };
 }

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LIVING_FABRIC_URLS, NEUTRAL_LIVING_FILTER, WOOD_FLOOR_URLS } from "./materials";
+import { LIVING_FABRIC_URLS, LIVING_FLOOR_URLS } from "./materials";
 import { curtainFoldProfile, MATERIAL_SPECS, plantLeafLayout } from "./livingMaterials";
 
 /** Counts the local maxima of a profile: one per pleat crest. */
@@ -78,7 +78,7 @@ describe("plant foliage layout", () => {
 });
 
 describe("texture assets", () => {
-  const sets = { "wood floor": WOOD_FLOOR_URLS, "linen fabric": LIVING_FABRIC_URLS };
+  const sets = { "pale oak floor": LIVING_FLOOR_URLS, "linen fabric": LIVING_FABRIC_URLS };
 
   it("points every map to a file in web/public, so no runtime URL is external", () => {
     for (const [name, urls] of Object.entries(sets)) {
@@ -91,9 +91,11 @@ describe("texture assets", () => {
   });
 });
 
-describe("colour neutralisation", () => {
-  it("desaturates the colour maps, so warm or blue casts from the sources do not reach the room", () => {
-    expect(NEUTRAL_LIVING_FILTER).toContain("grayscale(1)");
+describe("texture variants", () => {
+  it("uses WebP for every living colour and data map", () => {
+    for (const urls of [LIVING_FLOOR_URLS, LIVING_FABRIC_URLS]) {
+      for (const url of Object.values(urls)) expect(url.endsWith(".webp") || url.includes("wood-floor-001")).toBe(true);
+    }
   });
 });
 
@@ -107,7 +109,19 @@ describe("asset manifest and device isolation", () => {
   });
 
   it("keeps the furniture and renderer modules free of device coupling", () => {
-    const sources = ["livingFurniture.ts", "LivingFurniture3D.tsx", "livingMaterials.ts", "livingCamera.ts"];
+    const sources = [
+      "livingFurniture.ts",
+      "LivingFurniture3D.tsx",
+      "livingMaterials.ts",
+      "livingCamera.ts",
+      "livingShapes.ts",
+      "livingContact.ts",
+      "livingWindow.ts",
+      "livingArtwork.ts",
+      "livingExterior.ts",
+      "LivingDecals3D.tsx",
+      "LivingStats3D.tsx",
+    ];
     for (const name of sources) {
       const code = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
       expect(code, name).not.toMatch(/DeviceView|DeviceDrawer|api\/client|\bdevices\b/);
