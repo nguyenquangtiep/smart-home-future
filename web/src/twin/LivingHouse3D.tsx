@@ -1,13 +1,15 @@
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { Environment, OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
-import { poseFor, FOV_DEGREES, houseBounds, type CameraPose, type CameraView, type Footprint } from "./cameraViews";
-import { PerspectiveCamera } from "three";
-import { LivingFurniture3D } from "./LivingFurniture3D";
+import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
+import { Object3D, PerspectiveCamera } from "three";
+import { LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
+import { neutralizedMaps, PALE_FLOOR_FILTER, tiledMaps, usePbrMaps, WOOD_FLOOR_URLS } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
 import { type FloorView, floorsShown } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
+import { EYE_FOV, EYE_POSE } from "./livingCamera";
 import {
   FLOOR_THICKNESS,
   floorPlates,
@@ -20,6 +22,7 @@ import { WALL_THICKNESS } from "./layout";
 import {
   NEUTRAL,
   DOOR_COLOR,
+  EXTERIOR_GREEN,
   FINISH_COLOR,
   GLASS_COLOR,
   GROUND_COLOR,
@@ -33,9 +36,10 @@ import {
 const HOUSE = LIVING_HOME;
 const GROUND_FLOOR_ID = "living-ground";
 
-/** Eye-level pose inside the living room, facing the sofa from the TV side; the TV wall stays behind the camera. */
-const EYE_POSE: CameraPose = { position: [7.55, 1.25, 4.55], target: [4.1, 0.95, 1.9] };
-const EYE_FOV = 60;
+/** Metres covered by one repeat of the wood-plank texture (the planks are about 0.2 m wide). */
+const FLOOR_TILE_METRES = 2.4;
+/** Living room centre, the point the daylight and the shadows are aimed at. */
+const LIVING_CENTRE: readonly [number, number, number] = [5.5, 0, 2.5];
 
 /** Upper-floor walls are cut to this height in the overview so the lower floor stays readable. */
 const CUT_HEIGHT = 1.0;
@@ -95,6 +99,21 @@ function WallMesh({ piece, elevation, cut }: { piece: WallPiece; elevation: numb
   );
 }
 
+/** A wood-floor plate with the plank texture, tiled to keep the boards at a real scale. */
+function WoodFloorPlate({ position, size, color, emissive, onClick }: { position: [number, number, number]; size: [number, number, number]; color: string; emissive: string; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
+  const maps = usePbrMaps(WOOD_FLOOR_URLS);
+  const tiled = useMemo(
+    () => tiledMaps(neutralizedMaps(maps, PALE_FLOOR_FILTER), size[0] / FLOOR_TILE_METRES, size[2] / FLOOR_TILE_METRES),
+    [maps, size],
+  );
+  return (
+    <mesh position={position} receiveShadow onClick={onClick}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial color={color} map={tiled.map} normalMap={tiled.normalMap} roughnessMap={tiled.roughnessMap} roughness={1} emissive={emissive} />
+    </mesh>
+  );
+}
+
 function FloorLayer({
   house,
   floorId,
@@ -124,15 +143,28 @@ function FloorLayer({
           onSelectRoom(selected ? null : plate.id);
         };
         const color = selected ? SELECTED_COLOR : isRoom ? FINISH_COLOR[plate.finish] : STAIR_COLOR;
+        const position: [number, number, number] = [x + w / 2, elevation - FLOOR_THICKNESS / 2, z + d / 2];
+        const size: [number, number, number] = [w, FLOOR_THICKNESS, d];
+        const emissive = selected ? SELECTED_EMISSIVE : "#000000";
+        if (isRoom && plate.finish === "wood") {
+          const flat = (
+            <mesh position={position} receiveShadow onClick={onClick}>
+              <boxGeometry args={size} />
+              <meshStandardMaterial color={color} roughness={0.7} emissive={emissive} />
+            </mesh>
+          );
+          return (
+            <TextureBoundary key={`${plate.id}-${index}`} fallback={flat}>
+              <Suspense fallback={flat}>
+                <WoodFloorPlate position={position} size={size} color={color} emissive={emissive} onClick={onClick} />
+              </Suspense>
+            </TextureBoundary>
+          );
+        }
         return (
-          <mesh
-            key={`${plate.id}-${index}`}
-            position={[x + w / 2, elevation - FLOOR_THICKNESS / 2, z + d / 2]}
-            receiveShadow
-            onClick={onClick}
-          >
-            <boxGeometry args={[w, FLOOR_THICKNESS, d]} />
-            <meshStandardMaterial color={color} roughness={0.7} emissive={selected ? SELECTED_EMISSIVE : "#000000"} />
+          <mesh key={`${plate.id}-${index}`} position={position} receiveShadow onClick={onClick}>
+            <boxGeometry args={size} />
+            <meshStandardMaterial color={color} roughness={0.7} emissive={emissive} />
           </mesh>
         );
       })}
@@ -142,6 +174,49 @@ function FloorLayer({
         return <WallMesh key={`${piece.roomId}-${index}`} piece={piece} elevation={elevation} cut={cut} />;
       })}
     </group>
+  );
+}
+
+/** Pearl-white ceiling of the living room, seen from below. */
+function LivingRoomCeiling({ house }: { house: HouseConfig }) {
+  const room = house.rooms.find((r) => r.id === "lh-living");
+  if (room === undefined) return null;
+  const [x, z, w, d] = room.footprint;
+  const y = floorElevation(house, room.floorId) + WALL_HEIGHT;
+  return (
+    <mesh position={[x + w / 2, y, z + d / 2]} rotation={[Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[w, d]} />
+      <meshStandardMaterial color={NEUTRAL.ceilingWhite} roughness={0.9} />
+    </mesh>
+  );
+}
+
+/** Muted hedge beyond the north glass wall. Shown only in the eye-level view, where the glass is visible. */
+function ExteriorBackdrop() {
+  return (
+    <mesh position={[LIVING_CENTRE[0], 3, -6]}>
+      <planeGeometry args={[40, 8]} />
+      <meshStandardMaterial color={EXTERIOR_GREEN} roughness={1} />
+    </mesh>
+  );
+}
+
+/**
+ * Procedural reflection source built from a few planes, so glass and metal have something to reflect
+ * without an external HDR file. It approximates a bright sky and a window; it is not measured lighting.
+ */
+function LivingEnvironment() {
+  return (
+    <Environment resolution={128}>
+      <mesh scale={30}>
+        <sphereGeometry args={[1, 32, 16]} />
+        <meshBasicMaterial color={NEUTRAL.wallGrey} side={1} />
+      </mesh>
+      <mesh position={[5.5, 3, -4]}>
+        <planeGeometry args={[10, 4]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+    </Environment>
   );
 }
 
@@ -187,25 +262,39 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, eyeLe
   const steps = useMemo(() => stairSteps(house), [house]);
   const bounds = useMemo(() => houseBounds(house.rooms.map((room) => room.footprint)), [house]);
   const groundCentre: [number, number] = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
+  // Daylight comes through the north glass wall (low z), so the sun sits north-east and high, and its
+  // shadows fall south-west into the room. The target is the room centre, not the origin.
+  const sunTarget = useMemo(() => {
+    const target = new Object3D();
+    target.position.set(...LIVING_CENTRE);
+    return target;
+  }, []);
 
   return (
     <>
       <color attach="background" args={[environment.skyColor]} />
-      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity]} />
-      <directionalLight position={[-8, 8, -6]} intensity={environment.fillIntensity} />
+      <LivingEnvironment />
+      <primitive object={sunTarget} />
+      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity * 0.6]} />
       <directionalLight
-        position={[8, 14, 6]}
-        intensity={environment.sunIntensity}
+        position={[LIVING_CENTRE[0] + 4, 9, LIVING_CENTRE[2] - 8]}
+        target={sunTarget}
+        intensity={environment.sunIntensity * 1.9}
         castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-9}
+        shadow-camera-right={9}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
         shadow-camera-near={1}
-        shadow-camera-far={40}
-        shadow-bias={-0.0005}
+        shadow-camera-far={30}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
       />
+      {/* Light that enters through the window and spreads into the room without casting shadows. */}
+      <directionalLight position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} intensity={0.5} />
+      {eyeLevel && <ExteriorBackdrop />}
+      {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>
         <planeGeometry args={[60, 60]} />
         <meshStandardMaterial color={GROUND_COLOR} />

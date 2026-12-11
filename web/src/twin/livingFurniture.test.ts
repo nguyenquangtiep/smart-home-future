@@ -13,11 +13,13 @@ const byId = (id: string): Primitive => {
   return found;
 };
 
-/** Half-extents of a primitive in plan (x, z) and height range. */
+/** Plan half-extents (x, z) and vertical range of a primitive. A curtain is a flat panel in the x-y plane. */
 function extent(p: Primitive) {
-  const half: readonly [number, number] = p.shape === "box" ? [p.size[0] / 2, p.size[2] / 2] : [p.radius, p.radius];
-  const height = p.shape === "box" ? p.size[1] : p.shape === "cylinder" ? p.height : p.radius * 2;
-  const [hx, hz] = half;
+  const [hx, hz, height] =
+    p.shape === "box" ? [p.size[0] / 2, p.size[2] / 2, p.size[1]]
+    : p.shape === "curtain" ? [p.width / 2, 0.01, p.height]
+    : p.shape === "cylinder" ? [p.radius, p.radius, p.height]
+    : [p.radius, p.radius, p.radius * 2];
   return { x0: p.at[0] - hx, x1: p.at[0] + hx, z0: p.at[2] - hz, z1: p.at[2] + hz, y0: p.at[1] - height / 2, y1: p.at[1] + height / 2 };
 }
 
@@ -59,13 +61,47 @@ describe("living room furniture", () => {
     }
   });
 
-  it("has curtains that reach from the floor close to the ceiling", () => {
-    const folds = LIVING_ROOM_FURNITURE.filter((p) => p.id.startsWith("curtain-") && p.id.includes("fold"));
-    expect(folds.length).toBe(8);
-    for (const fold of folds) {
-      const e = extent(fold);
-      expect(e.y1 - e.y0).toBeGreaterThan(WALL_HEIGHT - 0.1);
+  it("has two floor-to-ceiling curtain panels on the north glass wall", () => {
+    const curtains = LIVING_ROOM_FURNITURE.filter((p) => p.shape === "curtain");
+    expect(curtains.map((c) => c.id)).toEqual(["curtain-west", "curtain-east"]);
+    for (const curtain of curtains) {
+      expect(curtain.at[1] - (curtain.shape === "curtain" ? curtain.height / 2 : 0)).toBeLessThan(0.05);
+      if (curtain.shape === "curtain") expect(curtain.height).toBeGreaterThan(WALL_HEIGHT - 0.1);
+      expect(curtain.at[2]).toBeLessThan(0.5);
     }
+  });
+
+  it("puts decorative pillows on the sofa, inside its footprint", () => {
+    const pillows = LIVING_ROOM_FURNITURE.filter((p) => p.id.startsWith("sofa-pillow"));
+    expect(pillows.length).toBe(3);
+    const sofaBase = extent(byId("sofa-base"));
+    for (const pillow of pillows) {
+      const e = extent(pillow);
+      expect(e.z0).toBeGreaterThanOrEqual(sofaBase.z0 - 1e-6);
+      expect(e.z1).toBeLessThanOrEqual(sofaBase.z1 + 1e-6);
+    }
+  });
+
+  it("keeps the plant leaves within reach of the stem and below the ceiling", () => {
+    const leaves = LIVING_ROOM_FURNITURE.filter((p) => p.id.startsWith("plant-leaf"));
+    expect(leaves.length).toBe(64);
+    for (const leaf of leaves) {
+      const dx = leaf.at[0] - 4.9;
+      const dz = leaf.at[2] - 0.7;
+      expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(0.36 + 1e-6);
+      expect(extent(leaf).y1).toBeLessThan(WALL_HEIGHT);
+    }
+  });
+
+  it("places one glowing ceiling strip under the ceiling plane", () => {
+    const glowing = LIVING_ROOM_FURNITURE.filter((p) => p.glow === true);
+    expect(glowing.map((g) => g.id)).toEqual(["ceiling-strip"]);
+    expect(extent(glowing[0]!).y1).toBeLessThanOrEqual(WALL_HEIGHT);
+  });
+
+  it("assigns every primitive a material role", () => {
+    const roles = new Set(["fabric", "wood", "metal", "plain", "glass"]);
+    for (const p of LIVING_ROOM_FURNITURE) expect(roles.has(p.material)).toBe(true);
   });
 
   it("gives every primitive a unique id", () => {

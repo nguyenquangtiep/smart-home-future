@@ -411,3 +411,182 @@ chỉ thị, phòng khách được hoàn thiện trước.
 
 Không có thay đổi nào về thiết bị, quyền điều khiển, chính sách, phê duyệt hay nhật ký. Nội thất và rèm là hình học
 trang trí. Rèm và đèn chưa gắn với trạng thái thiết bị; khi tích hợp, trạng thái phải là trạng thái đã xác nhận.
+
+## 11. Giai đoạn 3B: tái hiện thực tế phòng khách
+
+> **Tóm tắt.** Giai đoạn này đưa phòng khách gần hơn với ảnh tham chiếu đã duyệt (mục 10.1). Đã có hệ thống vật liệu
+> PBR (vải dệt, ván gỗ, kim loại, kính), rèm có nếp gấp thật, cây có nhiều lá mỏng, đèn LED trần, tường xám lạnh,
+> trần trắng, nền ngoài sau kính, và góc nhìn ngang mắt được đặt lại theo bố cục tham chiếu. **Kết quả vẫn chưa đạt
+> mức ảnh tham chiếu.** Đây là cảnh thời gian thực trên WebGL, không phải ảnh chụp thật; ánh sáng là xấp xỉ, không phải
+> mô phỏng truyền sáng vật lý.
+
+### 11.1 Ảnh trước và sau
+
+| Trước (phase 3) | Sau (phase 3B) | Ghi chú |
+|---|---|---|
+| [14](assets/v6-1-living/14-phase3-phong-khach-ngang-mat.png) | [phase3b-01](assets/v6-1-living/phase3b-01-living-room-daylight.png) | Cùng góc nhìn ngang mắt, chụp bằng Chrome thật |
+| [15](assets/v6-1-living/15-phase3-3d-toan-nha.png) | [phase3b-06](assets/v6-1-living/phase3b-06-living-room-dollhouse.png) | Toàn nhà, cắt tường tầng trên |
+| [16](assets/v6-1-living/16-phase3-2d-tang-tret.png) | [phase3b-07](assets/v6-1-living/phase3b-07-furnished-floor-plan.png) | Sơ đồ 2D tầng trệt |
+| (chưa có) | [phase3b-08](assets/v6-1-living/phase3b-08-mobile-view.png) | Điện thoại 390 px |
+
+Ảnh tham chiếu: [reference-phong-khach-phase-3.jpg](assets/v6-1-living/reference-phong-khach-phase-3.jpg).
+
+### 11.2 Hệ thống vật liệu
+
+```mermaid
+flowchart LR
+  P[livingPalette.ts<br/>bảng màu] --> F[livingFurniture.ts<br/>danh sách nội thất]
+  P --> H[LivingHouse3D.tsx<br/>sàn, trần, tường, nền ngoài]
+  M[livingMaterials.ts<br/>vai trò vật liệu, nếp rèm, lá cây] --> F
+  M --> R[LivingFurniture3D.tsx<br/>vẽ nội thất]
+  F --> R
+  T[materials.ts<br/>tải texture, khử màu, lát gạch] --> R
+  T --> H
+  C[livingCamera.ts<br/>góc nhìn ngang mắt] --> H
+```
+
+| Vai trò | Thông số PBR | Dùng cho | Ghi chú |
+|---|---|---|---|
+| `fabric` | độ nhám 0,92; kim loại 0 | Sofa, đệm, thảm, rèm | Có texture vải dệt (Poly Haven Rough Linen) |
+| `wood` | độ nhám 0,6; kim loại 0 | Sàn | Dùng texture ván gỗ sáng (ambientCG WoodFloor001) |
+| `metal` | độ nhám 0,34; kim loại 0,45 | Chân ghế, khung bàn, đèn, khung tranh | Kim loại vừa phải để không thành màu đen khi không có ảnh phản chiếu |
+| `plain` | độ nhám 0,85; kim loại 0 | Sơn tường, lá cây, chậu | |
+| `glass` | độ nhám 0,06; độ mờ 0,32 | Kính | Trong suốt nhưng vẫn nhìn thấy |
+
+Kiểm tra vai trò bằng `livingMaterials.test.ts`: vật liệu vải phải mờ, kim loại không đạt độ kim loại tối đa, kính
+phải vừa trong suốt vừa nhẵn.
+
+**Khử màu texture trong mã.** Texture vải gốc có sắc xanh dương mạnh (mô tả của chính Poly Haven ghi là "blue linen").
+Thay vì sửa tệp gốc, mã vẽ texture qua bộ lọc `grayscale(1) brightness(1.18)` lên canvas khi tải
+(`neutralizedMaps` trong `materials.ts`). Sàn dùng bộ lọc nhạt hơn (`PALE_FLOOR_FILTER`) để ra màu xám tro.
+Hai bộ lọc chỉ áp dụng cho ảnh màu; ảnh pháp tuyến và độ nhám không đổi.
+
+### 11.3 Nội thất đã cải tiến
+
+| Hạng mục | Phase 3 | Phase 3B | Kiểm chứng |
+|---|---|---|---|
+| Sofa | Khối bo tròn, màu phẳng | Vải dệt có texture, thêm ba gối trang trí | `livingFurniture.test.ts` (gối nằm trong sofa) |
+| Rèm | Bốn hộp bo tròn | Hai tấm rèm, mỗi tấm bốn nếp gấp hình sin, biên dạng từ `curtainFoldProfile` | `livingMaterials.test.ts`: đúng số nếp, biên độ đúng |
+| Cây | Mười tám quả cầu lớn | Sáu mươi bốn lá dẹt xoắn theo góc vàng, chậu sáng | `plantLeafLayout`: không hai lá trùng hướng, trong tầm với |
+| Sàn | Màu phẳng | Ván gỗ có texture, lát theo kích thước thật (2,4 m mỗi ô) | Ảnh chụp |
+| Tường, trần | Tường trắng ngà | Tường xám lạnh `#C3C7C7`, trần trắng ngọc `#ECEDEB` | `livingPalette.test.ts` |
+| Đèn | Đèn sàn | Thêm dải đèn LED âm trần phát sáng | `glow: true`, không nối thiết bị |
+| Tranh | Khung và nền trắng | Khung được đưa ra khỏi bức tường (trước đây nằm trong tường nên bị ẩn) | Ảnh chụp |
+| Nền ngoài | Không có | Hàng cây xám xanh sau kính, chỉ hiện ở góc ngang mắt | Ảnh chụp |
+
+### 11.4 Ánh sáng
+
+- **Mặt trời** đặt ở phía bắc, tức phía cửa kính, chiếu xuống phòng với bóng đổ. Mục tiêu là vị trí ánh sáng khớp với
+  vị trí cửa sổ, thay cho hướng cũ từ đông nam. Đích chiếu là tâm phòng khách, không phải gốc tọa độ.
+- **Ánh sáng cửa sổ** là một nguồn sáng hướng không đổ bóng, rọi vào phòng để không có vùng tối tuyệt đối.
+- **Ánh sáng môi trường** là một khối phản chiếu dựng bằng vài mặt phẳng (`Environment` với `children`), không tải
+  HDR ngoài. Đây là xấp xỉ để kính và kim loại có thứ để phản chiếu, không phải đo đạc ánh sáng.
+- **Bóng tiếp xúc, ambient occlusion**: chưa làm. Bóng đổ từ mặt trời đã có; bóng tiếp xúc dưới chân ghế thì chưa.
+- **Tone mapping**: dùng mặc định của three.js (ACES Filmic); chưa hiệu chỉnh riêng.
+
+Kiểm chứng bằng ảnh: bóng của sofa, chân bàn và rèm hiện trên tường và sàn. Vùng gần cửa sổ sáng hơn vùng sâu trong
+phòng, nhưng chênh lệch còn nhỏ.
+
+### 11.5 Góc nhìn ngang mắt
+
+Tọa độ camera nằm trong `livingCamera.ts` (`EYE_POSE`, `EYE_FOV`). Vị trí (7,5; 1,3; 2,3), nhìn về sofa (3,7; 0,95; 1,9),
+FOV 60°. Camera đặt ở phía đông để sofa nằm giữa khung hình, cửa kính phía bắc bên phải, tranh phía trên sofa, cây bên
+phải gần cửa kính. TV ở phía sau camera, đúng theo yêu cầu "nằm ngoài khung tham chiếu". Kiểm thử
+`livingCamera.test.ts` xác nhận camera ở độ cao mắt (1,1–1,5 m), nằm trong phòng và FOV trong khoảng 45°–65°.
+
+Ở phase 3 cây nằm ngoài khung hình (ảnh 14). Ở phase 3B cây nằm trong khung, bên phải cửa kính (ảnh 01).
+
+### 11.6 Đánh giá theo tiêu chí
+
+Đây là **đánh giá kỹ thuật chủ quan** của người thực hiện, dựa trên ảnh chụp và tham chiếu. Không có điểm số phần trăm.
+
+| Tiêu chí (trọng số trong chỉ thị) | Đã cải thiện | Còn khác biệt rõ | Bằng chứng |
+|---|---|---|---|
+| Màu sắc (20%) | Đã đơn sắc, xám lạnh, không có màu ấm | Trần và vùng tường sáng trông trắng hơn tham chiếu | 01 so với tham chiếu |
+| Hình dáng và tỷ lệ nội thất (25%) | Sofa có đệm, gối và chân kim loại; bàn oval | Sofa vẫn là khối bo tròn, chưa có đường cong thật; bàn quá gần camera | 01 |
+| Chất liệu (20%) | Vải dệt, vân gỗ, kính có phản chiếu | Vải nhìn từ xa còn phẳng; vân gỗ mờ, ván không có khe nối rõ | 01, 07 |
+| Ánh sáng và bóng (20%) | Có bóng đổ từ cửa sổ; rèm có nếp | Chưa có bóng tiếp xúc; ánh sáng xấp xỉ, thiếu cảm giác nắng qua cửa | 01 |
+| Bố cục không gian (10%) | Sofa giữa, tranh trên sofa, cây bên cửa kính | Bàn chiếm phần dưới khung; tranh nhỏ hơn tham chiếu | 01 |
+| Chi tiết trang trí (5%) | Gối, đèn, cây, tranh, dải đèn trần | Tranh trắng trơn, chưa có hình vẽ như tham chiếu | 01 |
+
+**Không gọi đây là ảnh thực tế.** Ảnh chụp cho thấy cảnh có cấu trúc nhất quán và bố cục gần tham chiếu, nhưng vật liệu
+và ánh sáng còn rõ là hình ảnh máy tính thời gian thực.
+
+### 11.7 Hiệu năng và kích thước
+
+| Chỉ số | Giá trị | Nguồn đo |
+|---|---|---|
+| Kích thước bundle `ModelPage` | 1.129,98 kB (gzip 309,07 kB) | `npm run build` ngày 2026-12-11 |
+| Kích thước bundle trước đó | khoảng 1.065 kB | Ghi nhận ở phase 3 (không đo lại trong phiên này) |
+| Texture linen mới | khoảng 2,7 MB (ba tệp 1K JPG) | Kích thước tệp trên đĩa; đã nêu ở mục manifest |
+| Số nhóm nguyên thủy nội thất | 103 (trong đó 64 lá cây) | Đếm từ `LIVING_ROOM_FURNITURE` |
+| FPS, thời gian dựng cảnh, draw call | **Chưa đo** | Chưa có công cụ đo trong phiên này |
+
+Môi trường kiểm: Chrome trên Windows 11 qua Playwright, không đại diện cho thiết bị di động. Vì vậy FPS và
+thời gian dựng cảnh không được công bố. Bước tiếp theo là đo bằng Performance API trên thiết bị thật.
+
+### 11.8 Kiểm thử
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` | Đạt, không lỗi |
+| `npx vitest run` (toàn bộ `web/`) | 263/263 đạt, 30 tệp |
+| `npx vitest run src/twin` | 105/105 đạt, 12 tệp |
+| `npm run build` | Đạt |
+| `tests/unit/test_docs.py` | Xem kết quả ở mục commit |
+
+Kiểm thử mới trong phase này: `livingMaterials.test.ts` (vai trò vật liệu, nếp rèm, lá cây, tệp texture có trên đĩa,
+manifest có ghi nguồn, không có liên kết thiết bị), `livingCamera.test.ts` (góc nhìn hợp lệ), và cập nhật
+`livingFurniture.test.ts` (rèm, gối, cây, đèn trần, vai trò).
+
+Ảnh chụp trình duyệt được tạo bằng script Playwright với Chrome thật; không có lỗi console ở cả hai chế độ desktop và
+mobile.
+
+### 11.9 Tài sản và giấy phép
+
+Chi tiết nằm trong [ASSET_LICENSES.md](ASSET_LICENSES.md), mục "Vật liệu bổ sung cho nhà Living".
+
+- Rough Linen (Poly Haven, `rough_linen`): CC0, đã xác nhận trên `polyhaven.com/license` ngày 2026-12-11.
+  Tác giả theo tệp thông tin: colormass (chụp ảnh), Rico Cilliers (xử lý). Tệp gốc không sửa; màu được khử trong mã.
+- Sàn ván gỗ: dùng lại WoodFloor001 của ambientCG (CC0), đã có trong repo.
+- Wood Planks Grey của Poly Haven được tải thử rồi loại bỏ: ván tối và có vết đinh, không khớp tham chiếu. Tệp đã xóa.
+- Không tải hay dùng mô hình 3D bên ngoài nào trong phase này. Sofa, bàn, cây, đèn đều là hình học procedural.
+
+### 11.10 Tệp đã thay đổi
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/src/twin/livingMaterials.ts` (mới) | Vai trò vật liệu, biên dạng nếp rèm, bố trí lá cây |
+| `web/src/twin/livingMaterials.test.ts` (mới) | Kiểm thử vật liệu, nếp rèm, lá cây, tệp texture, manifest, cô lập thiết bị |
+| `web/src/twin/livingCamera.ts` (mới) | Góc nhìn ngang mắt, tách khỏi renderer |
+| `web/src/twin/livingCamera.test.ts` (mới) | Kiểm tra góc nhìn |
+| `web/src/twin/livingFurniture.ts` | Thêm vai trò, nếp rèm, gối, lá cây, đèn trần |
+| `web/src/twin/livingFurniture.test.ts` | Cập nhật theo danh sách mới |
+| `web/src/twin/LivingFurniture3D.tsx` | Vẽ theo vai trò, texture vải, lưới rèm, dự phòng khi texture lỗi |
+| `web/src/twin/LivingHouse3D.tsx` | Sàn gỗ, trần phòng khách, ánh sáng cửa sổ, môi trường phản chiếu, nền ngoài |
+| `web/src/twin/materials.ts` | Bộ texture vải, `neutralizedMaps`, bộ lọc sàn |
+| `web/src/twin/livingPalette.ts` | Tường xám lạnh, màu nền ngoài |
+| `web/public/textures/living/rough-linen/*.jpg` (mới) | Ba texture vải CC0 |
+| `docs/04_ui_ux_and_frontend/ASSET_LICENSES.md` | Mục nguồn và giấy phép texture Living |
+| `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md` | Mục này |
+| `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase3b-*.png` (mới) | Ảnh bằng chứng |
+
+### 11.11 Giới hạn còn lại
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Ảnh chi tiết sofa, sàn–thảm, cửa sổ–rèm (phase3b-02, 03, 04) | **Chưa chụp.** Chưa có góc nhìn cận cảnh; cần thêm preset |
+| Bóng tiếp xúc, ambient occlusion | Chưa làm |
+| Ánh sáng môi trường đúng nghĩa (HDR) | Chưa có; dùng cảnh phản chiếu dựng bằng vài mặt phẳng |
+| Tranh có hình vẽ | Chưa có; hiện là khung và nền trắng |
+| Vải có nếp và chi tiết đường may thật | Chưa; rèm có nếp, sofa vẫn là hình khối |
+| Kích thước texture | 2,7 MB cho vải; cần nén |
+| Hiệu năng trên thiết bị thật | Chưa đo |
+| Các phòng khác | Chưa áp dụng bộ nội thất, theo thứ tự ưu tiên của chỉ thị |
+| Điều khiển thiết bị | Không thay đổi; đèn, rèm, TV trong cảnh chỉ là hình trang trí, chưa nối trạng thái thật |
+
+### 11.12 Ranh giới
+
+Không có thay đổi nào về thiết bị, quyền điều khiển, chính sách, phê duyệt hay nhật ký. Các nội thất, ánh sáng và rèm
+trong phase này đều là hình ảnh kiến trúc, không phải trạng thái thiết bị đã xác nhận. Khi tích hợp về sau, đèn và rèm
+chỉ được hiển thị theo trạng thái đã xác nhận của backend.

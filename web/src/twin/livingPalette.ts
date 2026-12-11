@@ -39,11 +39,14 @@ export const FINISH_COLOR: Record<FloorFinish, string> = {
 /** Stair treads and landings. */
 export const STAIR_COLOR = NEUTRAL.textileGrey;
 /** Interior wall surface. */
-export const WALL_COLOR = NEUTRAL.ceilingWhite;
+export const WALL_COLOR = NEUTRAL.wallGrey;
 /** Outdoor ground under the house. */
 export const GROUND_COLOR = NEUTRAL.wallGrey;
 /** Glass in windows and glass doors: a faint cool tint, not a blue highlight. */
 export const GLASS_COLOR = "#D5E0E3";
+
+/** Muted grey-green hedge seen through the glass wall; architectural backdrop only. */
+export const EXTERIOR_GREEN = "#B7C0B0";
 /** Door leaves: light cool grey, matching the walls. */
 export const DOOR_COLOR = NEUTRAL.wallGrey;
 /** Railings and other hardware. */
@@ -75,6 +78,7 @@ export function paletteColors(): string[] {
     WALL_COLOR,
     GROUND_COLOR,
     GLASS_COLOR,
+    EXTERIOR_GREEN,
     DOOR_COLOR,
     RAILING_COLOR,
     SELECTED_COLOR,
