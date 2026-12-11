@@ -345,3 +345,15 @@ def test_direct_control_still_plans_without_asking_the_model(client: TestClient)
 
     assert result["can_run"] is True
     assert provider.prompts == []  # answered by the deterministic router, not by a model
+
+
+@pytest.mark.parametrize(
+    "text", ["Được?", "Có?", "Ừ?", "Có làm đi?", "ok?", "Đồng ý không？", "Vâng?"]
+)
+def test_a_question_shaped_word_is_never_an_acceptance(text: str) -> None:
+    assert is_acceptance(text) is False
+
+
+@pytest.mark.parametrize("text", ["Được.", "Có!", "Ừ, làm đi.", "ok"])
+def test_an_affirmative_statement_is_still_an_acceptance(text: str) -> None:
+    assert is_acceptance(text) is True

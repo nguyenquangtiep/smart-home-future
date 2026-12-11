@@ -229,6 +229,8 @@ Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CO
 | C-T28 | Đánh giá | Kỳ vọng hiện hành của bộ định tuyến nằm trong `routing_vi_current_policy.json` (5 revision có lý do), tách khỏi dữ liệu lịch sử đã ghim hash. Test bắt buộc mọi lượt sai phải có revision và mọi revision phải được dùng | Giữ bằng chứng lịch sử, không nới kỳ vọng và không viết lại kết quả |
 | C-T29 | Đánh giá | Bằng chứng thật 3/3 (SHA-256 CRLF `fec1ae7f…`, LF `ecc72f69…`) được commit nguyên vẹn. Không gọi Gemini lại | Đây là bằng chứng nhỏ, không khẳng định chất lượng mô hình nói chung |
 | C-T30 | Kiểm thử | Test kế hoạch chạy được dùng yêu cầu rõ; thêm test riêng để nhu cầu gián tiếp không chạy được; test PostgreSQL dùng yêu cầu mở khóa rõ và có test cho bước mở khóa không được yêu cầu | Đúng với cổng độc lập, không làm yếu kiểm soát quyền owner/member |
+| C-T31 | Sản phẩm | Chấp thuận cho release candidate: giữ 54/57 và 60/61 lịch sử; chấp nhận hành vi mới của `indirect-02`, `indirect-03`, `multi-01`; chấp nhận thêm một lượt xác nhận cho nhu cầu gián tiếp; tiếp tục mô hình Gemini miễn phí | Ghi trong báo cáo QA mục 8M.1 (D-V6-1 đến D-V6-5) |
+| C-T32 | Backend | Câu có dấu hỏi không bao giờ là chấp nhận, kể cả khi các từ khớp tập chấp nhận ("Được?", "Có?") | Phép bỏ dấu câu làm mất dấu hỏi và biến câu hỏi thành đồng ý |
 
 Giới hạn còn mở (xem báo cáo QA 8J.3): S6 và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; kiểm thử điện thoại còn một bước; chưa có chất lượng mô hình thật.
 

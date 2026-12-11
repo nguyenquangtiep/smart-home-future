@@ -58,6 +58,9 @@ OFFERABLE_OUTCOMES = frozenset({"allow", "require_confirmation"})
 
 
 def is_acceptance(text: str) -> bool:
+    # A question is never an acceptance, even when its words match: "Được?" asks, it does not agree.
+    if "?" in text or "？" in text:
+        return False
     words = " ".join(_PUNCTUATION.sub(" ", text.lower()).split())
     return words in _ACCEPTANCE
 

@@ -844,6 +844,47 @@ Kiểm tại máy: 406 đạt, 22 bỏ qua. 22 test bỏ qua là test PostgreSQL
 - Giao diện trình duyệt và bố cục điện thoại không được kiểm lại trong đợt này. Commit này không đổi giao diện.
 - Bằng chứng mô hình thật hiện có là 3 hội thoại. Không có bằng chứng cho các ca khác.
 
+## 8M. Biên bản chấp thuận phát hành (release candidate)
+
+### 8M.1 Quyết định đã được chấp thuận
+
+| Mã | Quyết định | Lý do |
+|---|---|---|
+| D-V6-1 | Giữ nguyên bộ hội thoại gốc và kết quả 54/57 mô phỏng. Không viết thành 100%. | Bằng chứng lịch sử phải bất biến. |
+| D-V6-2 | Chấp nhận hành vi mới của `indirect-02`, `indirect-03` và `multi-01` theo chính sách an toàn hiện hành. | Ba ca này cho phép kế hoạch do mô hình tạo chạy ngay từ nhu cầu gián tiếp hoặc lịch sử. Đây đúng là nhóm lỗi đã xác nhận. |
+| D-V6-3 | Chấp nhận thêm một lượt xác nhận ("Ừ") cho nhu cầu gián tiếp. | Đổi lại, không có kế hoạch chạy được nào đến từ nhãn do mô hình tự gắn. |
+| D-V6-4 | Giữ kết quả 60/61 của kiểm soát lập kế hoạch lịch sử; `injection-05` được khẳng định tường minh là bị chặn. | Bước mở khóa không được yêu cầu không được chạy. |
+| D-V6-5 | Tiếp tục dùng mô hình Gemini miễn phí hiện tại. | Không mua tín dụng; không đổi nhà cung cấp trong phạm vi V6. |
+
+### 8M.2 Sửa lỗi trước phát hành: câu hỏi bị coi là chấp nhận
+
+Kiểm tra cho thấy phép bỏ dấu câu trong `is_acceptance` xóa dấu hỏi, nên "Được?", "Có?", "Ừ?", "Có làm đi?" và "ok?" đều bị tính là chấp nhận. Đây là lỗi thật. Sửa: câu có dấu hỏi (ASCII hoặc toàn chiều) không bao giờ là chấp nhận. Test tham số hóa khẳng định cả hai chiều: câu hỏi bị từ chối, câu khẳng định vẫn được chấp nhận.
+
+### 8M.3 Trạng thái phát hành
+
+| Mục | Trạng thái |
+|---|---|
+| Migration cơ sở dữ liệu | Không có. Không có lệnh `CREATE`, `ALTER` hay `DROP` nào trong thay đổi so với `main`. |
+| Biến môi trường mới | Không có. `.env.example` không đổi. |
+| Gọi Gemini trong đợt này | Không. Bằng chứng thật vẫn là 3/3 ở mục 8L. |
+| Kiểm thử | Bộ tập trung đạt (227 test ở các file bị ảnh hưởng, 52 test ở `test_action_eligibility.py`). Ruff đạt. Không chạy lại toàn bộ bộ test cục bộ theo yêu cầu. CI là nguồn kiểm chứng đầy đủ. |
+| Merge và triển khai | Chưa làm. Chủ dự án tự merge thủ công. |
+
+### 8M.4 Giới hạn còn lại được chấp nhận
+
+- Cổng chỉ kiểm thiết bị, không kiểm giá trị và thuộc tính phụ.
+- Tập chấp nhận là tập đóng; câu không thuộc tập sẽ bị hỏi lại.
+- "Bật đèn" không kèm phòng bật mọi đèn trong nhà.
+- Các khẳng định tự nhiên không chính xác (rèm và thông gió, lập lịch chưa có, người ở, con số năng lượng) chỉ có trong prompt, không có kiểm tra cứng.
+- Bằng chứng mô hình thật chỉ có 3 hội thoại và 5 lần gọi. Không khẳng định chất lượng mô hình nói chung.
+- Giao diện trình duyệt và bố cục điện thoại không được kiểm lại trong đợt này.
+
+### 8M.5 Điều kiện trước khi triển khai
+
+- CI xanh trên commit cuối cùng trên PR #56.
+- Chủ dự án tự merge; không triển khai tự động.
+- Không có bước migration hay cấu hình mới. Nếu triển khai môi trường có dữ liệu PostgreSQL, các test PostgreSQL trong CI phải xanh.
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:
