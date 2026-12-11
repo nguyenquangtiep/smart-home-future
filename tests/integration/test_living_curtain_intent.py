@@ -131,6 +131,25 @@ def test_a_half_close_is_ambiguous_and_asks_instead_of_guessing(
 @pytest.mark.parametrize(
     "message",
     [
+        "Mở hé rèm phòng ngủ thứ hai.",
+        "Mở rèm phòng ngủ thứ hai một chút.",
+        "Mở rèm phòng ngủ thứ hai một ít.",
+        "Đóng rèm phòng ngủ thứ hai một chút.",
+    ],
+)
+def test_a_vague_amount_asks_for_a_percentage_instead_of_inventing_one(
+    client: TestClient, message: str
+) -> None:
+    # "hé" (ajar) and "một chút" (a little) name no position. Opening to 100 % would be a guess.
+    _set_curtain(client, 0)
+    plan = _plan(client, message)
+    assert plan["can_run"] is False
+    assert plan["steps"] == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
         "Mở rèm phòng ngủ thứ hai 150%.",
         "Mở rèm phòng ngủ thứ hai 101%.",
         "Đặt rèm phòng ngủ thứ hai ở 120%.",

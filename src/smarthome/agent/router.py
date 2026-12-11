@@ -403,6 +403,15 @@ def _fraction(text: str) -> float | None:
     return _FRACTION_PERCENT[match.group(1)] if match else None
 
 
+# Vague curtain amounts ("mở hé rèm", "mở rèm một chút"). They name no position, so they never
+# become 100 % or 0 %; the assistant asks instead.
+_VAGUE_AMOUNT = re.compile(r"\bhé\b|\bmột chút\b|\bmột ít\b|\bchút xíu\b")
+
+
+def _vague_curtain_amount(text: str) -> bool:
+    return bool(_CURTAIN_WORD.search(text) and _VAGUE_AMOUNT.search(text))
+
+
 def _hvac_mode(text: str) -> str | None:
     return next((mode for pattern, mode in _HVAC if pattern.search(text)), None)
 
@@ -848,11 +857,12 @@ class _Router:
         if len(actions) > 1:
             return Decision("fallback", COMPOUND, **hints)
         fraction = _fraction(text_wo_correction)
-        if fraction is not None and not numbers and actions:
-            if actions[0] == "open":
+        vague = not numbers and fraction is None and _vague_curtain_amount(text_wo_correction)
+        if (fraction is not None or vague) and not numbers and actions:
+            if actions[0] == "open" and fraction is not None:
                 numbers = [(fraction, "%")]  # "mở một nửa rèm" opens to 50 %, not to 100 %
-            elif actions[0] == "close":
-                # "đóng một nửa" could mean 50 % open or 50 % closed: ask, never guess.
+            elif actions[0] in ("open", "close") and (fraction is not None or vague):
+                # "đóng một nửa", "mở hé rèm", "mở rèm một chút": no position is named; ask.
                 self.guardrails.append(AMBIGUOUS_VALUE)
                 return Decision(
                     "clarify",
