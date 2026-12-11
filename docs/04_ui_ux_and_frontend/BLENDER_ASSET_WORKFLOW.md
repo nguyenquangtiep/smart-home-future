@@ -87,3 +87,39 @@ Lý do web đổi màu: màu trong `.blend` chỉ là bản xem trước. Bảng
 3. Cập nhật `ASSET_LICENSES.md`: tên tài sản, công cụ, phiên bản, kích thước.
 4. Chạy `npx tsc --noEmit`, `npx vitest run`, `npx vite build`, và `python -m pytest tests/unit/test_docs.py`.
 5. Chụp lại ảnh so sánh.
+
+## Tài sản phòng khách: sofa và cây (V6.1 phase 3D)
+
+Trạng thái: **đã dựng, xuất GLB, tích hợp vào renderer và kiểm tra bằng ảnh chụp trình duyệt**. Chưa được chủ sản phẩm duyệt. Mục này bổ sung cho phần cửa ở trên; quy trình chung không đổi.
+
+### Chạy lại
+
+Từ thư mục gốc repo:
+
+```
+"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python web/blender/build_living_assets.py
+```
+
+Script xuất hai tệp: `web/public/models/living/sofa-l-silver.glb` và `web/public/models/living/plant-indoor.glb`, cùng hai tệp nguồn `.blend` trong `web/blender/source/`. Chạy lại cho cùng kích thước byte.
+
+### Quy ước tọa độ
+
+| Quy ước | Giá trị |
+|---|---|
+| Vị trí trong nhà | Lấy đúng từ `web/src/twin/livingFurniture.ts`; GLB không cần biến đổi khi đặt |
+| Ánh xạ | Mặt bằng (x, z) và chiều cao y → Blender (x, −z, y); bộ xuất glTF đổi lại thành (x, y, z) |
+| Biến đổi | Được áp dụng vào đỉnh trước khi xuất, nên `accessor.min/max` là tọa độ thế giới |
+| Đơn vị | Mét, tỉ lệ 1,0 |
+
+### Công cụ và kiểm tra
+
+- Blender 5.3.1 (Python 3.13), chạy ở chế độ nền, không cài thêm phần mềm.
+- Bộ xuất glTF của Blender, GLB nhị phân, không nhúng texture (`export_image_format=NONE`). Texture vải lấy từ `textures/living/rough-linen/` của repo.
+- Đường viền (piping) là đường cong đa giác 32 điểm có độ dày; nút đệm dùng bevel 3–6 đoạn và subdivision mức 1.
+- Không dùng Draco hay meshopt: cần thêm bộ giải mã phía trình duyệt. Có thể bổ sung sau.
+- Kiểm tra tự động: `web/src/twin/livingAssets.test.ts` đọc trực tiếp tệp GLB, kiểm tra tiêu đề nhị phân, số tam giác, bounds, tên vật liệu và độ khớp với vị trí nội thất thủ tục.
+
+### Dự phòng
+
+Nếu GLB không tải được (lỗi mạng, 404, lỗi giải mã), renderer hiển thị lại hình học thủ tục cùng vị trí. Chế độ `?assets=procedural` tắt GLB để đo và so sánh. Lỗi tải vẫn được trình duyệt ghi nhận như lỗi trang; cần xử lý thêm.
+

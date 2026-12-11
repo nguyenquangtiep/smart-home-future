@@ -769,3 +769,158 @@ Blender **không bắt buộc** để tiếp tục. Quy trình đề xuất nằ
 - Chưa đo trên điện thoại thật hoặc máy có GPU.
 - Chưa đo lưu lượng mạng khi tải và bộ nhớ GPU.
 - Chưa có bóng từ rèm và ánh sáng ban ngày theo giờ (thuộc giai đoạn sau).
+
+## 13. Giai đoạn 3D: pipeline tài sản Blender, sofa và cây
+
+### 13.1 Tóm tắt điều hành
+
+Giai đoạn 3D dựng **sofa chữ L** và **cây trong nhà** bằng Blender 5.3.1 chạy ở chế độ nền, xuất thành GLB, và đưa vào renderer thay cho hình học thủ tục. Hình học thủ tục vẫn được giữ làm dự phòng và cho mặt bằng 2D. Bốn vòng render và kiểm tra bằng ảnh chụp thật đã được thực hiện (bảng 13.5), gồm bo đệm, giảm độ phồng, tăng mật độ cây và pháp tuyến mượt.
+
+Kết quả: sofa có dáng mềm, đệm cong, đường viền và vải linen thật; cây có thân cong, cành và lá hẹp. Phòng khách **gần tham chiếu hơn ở hình khối**, nhưng chưa đạt mức ảnh tham chiếu: lá cây còn thưa, sofa hơi xám hơn ảnh, và các thiết bị khác của phòng vẫn là hình học thủ tục.
+
+Chưa làm: **registry tài sản đầy đủ** (cấu hình và kiểm thử đã có, nhưng chỉ hai tài sản), đo hiệu năng trên phần cứng thật, và đo truyền tải mạng (chưa đo gzip của GLB).
+
+### 13.2 Pipeline
+
+```mermaid
+flowchart LR
+  A[build_living_assets.py<br/>Blender 5.3.1, nền] --> B[Hình học + vật liệu + UV]
+  B --> C[Bake transform vào đỉnh]
+  C --> D[GLB nhị phân<br/>public/models/living/]
+  B --> E[.blend nguồn<br/>blender/source/]
+  D --> F[livingAssets.ts<br/>registry]
+  F --> G[LivingFurniture3D.tsx<br/>GlbAsset + AssetSlot]
+  H[livingFurniture.ts<br/>vị trí thủ tục] --> G
+  H --> I[Mặt bằng 2D]
+  G -->|lỗi tải| H
+```
+
+Quy ước tọa độ: mặt bằng (x, z) và chiều cao y được ánh xạ sang Blender (x, −z, y). Bộ xuất glTF đổi lại thành (x, y, z) trong trình duyệt, nên GLB không cần biến đổi khi đặt. Biến đổi được áp dụng vào đỉnh trước khi xuất, để `accessor.min/max` là tọa độ thế giới và kiểm thử đọc được kích thước thật.
+
+### 13.3 Registry tài sản
+
+| Thành phần | Nội dung |
+|---|---|
+| Mã định danh | `living-sofa-l`, `living-plant-indoor` |
+| Đường dẫn | `models/living/*.glb` dưới `web/public` |
+| Thay thế | Các primitive có tiền tố `sofa-` và `plant-` |
+| Bounds, tam giác | Ghi trong registry; kiểm thử đối chiếu với tệp |
+| Giấy phép | Tự tạo; ghi trong `ASSET_LICENSES.md` |
+| Trình tạo | `web/blender/build_living_assets.py` |
+| Chế độ | `?assets=procedural` tắt GLB để đo |
+
+Các hàm thuần trong `livingAssets.ts` quyết định primitive nào được vẽ bằng GLB và primitive nào vẫn thủ tục. Đèn, rèm, bàn, thảm, tranh và TV không thuộc tài sản nào và luôn là thủ tục.
+
+### 13.4 Ảnh trước và sau
+
+| Ảnh | Nội dung |
+|---|---|
+| `phase3d-05-procedural-before.png` | Trước: góc ngang mắt với hình học thủ tục (cùng build, `?assets=procedural`) |
+| `phase3d-01-reference-glb.png` | Sau: góc ngang mắt với GLB |
+| `phase3d-06-procedural-sofa-closeup.png` | Trước: sofa gần, thủ tục |
+| `phase3d-02-sofa-glb-closeup.png` | Sau: sofa gần, GLB |
+| `phase3d-03-table-glb.png` | Sau: góc bàn cà phê |
+| `phase3d-04-reference-final-glb.png` | Sau: góc ngang mắt cuối |
+| `phase3d-07-fallback-404.png` | GLB trả về 404: hình học thủ tục vẫn hiển thị |
+| `reference-phong-khach-phase-3.jpg` | Tham chiếu được duyệt |
+
+Trước đó, cây là các đĩa lá phẳng xếp xoắn ốc, và sofa là khối bo tròn đều. Sau khi có GLB: cây có cành và lá hẹp; sofa có đệm cong, đường viền và vân vải.
+
+### 13.5 Các vòng tinh chỉnh
+
+| Vòng | Thay đổi | Nhận xét từ ảnh chụp |
+|---|---|---|
+| 1 | GLB đầu tiên: sofa và cây, độ đệm mạnh | Đệm đầu nhọn như bó vỏ; cây thưa, lá quá nhỏ |
+| 2 | Giảm độ phồng (`crown`); cây 14 lá/cành, lá dài 0,13 m | Đệm hết nhọn; cây đọc được là cây có cành |
+| 3 | Thêm đoạn bevel (6) cho gối và đệm lưng | Vẫn thấy mặt phẳng khi nhìn gần |
+| 4 | Pháp tuyến mượt (`use_smooth`) cho mọi polygon | Gối và đệm tròn đều; hết kiểu low-poly |
+
+Lỗi đã tìm ra trong quá trình: Blender tạo primitive ở chế độ bóng phẳng, nên bộ xuất ghi pháp tuyến theo mặt. Đây là nguyên nhân làm đệm trông như khối đa giác, không phải do hình học.
+
+### 13.6 Hiệu năng (đo cùng môi trường, phần mềm, không đại diện cho điện thoại)
+
+Môi trường: Chrome headless trên Windows 11, WebGL2 qua ANGLE/SwiftShader (**không có GPU**). Mỗi cấu hình đo 8 khung hình; số liệu chỉ so sánh được trong cùng môi trường này.
+
+| Chỉ số | Thủ tục (`?assets=procedural`) | GLB (mặc định) | Ghi chú |
+|---|---|---|---|
+| Lệnh vẽ mỗi khung (trung vị) | 433 | 323 | Giảm khoảng 25% |
+| Tam giác mỗi khung (trung vị) | 160.240 | 50.564 | Giảm khoảng 68%; phần lớn do 64 quả cầu lá bị thay bằng cây GLB |
+| Thời gian khung trung bình | 1.002,6 ms | 995,6 ms | Khác biệt nằm trong nhiễu |
+| FPS xấp xỉ | 1,0 | 1,0 | Không kết luận được; SwiftShader |
+| Thời gian từ nhấp đến lệnh vẽ đầu tiên | Không đáng tin | Không đáng tin | Giá trị 2 ms là lỗi đo, không phải hiệu năng |
+| Heap JavaScript | 94 MB | 82 MB | Một lần đo |
+| Kích thước GLB | — | Sofa 555.444 B; cây 57.856 B | Chưa đo truyền tải gzip |
+| Bundle `ModelPage` | 1.139,14 kB (gzip 309,07 kB) trước phase 3D | 1.141,00 kB (gzip 312,83 kB) | Build production; GLB không nằm trong bundle |
+
+Kết luận có căn cứ: GLB giảm đáng kể số tam giác và lệnh vẽ trong cùng môi trường, nhờ thay 64 quả cầu bằng một cây có cấu trúc. Chưa có bằng chứng về FPS trên phần cứng thật. Mục tiêu 30 FPS trên điện thoại và 60 FPS trên máy tính **chưa được xác minh**.
+
+Lưu ý: sofa có 19.320 tam giác, cao hơn ngân sách ban đầu. Sau khi thêm đoạn bevel cho gối và đệm lưng, số tam giác tăng từ 11.400 lên 19.320 để khắc phục đường gấp; đây là đánh đổi có chủ đích và cần đo trên điện thoại.
+
+### 13.7 Kiểm thử
+
+| Kiểm thử | Kết quả |
+|---|---|
+| TypeScript (`npx tsc --noEmit`, trong `web/`) | Đạt |
+| Vitest toàn bộ | 307/307 đạt, 36 tệp |
+| `livingAssets.test.ts` (đọc GLB thật) | 18/18 đạt: tiêu đề nhị phân, độ dài, số tam giác, bounds, tên vật liệu, nằm trong phòng, khớp với sofa thủ tục, dự phòng, công tắc `?assets` |
+| Build production | Đạt, 1,93 s |
+| Kiểm thử tài liệu (`tests/unit/test_docs.py`) | 243 đạt |
+| Trình duyệt: ảnh GLB và thủ tục | Đã chụp; không có lỗi trang trong lần chạy bình thường |
+| Trình duyệt: GLB trả về 404 | Hình học thủ tục hiển thị; **có ghi nhận lỗi trang** (xem 13.9) |
+| Xuất lại GLB | Tái lập được: cùng kích thước byte sau khi chạy lại |
+
+Chưa có kiểm thử đơn vị cho `AssetSlot` và `TextureBoundary` (thành phần React). Dự phòng đã được kiểm tra bằng trình duyệt và bằng các hàm thuần.
+
+### 13.8 Đánh giá theo tiêu chí (chủ quan, không phải điểm đo được)
+
+| Tiêu chí | Trọng số | Cải thiện | Còn khác | Bằng chứng |
+|---|---|---|---|---|
+| Màu sắc | 20% | Sofa có vải linen thật; tường và sàn vẫn đúng bảng màu | Sofa tối và xám hơn tham chiếu bạc | `phase3d-01`, `phase3d-04` |
+| Hình dạng và tỷ lệ nội thất | 25% | Sofa chữ L có đệm cong, tựa, gối, đường viền; cây có cành | Lưng sofa còn hơi vuông; cây thưa hơn tham chiếu | `phase3d-02`, `phase3d-06` |
+| Chất liệu | 20% | Vân vải nhìn thấy khi gần; đường viền đọc được | Vân vải quá đều ở cự ly gần; chưa có nếp nhăn | `phase3d-02` |
+| Ánh sáng và bóng | 20% | Bóng đổ từ sofa lên thảm và chân bàn; tường có độ đậm | Không thay đổi so với phase 3C | `phase3d-01` |
+| Bố cục không gian | 10% | Cây nằm trong khung ngang mắt, sofa ở giữa, bàn ở tiền cảnh | Giữ nguyên bố cục đã duyệt | `phase3d-01` |
+| Chi tiết trang trí | 5% | Cây có cành và lá hẹp | Lá vẫn thưa; chưa có thêm đồ trang trí | `phase3d-04` |
+
+Chưa có bằng chứng đủ để nói "gần như ảnh chụp" hay "photorealistic".
+
+### 13.9 Giới hạn và lỗi còn lại
+
+- **Lỗi trang khi GLB 404:** trình duyệt ghi nhận hai lỗi `pageerror` từ `useGLTF`. Cảnh vẫn dựng bằng hình học thủ tục, nhưng lỗi này chưa được chặn ở gốc. Cần thêm xử lý cho promise tải GLB.
+- **Lá cây thưa:** cây có 1.234 tam giác và lá hẹp; tham chiếu có tán dày hơn nhiều. Cần tăng mật độ lá hoặc dùng cành có lá đã được tạo sẵn.
+- **Sofa xám và tối hơn tham chiếu** do texture linen nhân với màu; cần điều chỉnh màu cơ sở hoặc độ sáng vải.
+- **Lưng sofa hơi vuông:** chưa tạo đường gấp mềm ở đỉnh lưng.
+- **Chưa nén GLB:** chưa dùng Draco/meshopt, và chưa đo kích thước truyền tải khi máy chủ nén gzip hay brotli.
+- **Đo trên thiết bị thật:** chưa thực hiện.
+- **Các phòng khác:** vẫn là hình học thủ tục; chưa mở rộng.
+
+### 13.10 Khuyến nghị về Blender
+
+Blender đã **đủ để tạo tài sản** trong môi trường này và quy trình đã chạy được. Các bước tiếp theo nên làm trong Blender:
+
+1. Sculpt lưng sofa với đường gấp mềm, và thêm đường may thật thay vì đường viền đơn.
+2. Tạo cây với lá có độ cong và mật độ cao hơn, dùng ít vật liệu để giữ ngân sách.
+3. Nếu cần nén, thêm Draco hoặc meshopt và bộ giải mã tương ứng trong `web/public`.
+
+Không cần tài sản bên thứ ba cho các bước này. Nếu dùng tài sản ngoài, phải kiểm tra giấy phép trước.
+
+### 13.11 Tệp đã thay đổi (phase 3D)
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/blender/build_living_assets.py` | Mới: trình tạo sofa và cây, xuất GLB |
+| `web/public/models/living/sofa-l-silver.glb` | Mới: 555.444 B, 19.320 tam giác |
+| `web/public/models/living/plant-indoor.glb` | Mới: 57.856 B, 1.234 tam giác |
+| `web/blender/source/living_sofa_l.blend` | Mới: nguồn chỉnh sửa |
+| `web/blender/source/living_plant_indoor.blend` | Mới: nguồn chỉnh sửa |
+| `web/src/twin/livingAssets.ts` (+ test) | Mới: registry và hàm thuần cho dự phòng |
+| `web/src/twin/LivingFurniture3D.tsx` | `GlbAsset`, `AssetSlot`, vật liệu vải cho GLB, công tắc `?assets` |
+| `docs/04_ui_ux_and_frontend/ASSET_LICENSES.md` | Thêm mục tài sản tự tạo |
+| `docs/04_ui_ux_and_frontend/BLENDER_ASSET_WORKFLOW.md` | Thêm mục quy trình cho sofa và cây |
+| `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase3d-*.png` | Ảnh bằng chứng |
+
+### 13.12 Ranh giới
+
+- Tài sản GLB là **hình học tự tạo**, không phải dữ liệu thực tế hay telemetry.
+- Chưa có thiết bị nào được nối vào nhà Living; sofa và cây không điều khiển được gì.
+- Hiệu năng đo trên SwiftShader, không đại diện cho điện thoại.
