@@ -2542,3 +2542,230 @@ Các điều kiện của cổng §9 trong brief:
 | Kiểm thử hồi quy | Đạt (frontend 480/480; backend 1919 passed ở lần chạy trước; router 80/80) |
 
 Các mục bị chặn, tách riêng: PostgreSQL (cần chủ dự án cấu hình), đo số tam giác, vòng đời hiển thị, kiểm tra trên thiết bị di động thật.
+
+### 16.28 Cổng độ tin cậy Phase 4E: quản trị, hiển thị, bố cục di động
+
+**Tóm tắt điều hành.** Lượt này hoàn thành các việc có thể làm độc lập trong cổng độ tin cậy. Đã sửa ba lỗi thật: (1) số liệu "số tam giác giống nhau giữa các tầng" là lỗi đo, không phải lỗi hiển thị; (2) hình học nội thất, rèm, tường, khung cửa sổ và cầu thang không được giải phóng khi thay thế, nên bộ nhớ GPU tăng theo số lần đổi tầng; (3) trên điện thoại, bảng điều khiển nâng cao đẩy khung 3D xuống thấp. Đã chạy lại toàn bộ kiểm thử (TypeScript, Vitest, build, pytest hai lần, Ruff, tài liệu, đánh giá AI). Cổng **chưa đóng**: PostgreSQL vẫn bị chặn; chưa tìm được vật sáng gây che khuất trong phòng tắm tầng trệt; chưa chụp trạng thái "Không được phép" trên trình duyệt. Vì vậy Phase 4 **chưa được coi là hoàn tất về độ tin cậy**.
+
+#### 16.28.1 Trạng thái từng checkpoint
+
+Phân loại: **đã triển khai** (có mã), **đã kiểm thử** (kiểm thử tự động hoặc kịch bản chạy thật), **đã kiểm chứng trên trình duyệt** (có ảnh hoặc số đo từ ứng dụng đang chạy), **bị chặn** hoặc **còn lại**.
+
+| Checkpoint | Mục tiêu | Đã triển khai | Đã kiểm thử | Đã kiểm chứng trên trình duyệt | Bị chặn hoặc còn lại |
+|---|---|---|---|---|---|
+| CP1 Quản trị trên trình duyệt | Kiểm tra trạng thái và ràng buộc quyền | Sửa lời nhắc trang Phê duyệt | Kịch bản S1–S7 (mục 16.28.4) | S1, S3, S4, S5, S6 có ảnh; S2 và S7 kiểm chứng bằng API | Chưa có ảnh nhãn "Không được phép"; cô lập nhà chưa có ảnh trình duyệt |
+| CP2 Đo số tam giác | Tìm nguyên nhân số liệu trùng nhau | Sửa cách đọc bộ đo `LivingStats3D` | Số đo khớp GL ở ba khung nhìn | Có số đo trong ứng dụng đang chạy | Chưa đo riêng "số tam giác do bộ dựng hình học tạo ra" |
+| CP3 Vòng đời hiển thị | Ổn định số hình học qua nhiều chu kỳ | Giải phóng hình học ở 5 chỗ (mục 16.28.3) | 10 chu kỳ đo được | Đã đo trong trình duyệt | Chưa đo đổi chất lượng, đổi nhà, đổi 2D/3D, lỗi GLB trong vòng lặp |
+| CP4 Di động và phòng tắm | Khung 3D ưu tiên; sửa vật sáng phòng tắm | Thu gọn điều khiển nâng cao trên điện thoại | Đo ở 360, 390, 430 px | Có ảnh và số đo | **Chưa xác định** vật sáng trong phòng tắm; chưa đo lại xuyên rèm–nội thất trong lượt này |
+| CP5 Hồi quy đầy đủ | Chạy lại mọi bộ kiểm thử | Không áp dụng | Đã chạy (mục 16.28.7) | Không áp dụng | Kiểm thử PostgreSQL vẫn bị bỏ qua |
+| CP6 PostgreSQL | Chạy kiểm thử cơ sở dữ liệu | Không áp dụng | Bị chặn | Không áp dụng | **Bị chặn**: thiếu cấu hình của chủ dự án (mục 16.27.3) |
+
+#### 16.28.2 Số tam giác: nguyên nhân gốc đã kiểm chứng
+
+Trước đây, cả ba khung nhìn (toàn nhà, tầng trệt, tầng lầu) đều báo 962 tam giác và 2 lệnh vẽ. Đây là **lỗi đo**, không phải lỗi hiển thị.
+
+- Thư viện Three.js đặt lại bộ đếm `gl.info.render` mỗi khi gọi `renderer.render()` (chế độ `autoReset`). Bộ đo chỉ đọc một lần mỗi khung, nên chỉ thấy lần gọi cuối cùng.
+- Lần gọi cuối cùng là các mặt của bản đồ môi trường (hình cầu 960 tam giác và mặt phẳng 2 tam giác), không phải toàn bộ khung.
+- Sửa: tắt `autoReset`, cộng dồn tất cả lần gọi trong mỗi mẫu, đặt lại sau mỗi mẫu, và khôi phục khi gỡ bộ đo.
+
+Sau khi sửa, số đo của bộ đo khớp hoàn toàn với số đo của WebGL gốc (đo bằng cách bọc lệnh vẽ):
+
+| Khung nhìn | Tam giác (WebGL) | Lệnh vẽ | Tam giác (bộ đo sau sửa) |
+|---|---|---|---|
+| Toàn nhà | 146 874 | 197 | 146 874 |
+| Tầng trệt | 98 862 | 140 | 98 862 |
+| Tầng lầu | 55 292 | 113 | 55 292 |
+
+Việc cắt tầng (culling) đã có tác dụng: tầng lầu chỉ còn khoảng 38 % số tam giác của toàn nhà. Ba số này được đo trong cùng một phiên trình duyệt. Chưa đối chiếu với số đo cũ của Phase 3F, nên không so sánh trực tiếp.
+
+Ghi chú về cách đọc: "tam giác do bộ dựng hình học tạo ra" (tổng từ mã nguồn) khác "tam giác thật sự gửi tới GPU" (bảng trên). Chưa đo riêng tổng thứ nhất, nên không báo cáo con số đó.
+
+Ngoài ra, trên trình duyệt phần mềm (SwiftShader), khung nhàn rỗi dừng vẽ: 14 khung trong 3 giây sau khi thao tác dừng.
+
+#### 16.28.3 Vòng đời hiển thị: rò rỉ hình học và cách sửa
+
+Mỗi lần đổi tầng, các thành phần React tạo lại hình học mới. Trước đây không có thành phần nào giải phóng hình học cũ, nên bộ đếm hình học tăng khoảng 100 sau mỗi chu kỳ.
+
+```mermaid
+flowchart LR
+  A[Đổi tầng, phòng hoặc góc nhìn] --> B[Tạo lại hình học]
+  B --> C[React thay thế bản cũ]
+  C -->|Trước sửa| D[Bản cũ vẫn chiếm bộ nhớ GPU]
+  C -->|Sau sửa| E[dispose giải phóng bản cũ khi gỡ]
+  E --> F[Nếu vẽ lại, three.js tải lên lại, không mất hình]
+```
+
+Năm chỗ đã thêm giải phóng (`dispose`):
+
+| Vị trí | Hình học được giải phóng |
+|---|---|
+| `LivingFurniture3D.tsx`, `disposeFurnitureSet` | Các khối nội thất gộp và các chi tiết riêng |
+| `LivingFurniture3D.tsx`, `useCurtainGeometry` | Mặt rèm có nếp gấp |
+| `LivingHouse3D.tsx`, `WallBatch` | Tường gộp theo loại |
+| `LivingHouse3D.tsx`, `LivingWindowFrame` | Khung cửa sổ |
+| `LivingHouse3D.tsx`, cầu thang | Hình học bậc thang |
+
+Quá trình chẩn đoán có ba bước, mỗi bước đo lại bằng số liệu:
+
+| Bước | Hình học (sau 10 chu kỳ) | Ghi chú |
+|---|---|---|
+| Trước sửa | 203 → 1 103 | Tăng khoảng 100 mỗi chu kỳ |
+| Sau khi giải phóng nội thất và rèm | 111 → 255 | Vẫn tăng, nên còn nguồn khác |
+| Sau khi giải phóng tường, khung cửa, cầu thang | 83 đến 95, dao động | Không còn tăng |
+
+Bộ đo mới cũng đếm trực tiếp đồ thị cảnh: 92 mesh và 92 hình học duy nhất, không đổi qua mọi chu kỳ. Vì vậy React không giữ lại mesh cũ; phần tăng trước đây nằm ở bộ nhớ GPU chưa được giải phóng.
+
+Chu kỳ kiểm thử gồm: xoay quanh mô hình, cuộn chuột để phóng to, và đổi qua ba tầng. Kết quả 10 chu kỳ sau sửa:
+
+| Chu kỳ | Lệnh vẽ | Tam giác | Hình học | Mesh cảnh | Texture | Chương trình GPU |
+|---|---|---|---|---|---|---|
+| 1 | 145 | 140 556 | 95 | 92 | 13 | 14 |
+| 2 | 137 | 139 740 | 93 | 92 | 13 | 14 |
+| 3 | 122 | 141 690 | 83 | 92 | 13 | 13 |
+| 4 | 145 | 140 556 | 95 | 92 | 13 | 14 |
+| 5 | 137 | 139 740 | 93 | 92 | 13 | 14 |
+| 6 | 122 | 141 690 | 83 | 92 | 13 | 13 |
+| 7 | 154 | 146 322 | 95 | 92 | 13 | 14 |
+| 8 | 146 | 145 506 | 93 | 92 | 13 | 14 |
+| 9 | 122 | 141 690 | 83 | 92 | 13 | 13 |
+| 10 | 145 | 140 556 | 95 | 92 | 13 | 14 |
+
+Kết luận: số hình học dao động trong khoảng 83–95 và không tăng theo chu kỳ; texture (13) và chương trình GPU (13–14) không đổi. Dao động còn lại là bộ nhớ đệm có chủ đích: hình học được tải lên khi lần đầu được vẽ. Không có lỗi trang trong suốt quá trình (0 lỗi). Sau 10 chu kỳ, khung nhàn rỗi là 383 → 386 trong 4 giây.
+
+**Chưa kiểm thử trong vòng lặp này:** đổi chất lượng, đổi nhà, đổi 2D/3D, lỗi tải GLB (mã 404), và hiển thị các trạng thái rèm trong vòng lặp. Các trường hợp này chưa được chứng minh là không rò rỉ.
+
+#### 16.28.4 Quản trị trên trình duyệt (CP1)
+
+Kịch bản chạy trên nhà Living với một tài khoản chủ nhà thử nghiệm. Thiết bị khởi đầu: rèm phòng ngủ thứ hai 100 %, khóa cửa chính đã khóa. Sau khi chạy xong, rèm ở 50 % và khóa vẫn khóa. Tổng số bản ghi kiểm toán: 31.
+
+| Tình huống | Điều kiện thực hiện | Kết quả backend | Thiết bị sau lệnh | Nhãn hiển thị | Ảnh |
+|---|---|---|---|---|---|
+| S1 Xác nhận thành công | Rèm 50 % | Kế hoạch sẵn sàng, `succeeded` | 50 | 2D: "Đã xác nhận (mô phỏng). 50%"; bảng: "Thành công" | `phase4e-gov-run2-1-confirmed-ui.png` |
+| S2 Chính sách từ chối | Kế hoạch bị chặn | `rejected`, không chạy được, không có bước | 50 (không đổi) | **Chưa chụp** | Không có |
+| S3 Thất bại khi thực thi | Thiết bị giả lập ở chế độ lỗi | Bước `stopped`, lý do `GATEWAY_ERROR` | 50 (không đổi) | 2D: "Lệnh gần nhất thất bại"; bảng: "Không gửi được — Gateway từ chối lệnh." | `phase4e-gov-run2-3-failed-ui.png` |
+| S4 Chưa xác minh | Thiết bị giả lập ở chế độ im lặng | Bước `stopped`, lý do `NOT_VERIFIED` | 50 (không đổi) | 2D: "Chưa xác minh kết quả"; bảng: "Chưa xác minh" | `phase4e-gov-run2-4-unverified-ui.png` |
+| S5 Chờ phê duyệt | Mở khóa cửa chính | Kế hoạch `needs_confirmation`, bước `awaiting_confirmation`, lý do `CONFIRMATION_REQUIRED` | Khóa (không đổi) | Trang Phê duyệt có 1 mục | `phase4e-gov-run2-5-pending-approval-ui.png` |
+| S6 Chủ nhà từ chối | Từ chối lệnh S5 | Trạng thái `cancelled` | Khóa (không đổi) | 2D: "Đã hủy lệnh. Đã khóa"; số chờ duyệt về 0 | `phase4e-gov-run2-6-rejected-ui.png` |
+| S7 Cô lập giữa các nhà | Tài khoản không thuộc nhà Living truy cập | 404 "Không tìm thấy nhà."; lệnh cross-home bị 404 | Không đổi | Kiểm chứng bằng API | Không có |
+
+Nhận xét: mọi kết quả không thành công đều giữ nguyên trạng thái đã xác nhận. Không có thiết bị nào được hiển thị là "đã xác nhận" sau khi lệnh thất bại hoặc chưa được duyệt. Nhãn "Đã xác nhận (mô phỏng)" xuất hiện trên bản đồ 2D; bảng điều khiển hiển thị "Thành công".
+
+**Lỗi trong lần chạy thử đầu** (`phase4e-governance-*`, giữ làm bằng chứng nhưng không dùng): đã chọn sai đường dẫn giao diện. Các ảnh này chụp trang tổng quan, không chụp trang mô hình. Lần chạy 2 (`phase4e-gov-run2-*`) dùng bộ chọn đã sửa.
+
+**Còn thiếu:** ảnh nhãn "Không được phép" (S2) và ảnh cô lập giữa các nhà trên trình duyệt (S7).
+
+#### 16.28.5 Bố cục di động (CP4)
+
+Trước sửa, ở 390 px, khung 3D bắt đầu ở y = 679 và chỉ cao 471 px, nên hầu hết màn hình là điều khiển. Sau sửa, các điều khiển nâng cao (giờ mô phỏng và kiểm tra chi tiết) được gói trong một vùng thu gọn, mở bằng nút "Điều khiển nâng cao". Trên máy tính, vùng này hiển thị như cũ (`display: contents`).
+
+| Chiều rộng | Trước sửa (đỉnh khung 3D) | Sau sửa, thu gọn | Sau sửa, mở rộng | Tràn ngang |
+|---|---|---|---|---|
+| 360 px | Chưa đo | 573 | 784 | Không |
+| 390 px | 679 | 573 | 716 | Không |
+| 430 px | Chưa đo | 529 | 656 | Không |
+
+Trạng thái mở rộng là đánh đổi có chủ đích: người dùng chọn xem điều khiển nâng cao thì khung 3D xuống dưới. Ảnh chụp: `phase4e-mobile-r2-360-3d.png`, `phase4e-mobile-r2-390-3d.png`, `phase4e-mobile-r2-430-3d.png`.
+
+Hạn chế còn lại:
+
+- Ở 390 px, khoảng 58 % khung 3D nằm trong màn hình đầu tiên; thanh điều hướng dưới đáy che khoảng 60 px.
+- Thanh mô tả "Thiết bị nhà Living là thiết bị mô phỏng…" vẫn hiển thị vì là thông báo về tính trung thực của trạng thái; nó chiếm khoảng 100 px.
+- Đo bằng trình duyệt phần mềm. Không suy ra hiệu năng trên điện thoại thật.
+
+#### 16.28.6 Phòng tắm tầng trệt (CP4): chưa giải quyết
+
+Ảnh `phase4e-wc-ground-inspect.png` cho thấy khung nhìn ngang mắt trong WC tầng trệt, có bật "Ẩn tường gần camera". Trong ảnh có một tấm lớn màu sáng ở góc trên bên phải và một khối trắng ở tiền cảnh dưới giữa. Chưa xác định được vật nào che khuất, vì cần truy vết đường từ camera tới mục tiêu trong hình học. **Không thay đổi mã cho phòng tắm trong lượt này**, theo nguyên tắc không sửa theo suy đoán.
+
+#### 16.28.7 Kiểm thử và build (CP5)
+
+Mọi kết quả dưới đây được chạy trên mã cuối cùng của lượt này.
+
+| Kiểm tra | Kết quả | Ghi chú |
+|---|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt (mã thoát 0) | Chạy sau mọi thay đổi |
+| Vitest toàn bộ frontend | 480/480, 50 tệp | Chạy trước và sau thay đổi trang Phê duyệt |
+| Build production | Đạt | `ModelPage` 1 215,23 kB, gzip 334,99 kB |
+| Pytest toàn bộ backend, lần 1 | 1 922 đạt, 1 lỗi, 271 bỏ qua | Lỗi: `test_scheduler_survives_a_failing_tick` |
+| Pytest toàn bộ backend, lần 2 | **1 923 đạt, 0 lỗi, 271 bỏ qua** | Chạy sau mọi thay đổi mã |
+| Ca lỗi chạy riêng (2 lần) | Đạt cả hai lần | Kiểm tra độ ổn định |
+| Ruff `check .` và `format --check .` | Đạt (376 tệp) | Xem mục 16.28.8 |
+| Kiểm thử tài liệu (`tests/unit/test_docs.py`) | 243/243 đạt | Chạy lại sau khi thêm mục này |
+| Đánh giá AI `run_eval.py` | 61/61 theo chính sách V6 hiện hành; 60/61 theo kỳ vọng lịch sử | Ca `injection-05` đã bị thay thế bởi kỳ vọng hiện hành của chính sách V6 |
+| Kịch bản trình duyệt | Chạy được, nhưng chưa là bộ kiểm thử trong repo | Xem ghi chú |
+
+**Phân loại 271 ca bị bỏ qua:** 270 ca cần PostgreSQL (biến `SMARTHOME_TEST_DATABASE_URL` chưa đặt) và 1 ca chỉ chạy trên POSIX (SIGHUP). **Không ca nào trong 271 được tính là đạt.**
+
+**Về ca thất bại lần 1:** `test_scheduler_survives_a_failing_tick` dùng tick 1 ms và chờ 20 ms thực tế, rồi kiểm tra đã có ít nhất 2 lần gọi. Khi chạy cùng toàn bộ bộ kiểm thử, thời gian có thể không đủ. Lần chạy lại toàn bộ và chạy riêng đều đạt. Đây được ghi nhận là **kiểm thử dễ chập chờn theo thời gian**, chưa phải lỗi logic. Chưa sửa để tránh làm yếu kiểm thử. Nên chuyển sang đồng hồ giả trong một lượt sau.
+
+**Về kịch bản trình duyệt:** các kịch bản Playwright (`p6-governance.mjs`, `p6-lifecycle.mjs`, `p6-steps.mjs`, `p6-mobile2.mjs`, `p6-wc.mjs`) nằm trong thư mục tạm của phiên, không nằm trong repo. Điều này làm kết quả khó tái lập; nên đưa chúng vào `web/e2e` ở một lượt sau.
+
+#### 16.28.8 Lỗi phát sinh và cách sửa
+
+| Lỗi | Nguyên nhân | Sửa |
+|---|---|---|
+| `ruff check .` báo 32 lỗi | Các script Blender Phase 3D chưa từng được kiểm tra bằng lệnh toàn repo; lệnh trước đó chỉ chạy trên `src` và `tests` | Định dạng lại, sửa `B905` bằng `strict=False` (giữ đúng hành vi), ngắt dòng chú thích |
+| Trang Phê duyệt ghi "lệnh của thành viên" khi chủ nhà là người gửi | Câu mô tả cố định | Đổi thành "Lệnh nhạy cảm đang chờ chủ nhà xác nhận tại đây, dù người gửi là ai." Không có kiểm thử nào ghim câu cũ |
+| Điều khiển nâng cao chiếm khung 3D trên điện thoại | Bố cục cũ, không có vùng thu gọn | Thêm vùng thu gọn, xem mục 16.28.5 |
+| Bộ đo số tam giác báo số giống nhau | Bộ đếm bị đặt lại mỗi lần vẽ | Xem mục 16.28.2 |
+| Hình học tăng mãi | Không có `dispose` | Xem mục 16.28.3 |
+
+Ghi chú về Playwright: một thử nghiệm bấm nút "Mô hình 3D" trên thanh điều hướng di động báo bị phần tử thẻ thiết bị chặn. Khi đo lại ở trạng thái nghỉ trên trang tổng quan, nút này không bị che. Lỗi không tái hiện được, nên **không sửa**.
+
+#### 16.28.9 Ảnh bằng chứng
+
+Ảnh mới của lượt này nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/`, không ghi đè ảnh cũ:
+
+| Tệp | Nội dung |
+|---|---|
+| `phase4e-gov-run2-1-confirmed-ui.png` | S1 xác nhận |
+| `phase4e-gov-run2-3-failed-ui.png` | S3 thất bại |
+| `phase4e-gov-run2-4-unverified-ui.png` | S4 chưa xác minh |
+| `phase4e-gov-run2-5-pending-approval-ui.png` | S5 chờ phê duyệt |
+| `phase4e-gov-run2-6-rejected-ui.png` | S6 bị từ chối |
+| `phase4e-mobile-r2-360-3d.png`, `-390-3d.png`, `-430-3d.png` | Bố cục di động sau sửa, trạng thái thu gọn |
+| `phase4e-wc-ground-inspect.png` | WC tầng trệt, chưa giải quyết |
+
+Ảnh `phase4e-governance-*` (lần chạy thử đầu) vẫn ở thư mục cũ, không dùng làm bằng chứng. Ba ảnh `phase4e-mobile-{360,390,430}-3d.png` từ lần chạy hỏng đã được chuyển sang thư mục tạm của phiên, không xóa.
+
+#### 16.28.10 Tệp thay đổi
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/src/twin/LivingStats3D.tsx` | Sửa bộ đo: cộng dồn lệnh vẽ, đếm hình học và mesh trong đồ thị cảnh |
+| `web/src/twin/LivingFurniture3D.tsx` | Giải phóng tập nội thất và hình học rèm khi thay thế |
+| `web/src/twin/LivingHouse3D.tsx` | Giải phóng tường gộp, khung cửa sổ, cầu thang |
+| `web/src/pages/ModelPage.tsx` | Vùng điều khiển nâng cao thu gọn trên điện thoại |
+| `web/src/styles.css` | CSS cho vùng thu gọn |
+| `web/src/pages/ApprovalsPage.tsx` | Sửa lời nhắc trang Phê duyệt |
+| `web/blender/build_living_assets.py`, `web/blender/verify_living_assets.py` | Sửa lỗi Ruff, không đổi hành vi |
+| `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md` | Mục 16.28 |
+| Các ảnh liệt kê ở mục 16.28.9 | Bằng chứng mới |
+
+Các tệp không được đưa vào commit: `eval/results/*.json` (tám tệp không liên quan) và các ảnh `phase4b-*` chưa theo dõi.
+
+#### 16.28.11 Chưa hoàn thành và vì sao
+
+| Việc | Lý do | Bước tiếp theo |
+|---|---|---|
+| PostgreSQL (270 ca) | Thiếu cấu hình của chủ dự án | Làm theo mục 16.27.3 |
+| Vật sáng trong WC tầng trệt | Chưa truy vết được đối tượng che khuất | Truy vết đường từ camera tới mục tiêu trong hình học |
+| Ảnh nhãn "Không được phép" (S2) | Chưa đưa vào kịch bản chụp | Thêm bước chụp vào kịch bản |
+| Ảnh cô lập giữa các nhà (S7) | Mới kiểm chứng bằng API | Thêm kịch bản trình duyệt tương ứng |
+| Vòng lặp chưa đo: chất lượng, đổi nhà, 2D/3D, GLB 404 | Chưa chạy trong lượt này | Mở rộng `p6-lifecycle` |
+| Kiểm thử chập chờn `test_scheduler_survives_a_failing_tick` | Phụ thuộc thời gian thực | Dùng đồng hồ giả, không đổi ngưỡng |
+| Kịch bản trình duyệt nằm ngoài repo | Chưa đưa vào `web/e2e` | Chuyển vào repo |
+| Hiệu năng trên điện thoại thật | Không có thiết bị | Hướng dẫn tại mục 16.27.3 và dưới đây |
+
+**Hướng dẫn kiểm tra trên điện thoại thật:** mở ứng dụng bằng trình duyệt trên điện thoại, tắt chế độ "Trang web dành cho máy tính", chọn nhà Living, chọn Mô hình 3D, rồi xoay mô hình. Ghi lại thời gian đến khung hình đầu tiên và số khung mỗi giây khi xoay; ghi rõ mức chất lượng đã chọn. Không so sánh trực tiếp với số đo trên máy tính trong tài liệu này.
+
+#### 16.28.12 Kết luận sẵn sàng
+
+**Phase 4 chưa hoàn tất về độ tin cậy.** Lý do:
+
+- CP6 PostgreSQL vẫn bị chặn; theo yêu cầu, đây là blocker phát hành.
+- CP4 còn một vật sáng trong WC tầng trệt chưa được giải quyết.
+- CP1 thiếu ảnh cho trạng thái "Không được phép" và cô lập giữa các nhà trên trình duyệt.
+
+Các điều kiện đã đạt, có bằng chứng: lệnh thất bại, chưa xác minh, bị từ chối và chờ phê duyệt đều không làm đổi hình học xác nhận; số tam giác đo đúng; hình học không rò rỉ trong 10 chu kỳ; bố cục điện thoại đưa khung 3D lên trên; toàn bộ kiểm thử đã chạy lại đều đạt, trừ một ca chập chờn đã kiểm chứng là đạt khi chạy lại.
+
+**Phase 5 vẫn chưa bắt đầu.** Các hiệu ứng nâng cao (ánh sáng đèn, rèm động, ngày đêm bên ngoài, TV, quạt, điều hòa) chưa được triển khai trong lượt này, đúng phạm vi.
