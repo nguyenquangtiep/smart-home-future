@@ -860,6 +860,10 @@ Kiểm tại máy: 406 đạt, 22 bỏ qua. 22 test bỏ qua là test PostgreSQL
 
 Kiểm tra cho thấy phép bỏ dấu câu trong `is_acceptance` xóa dấu hỏi, nên "Được?", "Có?", "Ừ?", "Có làm đi?" và "ok?" đều bị tính là chấp nhận. Đây là lỗi thật. Sửa: câu có dấu hỏi (ASCII hoặc toàn chiều) không bao giờ là chấp nhận. Test tham số hóa khẳng định cả hai chiều: câu hỏi bị từ chối, câu khẳng định vẫn được chấp nhận.
 
+### 8M.2b Lỗi CI phát hiện sau khi đẩy commit `175528b`
+
+Job `checks` đỏ ở bước `Eval` (`run_eval.py`): script chỉ đếm kỳ vọng lịch sử nên thoát mã 1 khi `injection-05` không còn đạt 61/61. Test pytest đã khai báo ca này bị thay thế, nhưng script CI thì không. Sửa: đưa danh sách thay thế vào `smarthome.evaluation.SUPERSEDED_BY_FINAL_GATE` (một nguồn chung). Script in cả hai con số: **60/61 theo kỳ vọng lịch sử** và **61/61 theo chính sách V6 hiện hành** (1 ca thay thế được kiểm đúng kỳ vọng hiện hành). Không dán nhãn lịch sử thành 100%. CI trên commit `66dd699` xanh.
+
 ### 8M.3 Trạng thái phát hành
 
 | Mục | Trạng thái |
