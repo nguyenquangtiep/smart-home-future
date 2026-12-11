@@ -136,5 +136,22 @@ Kết quả đo ngày 11/12/2026: sofa `7cbf4fcb16e286b587a7bfb978947ad7bd810605
 
 ### Dự phòng
 
-Nếu GLB không tải được (lỗi mạng, 404, lỗi giải mã), renderer hiển thị lại hình học thủ tục cùng vị trí. Chế độ `?assets=procedural` tắt GLB để đo và so sánh. Lỗi tải vẫn được trình duyệt ghi nhận như lỗi trang; cần xử lý thêm.
+Nếu GLB không tải được (lỗi mạng, 404, lỗi giải mã), renderer hiển thị lại hình học thủ tục cùng vị trí. Chế độ `?assets=procedural` tắt GLB để đo và so sánh. Từ phase 3F, lỗi tải được xử lý trong `livingAssetLoader.ts`: cảnh báo `console.warn` nêu tài sản và lý do, và không còn lỗi trang chưa bắt (xem mục 15.4 của tài liệu V6.1).
 
+
+### Kiểm tra tài sản bằng Blender (phase 3F)
+
+Script `web/blender/verify_living_assets.py` chạy nền, nhập từng GLB và báo cáo số mesh, số tam giác, lớp UV, khoảng UV, kích thước hộp và vật liệu. Chạy từ thư mục gốc repo:
+
+```
+"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python web/blender/verify_living_assets.py
+```
+
+Kết quả đã chạy trên Blender 5.3.1:
+
+| Tài sản | Số mesh | Tam giác | Lớp UV | Tọa độ UV |
+|---|---|---|---|---|
+| `sofa-l-silver.glb` | 22 | 19.320 | 1 mỗi mesh | nằm trong 0 đến 1 |
+| `plant-indoor.glb` | 11 | 1.234 | 1 mỗi mesh | nằm trong 0 đến 1 |
+
+Script trả về `RESULT PASS` khi mọi mesh có tam giác và tổng số mesh lớn hơn 0.

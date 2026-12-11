@@ -1232,3 +1232,460 @@ Kết luận: **có thể bắt đầu Phase 4 về mặt kiến trúc và ngữ
 - Đèn, rèm, máy lạnh và TV chỉ là hình minh họa; không điều khiển được gì.
 - Số đo hiệu năng chỉ là phần mềm và chỉ so sánh tương đối trong cùng môi trường.
 - Chưa push, chưa merge, chưa deploy.
+
+## 15. Giai đoạn 3F: hoàn thiện nội thất, tối ưu hiển thị và chuẩn bị Phase 4
+
+### 15.1 Tóm tắt điều hành
+
+Giai đoạn này làm ba việc. Thứ nhất, **hoàn thiện năm nội thất còn thiếu** của phase 3E và sửa camera phòng tắm bị tường che. Thứ hai, **kiểm chứng xử lý lỗi tải GLB** trong trình duyệt và xác minh tài sản Blender bằng script nền. Thứ ba, **tối ưu cách vẽ**: gộp nội thất theo phòng, dùng LOD (mức chi tiết) theo phòng đang xem, thêm bốn mức chất lượng, và gộp tường và khung kính thành ít lượt vẽ hơn.
+
+Kết quả thực tế:
+
+- **Đã hoàn thành năm nội thất**: ghế dài ở sảnh, rèm phòng khách ngủ, rèm phòng ngủ chính, rèm phòng ngủ 2 và kệ sách phòng ngủ 2. Rèm được dựng theo cấu trúc dùng chung để sau này có thể mở, mở một phần hoặc đóng.
+- **Lỗi GLB đã được xử lý**: khi GLB trả về 404 hoặc nội dung không hợp lệ, trang không phát sinh lỗi chưa bắt (`pageerror`), phần thủ tục vẫn hiển thị, và cảnh vẫn chạy. Sau khi kiểm thử, tải bình thường đã được khôi phục.
+- **Số lượt vẽ và tam giác giảm mạnh so với trước** ở toàn nhà (900 → 170 lượt vẽ; 332.808 → 100.852 tam giác đo được, cùng phương pháp đo). Phòng khách khi xem chi tiết vẫn cao hơn mục tiêu tạm thời về tam giác (109.128 so với 100.000).
+- **Phòng tắm tầng trệt đã nhìn được** (thấy bồn cầu và chậu rửa). **Phòng tắm tầng lầu vẫn bị tường của chính phòng che một phần** và chưa đạt; xem 15.13.
+- **Kiểm kê 53 điểm gắn thiết bị** (22 điểm nội thất và 31 điểm cửa ra vào, cửa sổ) đã được lập từ dữ liệu nguồn. Chưa đăng ký thiết bị nào.
+
+Chưa đạt hoặc chưa xác minh: số đo tam giác trong trình duyệt chưa khớp với ngân sách dựng từ mã nguồn; cảnh vẫn còn các yếu tố thị giác chưa đạt; chưa đo trên điện thoại thật hoặc máy có GPU. Chi tiết ở các mục 15.9 và 15.13.
+
+### 15.2 Năm nội thất còn thiếu
+
+| Nội thất | Mã định danh | Phòng | Kích thước và vị trí | Ghi chú |
+|---|---|---|---|---|
+| Ghế dài ở sảnh | `foyer-bench` | Sảnh vào (`lh-foyer`) | dài 1,0 m, sâu 0,38 m (theo tham số dựng) | Gỗ, đệm vải xám, bốn chân kim loại đen. Kiểm thử bảo đảm mép ghế nằm trước vùng tiếp cận cửa. |
+| Rèm phòng khách ngủ | `guest-curtains` | Phòng khách ngủ (`lh-guest`) | cửa kính 9,3–10,7 m trên tường nam | Bộ rèm trái và phải, chung cấu trúc `curtainSet`. |
+| Rèm phòng ngủ chính | `master-curtains` | Phòng ngủ chính (`lh-master`) | cửa kính 2,1–3,9 m trên tường bắc | Kiểm thử bảo đảm không đè lên đầu giường và tủ quần áo khi rèm mở. |
+| Rèm phòng ngủ 2 | `bedroom2-curtains` | Phòng ngủ 2 (`lh-bedroom-2`) | cửa kính 7,1–8,9 m trên tường bắc | Khi mở hoàn toàn, rèm không chạm đầu giường. Khi đóng hoàn toàn, mép rèm có thể chạm đầu giường (xem 15.13). |
+| Kệ sách phòng ngủ 2 | `bedroom2-shelving` | Phòng ngủ 2 | dài 1,2 m, sâu 0,35 m, cao 1,9 m; sát tường tây | Bốn tầng, hai quyển sách, một bình hoa. |
+
+Ba bộ rèm dùng cùng một hàm dựng `curtainSet` trong `livingCurtains.ts`, cùng với rèm phòng khách của phase 3C. Tham số `closure` (0 là mở, 1 là đóng, giá trị giữa là mở một phần) đã sẵn sàng cho Phase 4. Chưa có trạng thái thiết bị nào được nối vào.
+
+Sáu điểm gắn thiết bị mới (`att-guest-curtain-*`, `att-master-curtain-*`, `att-bedroom2-curtain-*`) mô tả từng cánh rèm, và kiểm thử xác nhận vị trí trùng với cánh rèm đang vẽ.
+
+### 15.3 Camera phòng tắm và cắt tường tạm thời
+
+Phòng tắm tầng trệt rộng 2 × 3 m, phòng tắm tầng lầu rộng 3 × 3 m. Camera ngang mắt đặt cách tường khoảng 0,5 m, nên tường xung quanh chiếm gần hết khung hình.
+
+Đo khoảng cách từ camera đến từng mảng tường (`scratchpad` probe, không đưa vào mã):
+
+- Phòng tắm tầng trệt: một mảng tường cách camera 1,25 m, nằm trong khung hình, đã bị che khi nâng bán kính cắt từ 1,2 m lên 1,5 m.
+- Phòng tắm tầng lầu: tường che khung hình là tường của chính phòng, cách 2,3 đến 2,9 m. Bán kính không chạm tới các tường này, vì phòng chỉ rộng 3 m.
+
+Giải pháp đã triển khai:
+
+```mermaid
+flowchart TD
+  A[Đang xem phòng bằng camera ngang mắt] --> B{Bật ô 'Ẩn tường gần camera'?}
+  B -- Không --> Z[Vẽ đầy đủ tường]
+  B -- Có --> C[Ẩn tường trong bán kính 1,5 m quanh camera]
+  C --> D{Phòng đang xem có cạnh ngắn ≤ 3,5 m?}
+  D -- Không --> Z
+  D -- Có --> E[Ẩn tường CỦA PHÒNG ĐÓ nằm trong góc nhìn ±35°, cách ≤ 3 m]
+  E --> F[Vẽ phần còn lại: tường phòng bên cạnh, bên ngoài, nội thất]
+```
+
+- Tường chỉ được ẩn trong chế độ xem; mô hình dữ liệu và các mặt bằng 2D không đổi.
+- Quy tắc chỉ áp dụng cho phòng đang xem và chỉ với phòng nhỏ, để không ảnh hưởng phòng khách và phòng ngủ chính.
+- Không tạo góc nhìn siêu rộng để nhét thêm khung hình.
+
+Kết quả trong trình duyệt: phòng tắm tầng trệt đã nhìn được chậu và bồn cầu. Phòng tắm tầng lầu được cải thiện nhưng **chưa đạt**: các mảng tường của chính phòng cách 2,3 m vẫn che phần lớn khung hình, và quy tắc hiện tại không ẩn chúng vì chúng vượt ngưỡng 3 m. Nâng ngưỡng sẽ ẩn cả tường bên cạnh và ngoài nhà. Đây là hạn chế đã biết, không được che giấu.
+
+Ảnh: `phase3f-medium-room-wc-ground.png`, `phase3f-medium-room-wc-upper.png`. Ảnh trước khi sửa: `phase3e-11-bathroom-ground.png`, `phase3e-12-bathroom-upper.png`.
+
+### 15.4 Lỗi tải GLB: nguyên nhân và kiểm chứng
+
+**Nguyên nhân.** Hook `useGLTF` của drei đẩy promise lỗi lên Suspense. Với lỗi 404, promise bị từ chối và được ghi nhận như lỗi chưa bắt của trang, dù cảnh vẫn chạy bằng phương án thủ tục.
+
+**Cách sửa.** `livingAssetLoader.ts` tải GLB bằng `GLTFLoader.loadAsync` qua bộ đệm theo URL. Mỗi URL chỉ tải một lần. Khi lỗi xảy ra, trạng thái chuyển sang `failed`, một cảnh báo `console.warn` nêu rõ tài sản và lý do được ghi lại, và phần thủ tục tiếp tục hiển thị. Mã lập trình không mong đợi (ví dụ lỗi trong bộ tải) vẫn được ném ra, không bị nuốt. Không có console error nào bị tắt.
+
+Trạng thái tải:
+
+| Trạng thái | Hiển thị |
+|---|---|
+| Đang tải | Hình học thủ tục |
+| Sẵn sàng | GLB; hình học thủ tục của chi tiết được thay thế |
+| Lỗi (404, nội dung không hợp lệ) | Hình học thủ tục, kèm cảnh báo |
+
+**Kiểm chứng trong trình duyệt** (`qa/glb-failure.mjs`, Chrome với SwiftShader, route interception cho `**/models/living/*.glb`):
+
+| Trường hợp | Số yêu cầu GLB | Canvas | Lỗi chưa bắt | Cảnh báo `living-assets` |
+|---|---|---|---|---|
+| GLB trả 404 | 2 | 2 | **0** | 2 |
+| GLB trả HTML thay vì nhị phân | 2 | 2 | **0** | 2 |
+| Khôi phục (không chặn) | 2 yêu cầu, cả hai 200 | 2 | **0** | 0 |
+
+Ghi chú: trong trường hợp 404, Chrome vẫn ghi hai dòng `Failed to load resource` của chính trình duyệt. Đó là nhật ký mạng của trình duyệt, không phải lỗi của ứng dụng, và không thể tắt từ mã ứng dụng.
+
+### 15.5 So sánh GLB và thủ tục, và kiểm tra UV Blender
+
+Script `web/blender/verify_living_assets.py` chạy nền bằng Blender 5.3.1, nhập từng GLB và báo cáo số tam giác, lớp UV, khoảng UV, kích thước hộp và vật liệu.
+
+```
+blender.exe -b --factory-startup --python web/blender/verify_living_assets.py
+```
+
+Kết quả (đã chạy, `RESULT PASS`):
+
+- `sofa-l-silver.glb`: 22 mesh, 19.320 tam giác. Mọi mesh có đúng một lớp UV. Mọi tọa độ UV nằm trong khoảng 0 đến 1.
+- `plant-indoor.glb`: 11 mesh, 1.234 tam giác. Mọi mesh có một lớp UV, và mọi tọa độ UV nằm trong khoảng 0 đến 1.
+
+Chưa kiểm tra lại tính tất định của GLB (băm nội dung) trong giai đoạn này. Ghi chú này vẫn áp dụng cho kết quả phase 3D.
+
+So sánh GLB và thủ tục (cùng camera, cùng ánh sáng, cùng cửa sổ trình duyệt, chế độ trung bình):
+
+| Ảnh | Nội dung |
+|---|---|
+| `phase3f-medium-room-living.png` | GLB: sofa có đệm tách, cây có cành và lá hẹp |
+| `phase3f-procedural-room-living.png` | `?assets=procedural`: sofa hình hộp bo tròn, cây có đĩa lá tròn |
+
+Khác biệt nhìn thấy rõ nhất là cây. Sofa thủ tục đã gần với sofa GLB về hình khối, nhưng đường nét đệm kém hơn.
+
+### 15.6 Kiểm kê nguồn tam giác và lượt vẽ
+
+Kiểm kê trước khi tối ưu (phase 3E, cùng phương pháp đo, xem 15.9):
+
+- Lưới nội thất: 321 mesh, khoảng 208.164 tam giác. Đệm mềm (`soft`) chiếm 89.856 tam giác (48 mesh), lá cây dạng cầu chiếm 74.160 tam giác (103 mesh).
+- Lượt vẽ phụ thuộc chủ yếu vào **số mesh**, cộng với lượt đổ bóng lặp lại. Số tam giác bị chi phối bởi cầu và đệm.
+- Kiến trúc: khoảng 211 hộp, khoảng 2.532 tam giác, nhưng mỗi hộp là một mesh riêng.
+
+Ngân sách dựng từ mã nguồn (bộ dựng hình học dùng chung, mức trung bình, toàn bộ tầng, không tính GLB; `scratchpad/probe/budget.json`, `floors.json`):
+
+| Cấu hình | Tam giác nội thất thủ tục |
+|---|---|
+| Toàn nhà, trung bình | 64.816 |
+| Toàn nhà, cao (mọi phòng chi tiết) | 210.608 |
+| Chỉ tầng trệt | 42.964 |
+| Chỉ tầng lầu | 21.852 |
+| Phòng khách chi tiết, trung bình | 127.728 |
+| Phòng ngủ chính chi tiết, trung bình | 72.944 |
+| Phòng tắm tầng trệt chi tiết, trung bình | 64.944 |
+
+Kiến trúc thêm khoảng 2.532 tam giác. GLB sofa thêm 19.320 tam giác, GLB cây thêm 1.234 tam giác mỗi cây, và thay thế hình học thủ tục tương ứng.
+
+Nguồn lượt vẽ bổ sung: tường và kính được vẽ từng mảnh (xem 15.7); mỗi đường ống, bóng đổ, và khung cửa sổ là mesh riêng. Đây là phần đã được gộp trong phase này.
+
+### 15.7 Kiến trúc hiển thị
+
+```mermaid
+flowchart LR
+  M[Mô hình nhà Living] --> F[Nội thất: primitive]
+  F --> L{Phòng đang xem?}
+  L -- Có --> D[Chi tiết: 24x40 đệm, 28 trụ, 24x16 cầu]
+  L -- Không --> O[Tổng quan: 10x16 đệm, 12 trụ, 8x6 cầu]
+  D --> G[Gộp theo phòng, mức chi tiết, vai trò vật liệu]
+  O --> G
+  F --> S[Điểm gắn thiết bị: tách riêng, không gộp]
+  M --> W[Tường, kính, cầu thang: gộp theo loại]
+  G --> R[Renderer]
+  S --> R
+  W --> R
+  GLB[GLB sofa, cây] --> R
+```
+
+- **Gộp nội thất** (`buildFurnitureChunks`): mỗi nhóm (phòng, mức chi tiết, vai trò vật liệu) thành một mesh. Hiện có 40 chunk và 17 primitive vẫn tách riêng.
+- **Tách riêng** các thứ có thể điều khiển sau này: điểm gắn thiết bị, rèm, tranh, đèn phát sáng. Không gộp chúng.
+- **Tường, kính, cầu thang** được gộp theo loại (`WallBatch`, `mergeBoxes`). Khung cửa sổ gộp thành một mesh.
+- **LOD** (`livingLod.ts`): phòng đang xem dùng mức chi tiết, các phòng khác dùng mức của chất lượng. Số đoạn chia của đệm, trụ và cầu được giảm ở tổng quan.
+- **Tải tài sản**: GLB tải theo URL qua bộ đệm dùng chung; hình học nội thất được dựng một lần theo khóa chunk.
+- **Vẽ theo yêu cầu** (`frameloop="demand"`): canvas chỉ vẽ lại khi cảnh thay đổi hoặc camera thay đổi. `invalidate()` được gọi sau khi đặt lại camera. Khi không đang xem, canvas không vẽ (`frameloop="never"`).
+
+Đã xác minh trong trình duyệt: đổi phòng, đổi tầng, đặt lại camera và chọn chất lượng đều vẽ lại đúng cảnh (các ảnh 15.10). **Chưa kiểm thử**: xoay quỹ đạo liên tục trong chế độ `demand` có phản hồi đủ nhanh không. Cần kiểm tra bằng tay.
+
+Ranh giới: vòng đời tài nguyên (`dispose`) đã được xử lý cho hình học tạo bằng bộ dựng, nhưng chưa đo rò rỉ bộ nhớ khi chuyển nhà nhiều lần.
+
+### 15.8 Chất lượng: thấp, vừa, cao, tự động
+
+Cấu hình trung tâm nằm trong `livingQuality.ts`.
+
+| Mục | Thấp | Vừa | Cao |
+|---|---|---|---|
+| Tỉ lệ điểm ảnh | 1 | 1 đến 1,5 | 1 đến 2 |
+| Bản đồ bóng | 1024 | 2048 | 2048 |
+| Bóng tiếp xúc | Tắt | Bật | Bật |
+| Chi tiết phòng không xem | Tổng quan | Tổng quan | Chi tiết |
+| Tải GLB | Thủ tục | Phòng đang xem | Luôn |
+| Bản đồ vải | Tắt | Bật | Bật |
+| Khử răng cưa | Tắt | Bật | Bật |
+
+- **Tự động** chọn Thấp khi máy có ≤ 4 nhân, hoặc bộ nhớ ≤ 4 GB, hoặc thiết bị cảm ứng thô. Trường hợp khác chọn Vừa. Tự động **không bao giờ** chọn Cao.
+- Lựa chọn của người dùng được lưu trong trình duyệt, khóa `smarthome.living.quality`, và được kiểm tra khi đọc lại. Giá trị không hợp lệ quay về Tự động.
+- Mức Thấp vẫn giữ kiến trúc, nhận biết nội thất, chọn phòng, vị trí điểm gắn thiết bị và chỗ hiển thị trạng thái sau này. Chỉ giảm chi tiết hình học và bóng.
+- Điều khiển nằm trong ô **Kiểm tra chi tiết** (không làm rối giao diện chính).
+- Mặt bằng 2D không phụ thuộc WebGL và luôn sẵn sàng.
+
+Ghi chú: lựa chọn chất lượng đổi khóa `key` của canvas, nên canvas được dựng lại. Chưa đo thời gian chuyển đổi này.
+
+### 15.9 Hiệu năng
+
+**Môi trường đo**: Chrome headless (phiên bản cài sẵn trên máy), **SwiftShader (vẽ bằng phần mềm trên CPU)**, cửa sổ 1440 × 1000 px, mobile 390 × 844 px. Kết quả chỉ so sánh tương đối trong cùng môi trường. Không dùng để suy ra hiệu năng điện thoại hay máy có GPU.
+
+**Phương pháp đo**: đếm lượt `drawElements`/`drawArrays` và tam giác trong mỗi khung chính (giữa hai lần `clear` trên framebuffer mặc định). Trung vị được lấy trên các khung có vẽ. Kiểm chứng: kết quả trước khi sửa (commit `9606022`) khớp báo cáo phase 3E: toàn nhà 900 lượt và 332.808 tam giác, phòng khách 501 lượt và 163.662 tam giác.
+
+| Cảnh | Trước (`9606022`): lượt vẽ · tam giác | Sau, vừa: lượt vẽ · tam giác | Ghi chú |
+|---|---|---|---|
+| Toàn nhà | 900 · 332.808 | 170 · 100.852 | |
+| Tầng trệt | 611 · 211.908 | 156 · 100.852 | xem 15.13 về số tam giác |
+| Tầng lầu | 383 · 122.414 | 146 · 100.852 | xem 15.13 |
+| Phòng khách (xem phòng) | 501 · 163.662 | 168 · 109.128 | sau: phòng vẽ chi tiết |
+| Phòng khách, cao | chưa đo | 193 · 171.428 | cao có chi tiết toàn nhà |
+| Phòng ngủ chính (chi tiết) | chưa đo cùng điều kiện | 164 · 124.222 | |
+| Toàn nhà, thấp | không có mức chất lượng | 170 · 100.852 | |
+| Toàn nhà, cao | không có mức chất lượng | 170 · 100.852 (lượt tối đa 301) | không khớp ngân sách; xem 15.13 |
+| Toàn nhà, mobile 390 px | 900 · 332.808 | 170 · 100.852 | |
+
+**Mục tiêu tạm thời** (§13, không phải yêu cầu đã xác minh):
+
+| Mục tiêu | Kết quả | Đạt? |
+|---|---|---|
+| Toàn nhà: ≤ 450 lượt vẽ | 170 | Đạt |
+| Toàn nhà: ≤ 180.000 tam giác | 100.852 | Đạt, nhưng số đo chưa được giải thích đầy đủ |
+| Phòng khách: ≤ 250 lượt vẽ | 168 | Đạt |
+| Phòng khách: ≤ 100.000 tam giác | 109.128 (vừa) | **Chưa đạt**, vượt khoảng 9% |
+
+Không đánh đổi thị giác để đạt con số. Với mức vừa, phòng khách chỉ vượt khoảng 9%; mức cao vượt nhiều hơn (171.428).
+
+**Chưa đo**: thời gian khung (frame time) ở trạng thái ổn định, vì canvas vẽ theo yêu cầu. Thời gian từ lúc nhấn nút đến khung đầu tiên chỉ đo sơ bộ (khoảng 1 đến 4 giây trong các lần chạy, môi trường phần mềm, không dùng để kết luận). Dung lượng GLB: sofa 555 KB, cây 58 KB. Dung lượng bundle: xem 15.11.
+
+### 15.10 Ảnh trước và sau
+
+Tất cả nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/`.
+
+| Ảnh | Nội dung |
+|---|---|
+| [phase3f-00-before-house-overview.png](assets/v6-1-living/phase3f-00-before-house-overview.png) | Trước: toàn nhà, `9606022` |
+| [phase3f-medium-house-overview.png](assets/v6-1-living/phase3f-medium-house-overview.png) | Sau: toàn nhà, vừa |
+| [phase3f-low-house-overview.png](assets/v6-1-living/phase3f-low-house-overview.png) | Toàn nhà, thấp |
+| [phase3f-high-house-overview.png](assets/v6-1-living/phase3f-high-house-overview.png) | Toàn nhà, cao |
+| [phase3f-00-before-room-living.png](assets/v6-1-living/phase3f-00-before-room-living.png) | Trước: phòng khách |
+| [phase3f-medium-room-living.png](assets/v6-1-living/phase3f-medium-room-living.png) | Sau: phòng khách, vừa |
+| [phase3f-high-room-living.png](assets/v6-1-living/phase3f-high-room-living.png) | Phòng khách, cao |
+| [phase3f-low-room-living.png](assets/v6-1-living/phase3f-low-room-living.png) | Phòng khách, thấp |
+| [phase3f-procedural-room-living.png](assets/v6-1-living/phase3f-procedural-room-living.png) | Phòng khách, `?assets=procedural` |
+| [phase3f-medium-room-master.png](assets/v6-1-living/phase3f-medium-room-master.png) | Phòng ngủ chính: rèm mở, giường, tủ đầu giường |
+| [phase3f-medium-room-bedroom-2.png](assets/v6-1-living/phase3f-medium-room-bedroom-2.png) | Phòng ngủ 2: rèm và kệ sách |
+| [phase3f-medium-room-guest.png](assets/v6-1-living/phase3f-medium-room-guest.png) | Phòng khách ngủ: cửa sổ hiện như một mảng sáng phẳng |
+| [phase3f-medium-room-foyer.png](assets/v6-1-living/phase3f-medium-room-foyer.png) | Sảnh vào: ghế dài |
+| [phase3f-medium-room-wc-ground.png](assets/v6-1-living/phase3f-medium-room-wc-ground.png) | Phòng tắm tầng trệt (đã cắt tường) |
+| [phase3f-medium-room-wc-upper.png](assets/v6-1-living/phase3f-medium-room-wc-upper.png) | Phòng tắm tầng lầu (còn bị che một phần) |
+| [phase3f-mobile-house-overview.png](assets/v6-1-living/phase3f-mobile-house-overview.png) | Mobile 390 px: toàn nhà |
+| [phase3f-mobile-room-living.png](assets/v6-1-living/phase3f-mobile-room-living.png) | Mobile 390 px: phòng khách (chỉ thấy phần đầu trang; khung 3D nằm dưới bảng điều khiển) |
+
+Ảnh chụp chưa được đánh giá bằng mắt từng chi tiết ở mức cao và thấp. Sự khác biệt giữa các mức cần được người xem kiểm tra.
+
+Ảnh đã được kiểm tra bằng mắt: phòng khách vừa, phòng ngủ chính, phòng ngủ 2, sảnh vào, phòng tắm tầng trệt và tầng lầu, mobile, và GLB so với thủ tục. Ảnh toàn nhà được kiểm tra ở mức bố cục.
+
+### 15.11 Kiểm thử
+
+| Kiểm thử | Lệnh | Kết quả |
+|---|---|---|
+| Kiểm tra kiểu TypeScript | `npx tsc --noEmit` trong `web/` | Đạt |
+| Vitest toàn bộ frontend | `npx vitest run` trong `web/` | **46 tệp, 414 kiểm thử đều đạt** |
+| Build production | `npm run build` trong `web/` | Đạt; `ModelPage` 1.222,63 kB (gzip 336,78 kB) |
+| Kiểm thử tài liệu | `pytest tests/unit/test_docs.py` | **243/243 đạt** |
+| Xác minh GLB trong Blender | `verify_living_assets.py` | `RESULT PASS` |
+| Trình duyệt: lỗi GLB | `qa/glb-failure.mjs` | Không có lỗi chưa bắt trong ba trường hợp (15.4) |
+| Trình duyệt: ảnh và số đo | `qa/phase3f-views.mjs`, `qa/perf-3f.mjs` | 17 ảnh `phase3f-*`, số đo ở 15.9 |
+
+Kiểm thử mới trong giai đoạn này:
+
+- `livingCutaway.test.ts`: `blocksRoomView` chỉ ẩn tường của phòng đang xem, trong góc nhìn, trong khoảng cách; không ẩn tường phòng bên cạnh, tường đằng sau camera, hay tường quá xa.
+- `livingGeometryBuild.test.ts`: `mergeBoxes` cộng đúng số tam giác và đặt đúng vị trí hộp.
+- `livingCurtains.test.ts`, `livingFurnishingCompletion.test.ts`: năm nội thất, vị trí điểm gắn, không che lối đi, không đè đầu giường khi rèm mở.
+- `livingAssetLoader.test.ts`: tải một lần, lỗi được báo cáo, trạng thái pending/failed/ready.
+- `livingQuality.test.ts`: tự động không chọn cao, giá trị lưu không hợp lệ bị bỏ qua.
+- `livingGeometryBuild.test.ts`: số đoạn chia theo mức chi tiết (LOD) và gộp chunk.
+
+Không chạy kiểm thử backend, vì không sửa mã backend.
+
+### 15.12 Kiểm kê điểm gắn thiết bị cho Phase 4
+
+Nguồn: `FURNITURE_ATTACHMENTS` (22 điểm) và `openingAttachments(LIVING_HOME)` (31 điểm), tổng **53**. Con số 47 trong các báo cáo trước đây là số trước khi thêm sáu điểm rèm phòng ngủ.
+
+Thống kê theo loại:
+
+| Loại | Số điểm | Phân loại đề xuất |
+|---|---|---|
+| `ceiling-light` (đèn trần) | 4 | Thiết bị độc lập (ứng viên) |
+| `bedside-light` (đèn đầu giường) | 4 | Thiết bị độc lập (ứng viên) |
+| `floor-lamp` (đèn sàn) | 1 | Thiết bị độc lập (ứng viên) |
+| `television` (TV) | 1 | Thiết bị độc lập (ứng viên) |
+| `air-conditioner` (máy lạnh) | 1 | Thiết bị độc lập (ứng viên) |
+| `kitchen-appliance` (bếp, lò) | 2 | Thiết bị độc lập (ứng viên) |
+| `kitchen-appliance` (tủ lạnh) | 1 | Hoãn: luôn bật, chưa cần điều khiển |
+| `curtain` (cánh rèm) | 8 | Gộp thành 4 thiết bị theo bộ rèm |
+| `window` (cửa sổ, mở) | 18 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| `door` (cửa ra vào, cửa đi) | 13 | Kiến trúc; khóa cửa để hoãn |
+
+Bảng 53 điểm (sinh tự động từ dữ liệu nguồn; cột "Vị trí" là tọa độ mét trong mô hình, trục y hướng lên):
+
+| Mã điểm | Tầng | Phòng | Loại | Khả năng | Tên hình hiển thị | Vị trí | Phân loại |
+|---|---|---|---|---|---|---|---|
+| att-living-ceiling | Tầng trệt | Phòng khách | ceiling-light | power, brightness, colour-temperature | ceiling-strip | 5.50, 2.79, 2.50 | Thiết bị độc lập (ứng viên) |
+| att-kitchen-ceiling | Tầng trệt | Bếp | ceiling-light | power, brightness, colour-temperature | kitchen-ceiling-strip | 9.80, 2.79, 2.00 | Thiết bị độc lập (ứng viên) |
+| att-dining-pendant | Tầng trệt | Phòng ăn | ceiling-light | power, brightness, colour-temperature | dining-pendant-shade | 1.30, 1.85, 5.20 | Thiết bị độc lập (ứng viên) |
+| att-master-ceiling | Tầng lầu | Phòng ngủ chính | ceiling-light | power, brightness, colour-temperature | master-ceiling-strip | 3.00, 2.79, 2.50 | Thiết bị độc lập (ứng viên) |
+| att-master-bedside-west | Tầng lầu | Phòng ngủ chính | bedside-light | power, brightness | master-bedside-lamp-west | 0.60, 0.60, 1.00 | Thiết bị độc lập (ứng viên) |
+| att-master-bedside-east | Tầng lầu | Phòng ngủ chính | bedside-light | power, brightness | master-bedside-lamp-east | 0.60, 0.60, 3.90 | Thiết bị độc lập (ứng viên) |
+| att-guest-bedside | Tầng trệt | Phòng khách ngủ | bedside-light | power, brightness | guest-bedside-lamp | 9.30, 0.62, 5.10 | Thiết bị độc lập (ứng viên) |
+| att-bedroom2-bedside | Tầng lầu | Phòng ngủ 2 | bedside-light | power, brightness | bedroom2-bedside-lamp | 9.20, 0.60, 0.50 | Thiết bị độc lập (ứng viên) |
+| att-living-floor-lamp | Tầng trệt | Phòng khách | floor-lamp | power, brightness | lamp-shade | 3.45, 1.50, 0.75 | Thiết bị độc lập (ứng viên) |
+| att-living-television | Tầng trệt | Phòng khách | television | power, input | tv-screen | 7.83, 1.30, 3.60 | Thiết bị độc lập (ứng viên) |
+| att-living-curtain-west | Tầng trệt | Phòng khách | curtain | position | curtain-west | 3.40, 1.37, 0.24 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-living-curtain-east | Tầng trệt | Phòng khách | curtain | position | curtain-east | 7.60, 1.37, 0.24 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-guest-curtain-west | Tầng trệt | Phòng khách ngủ | curtain | position | guest-curtain-west | 9.45, 1.37, 7.76 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-guest-curtain-east | Tầng trệt | Phòng khách ngủ | curtain | position | guest-curtain-east | 10.55, 1.37, 7.76 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-master-curtain-west | Tầng lầu | Phòng ngủ chính | curtain | position | master-curtain-west | 2.25, 1.37, 0.24 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-master-curtain-east | Tầng lầu | Phòng ngủ chính | curtain | position | master-curtain-east | 3.75, 1.37, 0.24 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-bedroom2-curtain-west | Tầng lầu | Phòng ngủ 2 | curtain | position | bedroom2-curtain-west | 6.99, 1.37, 0.20 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-bedroom2-curtain-east | Tầng lầu | Phòng ngủ 2 | curtain | position | bedroom2-curtain-east | 9.02, 1.37, 0.20 | Thiết bị độc lập theo bộ rèm (ứng viên) |
+| att-living-ac | Tầng trệt | Phòng khách | air-conditioner | power, mode, temperature | ac-body | 7.74, 2.42, 4.45 | Thiết bị độc lập (ứng viên) |
+| att-kitchen-cooktop | Tầng trệt | Bếp | kitchen-appliance | power | kitchen-cooktop | 9.80, 0.91, 0.46 | Thiết bị độc lập (ứng viên) |
+| att-kitchen-fridge | Tầng trệt | Bếp | kitchen-appliance | power | kitchen-fridge-body | 11.50, 0.95, 0.45 | Hoãn (luôn bật, chưa cần) |
+| att-kitchen-oven | Tầng trệt | Bếp | kitchen-appliance | power | kitchen-oven-front | 10.55, 0.44, 0.76 | Thiết bị độc lập (ứng viên) |
+| att-opening-living-ground:lh-foyer:x:0.07:0.60 | Tầng trệt | Sảnh vào | window | open-close | living-ground:lh-foyer:x:0.07:0.60 | 1.50, 0.90, 0.07 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-foyer:z:0.07:1.05 | Tầng trệt | Sảnh vào | door | lock, open-close | living-ground:lh-foyer:z:0.07:1.05 | 0.07, 0.00, 1.50 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-foyer:z:2.93:1.05 | Tầng trệt | Sảnh vào | door | lock, open-close | living-ground:lh-foyer:z:2.93:1.05 | 2.93, 0.00, 1.50 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-living:x:0.07:3.25 | Tầng trệt | Phòng khách | window | open-close | living-ground:lh-living:x:0.07:3.25 | 5.50, 0.00, 0.07 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-living:x:4.93:3.55 | Tầng trệt | Phòng khách | door | lock, open-close | living-ground:lh-living:x:4.93:3.55 | 4.00, 0.00, 4.93 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-kitchen:x:0.07:9.10 | Tầng trệt | Bếp | window | open-close | living-ground:lh-kitchen:x:0.07:9.10 | 10.00, 0.90, 0.07 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-kitchen:z:8.07:1.55 | Tầng trệt | Bếp | door | lock, open-close | living-ground:lh-kitchen:z:8.07:1.55 | 8.07, 0.00, 2.00 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-kitchen:z:11.93:1.10 | Tầng trệt | Bếp | window | open-close | living-ground:lh-kitchen:z:11.93:1.10 | 11.93, 0.90, 2.00 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-dining:x:3.07:1.05 | Tầng trệt | Phòng ăn | door | lock, open-close | living-ground:lh-dining:x:3.07:1.05 | 1.50, 0.00, 3.07 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-dining:x:6.93:0.60 | Tầng trệt | Phòng ăn | window | open-close | living-ground:lh-dining:x:6.93:0.60 | 1.50, 0.90, 6.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-dining:z:0.07:4.10 | Tầng trệt | Phòng ăn | window | open-close | living-ground:lh-dining:z:0.07:4.10 | 0.07, 0.90, 5.00 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-dining:z:2.93:3.55 | Tầng trệt | Phòng ăn | door | lock, open-close | living-ground:lh-dining:z:2.93:3.55 | 2.93, 0.00, 4.00 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-dining:z:2.93:5.55 | Tầng trệt | Phòng ăn | door | lock, open-close | living-ground:lh-dining:z:2.93:5.55 | 2.93, 0.00, 6.00 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-guest:x:4.07:9.55 | Tầng trệt | Phòng khách ngủ | door | lock, open-close | living-ground:lh-guest:x:4.07:9.55 | 10.00, 0.00, 4.07 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-ground:lh-guest:x:7.93:9.30 | Tầng trệt | Phòng khách ngủ | window | open-close | living-ground:lh-guest:x:7.93:9.30 | 10.00, 0.00, 7.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-guest:z:11.93:5.10 | Tầng trệt | Phòng khách ngủ | window | open-close | living-ground:lh-guest:z:11.93:5.10 | 11.93, 0.90, 6.00 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-ground:lh-wc-ground:x:7.93:3.30 | Tầng trệt | WC tầng trệt | window | open-close | living-ground:lh-wc-ground:x:7.93:3.30 | 4.00, 0.00, 7.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-master:x:0.07:2.10 | Tầng lầu | Phòng ngủ chính | window | open-close | living-upper:lh-master:x:0.07:2.10 | 3.00, 0.90, 0.07 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-master:x:4.93:1.05 | Tầng lầu | Phòng ngủ chính | door | lock, open-close | living-upper:lh-master:x:4.93:1.05 | 1.50, 0.00, 4.93 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-upper:lh-master:z:0.07:1.60 | Tầng lầu | Phòng ngủ chính | window | open-close | living-upper:lh-master:z:0.07:1.60 | 0.07, 0.90, 2.50 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-bedroom-2:x:0.07:7.10 | Tầng lầu | Phòng ngủ 2 | window | open-close | living-upper:lh-bedroom-2:x:0.07:7.10 | 8.00, 0.90, 0.07 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-bedroom-2:x:4.93:8.55 | Tầng lầu | Phòng ngủ 2 | door | lock, open-close | living-upper:lh-bedroom-2:x:4.93:8.55 | 9.00, 0.00, 4.93 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-upper:lh-bedroom-2:z:6.07:2.05 | Tầng lầu | Phòng ngủ 2 | door | lock, open-close | living-upper:lh-bedroom-2:z:6.07:2.05 | 6.07, 0.00, 2.50 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-upper:lh-bedroom-2:z:9.93:1.60 | Tầng lầu | Phòng ngủ 2 | window | open-close | living-upper:lh-bedroom-2:z:9.93:1.60 | 9.93, 0.90, 2.50 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-wc-upper:x:7.93:0.80 | Tầng lầu | WC tầng lầu | window | open-close | living-upper:lh-wc-upper:x:7.93:0.80 | 1.50, 0.00, 7.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-wc-upper:z:0.07:5.60 | Tầng lầu | WC tầng lầu | window | open-close | living-upper:lh-wc-upper:z:0.07:5.60 | 0.07, 0.90, 6.50 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-hall:x:5.07:3.55 | Tầng lầu | Hành lang | door | lock, open-close | living-upper:lh-hall:x:5.07:3.55 | 4.00, 0.00, 5.07 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-upper:lh-hall:x:7.93:3.30 | Tầng lầu | Hành lang | window | open-close | living-upper:lh-hall:x:7.93:3.30 | 4.00, 0.00, 7.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-hall:z:3.07:6.05 | Tầng lầu | Hành lang | door | lock, open-close | living-upper:lh-hall:z:3.07:6.05 | 3.07, 0.00, 6.50 | Kiến trúc; khóa cửa để hoãn |
+| att-opening-living-upper:lh-study:x:8.93:9.10 | Tầng lầu | Phòng làm việc | window | open-close | living-upper:lh-study:x:8.93:9.10 | 10.00, 0.90, 8.93 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+| att-opening-living-upper:lh-study:z:11.93:6.10 | Tầng lầu | Phòng làm việc | window | open-close | living-upper:lh-study:z:11.93:6.10 | 11.93, 0.90, 7.00 | Cảm biến tiềm năng (tiếp xúc cửa sổ) |
+Ghi chú về bảng: mã điểm bắt đầu bằng `att-`. Điểm cửa ra vào và cửa sổ có mã sinh từ tầng, phòng, trục, vị trí và đoạn mở, để ổn định khi dựng lại. Không có điểm nào trong bảng được đăng ký thành thiết bị.
+
+Phân loại:
+
+- **Thiết bị độc lập (ứng viên)**: có thể trở thành thiết bị riêng khi Phase 4 nối vào. Gồm đèn, TV, máy lạnh, bếp, lò.
+- **Gộp theo bộ**: bốn bộ rèm (mỗi bộ gồm hai cánh). Nên đăng ký một thiết bị mỗi bộ, khả năng `position`.
+- **Cảm biến tiềm năng**: điểm cửa sổ, dùng để gắn cảm biến tiếp xúc. Hiện chưa có cảm biến nào.
+- **Kiến trúc, khóa để hoãn**: điểm cửa ra vào, cửa đi. Chỉ khóa cửa ngoài mới nên là thiết bị ở Phase 4.
+- **Hoãn**: tủ lạnh, vì luôn bật và không cần điều khiển trạng thái.
+
+Đề xuất số thiết bị mô phỏng cho Phase 4: **khoảng 32 thiết bị** (có thể điều chỉnh từ 30 đến 35). Con số này là đề xuất, không phải đã triển khai.
+
+| Nhóm | Số lượng | Nguồn |
+|---|---|---|
+| Đèn trần | 4 | Điểm hiện có |
+| Đèn đầu giường | 4 | Điểm hiện có |
+| Đèn sàn | 1 | Điểm hiện có |
+| TV | 1 | Điểm hiện có |
+| Máy lạnh | 1 | Điểm hiện có |
+| Bếp và lò | 2 | Điểm hiện có |
+| Rèm (theo bộ) | 4 | Điểm hiện có, gộp |
+| Cảm biến tiếp xúc cửa sổ | 6 | Điểm cửa sổ hiện có, chọn sáu phòng có kính |
+| Khóa cửa ra vào và cửa ban công | 2 | Điểm cửa hiện có |
+| **Thiết bị mới cần thêm điểm gắn** | **khoảng 7** | Quạt trần 2 (phòng ngủ chính, phòng ngủ 2), ổ cắm thông minh 2 (bàn học, bàn bếp), cảm biến chuyển động hoặc nhiệt độ 2 (phòng khách, hành lang), cảm biến cửa phụ 1 |
+| **Tổng đề xuất** | **khoảng 32** | 25 từ điểm hiện có và 7 cần thêm |
+
+Lưu ý: quạt, ổ cắm và cảm biến chưa có trong mô hình hiện tại; Phase 4 phải thêm điểm gắn và hình học trước khi đăng ký. Không cần thêm các loại thiết bị mà mô hình chưa hỗ trợ để đạt con số này nếu không cần thiết.
+
+Các điều kiện tương lai cho từng nhóm (dùng để lập kế hoạch Phase 4, không phải đã triển khai):
+
+| Nhóm | Hoạt ảnh cần có | Khả năng cần có |
+|---|---|---|
+| Đèn | độ sáng và màu theo trạng thái đã xác nhận | `power`, `brightness`, `colour-temperature` |
+| TV | nội dung màn hình và phát sáng khi bật | `power`, `input` |
+| Máy lạnh | chỉ báo trạng thái, luồng khí | `power`, `mode`, `temperature` |
+| Rèm | mở, mở một phần, đóng; khớp với `closure` | `position` |
+| Cửa | xoay mở và đóng; trạng thái khóa | `open-close`, `lock` |
+| Cảm biến cửa sổ | không có hoạt ảnh, chỉ chỉ báo | (chưa định nghĩa) |
+
+### 15.13 Giới hạn và lỗi còn lại
+
+| Mục | Mức độ | Mô tả và hướng xử lý |
+|---|---|---|
+| Số tam giác đo trong trình duyệt | Cao | Trung vị tam giác trong trình duyệt giống nhau (100.852) ở toàn nhà, tầng trệt, tầng lầu, mobile và cả hai mức thấp, vừa. Trong khi đó ngân sách dựng từ mã cho thấy khác nhau rõ (ví dụ tầng trệt 42.964, tầng lầu 21.852 tam giác nội thất). Chưa tìm ra nguyên nhân. Cách kiểm tra: đọc `renderer.info.render.triangles` trong từng khung và so với ngân sách. Trong lúc đó, con số tam giác toàn nhà và tầng không được coi là đã giảm do lọc tầng. |
+| Mức cao toàn nhà | Trung bình | Số đo trung vị không đổi so với mức vừa (170 lượt vẽ, 100.852 tam giác), nhưng lượt vẽ tối đa tăng lên 301. Ngân sách dựng cho thấy mức cao phải có khoảng 210.000 tam giác nội thất. Cần cùng cách đo như mục trên. |
+| Phòng tắm tầng lầu | Cao | Vẫn bị tường che một phần; xem 15.3. Hướng xử lý: camera đứng cao hơn hoặc lùi về phía cửa, hoặc tách tường của chính phòng khỏi vùng nhìn một cách có điều kiện rộng hơn. Không làm góc siêu rộng. |
+| Cửa sổ phòng khách ngủ | Trung bình | Kính hiện như một mảng sáng phẳng, thiếu khung và phản xạ. Ảnh: `phase3f-medium-room-guest.png`. |
+| Rèm phòng ngủ 2 khi đóng hoàn toàn | Thấp | Mép rèm có thể chạm đầu giường ở trạng thái đóng hoàn toàn. Kiểm thử chỉ bảo đảm trạng thái mở. Phải xử lý khi thêm trạng thái đóng vào Phase 4. |
+| Mobile 390 px | Trung bình | Khung 3D nằm dưới bảng điều khiển dài. Ảnh chỉ thấy đầu trang. Cần cuộn hoặc đưa khung 3D lên trên. |
+| Mức chất lượng cao và thấp | Trung bình | Đã chụp, chưa đánh giá chi tiết từng vùng bằng mắt. |
+| Chuyển đổi chất lượng | Thấp | Đổi mức dựng lại canvas; thời gian chuyển đổi chưa đo. |
+| Xoay quỹ đạo trong chế độ `demand` | Trung bình | Chưa kiểm thử phản hồi liên tục bằng trình duyệt. |
+| Rò rỉ bộ nhớ khi đổi nhà và phòng | Trung bình | Chưa đo. |
+| Thiết bị thật, mobile thật, GPU thật | Cao | Chưa có. Mọi số đo là SwiftShader. |
+| Bóng tiếp xúc | Thấp | Chỉ có trong phòng khách và các bóng tiếp xúc khác đã có từ 3C. Phần còn lại của nhà chưa có. |
+| Đèn đầu giường | Thấp | Chưa phát sáng thật; chỉ là hình. |
+
+### 15.14 Hướng dẫn kiểm tra trên thiết bị và máy của chủ dự án
+
+1. Cài và chạy: làm như mục 12 (Vite và API cục bộ), mở `http://localhost:5173/`.
+2. Chọn **Mô hình 3D** → **Nhà Living (xem trước)**.
+3. Mở **Kiểm tra chi tiết** để chọn chất lượng (Tự động, Thấp, Vừa, Cao) và bật, tắt ô **Ẩn tường gần camera khi xem phòng**.
+4. Kiểm tra GLB và thủ tục: mở `http://localhost:5173/?assets=procedural`, so sánh với trang thường.
+5. Đo trên máy thật: mở DevTools, Performance, ghi khi đổi phòng và xoay. Ghi lại model máy, trình duyệt, GPU, hệ điều hành và số khung. Không dùng số SwiftShader để kết luận.
+6. Trên điện thoại: mở địa chỉ trong mạng nội bộ (chạy Vite với `--host`), kiểm tra bàn phím và xoay ngang. Ghi lại kết quả thật vào mục này.
+
+### 15.15 Tệp đã thay đổi và commit
+
+| Commit | Nội dung |
+|---|---|
+| `720556e` | Năm nội thất còn thiếu, cấu trúc rèm dùng chung, điểm gắn rèm, kiểm thử |
+| `7bb05dd` | LOD, cấu hình chất lượng, gộp chunk, trình tải tài sản, trợ giúp cắt tường, kiểm thử |
+| `0f45748` | Renderer: chunk, GLB có dự phòng, chế độ vẽ theo yêu cầu, điều khiển chất lượng và cắt tường trong trang |
+| Commit tài liệu | Mục 15 của tài liệu này, script `verify_living_assets.py`, 17 ảnh `phase3f-*` (mã commit được ghi trong báo cáo trả lời, vì một commit không thể tự chứa mã của chính nó) |
+
+Các tệp chính đã đổi trong phase này:
+
+- `web/src/twin/livingCurtains.ts` (mới) và `livingCurtains.test.ts` (mới)
+- `web/src/twin/livingFurniture.ts`, `livingInterior.ts`, `livingAttachments.ts` (sửa)
+- `web/src/twin/livingFurnishingCompletion.test.ts` (mới)
+- `web/src/twin/livingLod.ts`, `livingQuality.ts`, `livingQuality.test.ts`, `livingGeometryBuild.ts`, `livingGeometryBuild.test.ts`, `livingAssetLoader.ts`, `livingAssetLoader.test.ts`, `livingCutaway.ts`, `livingCutaway.test.ts` (mới)
+- `web/src/twin/LivingFurniture3D.tsx`, `LivingHouse3D.tsx` (viết lại một phần)
+- `web/src/pages/ModelPage.tsx`, `web/src/styles.css` (điều khiển chất lượng và cắt tường)
+- `web/blender/verify_living_assets.py` (mới)
+- `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md` và 17 ảnh `phase3f-*` trong `assets/v6-1-living/`
+
+Không đổi: backend, cơ sở dữ liệu, migration, dữ liệu seed, nhà cũ, các điều khiển thiết bị, chính sách và phê duyệt.
+
+Tệp `eval/results/*.json` chưa theo dõi (8 tệp) được giữ nguyên và không commit.
+
+### 15.16 Sẵn sàng cho Phase 4
+
+| Điều kiện | Trạng thái |
+|---|---|
+| Năm nội thất còn thiếu | **Đạt** (ghế dài, ba bộ rèm, kệ sách; kiểm thử và ảnh) |
+| Hai phòng tắm có camera dùng được | **Một phần**: tầng trệt đạt; tầng lầu còn bị che |
+| Lỗi GLB không gây lỗi trang | **Đạt** (kiểm chứng 404 và nội dung sai) |
+| Đối chiếu GLB và thủ tục | **Đạt** (ảnh cùng góc; UV kiểm tra bằng Blender) |
+| Giảm lượt vẽ và tam giác so với trước | **Đạt** về lượt vẽ và tam giác đo được (900 → 170; 332.808 → 100.852) |
+| Ngân sách tam giác tạm thời | **Một phần**: toàn nhà đạt; phòng khách vừa vượt khoảng 9% |
+| Số đo khớp với mã dựng | **Chưa** (xem 15.13) |
+| Mức chất lượng hoạt động | **Đạt** về chức năng; chất lượng hình ảnh từng mức chưa đánh giá đủ |
+| Điểm gắn thiết bị có kiểm kê | **Đạt** (53 điểm, phân loại, đề xuất 32) |
+| Không có thiết bị giả | **Đạt** (không đăng ký, không điều khiển) |
+| Đo trên thiết bị thật | **Chưa** |
+
+Kết luận: **có thể bắt đầu Phase 4 về phần ngữ nghĩa và cấu trúc**, vì các điểm gắn và cách dựng đã có. Trước khi nối trạng thái thật vào cảnh, nên xử lý ba mục: đối chiếu số đo tam giác với mã dựng, sửa phòng tắm tầng lầu, và đo trên thiết bị thật. Nếu không, trạng thái thiết bị sẽ được hiển thị trên một cảnh có số liệu chưa được xác minh.
+
+### 15.17 Ranh giới
+
+- Mọi thứ trong nhà Living vẫn là **kiến trúc xem trước**. Không có thiết bị nào được nối, không có trạng thái nào là dữ liệu thật.
+- Rèm, đèn, TV, máy lạnh và bếp chỉ là hình. Không điều khiển được.
+- Số đo chỉ là phần mềm (SwiftShader) và chỉ so sánh tương đối trong cùng môi trường.
+- Không dùng số đo này để kết luận về mobile hay GPU.
+- Không push, không merge, không deploy.
