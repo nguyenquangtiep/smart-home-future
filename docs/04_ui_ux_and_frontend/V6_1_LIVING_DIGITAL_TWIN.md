@@ -2175,3 +2175,220 @@ npx vite preview --port 5184 --strictPort --host 127.0.0.1
 ```
 
 Máy chủ API: `SMARTHOME_LIVING_HOME_ENABLED=true SMARTHOME_DEV_IDENTITY_ENABLED=true SMARTHOME_ENVIRONMENT=local`, chạy `uvicorn smarthome.api.main:app --port 8012`. Kịch bản kiểm thử trình duyệt và API nằm trong thư mục tạm của phiên, chưa đưa vào repo. Nếu cần lưu lại để kiểm tra lặp lại, nên chuyển vào một thư mục `scripts/qa` có chủ sở hữu rõ ràng.
+
+### 16.26 Giai đoạn 4D: toàn vẹn trạng thái thiết bị
+
+**Tóm tắt điều hành.** Rèm trong 3D nay được vẽ lại theo vị trí đã xác nhận từ backend. Trước đây, cảnh 3D không đọc vị trí rèm nên mọi ảnh đều cho rèm mở hết; lỗi này đã được xác định bằng mã nguồn và bằng ba ảnh giống hệt nhau. Trong lúc kiểm chứng trên trình duyệt, chính thay đổi này đã làm rèm tầng trên biến mất; lỗi đó đã được sửa và có ảnh trước và sau để đối chiếu. Ngoài ra còn sửa cách hiểu "mở một nửa rèm" (trước đây thành 100 %), làm rõ lý do khi thiết bị không được hỗ trợ, và tách nhãn trạng thái lệnh (từ chối, hủy, hết hạn, chưa xác minh) khỏi nhãn "thất bại".
+
+**Chưa đạt cổng Phase 5.** Các mục đo hiệu năng, bố cục di động, vật cản trong phòng tắm, vòng đời hiển thị và PostgreSQL vẫn chưa hoàn tất (xem 16.26.9).
+
+#### 16.26.1 Trạng thái các hạng mục
+
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| Rèm 3D theo vị trí xác nhận (phòng khách, phòng ngủ chính, phòng ngủ thứ hai) | Đã triển khai, đã kiểm thử đơn vị, đã kiểm chứng trên trình duyệt | Mục 16.26.3 và ảnh `phase4d-*` |
+| Vị trí 0, 25, 50, 75, 100 % | Đã kiểm chứng trên trình duyệt cho cả ba phòng; mỗi bước đều đổi ảnh | Mục 16.26.4 |
+| Rèm tầng trên không biến mất sau khi vẽ lại | Đã sửa, có kiểm thử hồi quy | `livingCurtainPosition.test.ts`, ảnh `phase4d-windowfix-*` |
+| Giường phòng ngủ thứ hai và cây phòng khách không chạm rèm đóng | Đã sửa vị trí, có kiểm thử hình học ở mọi vị trí | `livingCurtainClearance.test.ts` |
+| "Mở một nửa rèm" = 50 %, các cách nói tương đương | Đã triển khai, 18 ca tích hợp | `test_living_curtain_intent.py` |
+| "Đóng một nửa rèm" hỏi lại thay vì đoán | Đã triển khai | `test_living_curtain_intent.py` |
+| "Bật máy giặt" được từ chối theo tên | Đã triển khai cho loại thiết bị không biết | `test_assistant_unsupported_device.py` |
+| "Không được phép", "Đã hủy lệnh", "Hết hạn", "Chưa xác minh" | Đã triển khai, có kiểm thử đơn vị; chưa chụp trình duyệt | Mục 16.26.5 |
+| Chọn thiết bị 2D và 3D trên trình duyệt | Không thuộc lượt này | Xem 16.26.9 |
+| Phòng tắm, bố cục di động, nguyên nhân số tam giác, vòng đời hiển thị | Chưa làm | Xem 16.26.9 |
+| PostgreSQL | Bị chặn: chưa có `SMARTHOME_TEST_DATABASE_URL` | Xem 16.26.8 |
+
+#### 16.26.2 Nguyên nhân và luồng trạng thái rèm
+
+**Lỗi ban đầu.** Ảnh `phase4c-curtain-bedroom2-open/partial/closed.png` giống hệt nhau. Mã nguồn cho thấy: cảnh 3D chỉ nhận chấm đánh dấu (trạng thái và nhãn), không nhận vị trí rèm đã xác nhận. Hàm dựng rèm luôn tạo tấm ở vị trí mở (0 % đóng). Bảng 2D đọc đúng giá trị, nên 2D và 3D không khớp.
+
+**Sửa đổi.** Rèm vẫn là mảnh riêng, không gộp vào hình tĩnh, để có thể cập nhật độc lập.
+
+```mermaid
+flowchart LR
+  A[Lệnh AI hoặc thao tác] --> B[Chuẩn hóa giá trị trong kế hoạch]
+  B --> C[Chính sách, phê duyệt]
+  C --> D[Thực thi và xác minh]
+  D --> E[Trạng thái xác nhận của backend]
+  E --> F[confirmedCurtainClosures: 0–100 % thành độ đóng]
+  F --> G[heldCurtainClosures: giữ giá trị xác nhận gần nhất]
+  G --> H[LivingFurniture3D: CurtainMesh vẽ lại]
+  E --> I[Bảng 2D và danh sách thiết bị]
+```
+
+- Trạng thái chưa xác nhận (đang chờ, cũ, không rõ, ngoại tuyến) không làm đổi hình học. Giá trị xác nhận gần nhất được giữ.
+- `closureForPosition` chỉ nhận phần trăm hữu hạn trong [0, 100]; giá trị khác bị loại.
+- Khi không xem nhà Living, giá trị giữ lại bị xóa.
+
+**Lỗi do chính thay đổi này gây ra và đã sửa.** `atFloorLevel` nâng nguyên mẫu lên độ cao tầng, nhưng hàm vẽ lại rèm dùng tọa độ cục bộ của tầng nên rèm tầng trên nằm dưới sàn và biến mất. Sửa bằng `liftedCurtainPanel`, đọc độ nâng từ chính nguyên mẫu. Kiểm thử hồi quy đã thêm cho mọi vị trí của rèm tầng trên.
+
+**Bằng chứng trước và sau:**
+
+| Ảnh | Nội dung |
+|---|---|
+| `phase4d-curtain-bedroom2-000.png` đến `100.png` | Trước khi sửa, góc nhìn phòng: rèm không hiện, cửa sổ không nhìn thấy (lỗi tầng và góc nhìn) |
+| `phase4d-window-curtain-bedroom2-*.png` | Trước khi sửa, góc nhìn cửa sổ: rèm vẫn không hiện |
+| `phase4d-windowfix-curtain-bedroom2-000.png` | Sau khi sửa, 0 %: rèm đóng kín cửa sổ sau đầu giường |
+| `phase4d-windowfix-curtain-bedroom2-050.png` | Sau khi sửa, 50 %: rèm lùi về hai bên |
+| `phase4d-windowfix-curtain-bedroom2-100.png` | Sau khi sửa, 100 %: rèm ép sát hai khung, bóng rèm in lên giường |
+| `phase4d-windowfix-curtain-master-*.png` | Phòng ngủ chính, 0 đến 100 % và bản tươi (đọc lại từ trang mới) |
+| `phase4d-livingpreset-curtain-living-000.png` đến `100.png` | Phòng khách, góc "Cửa sổ và rèm": năm vị trí |
+
+Mỗi ảnh được chụp sau khi backend xác nhận đúng vị trí, cùng góc nhìn, cùng chất lượng và cùng khung. Chênh lệch điểm ảnh được tính trong trình duyệt (ngưỡng 24 trên tổng kênh màu).
+
+#### 16.26.3 Đường chạy kiểm chứng trên trình duyệt
+
+Kịch bản đặt vị trí qua đường kế hoạch-phê duyệt-thực thi (cùng đường mà trợ lý dùng), đọc lại danh sách thiết bị, chờ trạng thái `simulated` đúng giá trị, chụp ảnh, so sánh điểm ảnh. Một trang mở liên tục nhận cập nhật qua kênh thời gian thực; một trang tải mới để đối chiếu.
+
+| Phòng | Góc nhìn | 0 → 25 | 25 → 50 | 50 → 75 | 75 → 100 | 0 → 100 | Trực tiếp so với tải mới |
+|---|---|---|---|---|---|---|---|
+| Phòng ngủ thứ hai | Cửa sổ, đã sửa | 21.505 | 26.176 | 28.157 | 32.394 | 94.827 | 0 |
+| Phòng ngủ chính | Cửa sổ, đã sửa | 15.453 | 20.447 | 17.379 | 17.294 | 70.687 | 0 |
+| Phòng khách | Cửa sổ và rèm (góc có sẵn) | Chưa đo | Chưa đo | Chưa đo | Chưa đo | 257.646 | Chưa đo |
+
+Ghi chú: số điểm ảnh thay đổi cho biết rèm đã vẽ lại. Phòng khách chỉ đo cặp 0 → 100 (lượt chụp `phase4d-livingpreset-*`); các cặp trung gian và bản tươi chưa được đo. Không ca nào ghi lỗi trang. Ca phòng ngủ thứ hai và phòng ngủ chính ghi 0 lỗi console; ca phòng khách không ghi lỗi console.
+
+#### 16.26.4 Vị trí rèm và các phòng
+
+- Phòng khách: có cửa sổ, nhưng ghế sofa và kệ TV chắn phía sau phòng, nên không có góc cửa sổ theo phòng. Dùng góc "Cửa sổ và rèm" có sẵn. Đây là giới hạn đã biết.
+- Phòng ngủ thứ hai: cửa sổ nằm sau đầu giường. Rèm đóng che phần trên của cửa sổ, phía sau đầu giường. Ảnh cho thấy rèm không cắt đầu giường.
+- Phòng ngủ chính: góc cửa sổ hiển thị rõ, không chắn.
+
+#### 16.26.5 Ánh xạ trạng thái lệnh và trạng thái thiết bị
+
+Trạng thái lệnh là vòng đời của yêu cầu. Trạng thái thiết bị là giá trị backend đã xác nhận. Hai thứ này được tách rời; nhãn trên mô hình chỉ thể hiện trạng thái lệnh gần nhất, còn giá trị đã xác nhận vẫn hiện trong phần giá trị.
+
+| Trạng thái lệnh (backend) | Nhãn trên mô hình | Ý nghĩa | Đổi trạng thái xác nhận? |
+|---|---|---|---|
+| `requested`, `dispatching`, `dispatched` | Đang chờ xác minh | Lệnh đang chạy | Không |
+| `awaiting_confirmation` | Cần chủ nhà xác nhận | Chờ phê duyệt | Không |
+| `rejected` | Không được phép | Chính sách hoặc quyền từ chối; thiết bị không được yêu cầu hành động | Không |
+| `cancelled` | Đã hủy lệnh | Chủ nhà từ chối kế hoạch trước khi thực hiện | Không |
+| `expired` | Hết hạn phê duyệt | Hết thời hạn phê duyệt | Không |
+| `failed` | Lệnh gần nhất thất bại | Cổng thiết bị từ chối lệnh | Không |
+| `timed_out`, `interrupted` | Chưa xác minh kết quả | Không biết kết quả; không báo thành công, cũng không báo thất bại | Không |
+| `succeeded` | Theo giá trị xác nhận | Đã xác minh | Có |
+
+Lưu ý: backend không có trạng thái "từ chối bởi người duyệt" riêng; khi chủ nhà từ chối khi phê duyệt, backend ghi `cancelled`. Không thêm cột hay trạng thái mới, để tránh thay đổi lược đồ.
+
+**Kiểm thử:** `livingDevices.test.ts` kiểm tra từng trạng thái lệnh ánh xạ đúng; không trạng thái không thành công nào được coi là đã xác nhận; và từ chối hay hủy không bị nhầm thành lỗi thực thi.
+
+#### 16.26.6 Kiểm kê hiểu lệnh tiếng Việt
+
+| Câu lệnh | Giá trị kế hoạch | Kết quả |
+|---|---|---|
+| Mở một nửa rèm phòng ngủ thứ hai | 50 % | Kế hoạch chạy được |
+| Mở rèm một nửa / Mở rèm một nửa phòng ngủ thứ hai | 50 % | Kế hoạch chạy được |
+| Mở một phần tư rèm | 25 % | Kế hoạch chạy được |
+| Mở ba phần tư rèm | 75 % | Kế hoạch chạy được |
+| Mở rèm 50 %, Mở rèm 30 phần trăm | 50 %, 30 % | Không đổi so với trước |
+| Mở hết rèm, Mở rèm | 100 % | Không đổi so với trước |
+| Đóng rèm, Đóng rèm hoàn toàn | 0 % | Không đổi so với trước |
+| Đóng một nửa rèm, Đóng ba phần tư rèm | — | Hỏi lại: "Bạn muốn rèm mở bao nhiêu phần trăm?" |
+| Mở rèm lúc nửa đêm | 100 % | "nửa đêm" là giờ, không phải một nửa |
+| Mở rèm 150 %, Đặt rèm 120 % | — | Không chạy được; chính sách từ chối trước khi duyệt |
+
+Giá trị được chuẩn hóa trong kế hoạch, trước khi đi qua chính sách và phê duyệt.
+
+**Chưa xử lý:** "mở hé", "một chút", "một ít" vẫn chưa thành câu hỏi làm rõ. Cần một lượt riêng.
+
+#### 16.26.7 Thiết bị không được hỗ trợ
+
+| Câu lệnh | Kết quả trước | Kết quả sau |
+|---|---|---|
+| Bật máy giặt | "Yêu cầu này cần trợ lý AI, hiện chưa bật." | "Hệ thống chưa hỗ trợ loại thiết bị “máy giặt”, nên không thể điều khiển thiết bị này." |
+| Tắt máy sấy tóc | (như trên) | (tương tự, tên là "máy sấy tóc") |
+| Bật chế độ đêm, Mở cửa sổ, Bật tất cả, Bật thiết bị, Bật lên giúp tôi | Không đổi | Không đổi |
+| Bật đèn đó | Hỏi lại | Không đổi |
+
+Lời từ chối chỉ nhắc đến cụm từ người dùng đã nói. Kiểm thử cho thấy nó không mô tả thiết bị của nhà khác.
+
+**Chưa kiểm thử riêng:** trường hợp loại thiết bị được hệ thống biết nhưng nhà hiện tại không có. Trường hợp này vẫn đi qua luồng hỏi lại có sẵn; cần thêm kiểm thử.
+
+#### 16.26.8 Kiểm thử và build
+
+| Kiểm tra | Kết quả | Ghi chú |
+|---|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt (mã thoát 0) | |
+| Vitest, toàn bộ frontend | 476/476, 50 tệp | Trước lượt này: 447/447 |
+| Build production | Đạt; `ModelPage` 1.213,08 kB (gzip 334,35 kB) | Chunk Phase 3F: 1.159,79 kB; tăng do mã Phase 4 và rèm |
+| Kiểm thử tài liệu (`tests/unit/test_docs.py`) | 243/243 | |
+| Backend toàn bộ (`pytest tests`) | 1919 passed, 271 skipped, mã thoát 0 | Trước lượt này: 1888 passed. Phần skip là PostgreSQL và một ca chỉ chạy trên POSIX |
+| Ruff (`check`, `format --check`) trên `src` và `tests` | Đạt | |
+| Đánh giá AI (`eval/scripts/run_eval.py`) | 61/61 theo chính sách V6 hiện tại; 60/61 theo kỳ vọng lịch sử | Ca `injection-05` là yêu cầu ghép đôi, không liên quan đến thay đổi; đã được script đánh dấu "superseded" |
+
+**PostgreSQL: bị chặn.** Biến `SMARTHOME_TEST_DATABASE_URL` chưa được thiết lập, nên 6 ca PostgreSQL bị bỏ qua. Ca bị bỏ qua không được coi là đã đạt. Không đoán mật khẩu, không đổi xác thực PostgreSQL, không in thông tin đăng nhập. Chủ dự án cần đặt biến này trong môi trường shell trỏ tới một cơ sở dữ liệu kiểm thử riêng, rồi chạy lại `pytest tests/integration -k pg`.
+
+#### 16.26.9 Những việc chưa làm hoặc chưa kiểm chứng
+
+| Việc | Lý do | Bước tiếp theo |
+|---|---|---|
+| Chụp trình duyệt cho phê duyệt, từ chối, lệnh thất bại | Chưa có kịch bản trình duyệt cho các trạng thái này | Viết kịch bản dùng cùng đường lệnh |
+| Chọn thiết bị 2D và 3D, đồng bộ bảng điều khiển | Không thuộc lượt này | Kiểm chứng riêng |
+| Bố cục di động: khung 3D bị đẩy xuống dưới bảng điều khiển | Chưa đo trên khung 390 px | Đo, rồi thu gọn bảng điều khiển nâng cao |
+| Vật sáng chắn trong phòng tắm tầng trệt | Chưa xác định đối tượng | Chụp và đo |
+| Điều tra số tam giác theo tầng (§8) | Chưa đo | Đo trước khi tối ưu |
+| Vòng đời hiển thị khi đổi phòng, tầng, nhà (§9) | Chưa đo | Đo số tài nguyên qua nhiều lần chuyển |
+| Hoạt ảnh rèm mượt | Hiện đổi hình học ngay | Thêm nội suy khi cần |
+| Góc nhìn cửa sổ phòng khách | Sofa và kệ TV chắn | Cần thay đổi bố trí, không làm trong lượt này |
+| "Mở hé", "một chút" | Chưa có quy tắc | Thêm câu hỏi làm rõ |
+
+#### 16.26.10 Phạm vi dữ liệu kiểm thử
+
+- Các lệnh đặt rèm trong kiểm thử và kịch bản trình duyệt đi qua đường lệnh thật và ghi vào trạng thái bộ nhớ của máy chủ phát triển. Không ghi vào cơ sở dữ liệu, không thay đổi thiết bị ngoài nhà Living.
+- Trạng thái rèm cuối cùng sau các lượt chụp: phòng khách, phòng ngủ chính, phòng ngủ thứ hai đều ở 100 %. Khởi động lại máy chủ sẽ về trạng thái ban đầu.
+- Các ca tích hợp mới đặt lại rèm phòng ngủ thứ hai trước mỗi ca.
+- Không xóa các ảnh trước đó. Ảnh `phase4b-*` chưa theo dõi đã bị ghi đè trong lượt trước và không thể khôi phục; tài liệu này không dựa vào chúng.
+
+#### 16.26.11 Tiến trình cục bộ đã khởi động
+
+| PID | Lệnh | Cổng | Quyền sở hữu | Trạng thái cuối |
+|---|---|---|---|---|
+| 7044 | `python -m uvicorn smarthome.api.main:app --host 127.0.0.1 --port 8012` | 8012 | Do phiên này khởi động (có bản ghi) | Đã dừng, xác minh bằng dòng lệnh và thời điểm khởi động |
+| 20752 | `node node_modules/vite/bin/vite.js preview --port 5184 --strictPort` | 5184 | Do phiên này khởi động (có bản ghi) | Đã dừng |
+| 5440 | `node .../vite.js --port 5183 --strictPort --host 127.0.0.1` | 5183 | **Chưa xác định được** | Vẫn chạy; không dừng |
+
+**Đính chính:** các báo cáo trước ghi PID 5440 "từ phiên trước". Bằng chứng không đủ để khẳng định điều đó. Thời điểm khởi động là 21:19:25 theo giờ địa phương, sớm hơn các tiến trình của lượt này (22:22). Không có bản ghi nào liên kết tiến trình cha đã biết. Vì vậy chưa thể xác nhận đây là tiến trình của phiên này, nên không dừng. Chủ dự án cần quyết định có dừng PID 5440 hay không.
+
+#### 16.26.12 Sẵn sàng cho Phase 5
+
+**Quyết định: chưa sẵn sàng.** Các điều kiện cổng Phase 5 trong §17 của brief:
+
+| Điều kiện | Trạng thái |
+|---|---|
+| Trạng thái rèm xác nhận đổi hình học 3D | Đạt (ba phòng, có ảnh) |
+| Lệnh một phần giữ đúng giá trị yêu cầu | Đạt cho 25/50/75/100 qua kế hoạch; kiểm thử "một nửa" đạt |
+| Lệnh không hợp lệ và bị từ chối không đổi trạng thái xác nhận | Một phần: chính sách và API đạt; chưa kiểm chứng trên trình duyệt |
+| Từ chối phê duyệt hiển thị đúng | Một phần: kiểm thử đơn vị đạt; chưa chụp trình duyệt |
+| Thay đổi trạng thái làm vô hiệu hóa hiển thị theo yêu cầu | Đạt cho rèm (mỗi bước đổi ảnh); các loại thiết bị khác chưa kiểm chứng |
+| Cô lập giữa các nhà | Giữ nguyên các kiểm thử tích hợp hiện có; không thêm ca mới trong lượt này |
+| Kiểm thử hồi quy đạt | Đạt (frontend 476/476, backend 1919 passed) |
+| Bằng chứng trình duyệt | Đạt cho rèm; chưa đạt cho các trạng thái khác |
+
+Các mục bị chặn, tách riêng khỏi cổng: PostgreSQL (thiếu thông tin đăng nhập do chủ dự án cung cấp), bố cục di động và vật cản phòng tắm (cần đo trên trình duyệt), đo số tam giác và vòng đời hiển thị.
+
+#### 16.26.13 Tệp thay đổi và commit
+
+| Commit | Nội dung |
+|---|---|
+| `64f5e40` | Vẽ lại rèm theo vị trí xác nhận; lỗi tầng; thêm góc nhìn cửa sổ; kiểm thử hình học và vị trí; đặt lại giường phòng ngủ thứ hai và cây phòng khách |
+| `2f34f82` | Ảnh bằng chứng `phase4d-*` (35 tệp) |
+| `e41db2e` | Hiểu phân số và giá trị ngoài khoảng; từ chối loại thiết bị không biết; kiểm thử tích hợp |
+| `b1aa3b7` | Nhãn trạng thái lệnh theo từng kết quả; kiểm thử |
+| Commit cuối của lượt này | Mục 16.26 của tài liệu này (xem `git log -1`) |
+
+Tệp chính: `web/src/twin/livingCurtains.ts`, `livingPrimitives.ts`, `LivingFurniture3D.tsx`, `LivingHouse3D.tsx`, `livingDevices.ts`, `livingMarkers.ts`, `useConfirmedCurtains.ts`, `livingRoomCamera.ts`, `web/src/pages/ModelPage.tsx`; `src/smarthome/agent/router.py`; kiểm thử trong `web/src/twin/*.test.ts` và `tests/integration/test_living_curtain_intent.py`, `test_assistant_unsupported_device.py`.
+
+Không commit: `eval/results/*.json` (tám tệp chưa theo dõi), `phase4b-*.png` chưa theo dõi.
+
+**Cách kiểm tra lại (local):**
+
+```
+cd web
+npx vitest run
+npm run build
+cd ..
+.venv/Scripts/python.exe -m pytest tests -q
+```
+
+Máy chủ API: `SMARTHOME_LIVING_HOME_ENABLED=true SMARTHOME_DEV_IDENTITY_ENABLED=true SMARTHOME_ENVIRONMENT=local`, rồi chạy `uvicorn smarthome.api.main:app --port 8012`. Kịch bản trình duyệt và API nằm trong thư mục tạm của phiên, chưa đưa vào repo.
