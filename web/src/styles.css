@@ -786,6 +786,15 @@ button, input, select { font: inherit; color: inherit; }
 .inspect__room { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 13px; }
 .inspect__check { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 13px; }
 
+/* Phone layout (V6.1 phase 4E): the 3D viewport comes first; advanced inspection and time controls collapse. */
+.stage__advanced { display: contents; }
+.stage__advanced-toggle { display: none; }
+@media (max-width: 719px) {
+  .stage__advanced-toggle { display: inline-flex; }
+  .stage__advanced { display: none; }
+  .stage__advanced--open { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; }
+}
+
 /* Giờ mô phỏng (V6.1 phase 5): điều khiển ánh sáng mô phỏng, tách biệt với thiết bị thật. */
 .timectl { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; font-size: 13px; }
 .timectl__label { font-weight: 600; }

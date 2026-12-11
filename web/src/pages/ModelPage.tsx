@@ -101,6 +101,8 @@ export function ModelPage({
   const [showHotspots, setShowHotspots] = useState(true);
   // Full-screen 3D for small screens: the apartment gets the whole viewport, the device drawer stays on top.
   const [expanded, setExpanded] = useState(false);
+  // On phones the advanced inspection controls start collapsed so the 3D viewport stays in view (V6.1 phase 4E).
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   // A failed scene (missing WebGL, or an error while drawing) is never mounted again in this visit.
   const [sceneFailed, setSceneFailed] = useState(false);
   const sceneAvailable = WEBGL_AVAILABLE && !sceneFailed;
@@ -259,90 +261,103 @@ export function ModelPage({
               </button>
             )}
             {mode === "3d" && living && (
-              <div className="timectl" role="group" aria-label="Giờ mô phỏng ánh sáng">
-                <span className="timectl__label">Giờ mô phỏng</span>
-                {ENVIRONMENT_PRESETS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="button button--quiet"
-                    aria-pressed={presetForHour(simulatedHour) === item.id}
-                    onClick={() => setSimulatedHour(item.hour)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-                <input
-                  type="range"
-                  className="timectl__slider"
-                  min={0}
-                  max={23.5}
-                  step={0.5}
-                  value={simulatedHour}
-                  aria-label="Chỉnh giờ mô phỏng"
-                  aria-valuetext={formatSimulatedHour(simulatedHour)}
-                  onChange={(event) => setSimulatedHour(Number(event.target.value))}
-                />
-                <span className="timectl__value">{formatSimulatedHour(simulatedHour)}</span>
-                <span className="timectl__note">Ánh sáng mô phỏng, không phải số đo thực tế</span>
-              </div>
+              <button
+                type="button"
+                className="button button--quiet stage__advanced-toggle"
+                aria-expanded={advancedOpen}
+                aria-controls="stage-advanced"
+                onClick={() => setAdvancedOpen((open) => !open)}
+              >
+                {advancedOpen ? "Ẩn điều khiển nâng cao" : "Điều khiển nâng cao"}
+              </button>
             )}
-            {mode === "3d" && living && (
-              <details className="inspect">
-                <summary>Kiểm tra chi tiết</summary>
-                <div className="inspect__choices">
-                  <label className="inspect__room">
-                    <span>Phòng</span>
-                    <select value={inspectRoomId ?? ""} onChange={(event) => inspectRoom(event.target.value === "" ? null : event.target.value)}>
-                      <option value="">Chọn phòng để xem ngang mắt</option>
-                      {LIVING_HOME.rooms
-                        .filter((room) => room.kind === "interior")
-                        .map((room) => (
-                          <option key={room.id} value={room.id}>
-                            {room.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <label className="inspect__room">
-                    <span>Chất lượng</span>
-                    <select value={qualitySetting} onChange={(event) => chooseQuality(event.target.value)}>
-                      <option value="auto">Tự động (đang dùng: {QUALITY_LABEL[quality]})</option>
-                      {QUALITY_LEVELS.map((level) => (
-                        <option key={level} value={level}>
-                          {QUALITY_LABEL[level]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="inspect__check">
-                    <input type="checkbox" checked={inspectWindow} onChange={(event) => setInspectWindow(event.target.checked)} />
-                    <span>Nhìn về cửa sổ khi xem phòng</span>
-                  </label>
-                  <label className="inspect__check">
-                    <input type="checkbox" checked={cutaway} onChange={(event) => setCutaway(event.target.checked)} />
-                    <span>Ẩn tường gần camera khi xem phòng</span>
-                  </label>
-                  {INSPECTION_PRESET_ORDER.map((id) => (
+            <div id="stage-advanced" className={`stage__advanced${advancedOpen ? " stage__advanced--open" : ""}`}>
+              {mode === "3d" && living && (
+                <div className="timectl" role="group" aria-label="Giờ mô phỏng ánh sáng">
+                  <span className="timectl__label">Giờ mô phỏng</span>
+                  {ENVIRONMENT_PRESETS.map((item) => (
                     <button
-                      key={id}
+                      key={item.id}
                       type="button"
                       className="button button--quiet"
-                      aria-pressed={preset === id}
-                      onClick={() => {
-                        setFloorView(id === "overview" ? "overview" : "ground");
-                        if (id !== "overview") setRoomId("lh-living");
-                        setInspectRoomId(null);
-                        setPreset(id);
-                        setViewToken((t) => t + 1);
-                      }}
+                      aria-pressed={presetForHour(simulatedHour) === item.id}
+                      onClick={() => setSimulatedHour(item.hour)}
                     >
-                      {LIVING_CAMERA_PRESETS[id].label}
+                      {item.label}
                     </button>
                   ))}
+                  <input
+                    type="range"
+                    className="timectl__slider"
+                    min={0}
+                    max={23.5}
+                    step={0.5}
+                    value={simulatedHour}
+                    aria-label="Chỉnh giờ mô phỏng"
+                    aria-valuetext={formatSimulatedHour(simulatedHour)}
+                    onChange={(event) => setSimulatedHour(Number(event.target.value))}
+                  />
+                  <span className="timectl__value">{formatSimulatedHour(simulatedHour)}</span>
+                  <span className="timectl__note">Ánh sáng mô phỏng, không phải số đo thực tế</span>
                 </div>
-              </details>
-            )}
+              )}
+              {mode === "3d" && living && (
+                <details className="inspect">
+                  <summary>Kiểm tra chi tiết</summary>
+                  <div className="inspect__choices">
+                    <label className="inspect__room">
+                      <span>Phòng</span>
+                      <select value={inspectRoomId ?? ""} onChange={(event) => inspectRoom(event.target.value === "" ? null : event.target.value)}>
+                        <option value="">Chọn phòng để xem ngang mắt</option>
+                        {LIVING_HOME.rooms
+                          .filter((room) => room.kind === "interior")
+                          .map((room) => (
+                            <option key={room.id} value={room.id}>
+                              {room.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label className="inspect__room">
+                      <span>Chất lượng</span>
+                      <select value={qualitySetting} onChange={(event) => chooseQuality(event.target.value)}>
+                        <option value="auto">Tự động (đang dùng: {QUALITY_LABEL[quality]})</option>
+                        {QUALITY_LEVELS.map((level) => (
+                          <option key={level} value={level}>
+                            {QUALITY_LABEL[level]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="inspect__check">
+                      <input type="checkbox" checked={inspectWindow} onChange={(event) => setInspectWindow(event.target.checked)} />
+                      <span>Nhìn về cửa sổ khi xem phòng</span>
+                    </label>
+                    <label className="inspect__check">
+                      <input type="checkbox" checked={cutaway} onChange={(event) => setCutaway(event.target.checked)} />
+                      <span>Ẩn tường gần camera khi xem phòng</span>
+                    </label>
+                    {INSPECTION_PRESET_ORDER.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className="button button--quiet"
+                        aria-pressed={preset === id}
+                        onClick={() => {
+                          setFloorView(id === "overview" ? "overview" : "ground");
+                          if (id !== "overview") setRoomId("lh-living");
+                          setInspectRoomId(null);
+                          setPreset(id);
+                          setViewToken((t) => t + 1);
+                        }}
+                      >
+                        {LIVING_CAMERA_PRESETS[id].label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
             {mode === "3d" && (
               <>
                 <button type="button" className="button button--quiet" onClick={resetView} title="Đặt lại góc nhìn">
