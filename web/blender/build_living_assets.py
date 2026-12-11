@@ -7,7 +7,8 @@ Run from the repository root with the official Blender 5.x distribution (backgro
 Coordinate convention:
 - The positions and sizes are the ones in web/src/twin/livingFurniture.ts, so the GLB needs no
   transform in the renderer. House plan (x, z) and height (y) map to Blender (x, -z, y): Blender is
-  Z-up, and the glTF exporter converts Blender (x, y, z) to glTF (x, z, -y). The round trip gives glTF
+  Z-up, and the glTF exporter converts Blender (x, y, z) to glTF (x, z, -y). The round trip gives
+  glTF
   (x, y, z) again.
 - Units: metres, scene scale 1.0.
 
@@ -18,7 +19,8 @@ Editable sources (kept with the scripts):
 - web/blender/source/living_sofa_l.blend
 - web/blender/source/living_plant_indoor.blend
 
-Object names are stable and descriptive. The Three.js registry (web/src/twin/livingAssets.ts) relies on
+Object names are stable and descriptive. The Three.js registry (web/src/twin/livingAssets.ts)
+relies on
 the material names Upholstery, Cushion, Piping, Metal, Stem, Leaf, Pot and Soil.
 """
 
@@ -68,7 +70,9 @@ def reset_scene() -> None:
     scene.unit_settings.scale_length = 1.0
 
 
-def make_material(name: str, palette_key: str, roughness: float, metallic: float = 0.0) -> bpy.types.Material:
+def make_material(
+    name: str, palette_key: str, roughness: float, metallic: float = 0.0
+) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
@@ -103,7 +107,9 @@ def unwrap(obj: bpy.types.Object) -> None:
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def superellipse_loop(half_x: float, half_y: float, exponent: float, points: int, scale: float) -> list[tuple[float, float]]:
+def superellipse_loop(
+    half_x: float, half_y: float, exponent: float, points: int, scale: float
+) -> list[tuple[float, float]]:
     """Closed loop around a rounded rectangle. Exponent below 1 squares the corners."""
     loop = []
     for i in range(points):
@@ -131,8 +137,10 @@ def soft_block(
 ) -> bpy.types.Object:
     """A rounded upholstery block.
 
-    size is (width along x, depth along z, height) in house terms. crown domes the top face, lean moves
-    the top toward -x (a backrest leaning on the wall), and noise adds a small seeded deformation so that
+    size is (width along x, depth along z, height) in house terms. crown domes the top face, lean
+    moves
+    the top toward -x (a backrest leaning on the wall), and noise adds a small seeded deformation
+    so that
     no two cushions are identical.
     """
     width, depth, height = size
@@ -155,7 +163,8 @@ def soft_block(
 
     rng = random.Random(seed)
     half_w, half_d, half_h = width / 2, depth / 2, height / 2
-    # Work in the object's local space: Blender y is the house depth (z) and the object is at its centre.
+    # Work in the object's local space: Blender y is the house depth (z) and the object is at its
+    # centre.
     for vertex in obj.data.vertices:
         local = Vector(vertex.co)
         # Blender local axes: x = width, y = depth, z = height.
@@ -198,7 +207,7 @@ def piping(
     curve.bevel_resolution = 1
     spline = curve.splines.new("POLY")
     spline.points.add(len(points) - 1)
-    for point, (x, y) in zip(spline.points, points):
+    for point, (x, y) in zip(spline.points, points, strict=False):
         point.co = (x, y, 0.0, 1.0)
     spline.use_cyclic_u = True
     obj = link(bpy.data.objects.new(name, curve))
@@ -218,9 +227,17 @@ def leg(name: str, plan: tuple[float, float], mat: bpy.types.Material) -> bpy.ty
     return obj
 
 
-# Positions copied from web/src/twin/livingFurniture.ts (SOFA_LEG_POSITIONS and the sofa parts), including the
+# Positions copied from web/src/twin/livingFurniture.ts (SOFA_LEG_POSITIONS and the sofa parts),
+# including the
 # 0.9 m shift east that keeps both west doors clear. Keep these in step with livingFurniture.ts.
-SOFA_LEG_POSITIONS = [(4.62, 1.12), (5.58, 1.12), (4.62, 3.38), (5.58, 3.38), (4.62, 4.48), (5.58, 4.48)]
+SOFA_LEG_POSITIONS = [
+    (4.62, 1.12),
+    (5.58, 1.12),
+    (4.62, 3.38),
+    (5.58, 3.38),
+    (4.62, 4.48),
+    (5.58, 4.48),
+]
 
 
 def build_sofa() -> list[bpy.types.Object]:
@@ -231,25 +248,108 @@ def build_sofa() -> list[bpy.types.Object]:
 
     objects: list[bpy.types.Object] = []
     # Bases and arms: wider rounding, no crown.
-    objects.append(soft_block("Sofa_Base", (5.1, 0.35, 2.25), (1.1, 2.4, 0.5), upholstery, round_radius=0.07, seed=1))
-    objects.append(soft_block("Sofa_Chaise_Base", (5.1, 0.35, 4.0), (1.1, 1.1, 0.5), upholstery, round_radius=0.07, seed=2))
-    objects.append(soft_block("Sofa_Back", (4.8, 0.7, 2.25), (0.32, 2.4, 0.8), upholstery, lean=-0.08, round_radius=0.06, seed=3))
-    objects.append(soft_block("Sofa_Arm_North", (5.1, 0.85, 1.15), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=4))
-    objects.append(soft_block("Sofa_Arm_South", (5.1, 0.85, 3.35), (1.1, 0.22, 0.3), upholstery, crown=0.03, round_radius=0.09, seed=5))
+    objects.append(
+        soft_block(
+            "Sofa_Base", (5.1, 0.35, 2.25), (1.1, 2.4, 0.5), upholstery, round_radius=0.07, seed=1
+        )
+    )
+    objects.append(
+        soft_block(
+            "Sofa_Chaise_Base",
+            (5.1, 0.35, 4.0),
+            (1.1, 1.1, 0.5),
+            upholstery,
+            round_radius=0.07,
+            seed=2,
+        )
+    )
+    objects.append(
+        soft_block(
+            "Sofa_Back",
+            (4.8, 0.7, 2.25),
+            (0.32, 2.4, 0.8),
+            upholstery,
+            lean=-0.08,
+            round_radius=0.06,
+            seed=3,
+        )
+    )
+    objects.append(
+        soft_block(
+            "Sofa_Arm_North",
+            (5.1, 0.85, 1.15),
+            (1.1, 0.22, 0.3),
+            upholstery,
+            crown=0.03,
+            round_radius=0.09,
+            seed=4,
+        )
+    )
+    objects.append(
+        soft_block(
+            "Sofa_Arm_South",
+            (5.1, 0.85, 3.35),
+            (1.1, 0.22, 0.3),
+            upholstery,
+            crown=0.03,
+            round_radius=0.09,
+            seed=5,
+        )
+    )
 
     # Seat cushions: crowned, with piping on their equator.
-    seats = [("Sofa_Seat_North", (5.2, 0.7, 1.7), (0.92, 1.05, 0.2)), ("Sofa_Seat_South", (5.2, 0.7, 2.85), (0.92, 1.05, 0.2)), ("Sofa_Chaise_Seat", (5.2, 0.7, 4.0), (0.92, 1.0, 0.2))]
+    seats = [
+        ("Sofa_Seat_North", (5.2, 0.7, 1.7), (0.92, 1.05, 0.2)),
+        ("Sofa_Seat_South", (5.2, 0.7, 2.85), (0.92, 1.05, 0.2)),
+        ("Sofa_Chaise_Seat", (5.2, 0.7, 4.0), (0.92, 1.0, 0.2)),
+    ]
     for index, (seat_name, centre, size) in enumerate(seats):
-        objects.append(soft_block(seat_name, centre, size, cushion, crown=0.05, round_radius=0.05, subdivisions=1, seed=10 + index))
+        objects.append(
+            soft_block(
+                seat_name,
+                centre,
+                size,
+                cushion,
+                crown=0.05,
+                round_radius=0.05,
+                subdivisions=1,
+                seed=10 + index,
+            )
+        )
         objects.append(piping(f"{seat_name}_Piping", centre, size[0] / 2, size[1] / 2, piping_mat))
 
     # Back cushions: leaning, crowned.
     for index, z in enumerate((1.7, 2.85)):
-        objects.append(soft_block(f"Sofa_Back_Cushion_{index + 1}", (4.9, 1.0, z), (0.2, 1.0, 0.6), cushion, crown=0.07, lean=-0.1, round_radius=0.09, bevel_segments=6, subdivisions=1, seed=20 + index))
+        objects.append(
+            soft_block(
+                f"Sofa_Back_Cushion_{index + 1}",
+                (4.9, 1.0, z),
+                (0.2, 1.0, 0.6),
+                cushion,
+                crown=0.07,
+                lean=-0.1,
+                round_radius=0.09,
+                bevel_segments=6,
+                subdivisions=1,
+                seed=20 + index,
+            )
+        )
 
     # Decorative pillows.
     for index, (z, tone) in enumerate(((1.3, cushion), (2.25, upholstery), (3.2, cushion))):
-        objects.append(soft_block(f"Sofa_Pillow_{index + 1}", (5.1, 1.0, z), (0.16, 0.42, 0.42), tone, crown=0.1, round_radius=0.08, bevel_segments=6, subdivisions=1, seed=30 + index))
+        objects.append(
+            soft_block(
+                f"Sofa_Pillow_{index + 1}",
+                (5.1, 1.0, z),
+                (0.16, 0.42, 0.42),
+                tone,
+                crown=0.1,
+                round_radius=0.08,
+                bevel_segments=6,
+                subdivisions=1,
+                seed=30 + index,
+            )
+        )
 
     for index, plan in enumerate(SOFA_LEG_POSITIONS):
         objects.append(leg(f"Sofa_Leg_{index + 1}", plan, metal))
@@ -279,14 +379,20 @@ def leaf_quad(origin: Vector, direction: Vector, bm: bmesh.types.BMesh, rng: ran
     bm.faces.new(verts)
 
 
-def curve_tube(name: str, points: list[tuple[float, float, float]], radii: list[float], bevel: float, mat: bpy.types.Material) -> bpy.types.Object:
+def curve_tube(
+    name: str,
+    points: list[tuple[float, float, float]],
+    radii: list[float],
+    bevel: float,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
     curve = bpy.data.curves.new(f"{name}_path", "CURVE")
     curve.dimensions = "3D"
     curve.bevel_depth = bevel
     curve.bevel_resolution = 3
     spline = curve.splines.new("POLY")
     spline.points.add(len(points) - 1)
-    for point, co, radius in zip(spline.points, points, radii):
+    for point, co, radius in zip(spline.points, points, radii, strict=False):
         point.co = (*co, 1.0)
         point.radius = radius
     obj = link(bpy.data.objects.new(name, curve))
@@ -321,20 +427,39 @@ def build_plant() -> list[bpy.types.Object]:
     objects.append(soil)
 
     # Main stem: a gentle bow, tapering to the top.
-    stem_points = [house_to_blender(cx + 0.01 * t, 0.42 + t * (PLANT_TOP - 0.42), cz - 0.01 * math.sin(math.pi * t)) for t in [i / 8 for i in range(9)]]
+    stem_points = [
+        house_to_blender(
+            cx + 0.01 * t, 0.42 + t * (PLANT_TOP - 0.42), cz - 0.01 * math.sin(math.pi * t)
+        )
+        for t in [i / 8 for i in range(9)]
+    ]
     stem_radii = [1.0 - 0.6 * (i / 8) for i in range(9)]
     objects.append(curve_tube("Plant_Stem", stem_points, stem_radii, 0.011, stem_mat))
 
     # Branches leave the stem at intervals, arching outward and upward.
-    branches = [(0.85, 0.0, 0.42), (1.05, 2.1, 0.38), (1.25, 4.2, 0.4), (1.45, 1.0, 0.36), (1.65, 3.2, 0.34), (1.85, 5.2, 0.3), (2.0, 2.6, 0.24)]
+    branches = [
+        (0.85, 0.0, 0.42),
+        (1.05, 2.1, 0.38),
+        (1.25, 4.2, 0.4),
+        (1.45, 1.0, 0.36),
+        (1.65, 3.2, 0.34),
+        (1.85, 5.2, 0.3),
+        (2.0, 2.6, 0.24),
+    ]
     rng = random.Random(7)
     bm = bmesh.new()
     for index, (height, azimuth, reach) in enumerate(branches):
         base = Vector(house_to_blender(cx + 0.01, height, cz))
         # House plan (x, z): the Blender direction is (dx, -dz). Keep it in Blender space.
         outward = Vector((math.cos(azimuth), -math.sin(azimuth), 0.0))
-        points = [base, base + outward * reach * 0.5 + Vector((0, 0, 0.12)), base + outward * reach + Vector((0, 0, 0.26))]
-        objects.append(curve_tube(f"Plant_Branch_{index + 1:02d}", points, [0.9, 0.6, 0.3], 0.006, stem_mat))
+        points = [
+            base,
+            base + outward * reach * 0.5 + Vector((0, 0, 0.12)),
+            base + outward * reach + Vector((0, 0, 0.26)),
+        ]
+        objects.append(
+            curve_tube(f"Plant_Branch_{index + 1:02d}", points, [0.9, 0.6, 0.3], 0.006, stem_mat)
+        )
         for step in range(1, 15):
             t = step / 15
             along = points[0].lerp(points[-1], t)
@@ -344,7 +469,9 @@ def build_plant() -> list[bpy.types.Object]:
                     continue
                 spread = Vector((-outward.y, outward.x, 0.0)) * side * 0.5
                 leaf_dir = tangent * 0.5 + outward * 0.35 + Vector((0, 0, 0.7)) + spread
-                leaf_dir += Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), rng.uniform(-0.1, 0.1)))
+                leaf_dir += Vector(
+                    (rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), rng.uniform(-0.1, 0.1))
+                )
                 leaf_quad(along, leaf_dir, bm, rng)
 
     # Leaves at the top of the stem, fanning out.
@@ -369,14 +496,16 @@ def build_plant() -> list[bpy.types.Object]:
 def bake_transforms(objects: list[bpy.types.Object]) -> None:
     """Bake location, rotation and scale into the vertices and name each mesh after its object.
 
-    The exported accessors then hold world coordinates, so the renderer and the tests can read the true
+    The exported accessors then hold world coordinates, so the renderer and the tests can read the
+    true
     bounds of each part without following node transforms.
     """
     for obj in objects:
         select_only(obj)
         if obj.type == "MESH":
             obj.data.name = obj.name
-            # Primitives are flat-shaded by default; smooth normals make rounded upholstery read as curved.
+            # Primitives are flat-shaded by default; smooth normals make rounded upholstery read as
+            # curved.
             for polygon in obj.data.polygons:
                 polygon.use_smooth = True
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)

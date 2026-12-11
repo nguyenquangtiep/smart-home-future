@@ -1,14 +1,16 @@
 """Verify the Living House GLB assets in Blender background mode.
 
 Run from the repository root:
-  "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python web/blender/verify_living_assets.py
+  "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python
+  web/blender/verify_living_assets.py
 
-For each GLB it imports the file into an empty scene and reports, per mesh: triangle count, UV layers,
-whether UVs are present and inside the 0..1 range, the bounding box in metres and the material names.
+For each GLB it imports the file into an empty scene and reports, per mesh: triangle count, UV
+layers,
+whether UVs are present and inside the 0..1 range, the bounding box in metres and the material
+names.
 The output is plain text so that the report can quote it verbatim.
 """
 
-import math
 import pathlib
 import sys
 
