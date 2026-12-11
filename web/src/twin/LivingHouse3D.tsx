@@ -175,6 +175,7 @@ function wallColour(kind: WallKind): string {
  */
 function WallBatch({ kind, boxes }: { kind: WallKind; boxes: readonly WallBox[] }) {
   const geometry = useMemo(() => (boxes.length === 0 ? null : mergeBoxes(boxes)), [boxes]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
   if (geometry === null) return null;
   const glass = kind === "glass";
   return (
@@ -325,6 +326,7 @@ function LivingWindowFrame({ house }: { house: HouseConfig }) {
         : mergeBoxes(bars.map((bar) => ({ position: [bar.centre[0], elevation + bar.centre[1], bar.centre[2]], size: bar.size, colour: NEUTRAL.graphite }))),
     [bars, elevation],
   );
+  useEffect(() => () => geometry?.dispose(), [geometry]);
   if (geometry === null) return null;
   return (
     <mesh geometry={geometry} castShadow>
@@ -429,6 +431,7 @@ function Scene({
           ),
     [steps],
   );
+  useEffect(() => () => stairGeometry?.dispose(), [stairGeometry]);
   // The cutaway is aimed at the inspection camera only while a room is inspected; otherwise nothing is hidden.
   const cameraPlan = useMemo<PlanPoint | null>(
     () => (cutaway && roomPose !== null ? { x: roomPose.position[0], z: roomPose.position[2] } : null),

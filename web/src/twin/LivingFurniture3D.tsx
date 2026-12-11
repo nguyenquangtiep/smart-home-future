@@ -54,17 +54,29 @@ function surfaceProps(role: MaterialRole, colour: string | null, maps: PbrMaps |
 
 /** A curtain panel: a flat plane bent into pleats, so the folds catch the light and cast shade. */
 function useCurtainGeometry(width: number, height: number, folds: number, amplitude: number): BufferGeometry {
-  return useMemo(() => {
-    const geometry = new PlaneGeometry(width, height, CURTAIN_COLUMNS, 1);
+  const geometry = useMemo(() => {
+    const created = new PlaneGeometry(width, height, CURTAIN_COLUMNS, 1);
     const profile = curtainFoldProfile(folds, amplitude, CURTAIN_COLUMNS + 1);
-    const positions = geometry.getAttribute("position");
+    const positions = created.getAttribute("position");
     for (let i = 0; i < positions.count; i += 1) {
       const column = i % (CURTAIN_COLUMNS + 1);
       positions.setZ(i, profile[column] ?? 0);
     }
-    geometry.computeVertexNormals();
-    return geometry;
+    created.computeVertexNormals();
+    return created;
   }, [width, height, folds, amplitude]);
+  // A replaced panel geometry is no longer drawn; free its GPU buffers instead of keeping them for the session.
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return geometry;
+}
+
+/**
+ * Frees the GPU buffers of a furniture set that has been replaced or unmounted. three.js re-uploads a
+ * geometry if it is drawn again, so this only ever releases memory; it cannot blank a visible mesh.
+ */
+function disposeFurnitureSet(set: FurnitureSet): void {
+  for (const chunk of set.chunks) chunk.geometry.dispose();
+  for (const piece of set.pieces) piece.geometry.dispose();
 }
 
 /** Painted artwork texture, drawn once from the mark list in livingArtwork.ts. */
@@ -348,6 +360,7 @@ export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality, c
     }
     return { chunks, pieces, curtains };
   }, [primitives, readyIds, plan]);
+  useEffect(() => () => disposeFurnitureSet(set), [set]);
 
   return (
     <>
