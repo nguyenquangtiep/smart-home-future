@@ -57,21 +57,21 @@ Không có cửa hoặc cửa sổ nhà ở nào trong danh mục Poly Haven. T�
 
 Blender là phần mềm GPL. Mô hình xuất ra không mang giấy phép GPL của Blender, vì không chứa mã hay tài sản của Blender. Chi tiết quy trình nằm trong `BLENDER_ASSET_WORKFLOW.md`.
 
-### Vật liệu bổ sung cho nhà Living (V6.1 phase 3B)
+### Vật liệu bổ sung cho nhà Living (V6.1 phase 3B, cập nhật phase 3C)
 
 Nguồn: [Poly Haven](https://polyhaven.com), giấy phép CC0 (xác nhận ngày 2026-12-11 tại `polyhaven.com/license`). Tệp thông tin tài sản (`api.polyhaven.com/info/rough_linen`) ghi tác giả là colormass (chụp ảnh) và Rico Cilliers (xử lý).
 
-| Tệp trong repo | Tài sản Poly Haven | Slug | Dùng cho | Kích thước |
-|---|---|---|---|---|
-| `textures/living/rough-linen/color.jpg` | Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (màu) | 820 KB |
-| `textures/living/rough-linen/normalgl.jpg` | Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (pháp tuyến OpenGL) | 896 KB |
-| `textures/living/rough-linen/roughness.jpg` | Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (độ nhám) | 1.060 KB |
+| Tệp trong repo | Nguồn gốc | Slug | Dùng cho | Kích thước gốc | Kích thước đã tối ưu |
+|---|---|---|---|---|---|
+| `textures/living/rough-linen/color-neutral.webp` | `color.jpg` của Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (màu, đã khử màu xanh) | 835.801 B | 248.842 B |
+| `textures/living/rough-linen/normal.webp` | `normalgl.jpg` của Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (pháp tuyến OpenGL) | 916.843 B | 364.500 B |
+| `textures/living/rough-linen/roughness.webp` | `roughness.jpg` của Rough Linen | `rough_linen` | Sofa, đệm, thảm, rèm (độ nhám) | 1.083.725 B | 403.248 B |
 
-Phiên bản: 1K JPG, tải từ `dl.polyhaven.org` ngày 2026-12-11. **Tệp gốc không bị sửa.** Màu được khử bão hòa trong mã khi tải (`NEUTRAL_LIVING_FILTER` trong `web/src/twin/materials.ts`), vì tệp gốc có sắc xanh dương mạnh. Tệp pháp tuyến và độ nhám không bị đổi.
+Phiên bản gốc: 1K JPG, tải từ `dl.polyhaven.org` ngày 2026-12-11. Ba tệp `.jpg` gốc đã được gỡ khỏi repo sau khi có bản WebP; cả bộ gốc nặng 2.836.369 B, bộ WebP nặng 1.016.590 B (giảm khoảng 64%). Màu xanh dương của tệp gốc được xử lý **một lần, ngoại tuyến** bằng bộ lọc canvas `grayscale(1) brightness(1.18) contrast(0.92)` rồi mã hóa WebP (màu, chất lượng 0,9 cho pháp tuyến, 0,8 cho độ nhám). Mã trình duyệt không còn khử màu khi chạy.
 
-Lưu ý: ba tệp này tổng khoảng 2,7 MB, lớn hơn nhiều so với các texture khác trong repo. Cần nén lại (ví dụ WebP hoặc độ phân giải thấp hơn) trước khi phát hành.
+Sàn gỗ phòng khách: `textures/living/oak-pale/color.webp` (43.026 B) là bản ngoại tuyến của `textures/wood-floor-001/color.jpg` (ambientCG WoodFloor001, CC0, 90.747 B) với bộ lọc `grayscale(1) brightness(1.4) contrast(0.85)` để có sàn gỗ xám tro nhạt. Hai tệp pháp tuyến và độ nhám của WoodFloor001 được dùng nguyên bản.
 
-Sàn gỗ dùng lại tệp đã có: `textures/wood-floor-001/` (ambientCG WoodFloor001, CC0, mục Vật liệu PBR ở trên). Phòng khách áp dụng bộ lọc khử màu nhạt hơn (`PALE_FLOOR_FILTER`) để có sàn gỗ xám tro nhạt, không đổi tệp.
+Các tệp `.webp` được tạo bằng một bước canvas tạm trong môi trường kiểm thử, không nằm trong repo. Mục đích: ghi lại đúng bộ lọc để có thể tái tạo. Nếu cần tái tạo, dùng cùng bộ lọc và cùng chất lượng nén ở trên.
 
 Đã loại bỏ: `wood_planks_grey` của Poly Haven, vì ván tối và có vết đinh, không khớp tham chiếu. Tệp đã được xóa khỏi repo.
 

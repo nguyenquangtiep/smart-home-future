@@ -590,3 +590,182 @@ Chi tiết nằm trong [ASSET_LICENSES.md](ASSET_LICENSES.md), mục "Vật li�
 Không có thay đổi nào về thiết bị, quyền điều khiển, chính sách, phê duyệt hay nhật ký. Các nội thất, ánh sáng và rèm
 trong phase này đều là hình ảnh kiến trúc, không phải trạng thái thiết bị đã xác nhận. Khi tích hợp về sau, đèn và rèm
 chỉ được hiển thị theo trạng thái đã xác nhận của backend.
+
+## 12. Giai đoạn 3C: kết xuất nội thất chất lượng cao (phòng khách)
+
+### 12.1 Tóm tắt điều hành
+
+Giai đoạn 3C làm lại hình dạng sofa, bổ sung đường may, bóng tiếp xúc, khung cửa kính, tranh in, cây và bình hoa, cùng bốn góc nhìn kiểm tra chi tiết. Hai vòng kiểm tra bằng ảnh chụp thật đã được thực hiện. Phòng khách **gần hơn tham chiếu về bố cục và hình khối**, nhưng **chưa đạt mức ảnh tham chiếu**: sofa còn sáng hơn, ánh sáng chưa có độ tối tự nhiên ở góc phòng, và cây vẫn là các đĩa lá phẳng. Chưa có pipeline tài sản GLB có giấy phép cho sofa và cây; đây là việc cần làm tiếp.
+
+Đã triển khai: sofa dạng khối cong (`soft`) và đường viền (piping), lampshade hình nón, chậu thuôn, sách và bình trên bàn, tranh in tạo bằng mã, bóng tiếp xúc dạng decal, khung kính và thanh chia, đèn điểm cửa sổ có suy giảm, nền trời bên ngoài, và năm góc nhìn kiểm tra trong `livingCamera.ts`.
+
+Chưa triển khai: **registry tài sản** (chưa có GLB nào được tải; toàn bộ nội thất vẫn là hình học thủ tục). Phần kiểm thử registry và fallback tài sản vì vậy **chưa có**; fallback vật liệu hiện chỉ là `TextureBoundary` cho texture.
+
+### 12.2 Ảnh trước và sau
+
+| Tiêu chí | Trước (phase 3B) | Sau (phase 3C) | Ảnh |
+|---|---|---|---|
+| Góc nhìn ngang mắt | Sofa là khối bo tròn, tường gần trắng | Sofa có đệm cong, đường may, tường xám lạnh | `phase3b-01-living-room-daylight.png` → `phase3c-07-living-room-final.png` |
+| Cửa kính | Dải xám xanh | Khung than chì, thanh chia, nền trời sáng | `phase3c-04-window-curtain-closeup.png` |
+| Sàn và thảm | Màu phẳng | Vân gỗ, mép thảm, bóng tiếp xúc chân bàn và sofa | `phase3c-03-floor-rug-closeup.png` |
+| Sofa gần | Chưa có | Đệm cong, gối, chân kim loại | `phase3c-02-sofa-closeup.png` |
+| Bàn cà phê | Mặt bàn trống | Hai cuốn sách và bình hoa | `phase3c-06-coffee-table-detail.png` |
+| Toàn nhà | Phòng khách là phòng có nội thất duy nhất | Không đổi bố cục | `phase3c-08-dollhouse.png` |
+| Sơ đồ 2D tầng trệt | Cùng bố cục | Không đổi bố cục | `phase3c-09-floor-plan.png` |
+| Điện thoại 390 px | Chưa có | Có | `phase3c-10-mobile.png` |
+
+Ảnh tham chiếu được duyệt: `reference-phong-khach-phase-3.jpg`. Ảnh so sánh: `phase3c-01-reference-comparison.png`.
+
+### 12.3 Hình học nội thất
+
+```mermaid
+flowchart LR
+  A[livingFurniture.ts<br/>danh sách primitive] --> B{shape}
+  B -->|soft| C[livingShapes.ts<br/>superellipsoid + crown + lean]
+  C --> D[đường may: equatorLoop + TubeGeometry]
+  B -->|box/cylinder/sphere| E[hình học Three.js sẵn có]
+  B -->|curtain| F[PlaneGeometry + nếp gấp]
+  A --> G[livingContact.ts<br/>decal bóng tiếp xúc]
+  A --> H[livingArtwork.ts<br/>tranh vẽ bằng canvas]
+```
+
+| Thay đổi | Cách làm | Giới hạn |
+|---|---|---|
+| Sofa, đệm, gối | Khối superellipsoid, đỉnh phồng (`crown`), tựa nghiêng (`lean`), đường viền tròn quanh đệm có `piped` | Chưa có nếp nhăn vải và đường may thật; hình dạng vẫn là khối lập phương được làm tròn |
+| Lampshade | Hình nón (`topRadius` nhỏ hơn đáy) | Không có ánh sáng xuyên qua vải |
+| Chậu cây | Thuôn (đáy hẹp, miệng rộng) | Chưa có vân đất |
+| Lá cây | 64 đĩa dẹt xoắn ốc, cùng cách bố trí cũ | Hình dạng vẫn là đĩa; cây tham chiếu có cành mảnh |
+| Sách và bình | Hộp mỏng và trụ thuôn trên mặt bàn | Chỉ là khối đơn giản |
+
+Vị trí và kích thước không đổi. Mặt bằng 2D đọc cùng danh sách `LIVING_ROOM_FURNITURE`, nên không có bố cục thứ hai.
+
+### 12.4 Ánh sáng và bóng
+
+| Hiệu ứng | Cách làm | Loại | Ghi chú |
+|---|---|---|---|
+| Bóng tiếp xúc | Decal mờ dưới chân bàn, chân sofa, chậu cây; dải chân tường | Xấp xỉ | Không dùng `ContactShadows` để tránh bóng đôi; không phải ambient occlusion thật |
+| Đèn điểm cửa sổ | `pointLight` ngoài kính, suy giảm `decay=2`, `distance=12`, không đổ bóng | Xấp xỉ | Chỉ là ánh sáng bổ sung gần cửa, không phải ánh sáng bầu trời thật |
+| Ánh sáng môi trường | Hệ số nhân hemisphere giảm từ 0,6 xuống 0,38 | Xấp xỉ | Giúp góc phòng tối dần |
+| Phơi sáng | `toneMappingExposure` 0,95 | Điều chỉnh | Giữ tường xám, không trắng |
+| Nền trời ngoài cửa | Gradient canvas + vài hình bụi cây | Đồ họa | Không phải ảnh chụp, không có nguồn ngoài |
+
+Ánh sáng này là **xem trước kiến trúc**, không phải dữ liệu thời tiết hay telemetry thiết bị. Rèm chưa ảnh hưởng ánh sáng vào phòng; việc đó thuộc giai đoạn sau.
+
+### 12.5 Camera
+
+`livingCamera.ts` có sáu góc: `reference` (ngang mắt, như tham chiếu), `sofa`, `floor`, `window`, `table` và `overview`. Mỗi góc có vị trí, điểm nhìn, góc nhìn (FOV) và mặt phẳng cắt gần/xa. Kiểm thử đảm bảo góc nằm trong phòng, FOV trong khoảng 35–70°, và camera cách điểm nhìn ít nhất 0,5 m.
+
+Điều khiển "Kiểm tra chi tiết" là `<details>` đóng mặc định trong trang Mô hình 3D, chỉ hiện khi đang xem Nhà Living. Người dùng thông thường không thấy điều khiển này khi không mở.
+
+### 12.6 Tài sản và texture
+
+| Mục | Trước | Sau | Ghi chú |
+|---|---|---|---|
+| Linen (màu, pháp tuyến, độ nhám) | 2.836.369 B (JPG) | 1.016.590 B (WebP) | Giảm khoảng 64% |
+| Sàn gỗ phòng khách (màu) | 90.747 B (JPG) | 43.026 B (WebP) | Pháp tuyến và độ nhám WoodFloor001 giữ nguyên |
+| Tải thực tế qua mạng | Chưa đo | Chưa đo | Đo trong môi trường phát triển không phản ánh truyền tải production |
+| Định dạng GPU (KTX2/Basis) | Không dùng | Không dùng | Không cần cho quy mô hiện tại; chưa thử |
+| Bộ nhớ GPU texture | Chưa đo | Chưa đo | Chưa có công cụ đo trong môi trường này |
+
+Chưa kiểm tra mipmap của từng texture WebP; việc này cần đo trên trình duyệt. Tệp chi tiết nằm trong `ASSET_LICENSES.md`.
+
+### 12.7 Hiệu năng (đo trong môi trường phần mềm)
+
+Môi trường: Chrome headless trên Windows 11, WebGL2 qua ANGLE/SwiftShader Vulkan (**kết xuất bằng phần mềm, không có GPU**). Số liệu chỉ so sánh được giữa các lần chạy trên cùng máy này. Không suy ra cho điện thoại hay máy tính có GPU.
+
+| Chỉ số | Trước (`10607d7`) | Sau (phase 3C) | Ghi chú |
+|---|---|---|---|
+| Vỏ ứng dụng (ms) | 489 | 571 | Một lần chạy, không đủ để kết luận |
+| Từ nhấp đến lệnh vẽ đầu tiên (ms) | 551 | 368 | Một lần chạy |
+| Số khung hình lấy mẫu | 9 | 7 | Quá ít để có phân phối đáng tin |
+| Trung bình thời gian khung (ms) | 737,6 | 896,8 | Chênh lệch nằm trong nhiễu của mẫu nhỏ |
+| FPS xấp xỉ | 1,4 | 1,1 | Không kết luận được |
+| Lệnh vẽ mỗi khung (trung vị) | 409 | 433 | Tăng khoảng 6% |
+| Tam giác mỗi khung (trung vị) | 137.754 | 160.240 | Tăng khoảng 16% |
+| Bundle `ModelPage` | 1.129,98 kB (gzip 309,07 kB) | 1.139,14 kB (gzip 312,21 kB) | Build production |
+| Bundle chính `index` | — | 396,65 kB (gzip 118,69 kB) | Build production |
+
+Kết luận có căn cứ: phase 3C tăng số lệnh vẽ và tam giác vừa phải, và tăng bundle khoảng 9 kB chưa nén. Chưa có bằng chứng FPS tốt hơn hay kém đi trên phần cứng thật. Mục tiêu 30 FPS trên điện thoại và 60 FPS trên máy tính **chưa được xác minh**.
+
+Có thể bật `?stats=1` trên URL để ghi `window.__livingStats` (số lệnh vẽ, tam giác, texture, khung hình). Tính năng này chỉ dùng để đo, không hiện cho người dùng.
+
+### 12.8 Kiểm thử
+
+| Kiểm thử | Kết quả |
+|---|---|
+| TypeScript (`npx tsc --noEmit`, trong `web/`) | Đạt, không lỗi |
+| Vitest toàn bộ (`npx vitest run`) | 289/289 đạt, 35 tệp |
+| Twin, gồm kiểm thử mới `livingShapes`, `livingContact`, `livingWindow`, `livingArtwork`, camera | Đạt trong toàn bộ 289 |
+| Build production (`npm run build`) | Đạt, build trong 1,34 s |
+| Tài liệu (`tests/unit/test_docs.py`) | 243 đạt |
+| Trình duyệt: 10 ảnh `phase3c-*` | Chụp thành công, không có lỗi console hay lỗi trang |
+| Chặn thiết bị trong mã nội thất (`livingMaterials.test.ts`) | Đã mở rộng sang 7 tệp twin mới |
+
+Kiểm thử chưa có: registry tài sản và fallback tài sản (chưa có registry); kiểm thử đơn vị cho `TextureBoundary` (chỉ kiểm tra bằng mã đọc). Kiểm thử trên điện thoại thật chưa thực hiện.
+
+### 12.9 Hai vòng kiểm tra bằng ảnh
+
+- **Vòng 1**: sofa đã có đệm và đường viền, cửa kính có khung và nền trời. Nhận xét: sofa còn giống khối, kính sáng hơn trước nhưng phòng bị trắng phẳng.
+- **Vòng 2**: giảm hệ số nhân hemisphere (0,6 → 0,38), phơi sáng 0,95, và sửa script chụp ảnh để cắt đúng nửa dưới khung hình. Nhận xét: tường xám hơn, góc phòng có độ tối, sofa có bóng đổ. Vẫn còn: sofa sáng hơn tham chiếu, cây là đĩa lá.
+
+### 12.10 Đánh giá theo tiêu chí (chủ quan, không phải điểm đo được)
+
+Các con số dưới đây là **đánh giá kỹ thuật chủ quan** của người thực hiện, dựa trên ảnh thật so với ảnh tham chiếu. Không phải chỉ số khách quan, không phải độ tương đồng đo bằng thuật toán.
+
+| Tiêu chí | Trọng số | Cải thiện | Còn khác biệt | Bằng chứng |
+|---|---|---|---|---|
+| Màu sắc | 20% | Tường xám lạnh, sàn gỗ xám nhạt, không có màu cam | Phòng sáng hơn tham chiếu; sofa nhạt hơn | `phase3c-07`, `phase3c-01` |
+| Hình dạng và tỷ lệ nội thất | 25% | Sofa có đệm cong, đường viền, tựa nghiêng; bàn oval khung mảnh | Gối và đệm còn tròn kiểu khối; không có nếp vải | `phase3c-02`, `phase3c-06` |
+| Chất liệu | 20% | Vải linen thật, vân gỗ, kính có khung | Không có nếp vải; cây là đĩa phẳng | `phase3c-03`, `phase3c-04` |
+| Ánh sáng và bóng | 20% | Bóng tiếp xúc dưới chân, góc phòng tối dần | Không có AO thật; ánh sáng cửa sổ xấp xỉ | `phase3c-05`, `phase3c-03` |
+| Bố cục không gian | 10% | Góc ngang mắt giữ sofa ở giữa, bàn ở tiền cảnh, cây trong khung | Phòng vẫn thiếu chiều sâu so với ảnh | `phase3c-07` |
+| Chi tiết trang trí | 5% | Tranh có nội dung, đèn nón, sách và bình | Chưa có đồ trang trí thứ cấp như trong tham chiếu | `phase3c-06` |
+
+Chưa có bằng chứng đủ để nói "gần như ảnh chụp" hay "photorealistic". Kết quả hiện nay là một phòng khách thủ tục đã gọn hơn và sạch hơn, không phải ảnh thật.
+
+### 12.11 Khuyến nghị về tài sản Blender
+
+Cần tài sản 3D tùy chỉnh (Blender hoặc tương đương) cho:
+
+1. **Sofa L có đệm tách riêng**: đường may, nếp vải, đệm lưng mềm. Đây là hạng mục có tác động lớn nhất.
+2. **Cây cao có cành mảnh**: nên là GLB CC0 hoặc tự dựng, thay cho 64 đĩa lá.
+3. Tùy chọn: đèn đứng kim loại mảnh và tranh có tranh thật (chỉ khi có bản quyền rõ ràng).
+
+Blender **không bắt buộc** để tiếp tục. Quy trình đề xuất nằm trong `BLENDER_ASSET_WORKFLOW.md`. Không dùng sofa Poly Haven hiện có: các mẫu đã kiểm tra đều cổ điển, khắc hoa hoặc da, không khớp tham chiếu.
+
+### 12.12 Tệp đã thay đổi (phase 3C)
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/src/twin/livingShapes.ts` (+ test) | Mới: khối superellipsoid và đường viền |
+| `web/src/twin/livingContact.ts` (+ test) | Mới: decal bóng tiếp xúc |
+| `web/src/twin/livingWindow.ts` (+ test) | Mới: khung kính và thanh chia |
+| `web/src/twin/livingArtwork.ts` (+ test) | Mới: tranh in đơn sắc, tạo bằng mã |
+| `web/src/twin/livingExterior.ts` | Mới: nền trời ngoài cửa |
+| `web/src/twin/LivingDecals3D.tsx` | Mới: render decal |
+| `web/src/twin/LivingStats3D.tsx` | Mới: đo khung hình khi `?stats=1` |
+| `web/src/twin/livingCamera.ts` (+ test) | Năm góc kiểm tra và kiểm tra hợp lệ |
+| `web/src/twin/livingFurniture.ts` (+ test) | Sofa `soft`, lampshade nón, chậu thuôn, sách, bình, tranh có texture |
+| `web/src/twin/LivingFurniture3D.tsx` | Render hình `soft`, đường viền, tranh |
+| `web/src/twin/LivingHouse3D.tsx` | Camera preset, khung kính, đèn cửa sổ, phơi sáng |
+| `web/src/pages/ModelPage.tsx` | Điều khiển "Kiểm tra chi tiết" |
+| `web/src/twin/livingMaterials.test.ts` | Mở rộng chặn thiết bị sang tệp mới |
+| `web/public/textures/living/rough-linen/*.webp` | Thay cho `.jpg` (đã gỡ) |
+| `web/public/textures/living/oak-pale/color.webp` | Mới |
+| `docs/04_ui_ux_and_frontend/ASSET_LICENSES.md` | Cập nhật mục linen và sàn |
+| `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase3c-*.png` | Ảnh bằng chứng mới |
+
+### 12.13 Ranh giới
+
+- Các hiệu ứng ánh sáng và bóng là **xấp xỉ**, không phải tính toán ánh sáng toàn cục.
+- Nền trời và cây là **đồ họa tự tạo**, không phải dữ liệu thời tiết hay telemetry.
+- Chưa có thiết bị nào được nối vào nhà Living; đèn trần và đèn sàn chỉ là hình ảnh.
+- Các phòng khác chưa được trang trí theo tiêu chuẩn này.
+
+### 12.14 Còn lại
+
+- Chưa có registry tài sản và fallback tài sản có kiểm thử.
+- Sofa và cây cần tài sản tùy chỉnh (mục 12.11).
+- Chưa đo trên điện thoại thật hoặc máy có GPU.
+- Chưa đo lưu lượng mạng khi tải và bộ nhớ GPU.
+- Chưa có bóng từ rèm và ánh sáng ban ngày theo giờ (thuộc giai đoạn sau).
