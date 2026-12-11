@@ -1,36 +1,27 @@
 import { Component, Suspense, useMemo, type ReactNode } from "react";
-import { RoundedBox, useGLTF } from "@react-three/drei";
 import {
   BufferGeometry,
   CanvasTexture,
-  CatmullRomCurve3,
   DoubleSide,
-  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
-  TubeGeometry,
-  Vector3,
   type Texture,
 } from "three";
-import { LIVING_ROOM_FURNITURE, type Primitive } from "./livingFurniture";
 import type { HouseConfig } from "./houseModel";
 import { floorPrimitives } from "./livingFurnishing";
-import {
-  assetsEnabled,
-  fallbackPrimitives,
-  LIVING_ASSETS,
-  proceduralPrimitives,
-  type AssetEntry,
-  type AssetId,
-} from "./livingAssets";
-import { curtainFoldProfile, MATERIAL_SPECS, type MaterialRole } from "./livingMaterials";
+import { LIVING_ASSETS, assetsEnabled, proceduralPrimitives, type AssetId } from "./livingAssets";
+import { useAssetStates } from "./livingAssetLoader";
+import { FURNITURE_ATTACHMENTS } from "./livingAttachments";
+import { buildFurnitureChunks, primitivePieces, type FurnitureChunk } from "./livingGeometryBuild";
+import { detailFor, segmentsFor } from "./livingLod";
+import { MATERIAL_SPECS, curtainFoldProfile, type MaterialRole } from "./livingMaterials";
 import { paintArtwork } from "./livingArtwork";
-import { equatorLoop, softBlockMesh } from "./livingShapes";
+import type { Primitive } from "./livingPrimitives";
 import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
-import { NEUTRAL } from "./livingPalette";
+import type { AssetPolicy, QualityProfile } from "./livingQuality";
 
 /** Number of columns the curtain surface is split into; enough for smooth pleats. */
 const CURTAIN_COLUMNS = 48;
@@ -38,21 +29,17 @@ const CURTAIN_COLUMNS = 48;
 /** Tile count of the linen across one furniture face. */
 const FABRIC_TILES = 2;
 
-/** Latitude and longitude segments of a curved upholstery block. */
-const SOFT_SEGMENTS: readonly [number, number] = [24, 40];
-
-/** Radius of the piping cord around a cushion, in metres. */
-const PIPING_RADIUS = 0.007;
-
 /**
- * Material for one primitive. With `maps` the fabric uses the woven linen; otherwise it falls back to
- * the flat palette colour, so the scene stays readable when textures are missing or still loading.
+ * Surface properties for one material. A merged chunk takes its colour per vertex (`colour` is null); a separate
+ * part takes its palette colour. With `maps` the fabric uses the woven linen; without them the surface is flat, so
+ * the scene stays readable while textures load or when the quality level turns them off.
  */
-function surfaceProps(role: MaterialRole, color: string, maps: PbrMaps | null) {
+function surfaceProps(role: MaterialRole, colour: string | null, maps: PbrMaps | null) {
   const spec = MATERIAL_SPECS[role];
+  const colourProps = colour === null ? { vertexColors: true } : { color: colour };
   if (role === "fabric" && maps !== null) {
     return {
-      color,
+      ...colourProps,
       map: maps.map,
       normalMap: maps.normalMap,
       roughnessMap: maps.roughnessMap,
@@ -60,7 +47,7 @@ function surfaceProps(role: MaterialRole, color: string, maps: PbrMaps | null) {
       metalness: 0,
     };
   }
-  return { color, roughness: spec.roughness, metalness: spec.metalness };
+  return { ...colourProps, roughness: spec.roughness, metalness: spec.metalness };
 }
 
 /** A curtain panel: a flat plane bent into pleats, so the folds catch the light and cast shade. */
@@ -78,34 +65,6 @@ function useCurtainGeometry(width: number, height: number, folds: number, amplit
   }, [width, height, folds, amplitude]);
 }
 
-/** Curved block geometry (crown, lean, rounded edges) built from the pure mesh in livingShapes.ts. */
-function useSoftGeometry(primitive: Extract<Primitive, { shape: "soft" }>): BufferGeometry {
-  return useMemo(() => {
-    const mesh = softBlockMesh({
-      halfSize: primitive.halfSize,
-      exponent: primitive.exponent,
-      crown: primitive.crown,
-      lean: primitive.lean,
-      segments: SOFT_SEGMENTS,
-    });
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(mesh.positions, 3));
-    geometry.setIndex(mesh.indices);
-    geometry.computeVertexNormals();
-    return geometry;
-  }, [primitive]);
-}
-
-/** A thin seam cord around the equator of a piped cushion. */
-function usePipingGeometry(primitive: Extract<Primitive, { shape: "soft" }>): BufferGeometry | null {
-  return useMemo(() => {
-    if (!primitive.piped) return null;
-    const loop = equatorLoop(primitive.halfSize[0], primitive.halfSize[2], primitive.exponent, 48, 0.02);
-    const curve = new CatmullRomCurve3(loop.map(([x, y, z]) => new Vector3(x, y, z)), true);
-    return new TubeGeometry(curve, 96, PIPING_RADIUS, 6, true);
-  }, [primitive]);
-}
-
 /** Painted artwork texture, drawn once from the mark list in livingArtwork.ts. */
 let artworkCache: Texture | null = null;
 function artworkTexture(): Texture {
@@ -121,7 +80,9 @@ function artworkTexture(): Texture {
   return texture;
 }
 
-function CurtainMesh({ primitive, maps }: { primitive: Extract<Primitive, { shape: "curtain" }>; maps: PbrMaps | null }) {
+type CurtainPrimitive = Extract<Primitive, { shape: "curtain" }>;
+
+function CurtainMesh({ primitive, maps }: { primitive: CurtainPrimitive; maps: PbrMaps | null }) {
   const geometry = useCurtainGeometry(primitive.width, primitive.height, primitive.folds, primitive.amplitude);
   return (
     <mesh position={primitive.at} rotation={[0, primitive.rotationY ?? 0, 0]} castShadow receiveShadow geometry={geometry}>
@@ -130,92 +91,81 @@ function CurtainMesh({ primitive, maps }: { primitive: Extract<Primitive, { shap
   );
 }
 
-function SoftMesh({ primitive, maps }: { primitive: Extract<Primitive, { shape: "soft" }>; maps: PbrMaps | null }) {
-  const geometry = useSoftGeometry(primitive);
-  const piping = usePipingGeometry(primitive);
-  const surface = surfaceProps(primitive.material, primitive.color, maps);
-  return (
-    <group position={primitive.at} rotation={[0, primitive.rotationY ?? 0, 0]}>
-      <mesh geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial {...surface} />
-      </mesh>
-      {piping !== null && (
-        <mesh geometry={piping} castShadow>
-          <meshStandardMaterial color={NEUTRAL.upholsteryGrey} roughness={0.9} metalness={0} />
-        </mesh>
-      )}
-    </group>
-  );
+/**
+ * A part that keeps its own mesh: a device attachment part, a glowing part, or artwork. Its geometry is already
+ * placed in house coordinates, so the mesh sits at the origin.
+ */
+interface SeparatePiece {
+  id: string;
+  geometry: BufferGeometry;
+  role: MaterialRole;
+  colour: string;
+  glow: boolean;
+  artwork: boolean;
 }
 
-/** Draws one furniture primitive. Upholstery uses curved or rounded blocks; metal and hardware use sharp shapes. */
-function PrimitiveMesh({ primitive, maps }: { primitive: Primitive; maps: PbrMaps | null }) {
-  if (primitive.shape === "curtain") return <CurtainMesh primitive={primitive} maps={maps} />;
-  if (primitive.shape === "soft") return <SoftMesh primitive={primitive} maps={maps} />;
-
-  const { at, color, material, rotationY = 0 } = primitive;
-  const glow = primitive.glow === true ? { emissive: "#ffffff", emissiveIntensity: 0.9 } : {};
-  const surface = { ...surfaceProps(material, color, maps), ...glow };
-
-  if (primitive.shape === "box") {
-    const size: [number, number, number] = [primitive.size[0], primitive.size[1], primitive.size[2]];
-    if (primitive.texture === "artwork") {
-      return (
-        <mesh position={at} rotation={[0, rotationY, 0]} castShadow receiveShadow>
-          <boxGeometry args={size} />
-          <meshStandardMaterial color="#ffffff" map={artworkTexture()} roughness={0.9} metalness={0} />
-        </mesh>
-      );
-    }
-    if (primitive.radius > 0) {
-      return (
-        <RoundedBox args={size} radius={primitive.radius} smoothness={4} position={at} rotation={[0, rotationY, 0]} castShadow receiveShadow>
-          <meshStandardMaterial {...surface} />
-        </RoundedBox>
-      );
-    }
+function SeparateMesh({ piece, maps }: { piece: SeparatePiece; maps: PbrMaps | null }) {
+  if (piece.artwork) {
     return (
-      <mesh position={at} rotation={[0, rotationY, 0]} castShadow receiveShadow>
-        <boxGeometry args={size} />
-        <meshStandardMaterial {...surface} />
+      <mesh geometry={piece.geometry} castShadow receiveShadow>
+        <meshStandardMaterial color="#ffffff" map={artworkTexture()} roughness={0.9} metalness={0} />
       </mesh>
     );
   }
-
-  if (primitive.shape === "cylinder") {
-    const [sx, sz] = primitive.scale;
-    const topRadius = primitive.topRadius ?? primitive.radius;
-    return (
-      <mesh position={at} scale={[sx, 1, sz]} castShadow receiveShadow>
-        <cylinderGeometry args={[topRadius, primitive.radius, primitive.height, 28]} />
-        <meshStandardMaterial {...surface} />
-      </mesh>
-    );
-  }
-
+  const glow = piece.glow ? { emissive: "#ffffff", emissiveIntensity: 0.9 } : {};
   return (
-    <mesh position={at} scale={primitive.squash} castShadow>
-      <sphereGeometry args={[primitive.radius, 24, 16]} />
-      <meshStandardMaterial {...surface} />
+    <mesh geometry={piece.geometry} castShadow receiveShadow>
+      <meshStandardMaterial {...surfaceProps(piece.role, piece.colour, maps)} {...glow} />
     </mesh>
   );
 }
 
-function FurnitureMeshes({ maps, primitives = LIVING_ROOM_FURNITURE }: { maps: PbrMaps | null; primitives?: readonly Primitive[] }) {
+/** Everything the furniture draws: merged chunks, separate parts and curtains. */
+interface FurnitureSet {
+  chunks: readonly FurnitureChunk[];
+  pieces: readonly SeparatePiece[];
+  curtains: readonly CurtainPrimitive[];
+}
+
+function FurnitureMeshes({ set, maps }: { set: FurnitureSet; maps: PbrMaps | null }) {
   return (
     <group>
-      {primitives.map((primitive) => (
-        <PrimitiveMesh key={primitive.id} primitive={primitive} maps={maps} />
+      {set.chunks.map((chunk) => (
+        <mesh key={chunk.key} geometry={chunk.geometry} castShadow receiveShadow>
+          <meshStandardMaterial {...surfaceProps(chunk.role, null, maps)} />
+        </mesh>
+      ))}
+      {set.pieces.map((piece, index) => (
+        <SeparateMesh key={`${piece.id}-${index}`} piece={piece} maps={maps} />
+      ))}
+      {set.curtains.map((curtain) => (
+        <CurtainMesh key={curtain.id} primitive={curtain} maps={maps} />
       ))}
     </group>
   );
 }
 
 /** Loads the linen maps and tiles them across the furniture. Suspends until the images arrive. */
-function TexturedFurniture({ primitives }: { primitives: readonly Primitive[] }) {
+function TexturedFurniture({ set }: { set: FurnitureSet }) {
   const maps = usePbrMaps(LIVING_FABRIC_URLS);
   const tiled = useMemo(() => tiledMaps(maps, FABRIC_TILES, FABRIC_TILES), [maps]);
-  return <FurnitureMeshes maps={tiled} primitives={primitives} />;
+  return <FurnitureMeshes set={set} maps={tiled} />;
+}
+
+/**
+ * Shows the flat furniture until the linen maps arrive, then the textured furniture. A texture that fails to load
+ * keeps the flat furniture, so a missing image never switches the page to a fallback view.
+ */
+function FurnitureSurface({ set, textured }: { set: FurnitureSet; textured: boolean }) {
+  const flat = <FurnitureMeshes set={set} maps={null} />;
+  if (!textured) return flat;
+  return (
+    <TextureBoundary fallback={flat}>
+      <Suspense fallback={flat}>
+        <TexturedFurniture set={set} />
+      </Suspense>
+    </TextureBoundary>
+  );
 }
 
 /** Material names that take the linen maps when they come from a GLB. Colours stay as exported. */
@@ -246,22 +196,22 @@ function preparedScene(source: Group, maps: PbrMaps | null): Group {
   return scene;
 }
 
-/** One custom GLB asset. Suspends until the file arrives; the caller supplies the procedural fallback. */
-function GlbAsset({ asset }: { asset: AssetEntry }) {
-  const { scene } = useGLTF(`${import.meta.env.BASE_URL}${asset.path}`);
+function TexturedGlb({ source }: { source: Group }) {
   const maps = usePbrMaps(LIVING_FABRIC_URLS);
-  const prepared = useMemo(() => preparedScene(scene, tiledMaps(maps, FABRIC_TILES, FABRIC_TILES)), [scene, maps]);
+  const prepared = useMemo(() => preparedScene(source, tiledMaps(maps, FABRIC_TILES, FABRIC_TILES)), [source, maps]);
   return <primitive object={prepared} />;
 }
 
-/** A GLB asset with its procedural twin on screen while it loads, or if it fails. */
-function AssetSlot({ asset }: { asset: AssetEntry }) {
-  const procedural = useMemo(() => fallbackPrimitives(asset), [asset]);
-  const fallback = <FurnitureMeshes maps={null} primitives={procedural} />;
+/**
+ * A loaded GLB asset. Its geometry shows at once, with flat materials; the linen maps follow when they arrive. A
+ * texture failure keeps the flat asset.
+ */
+function GlbAssetMesh({ source }: { source: Group }) {
+  const flat = useMemo(() => preparedScene(source, null), [source]);
   return (
-    <TextureBoundary fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <GlbAsset asset={asset} />
+    <TextureBoundary fallback={<primitive object={flat} />}>
+      <Suspense fallback={<primitive object={flat} />}>
+        <TexturedGlb source={source} />
       </Suspense>
     </TextureBoundary>
   );
@@ -288,29 +238,94 @@ export class TextureBoundary extends Component<BoundaryProps, { failed: boolean 
   }
 }
 
-const ASSET_IDS = new Set<AssetId>(LIVING_ASSETS.map((asset) => asset.id));
+/** Ids of the parts that a device attachment point refers to. They stay separate meshes. */
+const ATTACHED_PARTS: ReadonlySet<string> = new Set(FURNITURE_ATTACHMENTS.map((point) => point.visualRef).filter((ref) => !ref.includes(":")));
+
+/** The GLB assets' public URLs, in the order of LIVING_ASSETS. Stable across renders. */
+const ASSET_URLS: readonly string[] = LIVING_ASSETS.map((asset) => `${import.meta.env.BASE_URL}${asset.path}`);
 
 /**
- * The furniture of the floors on screen, from livingFurnishing.ts. Primitives that a custom asset replaces are drawn
- * by that asset, with their procedural twin as fallback. Everything else stays procedural. The GLB assets stand in
- * the living room, so they are drawn only while the ground floor is shown.
+ * Whether the GLB assets may be drawn under the quality preset. The procedural twin is drawn whenever they may not.
+ * `medium` draws them only while the living room is inspected, so a whole-house view stays light.
  */
-export function LivingFurniture3D({ house, floorIds }: { house: HouseConfig; floorIds: readonly string[] }) {
+export function assetPolicyAllows(policy: AssetPolicy, livingFloorShown: boolean, inspectedRoomId: string | null): boolean {
+  if (policy === "procedural") return false;
+  if (!livingFloorShown) return false;
+  if (policy === "always") return true;
+  return inspectedRoomId === "lh-living";
+}
+
+interface Props {
+  house: HouseConfig;
+  floorIds: readonly string[];
+  /** The room being inspected, or null. Its furniture is drawn in detail. */
+  inspectedRoomId: string | null;
+  quality: QualityProfile;
+}
+
+/**
+ * The furniture of the floors on screen, from livingFurnishing.ts. Static parts are merged into chunks per room or
+ * floor, detail level and material. Parts a device attachment refers to, curtains, artwork and glowing parts keep
+ * their own meshes. A GLB asset replaces its procedural twin only once it has loaded and the quality preset allows
+ * it; otherwise the twin is drawn.
+ */
+export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality }: Props) {
   const useAssets = useMemo(() => assetsEnabled(window.location.search), []);
   const shownKey = floorIds.join(",");
   const primitives = useMemo(() => floorPrimitives(house, shownKey.split(",").filter((id) => id !== "")), [house, shownKey]);
   const livingFloor = house.rooms.find((room) => room.id === "lh-living")?.floorId;
-  const assetsShown = useAssets && livingFloor !== undefined && floorIds.includes(livingFloor);
-  const rest = useMemo(() => (useAssets ? proceduralPrimitives(ASSET_IDS, primitives) : primitives), [useAssets, primitives]);
-  const flat = <FurnitureMeshes maps={null} primitives={rest} />;
+  const livingFloorShown = livingFloor !== undefined && floorIds.includes(livingFloor);
+  const assetStates = useAssetStates(ASSET_URLS);
+  const allowed = useAssets && assetPolicyAllows(quality.assets, livingFloorShown, inspectedRoomId);
+
+  const readyAssets = LIVING_ASSETS.flatMap((asset, index) => {
+    const state = assetStates[index];
+    return allowed && state?.status === "ready" ? [{ asset, scene: state.scene }] : [];
+  });
+  const readyKey = readyAssets.map((entry) => entry.asset.id).join(",");
+  const readyIds = useMemo(() => new Set(readyKey.split(",").filter((id) => id !== "") as AssetId[]), [readyKey]);
+
+  const plan = useMemo(() => {
+    const floorOfRoom = new Map(house.rooms.map((room) => [room.id, room.floorId]));
+    const detailOf = (p: Primitive) => detailFor(p.roomId, inspectedRoomId, quality);
+    return {
+      groupOf: (p: Primitive) => (detailOf(p) === "detail" ? p.roomId : (floorOfRoom.get(p.roomId) ?? p.roomId)),
+      detailOf,
+      kept: ATTACHED_PARTS,
+    };
+  }, [house, inspectedRoomId, quality]);
+
+  const set = useMemo<FurnitureSet>(() => {
+    const input = proceduralPrimitives(readyIds, primitives);
+    const { chunks, separate } = buildFurnitureChunks(input, plan);
+    const pieces: SeparatePiece[] = [];
+    const curtains: CurtainPrimitive[] = [];
+    for (const p of separate) {
+      if (p.shape === "curtain") {
+        curtains.push(p);
+        continue;
+      }
+      const segments = segmentsFor(plan.detailOf(p));
+      for (const piece of primitivePieces(p, segments, false)) {
+        pieces.push({
+          id: p.id,
+          geometry: piece.geometry,
+          role: piece.role,
+          colour: piece.color,
+          glow: p.glow === true,
+          artwork: p.shape === "box" && p.texture === "artwork",
+        });
+      }
+    }
+    return { chunks, pieces, curtains };
+  }, [primitives, readyIds, plan]);
+
   return (
     <>
-      <TextureBoundary fallback={flat}>
-        <Suspense fallback={flat}>
-          <TexturedFurniture primitives={rest} />
-        </Suspense>
-      </TextureBoundary>
-      {assetsShown && LIVING_ASSETS.map((asset) => <AssetSlot key={asset.id} asset={asset} />)}
+      <FurnitureSurface set={set} textured={quality.furnitureMaps} />
+      {readyAssets.map(({ asset, scene }) => (
+        <GlbAssetMesh key={asset.id} source={scene} />
+      ))}
     </>
   );
 }

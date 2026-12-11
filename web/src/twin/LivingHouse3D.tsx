@@ -12,6 +12,9 @@ import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { LIVING_CAMERA_PRESETS, type LivingCameraId } from "./livingCamera";
 import type { RoomPose } from "./livingRoomCamera";
 import { ContactDecals3D } from "./LivingDecals3D";
+import { blocksRoomView, hiddenByCutaway, SMALL_ROOM_SIDE, type PlanPoint, type RoomCutawayView } from "./livingCutaway";
+import { mergeBoxes } from "./livingGeometryBuild";
+import { QUALITY_PROFILES, type QualityLevel } from "./livingQuality";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
@@ -40,6 +43,7 @@ import {
 
 const HOUSE = LIVING_HOME;
 const GROUND_FLOOR_ID = "living-ground";
+const LIVING_ROOM_ID = "lh-living";
 
 /** Metres covered by one repeat of the wood-plank texture (the planks are about 0.2 m wide). */
 const FLOOR_TILE_METRES = 2.4;
@@ -75,6 +79,12 @@ interface Props {
   preset: LivingCameraId | null;
   /** Eye-level pose of one interior room, from livingRoomCamera.ts. Used only when no preset is set. */
   roomPose: RoomPose | null;
+  /** The room being inspected, or null. Its furniture is drawn in detail. */
+  inspectedRoomId: string | null;
+  /** Rendering quality preset, already resolved from the user's choice (livingQuality.ts). */
+  quality: QualityLevel;
+  /** Hides walls near the inspection camera while a room is inspected. The walls stay in the model. */
+  cutaway: boolean;
 }
 
 function floorElevation(house: HouseConfig, floorId: string): number {
@@ -95,22 +105,45 @@ function cutPiece(piece: WallPiece, floorView: FloorView, house: HouseConfig): {
   return { bottom: piece.bottom, top: Math.min(piece.top, CUT_HEIGHT) };
 }
 
-function WallMesh({ piece, elevation, cut }: { piece: WallPiece; elevation: number; cut: { bottom: number; top: number } }) {
+type WallKind = WallPiece["kind"];
+const WALL_KINDS: readonly WallKind[] = ["wall", "door", "railing", "glass"];
+
+/** One wall piece as a box: centre and size in house coordinates, with the palette colour of its kind. */
+interface WallBox {
+  position: [number, number, number];
+  size: [number, number, number];
+  colour: string;
+}
+
+function wallBox(piece: WallPiece, elevation: number, cut: { bottom: number; top: number }): WallBox {
   const length = piece.to - piece.from;
   const height = cut.top - cut.bottom;
   const centre = (piece.from + piece.to) / 2;
   const y = elevation + (cut.bottom + cut.top) / 2;
   const thickness = piece.kind === "glass" ? 0.03 : piece.kind === "door" ? 0.04 : piece.kind === "railing" ? 0.05 : WALL_THICKNESS;
-  const size: [number, number, number] =
-    piece.along === "x" ? [length, height, thickness] : [thickness, height, length];
-  const position: [number, number, number] =
-    piece.along === "x" ? [centre, y, piece.line] : [piece.line, y, centre];
-  const color = piece.kind === "glass" ? GLASS_COLOR : piece.kind === "door" ? DOOR_COLOR : piece.kind === "railing" ? RAILING_COLOR : WALL_COLOR;
-  const glass = piece.kind === "glass";
+  const size: [number, number, number] = piece.along === "x" ? [length, height, thickness] : [thickness, height, length];
+  const position: [number, number, number] = piece.along === "x" ? [centre, y, piece.line] : [piece.line, y, centre];
+  return { position, size, colour: wallColour(piece.kind) };
+}
+
+function wallColour(kind: WallKind): string {
+  if (kind === "glass") return GLASS_COLOR;
+  if (kind === "door") return DOOR_COLOR;
+  if (kind === "railing") return RAILING_COLOR;
+  return WALL_COLOR;
+}
+
+/**
+ * All wall pieces of one kind, merged into one mesh. Glass is transparent and casts no shadow. Merging keeps the
+ * draw calls of the architecture to a few per floor, instead of one per wall piece.
+ */
+function WallBatch({ kind, boxes }: { kind: WallKind; boxes: readonly WallBox[] }) {
+  const geometry = useMemo(() => (boxes.length === 0 ? null : mergeBoxes(boxes)), [boxes]);
+  if (geometry === null) return null;
+  const glass = kind === "glass";
   return (
-    <mesh position={position} castShadow={!glass} receiveShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={glass ? 0.2 : 0.9} transparent={glass} opacity={glass ? 0.35 : 1} depthWrite={!glass} />
+    <mesh geometry={geometry} castShadow={!glass} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={glass ? 0.2 : 0.9} transparent={glass} opacity={glass ? 0.35 : 1} depthWrite={!glass} />
     </mesh>
   );
 }
@@ -133,16 +166,32 @@ function FloorLayer({
   floorView,
   selectedRoomId,
   onSelectRoom,
+  cameraPlan,
+  cutawayView,
 }: {
   house: HouseConfig;
   floorId: string;
   floorView: FloorView;
   selectedRoomId: string | null;
   onSelectRoom: (roomId: string | null) => void;
+  /** Inspection view of a small room, or null. Its walls that face the camera are not drawn. */
+  cutawayView: RoomCutawayView | null;
+  /** Plan position of the inspection camera, or null. Walls within the cutaway radius of it are not drawn. */
+  cameraPlan: PlanPoint | null;
 }) {
   const elevation = floorElevation(house, floorId);
   const plates = useMemo(() => floorPlates(house, floorId), [house, floorId]);
   const walls = useMemo(() => wallPieces(house, floorId), [house, floorId]);
+  const wallBoxes = useMemo(() => {
+    const byKind = new Map<WallKind, WallBox[]>();
+    for (const piece of walls) {
+      if (hiddenByCutaway(piece, cameraPlan) || (cutawayView !== null && blocksRoomView(piece, cutawayView))) continue;
+      const cut = cutPiece(piece, floorView, house);
+      if (cut === null) continue;
+      byKind.set(piece.kind, [...(byKind.get(piece.kind) ?? []), wallBox(piece, elevation, cut)]);
+    }
+    return byKind;
+  }, [walls, cameraPlan, cutawayView, floorView, house, elevation]);
 
   return (
     <group>
@@ -181,11 +230,9 @@ function FloorLayer({
           </mesh>
         );
       })}
-      {walls.map((piece, index) => {
-        const cut = cutPiece(piece, floorView, house);
-        if (cut === null) return null;
-        return <WallMesh key={`${piece.roomId}-${index}`} piece={piece} elevation={elevation} cut={cut} />;
-      })}
+      {WALL_KINDS.map((kind) => (
+        <WallBatch key={kind} kind={kind} boxes={wallBoxes.get(kind) ?? []} />
+      ))}
     </group>
   );
 }
@@ -235,15 +282,18 @@ function LivingWindowFrame({ house }: { house: HouseConfig }) {
       );
   }, [house]);
   const elevation = floorElevation(house, "living-ground");
+  const geometry = useMemo(
+    () =>
+      bars.length === 0
+        ? null
+        : mergeBoxes(bars.map((bar) => ({ position: [bar.centre[0], elevation + bar.centre[1], bar.centre[2]], size: bar.size, colour: NEUTRAL.graphite }))),
+    [bars, elevation],
+  );
+  if (geometry === null) return null;
   return (
-    <group>
-      {bars.map((bar, index) => (
-        <mesh key={`frame-${index}`} position={[bar.centre[0], elevation + bar.centre[1], bar.centre[2]]} castShadow>
-          <boxGeometry args={bar.size} />
-          <meshStandardMaterial color={NEUTRAL.graphite} roughness={MATERIAL_SPECS.metal.roughness} metalness={MATERIAL_SPECS.metal.metalness} />
-        </mesh>
-      ))}
-    </group>
+    <mesh geometry={geometry} castShadow>
+      <meshStandardMaterial vertexColors roughness={MATERIAL_SPECS.metal.roughness} metalness={MATERIAL_SPECS.metal.metalness} />
+    </mesh>
   );
 }
 
@@ -269,6 +319,7 @@ function LivingEnvironment() {
 /** Frames the camera on the house, or on a room focus, through the shared camera poses. */
 function CameraRig({ house, view, viewToken, preset, roomPose }: { house: HouseConfig; view: CameraView; viewToken: number; preset: LivingCameraId | null; roomPose: RoomPose | null }) {
   const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const controls = useThree((state) => state.controls) as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null;
   const bounds = useMemo(() => houseBounds(house.rooms.map((room) => room.footprint)), [house]);
@@ -298,17 +349,62 @@ function CameraRig({ house, view, viewToken, preset, roomPose }: { house: HouseC
     } else {
       camera.lookAt(tx, ty + lift, tz);
     }
+    // The canvas renders on demand, so a moved camera must ask for a frame.
+    invalidate();
     // Only a new view request moves the camera; orbiting and zooming by the user stay as they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewToken, controls, preset, roomPose]);
+  }, [viewToken, controls, preset, roomPose, invalidate]);
 
   return null;
 }
 
-function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, preset, roomPose, house }: Omit<Props, "active"> & { house: HouseConfig }) {
+function Scene({
+  floorView,
+  selectedRoomId,
+  onSelectRoom,
+  view,
+  viewToken,
+  preset,
+  roomPose,
+  house,
+  inspectedRoomId,
+  quality,
+  cutaway,
+}: Omit<Props, "active"> & { house: HouseConfig }) {
   const environment = useMemo(() => environmentAt(DEFAULT_SIMULATED_HOUR), []);
+  const profile = QUALITY_PROFILES[quality];
+  // Every living-room camera preset except the overview looks into the living room, so that room is drawn in detail.
+  const detailRoomId = inspectedRoomId ?? (preset !== null && preset !== "overview" ? LIVING_ROOM_ID : null);
   const shown = floorsShown(house, floorView);
   const steps = useMemo(() => stairSteps(house), [house]);
+  const stairGeometry = useMemo(
+    () =>
+      steps.length === 0
+        ? null
+        : mergeBoxes(
+            steps.map((step) => {
+              const [x, z, w, d] = step.footprint;
+              return { position: [x + w / 2, (step.bottom + step.top) / 2, z + d / 2], size: [w, step.top - step.bottom, d], colour: STAIR_COLOR };
+            }),
+          ),
+    [steps],
+  );
+  // The cutaway is aimed at the inspection camera only while a room is inspected; otherwise nothing is hidden.
+  const cameraPlan = useMemo<PlanPoint | null>(
+    () => (cutaway && roomPose !== null ? { x: roomPose.position[0], z: roomPose.position[2] } : null),
+    [cutaway, roomPose],
+  );
+  // In a small room the far walls fill the eye-level frame, so the walls that face the camera are hidden as well.
+  const cutawayView = useMemo<RoomCutawayView | null>(() => {
+    if (!cutaway || roomPose === null || inspectedRoomId === null) return null;
+    const room = house.rooms.find((candidate) => candidate.id === inspectedRoomId);
+    if (room === undefined || Math.min(room.footprint[2], room.footprint[3]) > SMALL_ROOM_SIDE) return null;
+    return {
+      roomId: inspectedRoomId,
+      camera: { x: roomPose.position[0], z: roomPose.position[2] },
+      target: { x: roomPose.target[0], z: roomPose.target[2] },
+    };
+  }, [cutaway, roomPose, inspectedRoomId, house]);
   const bounds = useMemo(() => houseBounds(house.rooms.map((room) => room.footprint)), [house]);
   const groundCentre: [number, number] = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
   // Daylight comes through the north glass wall (low z), so the sun sits north-east and high, and its
@@ -330,7 +426,7 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, prese
         target={sunTarget}
         intensity={environment.sunIntensity * 1.9}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
         shadow-camera-left={-9}
         shadow-camera-right={9}
         shadow-camera-top={9}
@@ -343,7 +439,7 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, prese
       {/* Light that enters through the window and spreads into the room without casting shadows. */}
       <directionalLight position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} intensity={0.5} />
       {preset !== null && preset !== "overview" && <ExteriorBackdrop />}
-      {preset !== null && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
+      {preset !== null && profile.contactShadows && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
       <LivingWindowFrame house={house} />
       {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
       <pointLight position={WINDOW_LIGHT_POSITION} intensity={WINDOW_LIGHT_INTENSITY} distance={12} decay={2} />
@@ -363,18 +459,16 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, prese
             floorView={floorView}
             selectedRoomId={selectedRoomId}
             onSelectRoom={onSelectRoom}
+            cameraPlan={cameraPlan}
+            cutawayView={cutawayView}
           />
         ))}
-      {steps.map((step, index) => {
-        const [x, z, w, d] = step.footprint;
-        return (
-          <mesh key={`step-${index}`} position={[x + w / 2, (step.bottom + step.top) / 2, z + d / 2]} castShadow receiveShadow>
-            <boxGeometry args={[w, step.top - step.bottom, d]} />
-            <meshStandardMaterial color={STAIR_COLOR} roughness={0.7} />
-          </mesh>
-        );
-      })}
-      <LivingFurniture3D house={house} floorIds={shown} />
+      {stairGeometry !== null && (
+        <mesh geometry={stairGeometry} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.7} />
+        </mesh>
+      )}
+      <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
@@ -382,18 +476,20 @@ function Scene({ floorView, selectedRoomId, onSelectRoom, view, viewToken, prese
 }
 
 /** Three-dimensional view of the Living House. It shows architecture only: no device is drawn or controlled. */
-export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset, roomPose }: Props) {
+export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, viewToken, active, preset, roomPose, inspectedRoomId, quality, cutaway }: Props) {
+  const profile = QUALITY_PROFILES[quality];
   const initial = useMemo(() => {
     const pose = poseFor({ kind: "fit" }, houseBounds(HOUSE.rooms.map((room) => room.footprint)), 1.5, []);
     return pose.position;
   }, []);
   return (
     <Canvas
+      key={quality}
       camera={{ position: initial, fov: FOV_DEGREES, near: 0.1, far: 200 }}
-      frameloop={active ? "always" : "never"}
+      frameloop={active ? "demand" : "never"}
       shadows
-      dpr={[1, 2]}
-      gl={{ antialias: true, toneMappingExposure: EXPOSURE }}
+      dpr={[profile.devicePixelRatio[0], profile.devicePixelRatio[1]]}
+      gl={{ antialias: profile.antialias, toneMappingExposure: EXPOSURE }}
       onPointerMissed={() => onSelectRoom(null)}
     >
       <Scene
@@ -405,6 +501,9 @@ export function LivingHouse3D({ floorView, selectedRoomId, onSelectRoom, view, v
         viewToken={viewToken}
         preset={preset}
         roomPose={roomPose}
+        inspectedRoomId={inspectedRoomId}
+        quality={quality}
+        cutaway={cutaway}
       />
     </Canvas>
   );

@@ -13,6 +13,19 @@ import { FLOOR_VIEWS, roomVisibleInView, useHouseChoice, type FloorView, type Ho
 import { LIVING_HOME } from "../twin/houseModel";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
 import { roomInspectionPose } from "../twin/livingRoomCamera";
+import { isQualitySetting, QUALITY_LEVELS, readQualitySetting, resolveQuality, writeQualitySetting, type DeviceSignals, type QualitySetting } from "../twin/livingQuality";
+
+/** Static device signals used by the automatic quality choice. Read once per setting change, not per frame. */
+function deviceSignals(): DeviceSignals {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    hardwareConcurrency: nav.hardwareConcurrency,
+    deviceMemory: nav.deviceMemory,
+    coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
+  };
+}
+
+const QUALITY_LABEL = { low: "Thấp", medium: "Vừa", high: "Cao" } as const;
 
 /** WebGL is optional: without it the same data stays usable on the 2D plan. */
 function probeWebGL(): boolean {
@@ -50,6 +63,16 @@ export function ModelPage({ active }: { active: boolean }) {
   const [preset, setPreset] = useState<LivingCameraId | null>(null);
   // Interior room chosen for an eye-level inspection view. Any other camera move clears it.
   const [inspectRoomId, setInspectRoomId] = useState<string | null>(null);
+  // Rendering quality chosen by the user (saved in this browser). Automatic resolves to a level from the device.
+  const [qualitySetting, setQualitySetting] = useState<QualitySetting>(() => readQualitySetting(window.localStorage));
+  const quality = useMemo(() => resolveQuality(qualitySetting, deviceSignals()), [qualitySetting]);
+  // Hides the walls close to the inspection camera. It is on by default, because small rooms need it.
+  const [cutaway, setCutaway] = useState(true);
+  const chooseQuality = (value: string) => {
+    if (!isQualitySetting(value)) return;
+    setQualitySetting(value);
+    writeQualitySetting(window.localStorage, value);
+  };
   const [viewToken, setViewToken] = useState(0);
   const [preferred, setPreferred] = useState<"3d" | "2d">("3d");
   const [showHotspots, setShowHotspots] = useState(true);
@@ -222,6 +245,21 @@ export function ModelPage({ active }: { active: boolean }) {
                         ))}
                     </select>
                   </label>
+                  <label className="inspect__room">
+                    <span>Chất lượng</span>
+                    <select value={qualitySetting} onChange={(event) => chooseQuality(event.target.value)}>
+                      <option value="auto">Tự động (đang dùng: {QUALITY_LABEL[quality]})</option>
+                      {QUALITY_LEVELS.map((level) => (
+                        <option key={level} value={level}>
+                          {QUALITY_LABEL[level]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="inspect__check">
+                    <input type="checkbox" checked={cutaway} onChange={(event) => setCutaway(event.target.checked)} />
+                    <span>Ẩn tường gần camera khi xem phòng</span>
+                  </label>
                   {INSPECTION_PRESET_ORDER.map((id) => (
                     <button
                       key={id}
@@ -328,6 +366,9 @@ export function ModelPage({ active }: { active: boolean }) {
                 active={active}
                 preset={preset}
                 roomPose={roomPose}
+                inspectedRoomId={inspectRoomId}
+                quality={quality}
+                cutaway={cutaway}
               />
             </SceneBoundary>
           </div>
