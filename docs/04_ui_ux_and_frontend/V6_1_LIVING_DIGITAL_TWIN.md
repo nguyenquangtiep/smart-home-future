@@ -1689,3 +1689,296 @@ Kết luận: **có thể bắt đầu Phase 4 về phần ngữ nghĩa và cấ
 - Số đo chỉ là phần mềm (SwiftShader) và chỉ so sánh tương đối trong cùng môi trường.
 - Không dùng số đo này để kết luận về mobile hay GPU.
 - Không push, không merge, không deploy.
+
+## 16. Giai đoạn 4: tích hợp thiết bị mô phỏng cho nhà Living
+
+### 16.1 Tóm tắt điều hành
+
+Phase 4 đưa nhà Living từ bản xem trước kiến trúc thành một nhà mô phỏng có thiết bị thật trên máy chủ. Khi phiên đăng nhập liệt kê nhà Living, hai góc nhìn 2D và 3D hiển thị 20 thiết bị mô phỏng với trạng thái do máy chủ báo cáo. Chọn thiết bị trên sơ đồ 2D mở đúng bảng điều khiển của nhà mẫu, và lệnh đi qua cùng API lệnh hiện có. Khi không có quyền truy cập nhà Living, nhà này vẫn là bản xem trước chỉ đọc có nhãn rõ ràng.
+
+Điều chưa hoàn tất: các hạng mục đóng Phase 3F (số tam giác, camera hai WC, rèm phòng ngủ thứ hai, bố cục di động) **chưa được thực hiện** trong lượt này. Chọn thiết bị bằng chuột trên 3D, AI trên trình duyệt và đồng bộ rèm trên trình duyệt cũng **chưa được kiểm chứng**. Chi tiết nằm ở mục 16.9.
+
+### 16.2 Trạng thái các hạng mục
+
+| Mục yêu cầu | Nội dung | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| A §3 | Nguyên nhân số tam giác giống nhau giữa các tầng | Chưa thực hiện | Không có đo đạc mới trong lượt này |
+| A §4 | Camera WC tầng lầu và WC tầng trệt, rèm phòng ngủ thứ hai, bố cục di động | Chưa thực hiện | Không sửa hình học hay camera |
+| A §5 | Kiểm thử kết xuất khi đổi góc nhìn, tầng, chất lượng, nhà | Chưa thực hiện đầy đủ | Chỉ kiểm tra chuyển nhà và chọn thiết bị |
+| A §6 | Ghi nhận tiến trình cục bộ | Hoàn tất | Mục 16.10 |
+| A §7 | Commit đóng Phase 3F riêng | Chưa thực hiện | Không tạo commit riêng |
+| B §8 | Kiểm tra backend và quản trị | Hoàn tất | Mục 16.4 |
+| B §9 | Cấu hình nhà Living cách ly, lặp lại an toàn | Hoàn tất ở chế độ bộ nhớ và lệnh `seed-living-home`; PostgreSQL chưa kiểm thử | Mục 16.5 |
+| B §10 | Kiểm kê thiết bị | Hoàn tất: 20 thiết bị | Mục 16.3 |
+| B §11 | Dùng lại gateway mô phỏng | Hoàn tất, không thêm adapter | `src/smarthome/living_home.py` |
+| B §12 | Ánh xạ thiết bị với điểm gắn | Hoàn tất, có kiểm tra từ chối | `livingDevices.test.ts` (38 ca) |
+| B §13 | Chọn nhà có kiểm soát, cô lập | Hoàn tất ở giao diện; quyền do máy chủ kiểm tra | Mục 16.6 |
+| B §14 | Chọn thiết bị trên 2D và 3D | 2D đã kiểm chứng trên trình duyệt; 3D chỉ hiển thị, chưa kiểm chứng chọn bằng chuột | `phase4-02`, `phase4-03` |
+| B §15 | Lệnh AI tiếng Việt | Kiểm thử backend; trình duyệt chưa kiểm thử | `test_living_home.py`, `test_living_home_api.py` |
+| B §16 | Trạng thái trực quan | Nhãn trạng thái và giá trị trên 2D; 3D chỉ có điểm màu. Chưa có hoạt ảnh rèm, quạt, điều hòa | `phase4-04`, `phase4-05` |
+| B §17 | Kiểm soát truy cập | Kiểm thử qua API: quyền, khác nhà, phê duyệt, lỗi, kiểm toán | Mục 16.8 |
+| B §18 | Kiểm thử | Chạy đầy đủ; PostgreSQL bỏ qua | Mục 16.8 |
+| B §19 | 13 kịch bản bằng chứng | 9/13 có ảnh hoặc kết quả trình duyệt; 4 chưa kiểm chứng | Mục 16.7 |
+| B §20 | Hiệu năng | Chưa đo số lệnh vẽ, tam giác, FPS trong lượt này | Mục 16.9 |
+| B §21 | Tài liệu tiếng Việt | Hoàn tất (mục này) | Mục 16 |
+
+### 16.3 Kiểm kê 20 thiết bị
+
+Bảng dưới được sinh từ `web/src/twin/livingHomeContract.json`, cùng nguồn với `src/smarthome/living_home.py`. Một kiểm thử so sánh hai bên và báo lỗi nếu lệch.
+
+Số lượng là **20**, không phải khoảng 32 như đề xuất. Lý do: chỉ đưa vào các thiết bị có điểm gắn trong kiến trúc và có khả năng được backend hỗ trợ. Không thêm TV thứ hai, máy lạnh thứ ba, công tắc cửa hay ổ cắm thông minh chỉ để đạt số lượng, vì các khả năng này chưa có trong danh mục hỗ trợ hoặc chưa có điểm gắn hình học.
+
+| # | Mã thiết bị | Tên | Loại | Khả năng | Phòng | Điểm gắn |
+|---|---|---|---|---|---|---|
+| 1 | `lh-light-living-ceiling` | Đèn trần phòng khách | light | on_off, brightness | Phòng khách | `att-living-ceiling` |
+| 2 | `lh-light-living-floor` | Đèn cây phòng khách | light | on_off, brightness | Phòng khách | `att-living-floor-lamp` |
+| 3 | `lh-light-kitchen-ceiling` | Đèn trần bếp | light | on_off, brightness | Bếp | `att-kitchen-ceiling` |
+| 4 | `lh-light-dining-pendant` | Đèn thả phòng ăn | light | on_off, brightness | Phòng ăn | `att-dining-pendant` |
+| 5 | `lh-light-master-ceiling` | Đèn trần phòng ngủ chính | light | on_off, brightness | Phòng ngủ chính | `att-master-ceiling` |
+| 6 | `lh-light-master-bedside-a` | Đèn đầu giường A phòng ngủ chính | light | on_off, brightness | Phòng ngủ chính | `att-master-bedside-west` |
+| 7 | `lh-light-master-bedside-b` | Đèn đầu giường B phòng ngủ chính | light | on_off, brightness | Phòng ngủ chính | `att-master-bedside-east` |
+| 8 | `lh-light-guest-bedside` | Đèn đầu giường phòng ngủ khách | light | on_off, brightness | Phòng ngủ khách | `att-guest-bedside` |
+| 9 | `lh-light-bedroom2-bedside` | Đèn đầu giường phòng ngủ thứ hai | light | on_off, brightness | Phòng ngủ thứ hai | `att-bedroom2-bedside` |
+| 10 | `lh-curtain-living` | Rèm phòng khách | curtain | position | Phòng khách | `att-living-curtain-west, att-living-curtain-east` |
+| 11 | `lh-curtain-guest` | Rèm phòng ngủ khách | curtain | position | Phòng ngủ khách | `att-guest-curtain-west, att-guest-curtain-east` |
+| 12 | `lh-curtain-master` | Rèm phòng ngủ chính | curtain | position | Phòng ngủ chính | `att-master-curtain-west, att-master-curtain-east` |
+| 13 | `lh-curtain-bedroom2` | Rèm phòng ngủ thứ hai | curtain | position | Phòng ngủ thứ hai | `att-bedroom2-curtain-west, att-bedroom2-curtain-east` |
+| 14 | `lh-tv-living` | TV phòng khách | tv | on_off | Phòng khách | `att-living-television` |
+| 15 | `lh-ac-living` | Điều hòa phòng khách | air_conditioner | on_off, target_temperature, hvac_mode | Phòng khách | `att-living-ac` |
+| 16 | `lh-ac-master` | Điều hòa phòng ngủ chính | air_conditioner | on_off, target_temperature, hvac_mode | Phòng ngủ chính | `att-master-ac` |
+| 17 | `lh-fan-study` | Quạt trần phòng làm việc | fan | on_off | Phòng làm việc | `att-study-fan` |
+| 18 | `lh-lock-front-door` | Khóa cửa chính | lock | lock | Sảnh vào | `att-opening-living-ground:lh-foyer:z:0.07:1.05` |
+| 19 | `lh-motion-living` | Cảm biến chuyển động phòng khách | sensor | occupancy | Phòng khách | `att-living-motion` |
+| 20 | `lh-climate-living` | Cảm biến nhiệt ẩm phòng khách | sensor | temperature, humidity | Phòng khách | `att-living-climate` |
+
+Bốn thiết bị có điểm gắn chưa có mô hình 3D riêng (điều hòa phòng ngủ chính, quạt trần và hai cảm biến phòng khách) được vẽ bằng **điểm đánh dấu trạng thái** (`DEVICE_MARKER_REF`). Các điểm gắn còn lại trỏ đến một bộ phận đã vẽ.
+
+Giá trị lúc khởi tạo là mô phỏng và được gắn nhãn "mô phỏng" ở mọi nơi. Không có kết nối vật lý, không có dữ liệu cảm biến thật.
+
+### 16.4 Kiến trúc và luồng dữ liệu
+
+```mermaid
+flowchart LR
+  L[living_home.py<br/>nguồn định nghĩa] --> J[livingHomeContract.json<br/>sinh tự động]
+  L --> DB[(Bộ nhớ hoặc PostgreSQL<br/>home-living)]
+  J --> V[livingDevices.ts<br/>kiểm tra liên kết]
+  AT[livingAttachments.ts<br/>53 điểm gắn] --> V
+  V --> MK[SceneMarker<br/>dữ liệu thuần]
+  DB --> API[API hiện có<br/>/api/v1/homes/home-living]
+  API --> HP[HomeProvider<br/>của nhà Living]
+  HP --> MK
+  MK --> P2[Sơ đồ 2D]
+  MK --> P3[Cảnh 3D]
+  P2 --> DR[Bảng chi tiết<br/>submitCommand]
+  P3 --> DR
+  DR --> API
+```
+
+Ghi chú về ranh giới:
+
+- Cảnh 3D và sơ đồ 2D **chỉ nhận dữ liệu thuần** (`SceneMarker`). Hai tệp này không import kiểu thiết bị, bảng chi tiết hay API. Kiểm thử cách ly trong `housePreview.test.ts` kiểm tra điều đó.
+- Lệnh chỉ đi qua `submitCommand` của nhà đang hoạt động, tức là API hiện có. Không có đường ghi trực tiếp từ giao diện.
+- Trạng thái của điểm đánh dấu được suy ra từ thiết bị và lệnh gần nhất do máy chủ báo cáo.
+
+Luồng một lệnh:
+
+```mermaid
+sequenceDiagram
+  participant U as Người dùng
+  participant V as Sơ đồ 2D
+  participant D as Bảng chi tiết
+  participant S as API lệnh (máy chủ)
+  U->>V: Chọn điểm đèn trần
+  V->>D: Mở thiết bị (mã thiết bị)
+  U->>D: Bấm Bật
+  D->>S: POST /commands (home-living)
+  S-->>D: 202, trạng thái requested
+  S-->>D: succeeded, đã kiểm chứng
+  D-->>V: Nhãn chuyển thành "Đã xác nhận (mô phỏng). Bật"
+```
+
+Quy tắc hiển thị trạng thái (thứ tự ưu tiên từ trên xuống):
+
+| Điều kiện từ máy chủ | Nhãn hiển thị | Ghi chú |
+|---|---|---|
+| Không có thiết bị đăng ký | Chưa đăng ký với máy chủ | Không nhận thao tác |
+| Thiết bị ngoại tuyến | Mất kết nối | |
+| Lệnh gần nhất chờ chủ nhà xác nhận | Cần chủ nhà xác nhận | Giá trị vẫn là giá trị đã xác nhận |
+| Lệnh đang gửi hoặc đang chờ | Đang chờ xác minh | |
+| Lệnh gần nhất bị từ chối, hết hạn, thất bại hoặc quá thời gian | Lệnh gần nhất thất bại | Giá trị đã xác nhận không đổi |
+| Trạng thái cũ, chưa rõ | Trạng thái cũ / Chưa rõ trạng thái | |
+| Trạng thái đã xác nhận hoặc mô phỏng | Đã xác nhận (mô phỏng) | Hiển thị giá trị, ví dụ "Bật" |
+
+### 16.5 Cấu hình và cung cấp nhà Living
+
+Có hai cách, đều không thay đổi nhà mẫu:
+
+| Cách | Lệnh hoặc biến môi trường | Hành vi |
+|---|---|---|
+| Bộ nhớ (phát triển, kiểm thử) | `SMARTHOME_LIVING_HOME_ENABLED=true` | Mặc định tắt. Khi bật, nhà Living được thêm vào cấu hình trong bộ nhớ |
+| PostgreSQL (cục bộ hoặc kiểm thử) | `python -m smarthome.persistence seed-living-home` | Chỉ chạy khi `SMARTHOME_ENVIRONMENT` là `local` hoặc `test`. Dùng khóa instance. Lặp lại không tạo thiết bị trùng. Nếu nhà đã lưu khác định nghĩa (tên, phòng hoặc khả năng), lệnh **từ chối và không ghi đè** |
+
+Lệnh `seed-living-home` không chạy trên cơ sở dữ liệu từ xa hay production. Không có migration mới. Không thay đổi `seed_demo`.
+
+Hạn chế: kiểm thử PostgreSQL (`tests/integration/test_living_home_pg.py`) **bị bỏ qua** vì môi trường không có mật khẩu cơ sở dữ liệu. Các kiểm thử này chưa được chạy, nên không được tính là đạt.
+
+### 16.6 Quyền truy cập, cô lập và nhà đang hoạt động
+
+- Nhà đang hoạt động do **phiên đăng nhập** quyết định. Nhà Living chỉ được chọn khi phiên liệt kê nó. Nếu không, nhà mẫu vẫn được dùng, dù nhà Living đứng đầu danh sách.
+- Lựa chọn trên giao diện không phải ranh giới bảo mật. Máy chủ kiểm tra quyền cho từng nhà và từng thiết bị.
+- Khi đổi nhà, bảng chi tiết, phòng và tầng được đặt lại, và nhà cũ bị gỡ khỏi bộ nhớ của trang (nhờ khóa theo mã nhà và phiên).
+- Khi nhà Living không có trong phiên, trang hiển thị bản xem trước chỉ đọc với nhãn "Tài khoản này chưa có quyền truy cập nhà Living". Không có điều khiển và không có trạng thái thiết bị.
+
+### 16.7 Bằng chứng trên trình duyệt
+
+Môi trường: Chrome cục bộ (bản đang cài), chế độ không đầu, hiển thị bằng SwiftShader (phần mềm). Phiên đăng nhập được giả lập vì PostgreSQL không có sẵn; mọi thiết bị, lệnh và nhật ký kiểm toán đều đi tới API thật chạy cục bộ với tiêu đề phát triển `X-Dev-User`. Kịch bản chạy lại được nhưng chưa được đưa vào kho mã.
+
+| # | Kịch bản | Kết quả | Ảnh |
+|---|---|---|---|
+| 1 | Chọn nhà Living được phép | Đạt: chế độ trực tiếp, có chú thích trạng thái | `phase4-01-living-3d-live.png` |
+| 2 | Kiểm kê thiết bị | Một phần: 12 điểm tương tác trên tầng trệt. Tầng lầu chưa chụp | `phase4-02-living-2d-ground-markers.png` |
+| 3 | Chọn thiết bị trên 2D | Đạt: bảng chi tiết mở đúng thiết bị | `phase4-03-select-light-2d.png` |
+| 4 | Chọn thiết bị trên 3D | **Chưa kiểm chứng.** Điểm 3D nhỏ, chưa có thao tác chuột trên canvas | — |
+| 5 | Lệnh AI cập nhật trạng thái đã xác nhận | **Chưa kiểm chứng trên trình duyệt.** Có kiểm thử API | — |
+| 6 | Điều khiển cập nhật bảng điều khiển | **Chưa kiểm chứng.** Chưa mở trang tổng quan sau lệnh | — |
+| 7 | Đồng bộ vị trí rèm | **Chưa kiểm chứng.** Chưa có hoạt ảnh rèm | — |
+| 8 | Đồng bộ TV bật/tắt | Đạt: điểm TV đổi từ "Tắt" sang "Bật" sau lệnh | `phase4-05-tv-on-sync.png` |
+| 9 | Lệnh bị từ chối hoặc thất bại | Một phần: hủy thao tác nhạy cảm giữ trạng thái đã khóa (đạt). Từ chối theo chính sách kiểm tra bằng API | `phase4-07-lock-cancelled-state-kept.png` |
+| 10 | Thao tác cần phê duyệt | Đạt: khóa cửa hiện "Cần chủ nhà xác nhận", hộp xác nhận hiện ra | `phase4-06-lock-approval-required.png` |
+| 11 | Lịch sử kiểm toán | Đạt: lịch sử có lệnh đèn và lệnh khóa | `phase4-10-audit-history.png` |
+| 12 | Quay lại nhà mẫu | Đạt: không còn chú thích và thông báo Living | `phase4-07-legacy-after-switch.png` |
+| 13 | Thao tác trên điện thoại (390 px) | Đạt: chọn thiết bị và mở bảng chi tiết | `phase4-08-mobile-device-select.png` |
+
+Thêm một kiểm tra: khi nhà Living không có trong phiên, trang hiện bản xem trước chỉ đọc (`phase4-09-preview-not-provisioned.png`).
+
+Kết quả chạy trình duyệt lần cuối: 11 bước đạt, 0 lỗi trang, 0 lỗi console.
+
+### 16.8 Kiểm thử và build
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt, 0 lỗi |
+| Vitest đầy đủ | 445/445 đạt, 47 tệp |
+| Build production | Đạt. Chunk `ModelPage` 1.213,75 kB (gzip 334,45 kB) |
+| Backend unit và integration (không PostgreSQL) | 1811 đạt, 271 bỏ qua, mã thoát 0. Trước thay đổi: 1763 đạt, 268 bỏ qua |
+| Kiểm thử PostgreSQL Living | **Bỏ qua**, không có mật khẩu. Không tính là đạt |
+| Kiểm thử tài liệu | 243/243 đạt (`tests/unit/test_docs.py`) |
+
+Các ca mới đáng chú ý:
+
+- Backend: định nghĩa, sai lệch contract, cách ly nhà, lệnh sai khả năng hoặc giá trị, từ chối theo vai trò, phê duyệt của chủ nhà, lỗi, thiết bị ngoại tuyến, kiểm toán, bảy lệnh tiếng Việt, và lệnh lên tầng.
+- Frontend: kiểm tra liên kết từ chối đúng (ID trùng, phòng sai, vị trí sai, khả năng không gắn được, contract sai hình dạng), trạng thái lệnh (khi lệnh thất bại thì giá trị đã xác nhận không đổi), chọn nhà.
+
+Ba lỗi đã tìm và sửa trong lượt này:
+
+1. Ba điểm rèm và khóa không khớp đúng vị trí điểm gắn. Đã sửa quy tắc: rèm nằm giữa hai cửa sổ, khóa cửa nằm trong khoảng cao của cửa.
+2. Nhãn điểm 2D không có giá trị, nên đèn bật không khác đèn tắt. Đã thêm nhãn giá trị.
+3. Chú thích trong `LivingHouse3D.tsx` dùng từ "devices", làm kiểm thử cách ly thất bại. Đã đổi câu chữ.
+
+### 16.9 Hiệu năng
+
+Chưa đo số lệnh vẽ, số tam giác và FPS của cảnh có điểm đánh dấu trong lượt này, vì không có thời gian đo có kiểm soát. Các số liệu Phase 3F (lệnh vẽ, tam giác, FPS) không được dùng để suy ra hiệu năng mới.
+
+Đã đo:
+
+| Chỉ số | Giá trị | Ghi chú |
+|---|---|---|
+| Chunk `ModelPage` | 1.213,75 kB (gzip 334,45 kB) | Tăng khoảng 54 kB so với Phase 3F (1.159,79 kB). Tăng do contract, liên kết điểm gắn và mã điểm đánh dấu. Chưa tối ưu |
+| Cập nhật cảnh khi đổi trạng thái | Thiết kế: chỉ đổi màu và nhãn của điểm, không dựng lại cảnh | Chưa đo bằng công cụ |
+
+Phần cứng: không có GPU thật, không có điện thoại thật. Mọi kết quả kết xuất trong báo cáo này đến từ phần mềm, không đại diện cho điện thoại.
+
+### 16.10 Ghi nhận tiến trình cục bộ
+
+| Tiến trình | Vai trò | Cổng | Cách dừng |
+|---|---|---|---|
+| uvicorn, PID ghi trong `scratchpad/phase4-api.pid` | API phát triển của phiên này | 8011 | Dừng đúng PID đã kiểm tra dòng lệnh |
+| Vite, cmd PID 26900, node PID 13732 | Máy chủ phát triển giao diện của phiên này | 5183 | Dừng đúng PID đã ghi |
+
+Không dừng tiến trình nào khác. Các máy chủ được khởi động trên cổng riêng để không đụng tới máy chủ đã có.
+
+### 16.11 Kiểm thử tài liệu
+
+Kiểm thử tài liệu: 243/243 đạt, chạy `tests/unit/test_docs.py` sau khi thêm mục này.
+
+### 16.12 Hướng dẫn chạy và kiểm tra cục bộ
+
+Cài đặt và chạy backend với nhà Living (bộ nhớ):
+
+```powershell
+cd "<thư mục repo>"
+$env:SMARTHOME_ENVIRONMENT = "local"
+$env:SMARTHOME_DEV_IDENTITY_ENABLED = "true"
+$env:SMARTHOME_LIVING_HOME_ENABLED = "true"
+.\.venv\Scripts\python.exe -m uvicorn smarthome.api.main:app --port 8000
+```
+
+Chạy giao diện (cửa sổ khác):
+
+```powershell
+cd "<thư mục repo>\web"
+npm run dev
+```
+
+Mở `http://localhost:5173/`, vào **Mô hình 3D** và chọn **Nhà Living**. Nếu tài khoản phát triển không có nhà Living, trang sẽ hiện bản xem trước chỉ đọc.
+
+Kiểm tra nhanh bằng API:
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/api/v1/homes/home-living/devices -Headers @{ "X-Dev-User" = "user-owner" }
+```
+
+Kết quả mong đợi là 20 thiết bị với `simulated: true`.
+
+Kiểm thử tự động:
+
+```powershell
+cd "<thư mục repo>\web"
+npx vitest run
+npx tsc --noEmit
+```
+
+### 16.13 Giới hạn còn lại
+
+- Chọn điểm 3D bằng chuột chưa kiểm chứng. Điểm 3D nhỏ ở góc nhìn toàn nhà, nên 2D là đường chọn chính.
+- Thiếu hoạt ảnh rèm, quạt, điều hòa; TV chưa có hình ảnh màn hình. Đây thuộc Phase 5.
+- Điểm đánh dấu dùng màu cùng nhãn chữ. Người bị mù màu vẫn đọc được nhãn trên 2D, nhưng chưa có hỗ trợ bàn phím trên 3D.
+- Bốn thiết bị chưa có mô hình thật được biểu diễn bằng điểm đánh dấu.
+- Kiểm thử PostgreSQL chưa chạy.
+- Hiệu năng trên điện thoại thật và GPU thật chưa đo.
+- Các hạng mục đóng Phase 3F (mục 16.2) chưa làm: đây là phần còn thiếu rõ ràng nhất.
+
+### 16.14 Sẵn sàng cho Phase 5
+
+Phase 4 đã có ranh giới rõ: contract, liên kết, trạng thái đã xác nhận, và lệnh qua API hiện có. Phase 5 có thể thêm hoạt ảnh rèm, quạt, điều hòa và TV trên cơ sở điểm đánh dấu và liên kết này, sau khi các hạng mục đóng Phase 3F được hoàn tất.
+
+Điều kiện để chuyển tiếp: hoàn tất mục 16.2 phần A, và chạy kiểm thử PostgreSQL trong môi trường có mật khẩu.
+
+### 16.15 File thay đổi
+
+| File | Nội dung |
+|---|---|
+| `src/smarthome/living_home.py` | Định nghĩa 20 thiết bị và contract |
+| `src/smarthome/persistence/seed_living.py` | Lệnh cung cấp idempotent |
+| `src/smarthome/persistence/__main__.py` | Thêm lệnh `seed-living-home` |
+| `src/smarthome/core/config.py`, `bootstrap.py` | Cờ `SMARTHOME_LIVING_HOME_ENABLED` |
+| `src/smarthome/agent/router.py`, `recommend.py`, `planner.py` | Nhận diện tầng trong lệnh tiếng Việt |
+| `tests/unit/test_living_home.py`, `tests/integration/test_living_home_api.py`, `tests/integration/test_living_home_pg.py` | Kiểm thử backend |
+| `web/src/twin/livingHomeContract.json` | Contract sinh tự động |
+| `web/src/twin/livingDevices.ts`, `livingMarkers.ts` | Liên kết và trạng thái điểm đánh dấu |
+| `web/src/twin/livingAttachments.ts` | Thêm 4 điểm gắn và `DEVICE_MARKER_REF` |
+| `web/src/twin/LivingHouse3D.tsx`, `LivingPlan2D.tsx` | Vẽ và chọn điểm đánh dấu |
+| `web/src/pages/ModelPage.tsx`, `web/src/App.tsx` | Nhà đang hoạt động theo phiên và lựa chọn nhà |
+| `web/src/twin/houseModel.ts` | Đổi tên hai phòng cho khớp lệnh tiếng Việt |
+
+Commit backend: `bac473d`. Commit frontend: `3029710`. Commit tài liệu: xem mục 16.16.
+
+### 16.16 Commit
+
+| Commit | Nội dung |
+|---|---|
+| `bac473d` | Nhà Living mô phỏng phía backend, cung cấp idempotent, định tuyến theo tầng, kiểm thử |
+| `3029710` | Liên kết thiết bị với cảnh và bảng chi tiết, điểm đánh dấu, nhà đang hoạt động, kiểm thử |
+| Commit tài liệu này | Mục 16 và ảnh `phase4-*`. Là commit kế tiếp trên nhánh (xem `git log`) |
+
+Chưa đẩy, chưa hợp nhất, chưa triển khai. Tám tệp `eval/results/*.json` chưa theo dõi được giữ nguyên.
