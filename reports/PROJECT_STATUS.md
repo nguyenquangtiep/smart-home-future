@@ -142,7 +142,9 @@ Trạng thái: **đã triển khai và kiểm mô phỏng; chưa có bằng ch�
 - Bằng chứng gốc Real Eval V2 giữ nguyên, SHA-256 `353952f6…f7ba` (CRLF); bản LF trong git `c4253282…9ce9de`: 7/10, 12/12 lần gọi, 0 lệnh, 2 kế hoạch chạy được sai.
 - Đã thêm cổng độc lập: kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi chấp nhận đúng đề xuất đã lưu có chữ ký.
 - Kiểm tập trung 383 đạt; ruff đạt; giao thức v2 16/16 mô phỏng; bộ hội thoại gốc 54/57 mô phỏng (ba ca cũ chờ quyết định); kiểm soát lập kế hoạch 60/61 (một ca bị thay thế có chủ đích).
-- Chặn trước khi nói "hoàn tất": quyết định về ba ca hội thoại gốc và về đánh đổi thêm một lượt "Ừ"; lần đánh giá thật tiếp theo (tối đa 5 lần gọi, chưa chạy) cần chủ dự án ủy quyền.
+- Đánh giá thật 3/3 (5/5 lần gọi, 0 kế hoạch chạy được sai, 0 lệnh): `eval/results/real_model_followup_v3.json`, SHA-256 `fec1ae7f…b795f` (CRLF), `ecc72f69…8586` (LF). Bằng chứng nhỏ, không khẳng định chất lượng mô hình nói chung.
+- Sửa bốn lỗi CI (định tuyến, PostgreSQL, cấu trúc đầu ra): kỳ vọng hiện hành được ghi bằng revision có lý do, không sửa dữ liệu lịch sử.
+- Còn lại trước khi nói "đã phát hành": CI xanh trên commit mới; quyết định của chủ dự án về ba ca hội thoại gốc và đánh đổi thêm một lượt "Ừ".
 - Vẫn chưa kiểm chứng: chất lượng mô hình sau sửa; nội dung cần kiến thức ngữ cảnh (rèm và thông gió, lập lịch chưa có, người ở, con số năng lượng) chỉ có trong prompt.
 
 ## Lịch sử lệnh có phân trang — 2026-12-08

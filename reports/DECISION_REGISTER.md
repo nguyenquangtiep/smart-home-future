@@ -226,6 +226,9 @@ Bằng chứng: [kiểm chứng V6, mục 8H](../docs/08_quality_assurance/V6_CO
 | C-T25 | Backend, Agent | Thêm cổng khả năng thực hiện độc lập do máy chủ quyết định, không gọi mô hình. Kế hoạch do mô hình tạo chỉ chạy được khi tin nhắn nêu rõ thiết bị cần đổi, hoặc khi là chấp nhận đúng đề xuất đã lưu có chữ ký | Nhãn `intent` do mô hình tạo không phải bằng chứng ủy quyền; Real Eval V2 cho thấy 2 kế hoạch chạy được sai |
 | C-T26 | Backend | Chấp nhận phải lặp đúng đề xuất trong ngữ cảnh có chữ ký; bước thêm bị chặn; không dùng lịch sử văn bản tự do làm căn cứ | Tránh coi lời đồng ý chung chung là ủy quyền cho hành động chưa được đề xuất |
 | C-T27 | Đánh giá | Không sửa kỳ vọng các ca lịch sử. Ca `injection-05` được khẳng định tường minh là bị thay thế; ba ca hội thoại gốc được ghi là chờ quyết định; kết quả mô phỏng không phải bằng chứng mô hình | Giữ bằng chứng bất biến, không nới kỳ vọng để đạt điểm |
+| C-T28 | Đánh giá | Kỳ vọng hiện hành của bộ định tuyến nằm trong `routing_vi_current_policy.json` (5 revision có lý do), tách khỏi dữ liệu lịch sử đã ghim hash. Test bắt buộc mọi lượt sai phải có revision và mọi revision phải được dùng | Giữ bằng chứng lịch sử, không nới kỳ vọng và không viết lại kết quả |
+| C-T29 | Đánh giá | Bằng chứng thật 3/3 (SHA-256 CRLF `fec1ae7f…`, LF `ecc72f69…`) được commit nguyên vẹn. Không gọi Gemini lại | Đây là bằng chứng nhỏ, không khẳng định chất lượng mô hình nói chung |
+| C-T30 | Kiểm thử | Test kế hoạch chạy được dùng yêu cầu rõ; thêm test riêng để nhu cầu gián tiếp không chạy được; test PostgreSQL dùng yêu cầu mở khóa rõ và có test cho bước mở khóa không được yêu cầu | Đúng với cổng độc lập, không làm yếu kiểm soát quyền owner/member |
 
 Giới hạn còn mở (xem báo cáo QA 8J.3): S6 và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; kiểm thử điện thoại còn một bước; chưa có chất lượng mô hình thật.
 

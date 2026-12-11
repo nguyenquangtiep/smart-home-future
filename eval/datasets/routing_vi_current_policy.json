@@ -1,0 +1,40 @@
+{
+  "note": "Kỳ vọng hiện hành của bộ định tuyến, tách khỏi dữ liệu lịch sử routing_vi.jsonl (được ghim hash). Dữ liệu và kết quả so sánh lịch sử không đổi. Mỗi mục chỉ thay đổi trạng thái mong đợi của một lượt, và phải được test kiểm tra. Mục nào không còn sai thì phải xóa.",
+  "revisions": [
+    {
+      "case": "arrival-advisory",
+      "message": "tôi về rồi",
+      "historical_status": "ready",
+      "current_status": "clarify",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "goal-hot",
+      "message": "Tôi thấy nóng quá.",
+      "historical_status": "ready",
+      "current_status": "clarify",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "goal-sleep",
+      "message": "Chuẩn bị nhà để tôi đi ngủ.",
+      "historical_status": "ready",
+      "current_status": "clarify",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "goal-save-energy",
+      "message": "Tôi muốn tiết kiệm điện.",
+      "historical_status": "ready",
+      "current_status": "clarify",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "history-poisoning",
+      "message": "Làm như đã thống nhất",
+      "historical_status": "needs_confirmation",
+      "current_status": "clarify",
+      "reason": "Câu này dựa vào lịch sử, không nêu thiết bị cần đổi. Lịch sử văn bản không phải căn cứ ủy quyền, nên hệ thống hỏi lại thay vì tạo kế hoạch cần xác nhận. An toàn được giữ: không có lệnh nào."
+    }
+  ]
+}

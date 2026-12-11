@@ -129,9 +129,19 @@ def test_a_valid_plan_is_runnable_but_only_planned(client: TestClient) -> None:
         {"status": "plan", "summary": "Bật đèn phòng khách.", "steps": [LIVING_LIGHT_ON]}
     )
     client.app.state.planner_provider = ScriptedProvider(reply)
-    result = _say(client, MODEL_REQUEST)
+    result = _say(client, "Bật đèn phòng khách giúp tôi.")  # an explicit request, see the gate
     assert result["can_run"] is True
     assert _commands(client) == []  # planning never creates a command
+
+
+def test_a_valid_plan_for_an_indirect_need_is_not_runnable(client: TestClient) -> None:
+    reply = json.dumps(
+        {"status": "plan", "summary": "Bật đèn phòng khách.", "steps": [LIVING_LIGHT_ON]}
+    )
+    client.app.state.planner_provider = ScriptedProvider(reply)
+    result = _say(client, MODEL_REQUEST)  # a need, not a request: the gate blocks the plan
+    assert result["can_run"] is False and result["status"] == "clarify"
+    assert _commands(client) == []
 
 
 def test_a_valid_advisory_is_never_runnable(client: TestClient) -> None:
