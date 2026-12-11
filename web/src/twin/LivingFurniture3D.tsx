@@ -272,7 +272,14 @@ interface Props {
 export function LivingFurniture3D({ house, floorIds, inspectedRoomId, quality }: Props) {
   const useAssets = useMemo(() => assetsEnabled(window.location.search), []);
   const shownKey = floorIds.join(",");
-  const primitives = useMemo(() => floorPrimitives(house, shownKey.split(",").filter((id) => id !== "")), [house, shownKey]);
+  // A glass screen in the room being inspected is left out, so it does not fill the eye-level frame of that room.
+  const primitives = useMemo(
+    () =>
+      floorPrimitives(house, shownKey.split(",").filter((id) => id !== "")).filter(
+        (primitive) => !(primitive.inspectionHidden === true && primitive.roomId === inspectedRoomId),
+      ),
+    [house, shownKey, inspectedRoomId],
+  );
   const livingFloor = house.rooms.find((room) => room.id === "lh-living")?.floorId;
   const livingFloorShown = livingFloor !== undefined && floorIds.includes(livingFloor);
   const assetStates = useAssetStates(ASSET_URLS);

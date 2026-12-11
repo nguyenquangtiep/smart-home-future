@@ -253,7 +253,7 @@ const wcGroundItems: FurnitureItem[] = [
     placement: "floor",
     primitives: [
       boxAt(WC_GROUND, "wcg-shower-tray", [4.45, 0.02, 7.4], [0.7, 0.04, 0.8], NEUTRAL.ceilingWhite, "plain"),
-      boxAt(WC_GROUND, "wcg-shower-glass", [4.1, 1.0, 7.4], [0.02, 1.9, 0.8], GLASS_COLOR, "glass"),
+      boxAt(WC_GROUND, "wcg-shower-glass", [4.1, 1.0, 7.4], [0.02, 1.9, 0.8], GLASS_COLOR, "glass", { inspectionHidden: true }),
     ],
   },
   { id: "wcg-ceiling", roomId: WC_GROUND, placement: "ceiling", primitives: ceilingStrip(WC_GROUND, "wcg-ceiling-strip", [4.0, 7.0], 0.8) },
@@ -405,7 +405,7 @@ const wcUpperItems: FurnitureItem[] = [
     placement: "floor",
     primitives: [
       boxAt(WC_UPPER, "wcu-shower-tray", [0.55, 0.02, 6.65], [0.7, 0.04, 0.9], NEUTRAL.ceilingWhite, "plain"),
-      boxAt(WC_UPPER, "wcu-shower-glass", [0.92, 1.0, 6.65], [0.02, 1.9, 0.9], GLASS_COLOR, "glass"),
+      boxAt(WC_UPPER, "wcu-shower-glass", [0.92, 1.0, 6.65], [0.02, 1.9, 0.9], GLASS_COLOR, "glass", { inspectionHidden: true }),
     ],
   },
   { id: "wcu-ceiling", roomId: WC_UPPER, placement: "ceiling", primitives: ceilingStrip(WC_UPPER, "wcu-ceiling-strip", [1.5, 6.5], 0.8) },

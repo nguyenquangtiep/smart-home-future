@@ -19,6 +19,11 @@ interface PrimitiveBase {
   rotationY?: number;
   /** Emits light (strip lights, lamps). Visual only; not connected to any device. */
   glow?: boolean;
+  /**
+   * A glass screen that is not drawn while its own room is inspected. A shower screen is 1.9 m tall and fills the
+   * eye-level frame of a 3 m bathroom. This is a view setting: the screen stays in the house model and in the 2D plan.
+   */
+  inspectionHidden?: boolean;
 }
 
 export type Primitive =
@@ -60,6 +65,7 @@ export interface BoxOptions {
   texture?: "artwork";
   rotationY?: number;
   glow?: boolean;
+  inspectionHidden?: boolean;
 }
 
 /** A box with sharp edges unless `radius` says otherwise. */
@@ -76,6 +82,7 @@ export function boxAt(roomId: string, id: string, at: Vec3, size: Vec3, color: s
     ...(options.texture ? { texture: options.texture } : {}),
     ...(options.rotationY !== undefined ? { rotationY: options.rotationY } : {}),
     ...(options.glow ? { glow: true } : {}),
+    ...(options.inspectionHidden ? { inspectionHidden: true } : {}),
   };
 }
 
