@@ -9,6 +9,7 @@
 import { NEUTRAL, PLANT_GREEN } from "./livingPalette";
 import { WALL_HEIGHT } from "./livingGeometry";
 import { plantLeafLayout } from "./livingMaterials";
+import { curtainSet, CURTAIN_HEIGHT } from "./livingCurtains";
 import { boxAt, cylinderAt, softAt, sphereAt, type Primitive } from "./livingPrimitives";
 
 export type { Primitive, Vec3 } from "./livingPrimitives";
@@ -144,28 +145,9 @@ function tallPlant(): Primitive[] {
   ];
 }
 
-const CURTAIN_TOP = WALL_HEIGHT - 0.06;
-
 /** Floor-to-ceiling curtain panels on the north glass wall, with pleats that cast shade. */
 function curtains(): Primitive[] {
-  const panel = (id: string, centreX: number): Primitive => ({
-    id,
-    roomId: LIVING,
-    shape: "curtain",
-    at: [centreX, CURTAIN_TOP / 2, 0.24],
-    width: 0.5,
-    height: CURTAIN_TOP,
-    folds: 4,
-    amplitude: 0.07,
-    color: NEUTRAL.upholsteryGrey,
-    material: "fabric",
-  });
-  return [
-    panel("curtain-west", 3.4),
-    panel("curtain-east", 7.6),
-    // Ceiling-mounted track above both panels.
-    boxAt(LIVING, "curtain-track", [5.5, 2.74, 0.22], [4.8, 0.03, 0.04], NEUTRAL.graphite, "metal"),
-  ];
+  return curtainSet({ roomId: LIVING, idPrefix: "curtain", wallLine: 0.07, inward: 0.17, windowFrom: 3.25, windowTo: 7.75, height: CURTAIN_HEIGHT });
 }
 
 /** Framed monochrome print on the west wall, centred above the sofa. */

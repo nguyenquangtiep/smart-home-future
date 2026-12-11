@@ -9,6 +9,7 @@
 import { GLASS_COLOR, NEUTRAL, PLANT_GREEN, WOOD_FLOOR } from "./livingPalette";
 import { boxAt, cylinderAt, softAt, sphereAt, type Primitive } from "./livingPrimitives";
 import type { FurnitureItem } from "./livingFurniture";
+import { CURTAIN_HEIGHT, curtainSet } from "./livingCurtains";
 
 type Dir = readonly [number, number];
 type Plan = readonly [number, number];
@@ -79,6 +80,45 @@ function ceilingStrip(roomId: string, id: string, c: Plan, length: number): Prim
 // Ground floor
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * Slim entrance bench: an ash-wood top with a fabric seat cushion on four graphite legs. `c` is the centre, `dir`
+ * runs along the bench, and `depth` is its width across.
+ */
+function bench(roomId: string, id: string, c: Plan, dir: Dir, length: number, depth: number): Primitive[] {
+  const legs = [-length / 2 + 0.06, length / 2 - 0.06].flatMap((u) =>
+    [-depth / 2 + 0.05, depth / 2 - 0.05].map((v, k) => {
+      const p = offset(c, dir, u, v);
+      return cylinderAt(roomId, `${id}-leg-${u < 0 ? "a" : "b"}${k}`, [p[0], 0.2, p[1]], 0.018, 0.4, NEUTRAL.graphite, "metal");
+    }),
+  );
+  const top = offset(c, dir, 0, 0);
+  return [
+    boxAt(roomId, `${id}-top`, [top[0], 0.41, top[1]], sized(dir, length, depth, 0.04), WOOD_FLOOR, "wood"),
+    softAt(roomId, `${id}-cushion`, [top[0], 0.46, top[1]], sized(dir, length - 0.1, depth - 0.06, 0.08), NEUTRAL.textileGrey, { exponent: 0.3, crown: 0.05 }),
+    ...legs,
+  ];
+}
+
+/**
+ * Open wall shelving: a back panel, two uprights, four shelves, and a few books and a vase on the shelves. `dir`
+ * points out from the wall into the room, so `depth` runs across the room and `length` runs along the wall.
+ */
+function shelving(roomId: string, id: string, c: Plan, dir: Dir, length: number, depth: number, height: number): Primitive[] {
+  const at = (u: number, v: number, y: number): [number, number, number] => {
+    const p = offset(c, dir, u, v);
+    return [p[0], y, p[1]];
+  };
+  const shelfHeights = [0.02, 0.6, 1.2, height - 0.02];
+  return [
+    boxAt(roomId, `${id}-back`, at(-depth / 2 + 0.01, 0, height / 2), sized(dir, 0.02, length, height), NEUTRAL.ceilingWhite, "plain"),
+    ...[-length / 2 + 0.01, length / 2 - 0.01].map((v, k) => boxAt(roomId, `${id}-upright-${k}`, at(0, v, height / 2), sized(dir, depth, 0.02, height), NEUTRAL.wallGrey, "plain")),
+    ...shelfHeights.map((y, k) => boxAt(roomId, `${id}-shelf-${k}`, at(0, 0, y), sized(dir, depth, length - 0.04, 0.02), NEUTRAL.wallGrey, "plain")),
+    boxAt(roomId, `${id}-book-tall`, at(0.02, -0.3, 0.73), sized(dir, 0.22, 0.05, 0.24), NEUTRAL.stoneGrey, "fabric"),
+    boxAt(roomId, `${id}-book-slim`, at(-0.02, -0.25, 0.72), sized(dir, 0.2, 0.04, 0.22), NEUTRAL.graphite, "plain"),
+    cylinderAt(roomId, `${id}-vase`, at(0, 0.3, 1.3), 0.05, 0.18, NEUTRAL.ceilingWhite, "plain"),
+  ];
+}
+
 const FOYER = "lh-foyer";
 const foyerItems: FurnitureItem[] = [
   { id: "foyer-shoe-cabinet", roomId: FOYER, placement: "floor", primitives: [boxAt(FOYER, "foyer-shoe-cabinet-body", [1.9, 0.3, 0.32], [1.4, 0.6, 0.36], NEUTRAL.wallGrey, "plain", { radius: 0.02 })] },
@@ -101,6 +141,8 @@ const foyerItems: FurnitureItem[] = [
   },
   { id: "foyer-mirror", roomId: FOYER, placement: "wall", primitives: [boxAt(FOYER, "foyer-mirror-frame", [2.9, 1.5, 0.5], [0.02, 0.98, 0.66], NEUTRAL.graphite, "metal"), boxAt(FOYER, "foyer-mirror-glass", [2.88, 1.5, 0.5], [0.02, 0.9, 0.58], GLASS_COLOR, "glass")] },
   { id: "foyer-ceiling", roomId: FOYER, placement: "ceiling", primitives: ceilingStrip(FOYER, "foyer-ceiling-strip", [1.5, 1.5], 1.2) },
+  // Bench in front of the shoe cabinet, clear of the west and east door zones (x < 0.87 and x > 2.13 at z 0.95+).
+  { id: "foyer-bench", roomId: FOYER, placement: "floor", primitives: bench(FOYER, "foyer-bench", [1.9, 0.74], EAST, 1.0, 0.38) },
 ];
 
 const KITCHEN = "lh-kitchen";
@@ -175,6 +217,13 @@ const guestItems: FurnitureItem[] = [
   },
   { id: "guest-wardrobe", roomId: GUEST, placement: "floor", primitives: [boxAt(GUEST, "guest-wardrobe-body", [11.58, 1.05, 4.55], [0.56, 2.1, 0.8], NEUTRAL.wallGrey, "plain", { radius: 0.02 })] },
   { id: "guest-ceiling", roomId: GUEST, placement: "ceiling", primitives: ceilingStrip(GUEST, "guest-ceiling-strip", [10.0, 6.5], 2.0) },
+  // Curtains on the south window (glass x 9.3 to 10.7, wall z 7.93), hung 0.17 m inside the wall.
+  {
+    id: "guest-curtains",
+    roomId: GUEST,
+    placement: "wall",
+    primitives: curtainSet({ roomId: GUEST, idPrefix: "guest-curtain", wallLine: 7.93, inward: -0.17, windowFrom: 9.3, windowTo: 10.7, height: CURTAIN_HEIGHT }),
+  },
 ];
 
 const WC_GROUND = "lh-wc-ground";
@@ -273,6 +322,13 @@ const masterItems: FurnitureItem[] = [
   },
   { id: "master-wardrobe", roomId: MASTER, placement: "floor", primitives: [boxAt(MASTER, "master-wardrobe-body", [5.0, 1.05, 0.42], [1.6, 2.1, 0.56], NEUTRAL.wallGrey, "plain", { radius: 0.02 })] },
   { id: "master-ceiling", roomId: MASTER, placement: "ceiling", primitives: ceilingStrip(MASTER, "master-ceiling-strip", [3.0, 2.5], 2.4) },
+  // Curtains on the north window (glass x 2.1 to 3.9). The open panels stop short of the wardrobe at x 4.2.
+  {
+    id: "master-curtains",
+    roomId: MASTER,
+    placement: "wall",
+    primitives: curtainSet({ roomId: MASTER, idPrefix: "master-curtain", wallLine: 0.07, inward: 0.17, windowFrom: 2.1, windowTo: 3.9, height: CURTAIN_HEIGHT }),
+  },
 ];
 
 const BEDROOM_2 = "lh-bedroom-2";
@@ -299,6 +355,27 @@ const bedroom2Items: FurnitureItem[] = [
     ],
   },
   { id: "bedroom2-ceiling", roomId: BEDROOM_2, placement: "ceiling", primitives: ceilingStrip(BEDROOM_2, "bedroom2-ceiling-strip", [8.0, 3.6], 2.2) },
+  // Curtains on the north window (glass x 7.1 to 8.9). The open panels sit beside the headboard (x 7.2 to 8.8) and
+  // clear of the nightstand (z from 0.3), so the default open state does not overlap the bed.
+  {
+    id: "bedroom2-curtains",
+    roomId: BEDROOM_2,
+    placement: "wall",
+    primitives: curtainSet({
+      roomId: BEDROOM_2,
+      idPrefix: "bedroom2-curtain",
+      wallLine: 0.07,
+      inward: 0.13,
+      windowFrom: 7.1,
+      windowTo: 8.9,
+      stackWidth: 0.35,
+      openWestEdge: 6.81,
+      openEastEdge: 9.19,
+      height: CURTAIN_HEIGHT,
+    }),
+  },
+  // Open shelving on the west wall, between the wardrobe (z up to 1.6) and the door zone (z up to 3.05).
+  { id: "bedroom2-shelving", roomId: BEDROOM_2, placement: "floor", primitives: shelving(BEDROOM_2, "bedroom2-shelving", [6.315, 3.8], EAST, 1.2, 0.35, 1.9) },
 ];
 
 const WC_UPPER = "lh-wc-upper";
