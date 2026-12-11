@@ -82,6 +82,10 @@ class ConversationContext(BaseModel):
     missing: Annotated[list[Missing], Field(max_length=4)] = Field(default_factory=list)
     # References only: never used to run anything. A plan runs only from its own card.
     plan_id: Annotated[str | None, Field(pattern=r"^[0-9a-f]{32}$")] = None
+    # Set by the server only: it asked whether to withdraw the plan named in ``plan_id``. The next
+    # affirmative reply withdraws that plan; a negative reply keeps it; anything else is handled
+    # as an ordinary request and the question lapses.
+    withdraw_question: bool = False
     recommendation_id: Annotated[str | None, Field(pattern=r"^[0-9a-f]{32}$")] = None
     temporal: Temporal | None = None
     refinements: Refinements | None = None

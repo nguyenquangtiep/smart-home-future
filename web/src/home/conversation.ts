@@ -23,7 +23,6 @@ export interface ConversationReplyEntry {
   kind: "reply";
   result: PlanResult;
   stored: StoredPlan | null;
-  superseded: boolean;
   /** Set when the planning request itself failed: such replies carry no context. */
   failure: unknown;
 }
@@ -51,7 +50,6 @@ export function assistantTurnText(entry: ConversationReplyEntry): string | null 
     parts.push(`Kế hoạch: ${steps.join("; ")}.`);
   }
   if (result.cancelled) parts.push("Đã hủy yêu cầu.");
-  else if (entry.superseded) parts.push("(Kế hoạch này đã được thay bằng yêu cầu sau.)");
   else if (stored !== null) parts.push(`(Trạng thái: ${PLAN_STATUS_LABEL[stored.status]}.)`);
   const text = clip(parts.join(" "));
   return text.length > 0 ? text : null;

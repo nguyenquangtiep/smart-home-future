@@ -300,6 +300,13 @@ export interface TemporalIntent {
 /** Mirrors src/smarthome/agent/context.py. Opaque to the client: echoed back unchanged. */
 export type ConversationContext = Record<string, unknown>;
 
+/** A plan the server still holds, returned after a reload with a fresh signed context for it. */
+export interface OutstandingPlan {
+  plan: StoredPlan;
+  context: ConversationContext;
+  context_token: string;
+}
+
 /** One earlier turn sent with POST /plans (V5.0.3). Untrusted context for the model only. */
 export interface ConversationTurn {
   role: "user" | "assistant";

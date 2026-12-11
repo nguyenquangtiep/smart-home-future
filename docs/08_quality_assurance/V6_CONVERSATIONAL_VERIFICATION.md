@@ -631,6 +631,64 @@ Kết quả tập trung: **289 test đạt** trên các bộ kế hoạch, phê 
 - Không khẳng định rằng giao diện đã hiển thị đúng sau khi tải lại trang.
 - Không khẳng định rằng lệnh đã gửi được hoàn tác.
 
+## 8J. Hoàn tất vòng đời kế hoạch và giao diện (CP1 đến CP4)
+
+**Tóm tắt điều hành.** Bốn điểm chặn của đợt này đã được xử lý trong mã: hỏi lại khi từ chối mơ hồ, thay thế nguyên tử trên hai kế hoạch, giao diện thay thế có xác nhận và khôi phục kế hoạch sau khi tải lại trang, và kiểm tra cứng việc "Cuộc trò chuyện mới". Kiểm chứng gồm test đơn vị, test PostgreSQL trên cụm cô lập và kịch bản trình duyệt 18/18. Đây **không** phải kiểm chứng mô hình thật: chất lượng Gemini theo giao thức v2 vẫn chưa được kiểm chứng và chưa có lần gọi nào trong đợt này.
+
+### 8J.1 Các điểm đã làm
+
+| Điểm | Nội dung | Bằng chứng |
+|---|---|---|
+| CP1: từ chối tự nhiên | Từ chối mơ hồ một kế hoạch đang chờ được hỏi lại bằng câu hỏi có chữ ký phiên. "Có" rút đúng kế hoạch đã tham chiếu; "Không" giữ nguyên. Cờ `withdraw_question` do máy chủ đặt, không tin được từ mô hình | 35 test đơn vị lifecycle; test giả mạo cờ bị từ chối; trình duyệt S2, S3 |
+| CP2: thay thế nguyên tử | Thay thế ghi hai kế hoạch trong **một** giao dịch (`save_all_if`). Kho bộ nhớ dùng khóa đơn; PostgreSQL dùng một giao dịch và khóa theo thứ tự cố định để tránh bế tắc. Lỗi ở bước ghi thứ hai làm hoàn tác bước đầu | 6 test PostgreSQL: cam kết cả hai, lỗi giữa chừng hoàn tác, hai thay thế đồng thời chỉ một thắng, thay thế đối đầu rút không mâu thuẫn, hai thay thế ngược chiều không bế tắc, danh sách trực tiếp giới hạn theo hộ |
+| CP3: giao diện | Thẻ hiển thị "Mới" và "Cũ" cạnh nhau khi có kế hoạch khác đang chờ. Người dùng chọn "Thay: …", "Giữ cả hai" hoặc "Không thực hiện". Không có gì bị rút trước khi người dùng chọn. Sau khi tải lại, kế hoạch đang chờ được khôi phục từ máy chủ, theo đúng người và phiên; nội dung hội thoại không được lưu. "Cuộc trò chuyện mới" chỉ xóa khi mọi lần rút được máy chủ xác nhận; nếu không, hội thoại giữ lại và thẻ hiện lý do | Kiểm thử web 108/108; trình duyệt S4, S5, S8 |
+| CP3: trạng thái chết | Đã gỡ `superseded` khỏi kiểu dữ liệu, hàm `planActions`, nhánh hiển thị "Đã thay" và văn bản hội thoại | `tsc --noEmit` đạt |
+| Lỗi tìm thấy khi chạy trình duyệt | Nút "Có, hủy kế hoạch" của câu hỏi cũ vẫn bấm được sau khi đã trả lời. Đã sửa: chỉ lượt mới nhất hiển thị nút | Chạy trình duyệt lần đầu dừng ở S3 vì hai nút cùng lúc; sau sửa, S3 đạt |
+| CP4: PostgreSQL | Chạy toàn bộ `tests/integration` trên cụm PostgreSQL 18 cô lập (cổng 5433, cơ sở `smarthome_v6_test`, không dùng dữ liệu thật) | **484 đạt**, 1 cảnh báo, 657,95 giây |
+| CP4: trình duyệt | Kịch bản `web/qa/cp3-smoke.mjs`, Chrome thật, máy tính 1440 × 900 và điện thoại 390 × 844 | **18/18 đạt** (xem 8J.2) |
+
+### 8J.2 Kết quả trình duyệt
+
+Mỗi bước đối chiếu giao diện với trạng thái trên máy chủ, không chỉ tin chữ hiển thị. Kịch bản bắt đầu từ bộ nhớ sạch: một lần chạy đầu bị nhiễu bởi kế hoạch còn lại của lần chạy trước, và kịch bản đã được sửa để xác định kế hoạch theo id mới xuất hiện thay vì theo vị trí.
+
+| Bước | Kết quả |
+|---|---|
+| S1 Hủy rõ ràng | Đạt. Chữ "Đã hủy" chỉ hiện sau xác nhận của máy chủ; trạng thái máy chủ là `rejected` |
+| S2 Từ chối mơ hồ | Đạt. Hỏi lại trước; "Không, giữ lại" giữ kế hoạch ở `pending_approval` |
+| S3 Xác nhận hủy | Đạt. "Có, hủy kế hoạch" rút đúng kế hoạch đã tham chiếu |
+| S4 Thay thế | Đạt. Chưa rút gì trước khi người dùng chọn; sau "Thay: …", kế hoạch cũ là `rejected` và kế hoạch mới là `succeeded` (nút "Thay" thực hiện kế hoạch mới, nên trạng thái cuối là đã chạy, không phải chỉ duyệt) |
+| S5 Tải lại | Đạt. Thẻ được khôi phục từ máy chủ; tin nhắn của người dùng không được khôi phục |
+| S7 Kế hoạch không liên quan | Đạt. Kế hoạch khác vẫn `pending_approval` sau khi hủy kế hoạch kia |
+| S8 Cô lập | Đạt. Thành viên không thấy thẻ của chủ nhà; yêu cầu rút kế hoạch của chủ nhà bị từ chối với mã 403 |
+| Điện thoại 390 × 844 | Đạt ở một bước: câu hỏi hỏi lại hiển thị, ảnh được lưu |
+
+### 8J.3 Chưa kiểm chứng (không khẳng định)
+
+- **S6 (rút kế hoạch đã chạy hoặc đang chạy) không được tái hiện trên trình duyệt.** Phần này chỉ có test backend. Không có bằng chứng trình duyệt cho việc hiển thị lỗi khi hủy thất bại.
+- **Đường lỗi của "Cuộc trò chuyện mới" không được chạy trên trình duyệt.** Hành vi giữ lại hội thoại khi rút thất bại mới được viết trong mã, chưa có test tự động cho hook hay kiểm tra trình duyệt.
+- **Điện thoại chỉ có một bước.** Không kiểm thử thao tác chọn thay thế, khôi phục hay cuộn trên màn hình nhỏ. Ảnh máy tính cho thấy khối lựa chọn thay thế bị cắt ở đáy vùng cuộn; nút "Giữ cả hai" nằm dưới và cần cuộn. Đây là giới hạn bố cục đã biết, chưa sửa.
+- Phiên đăng nhập trong kịch bản là danh tính phát triển (`X-Dev-User`), không phải đăng nhập thật.
+- Trình duyệt chạy trên kho bộ nhớ, không trên PostgreSQL. PostgreSQL được kiểm bằng test tích hợp riêng.
+- Rút kế hoạch không hoàn tác lệnh đã gửi.
+- ESLint không chạy được do cấu hình có sẵn trong repo chưa có file cấu hình cho ESLint 9; không do đợt này.
+
+### 8J.4 Chặn phát hành còn lại
+
+1. **Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng.** Cần ủy quyền và đúng 12 lần gọi (xem mục 9).
+2. **Lỗi nội dung chỉ có trong prompt.** Bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm chưa có kiểm tra cứng.
+3. **Kiểm thử trình duyệt còn hẹp** như nêu ở 8J.3, đặc biệt S6 và đường lỗi "Cuộc trò chuyện mới".
+
+Các mục 8I.5 đến 8I.6 vẫn đúng ở phần giới hạn không liên quan đến CP1 đến CP4. Các mục sau đã được xử lý: hỏi lại khi từ chối mơ hồ (CP1), nút thay thế trên giao diện (CP3), khôi phục sau khi tải lại (CP3), kiểm tra cứng "Cuộc trò chuyện mới" (CP3, chưa kiểm trình duyệt).
+
+### 8J.5 Điều không được khẳng định
+
+- Không khẳng định mô hình thật sẽ tuân theo giao thức v2.
+- Không khẳng định S6 hay đường lỗi "Cuộc trò chuyện mới" đã được kiểm trên trình duyệt.
+- Không khẳng định giao diện điện thoại đã được kiểm đầy đủ.
+- Không khẳng định kết quả trên PostgreSQL thật của môi trường sản xuất; mọi kiểm thử PostgreSQL chạy trên cụm cô lập.
+
+---
+
 ## 9. Chạy đánh giá mô hình thật (chưa thực hiện)
 
 Lệnh chạy có điều kiện. Không có khóa được ủy quyền thì lệnh dừng với trạng thái **PENDING** và không gọi mạng:

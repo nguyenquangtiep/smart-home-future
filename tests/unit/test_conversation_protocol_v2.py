@@ -86,7 +86,8 @@ def test_a_deterministic_turn_does_not_shift_the_scripted_replies() -> None:
     case = next(c for c in _cases() if c["id"] == "v2-decline-proposal")
     result = runner.run_case(case, "mocked", None)
     assert result["turns"][0]["provider_attempts"] == 0
-    assert result["turns"][1]["provider_attempts"] == 1
+    # The ambiguous decline is answered by the planner itself (a question, V6 CP1): no model call.
+    assert result["turns"][1]["provider_attempts"] == 0
     assert result["automated"]["passed"], result["automated"]["problems"]
 
 

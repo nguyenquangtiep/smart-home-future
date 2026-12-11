@@ -38,7 +38,7 @@ const AC_PLAN = result({
 });
 
 function reply(r: PlanResult, overrides: Partial<ReplyEntry> = {}): ReplyEntry {
-  return { id: r.plan_id, kind: "reply", result: r, stored: null, commands: {}, pending: null, error: null, failure: null, superseded: false, ...overrides };
+  return { id: r.plan_id, kind: "reply", result: r, stored: null, commands: {}, pending: null, error: null, failure: null, ...overrides };
 }
 
 describe("multi-turn context sent with a planning request", () => {
@@ -59,8 +59,7 @@ describe("multi-turn context sent with a planning request", () => {
     expect(text).toContain("27°C");
   });
 
-  it("marks replaced and cancelled plans so the model does not repeat them", () => {
-    expect(assistantTurnText(reply(AC_PLAN, { superseded: true }))).toContain("đã được thay");
+  it("marks cancelled plans so the model does not repeat them", () => {
     expect(assistantTurnText(reply(result({ cancelled: true, questions: [], summary: "Đã hủy." })))).toContain("Đã hủy yêu cầu");
   });
 
@@ -93,8 +92,7 @@ describe("a plan is withdrawn only by its own decision or a confirmed cancellati
     expect(isWithdrawable(reply(AC_PLAN, { stored: { status: "pending_approval" } as StoredPlan }))).toBe(true);
   });
 
-  it("does not withdraw a plan twice or one that is already superseded", () => {
-    expect(isWithdrawable(reply(AC_PLAN, { superseded: true }))).toBe(false);
+  it("does not withdraw a reply that holds no live plan", () => {
     expect(isWithdrawable(reply(result()))).toBe(false);
   });
 });

@@ -86,6 +86,15 @@ class ExecuteBody(BaseModel):
     confirm_sensitive: bool = False
 
 
+class OutstandingPlan(BaseModel):
+    """A plan that still waits for the person, returned after a page reload. ``context`` and its
+    token let a later cancellation reference exactly this plan, as a reply from planning would."""
+
+    plan: StoredPlan
+    context: ConversationContext
+    context_token: str
+
+
 class ApproveBody(BaseModel):
     # The digest of the plan as the client saw it. The server compares it with the stored one.
     digest: Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
@@ -288,6 +297,23 @@ async def create_plan(
         actor.home_id, outcome.interaction.id, result.plan_id
     )
     return result.model_copy(update={"expires_at": stored.expires_at, "digest": stored.digest})
+
+
+@router.get("", response_model=list[OutstandingPlan])
+async def list_outstanding_plans(actor: ActorDep, request: Request) -> list[OutstandingPlan]:
+    """The person's plans that still wait for approval or for their run, in this household and
+    demo visitor only. Restores the cards after a reload; the conversation itself is not stored."""
+    try:
+        plans = await request.app.state.plans.list_for_actor(actor)
+    except PlanError as exc:
+        raise _plan_error(exc) from None
+    signer = _signer(request)
+    outstanding = []
+    for plan in plans:
+        context = ConversationContext(plan_id=plan.id)
+        token = signer.sign(context, actor.home_id, _binding(actor))
+        outstanding.append(OutstandingPlan(plan=plan, context=context, context_token=token))
+    return outstanding
 
 
 @router.get("/{plan_id}", response_model=StoredPlan)

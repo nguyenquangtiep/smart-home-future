@@ -206,8 +206,16 @@ _HVAC = [
 _ADVICE_REQUEST = re.compile(
     r"\bnên\b|\b(được không|có được|thế nào|làm sao|có cần|cần không|ổn không)\b"
 )
+
+
 # "tự bật" (do it myself) or "bật sau" (later): a command verb that the person hands off or defers.
 # It is not a request to act now, so it goes to the model instead of becoming a runnable plan.
+def is_handoff_phrase(text: str) -> bool:
+    """True when the person says they will act themselves ("tự bật sau"). Used by the planner to
+    ask before treating a declined plan as withdrawn; it never decides a cancellation alone."""
+    return _HANDOFF.search(text.lower()) is not None
+
+
 _HANDOFF = re.compile(
     r"\btự\s+(bật|tắt|mở|đóng|chỉnh|đặt|khóa|hạ|tăng|giảm)\b"
     r"|\b(bật|tắt|mở|đóng|chỉnh|đặt|khóa)\s+(sau|lát nữa|sau này)\b"

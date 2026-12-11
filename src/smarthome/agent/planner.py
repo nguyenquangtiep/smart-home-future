@@ -52,6 +52,7 @@ from smarthome.agent.router import (
     NO_MATCH,
     TEMPORAL_ADVISORY,
     Decision,
+    is_handoff_phrase,
     route,
 )
 from smarthome.agent.vi_text import temporal_label
@@ -214,6 +215,36 @@ def _satisfied_notes(steps: list[CheckedStep]) -> list[str]:
     return [f"{', '.join(names)} đã ở đúng trạng thái yêu cầu, nên không gửi lệnh."]
 
 
+# Fixed Vietnamese texts for the withdrawal dialogue. The server states an outcome only after it
+# has acted on the plan (see the route).
+WITHDRAW_QUESTION = "Bạn muốn hủy kế hoạch đang chờ này không?"
+KEEP_PLAN_TEXT = "Giữ nguyên kế hoạch đang chờ. Bạn có thể duyệt hoặc hủy trên thẻ kế hoạch."
+_AFFIRMATIVE = frozenset(
+    {"có", "ừ", "vâng", "đúng", "đúng rồi", "đồng ý", "ok", "oke", "hủy", "hủy đi", "có hủy"}
+)
+_NEGATIVE = frozenset({"không", "không hủy", "giữ", "giữ lại", "cứ giữ", "giữ nguyên"})
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.lower().strip(" .,!?;:").split())
+
+
+def _withdrawal_turn(message: str, context: ConversationContext) -> str | None:
+    """The dialogue for a plan the server referenced. ``ask``: an ambiguous decline, so ask first.
+    ``withdraw``/``keep``: the answer to that question. None: an ordinary turn. Only the signed
+    context can set ``withdraw_question``, so the model cannot start a withdrawal."""
+    if context.withdraw_question:
+        word = _plain(message)
+        if word in _AFFIRMATIVE:
+            return "withdraw"
+        if word in _NEGATIVE:
+            return "keep"
+        return None
+    if is_handoff_phrase(message):
+        return "ask"
+    return None
+
+
 def _states_action(proposal: Proposal) -> bool:
     """True when a live plan states an explicit request to act now, or accepts a proposal.
 
@@ -338,6 +369,33 @@ def plan_request(
         )
         return PlanOutcome(result=result, interaction=interaction)
 
+    if context.plan_id is not None:
+        withdrawal = _withdrawal_turn(message, context)
+        if withdrawal is not None:
+            if withdrawal == "ask":
+                return finish(
+                    PlanStatus.CLARIFY,
+                    WITHDRAW_QUESTION,
+                    questions=[WITHDRAW_QUESTION],
+                    route_name="deterministic",
+                    next_context=ConversationContext(
+                        plan_id=context.plan_id, withdraw_question=True
+                    ),
+                )
+            if withdrawal == "keep":
+                return finish(
+                    PlanStatus.ANSWERED,
+                    KEEP_PLAN_TEXT,
+                    route_name="deterministic",
+                    next_context=ConversationContext(plan_id=context.plan_id),
+                )
+            # withdrawal == "withdraw": the route withdraws the referenced plan after the server
+            # confirms it; no device command is created.
+            return finish(
+                PlanStatus.CANCELLED,
+                "",
+                route_name="deterministic",
+            )
     decision = route(message, context, snap) if use_router else None
     if decision is not None and decision.kind != "fallback":
         applied.extend(decision.guardrails)

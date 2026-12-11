@@ -347,17 +347,17 @@ const NO_ACTIONS: PlanActions = { run: false, selfConfirm: false, reject: false,
  * client still approves the exact digest first and runs only after the approval succeeded. The
  * server checks each request on its own: these rules only decide what to show.
  *
- * - a superseded or expired plan offers nothing (an old plan is never run implicitly);
+ * - an expired plan offers nothing (an old plan is never run implicitly);
  * - members cannot run plans with sensitive steps: the plan is not handed to the owner;
  * - an owner runs sensitive steps only after an explicit self-confirmation dialog. This holds for
  *   demo owners too: demo accounts show the same workflow as private ones (V5.0.4).
  */
 export function planActions(
   plan: PlanView,
-  ctx: { role: Role; superseded: boolean },
+  ctx: { role: Role },
   nowMs: number,
 ): PlanActions {
-  if (ctx.superseded || ctx.role === "guest" || isExpired(plan.expires_at, nowMs)) return NO_ACTIONS;
+  if (ctx.role === "guest" || isExpired(plan.expires_at, nowMs)) return NO_ACTIONS;
   if (plan.status !== "pending_approval" && plan.status !== "approved") return NO_ACTIONS;
   const sensitive = needsOwnerApproval(plan.steps);
   const reject = plan.status === "pending_approval";

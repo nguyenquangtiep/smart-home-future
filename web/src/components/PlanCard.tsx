@@ -36,16 +36,26 @@ interface Props {
   entry: ReplyEntry;
   role: Role;
   now: number;
+  /** The other live plans of the conversation: a new approval may replace one of them, by choice. */
+  outstanding: ReplyEntry[];
   onRun: (entry: ReplyEntry, options: RunOptions) => void;
   onReject: (entry: ReplyEntry) => void;
+  /** True only for the newest turn: an earlier withdrawal question has been answered already. */
+  isLatest: boolean;
+  /** Sends a short reply as the person's next turn (used by the withdrawal question). */
+  onSend: (text: string) => void;
   onOpenHistory: () => void;
 }
 
 /** One planned action set, shown as a card. Nothing here changes a device: the buttons send
  *  approve-then-execute or reject requests, and the server re-checks everything. */
-export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: Props) {
-  const { result, stored, pending, error, failure, superseded } = entry;
+export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onReject, onSend, onOpenHistory }: Props) {
+  const { result, stored, pending, error, failure } = entry;
   const [confirming, setConfirming] = useState(false);
+  // The replacement choice: null while closed; otherwise the plan run now will replace (or null for
+  // "keep both"). Opened only by the person, never by creating another plan.
+  const [choosing, setChoosing] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   // Live command records (realtime, then polling). A plan record is a snapshot, so steps read these.
   const { commands: trackedCommands, trackCommands } = useHome();
   const liveById = useMemo(
@@ -69,18 +79,16 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
     expires_at: expiresAt ?? "",
     steps: result.steps.map((step) => ({ needs_confirmation: step.outcome === "require_confirmation" })),
   };
-  const actions = planActions(view, { role, superseded }, now);
+  const actions = planActions(view, { role }, now);
   const [replyLabel, replyTone] = replyHeadline(result, failure, role);
   const live = view.status === "pending_approval" || view.status === "approved";
-  // A superseded plan that never ran reads as replaced; one that ran keeps its real outcome.
-  const replaced = superseded && live;
   const progress = stored ? planProgress(stored, liveById) : null;
   const storedHeadline = stored !== null && progress !== null ? planHeadline(stored, progress) : null;
-  const headline = replaced ? "Đã thay bằng yêu cầu mới" : storedHeadline?.label ?? replyLabel;
-  const tone: Tone = replaced ? "neutral" : storedHeadline?.tone ?? replyTone;
+  const headline = storedHeadline?.label ?? replyLabel;
+  const tone: Tone = storedHeadline?.tone ?? replyTone;
   // Once a run started, the outcome is counted from the reconciled steps; before that, the plan status speaks.
   const outcome =
-    stored && progress && !replaced
+    stored && progress
       ? planStartedRun(stored.status)
         ? { tone, text: planProgressText(progress) }
         : planOutcome(stored)
@@ -89,9 +97,19 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
   const hasPlan = result.can_run && result.digest !== null;
   const sensitiveSteps = result.steps.filter((step) => step.outcome === "require_confirmation");
 
+  // Running this plan: if another plan of the conversation still waits, the person chooses first
+  // (replace it, or keep both). Nothing is withdrawn without that choice.
+  const proceed = (replacesPlanId: string | null) => {
+    if (actions.selfConfirm) {
+      setReplacing(replacesPlanId);
+      setConfirming(true);
+    } else {
+      onRun(entry, { confirmSensitive: false, replacesPlanId });
+    }
+  };
   const startRun = () => {
-    if (actions.selfConfirm) setConfirming(true);
-    else onRun(entry, { confirmSensitive: false });
+    if (outstanding.length > 0 && stored?.status !== "approved") setChoosing(true);
+    else proceed(null);
   };
 
   // Answers, questions and refusals without steps read as plain conversation, not as a plan card.
@@ -124,6 +142,17 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
             ))}
           </ul>
         )}
+        {isLatest && result.context?.withdraw_question === true && (
+          // The server asked whether to withdraw the plan it referenced. The answer is a new turn.
+          <div className="plan-card__buttons">
+            <button type="button" className="button button--primary" onClick={() => onSend("Có")}>
+              <X size={16} aria-hidden="true" /> Có, hủy kế hoạch
+            </button>
+            <button type="button" className="button" onClick={() => onSend("Không")}>
+              Không, giữ lại
+            </button>
+          </div>
+        )}
         {error !== null && (
           <p className="plan-card__error" role="alert">
             {error}
@@ -137,7 +166,7 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
     <article className="plan-card" aria-label={`Kế hoạch: ${headline}`}>
       <header className="plan-card__head">
         <span className={TONE_CLASS[tone]}>{headline}</span>
-        {expiresAt !== null && live && !replaced && (
+        {expiresAt !== null && live && (
           <span className={expired ? "plan-card__expiry plan-card__expiry--expired" : "plan-card__expiry"}>
             <Clock size={14} aria-hidden="true" />
             {expired ? "Đã hết hạn" : `Hết hạn lúc ${formatExpiry(expiresAt)}`}
@@ -209,9 +238,6 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
 
       {hasPlan && (
         <footer className="plan-card__actions">
-          {replaced && (
-            <p className="plan-card__note">Kế hoạch này đã được thay bằng yêu cầu sau và sẽ không được thực hiện.</p>
-          )}
           {actions.block === "owner_required" && (
             <p className="plan-card__note">
               <ShieldAlert size={14} aria-hidden="true" /> Kế hoạch có thao tác nhạy cảm cần chủ nhà xác nhận. Trợ lý
@@ -225,8 +251,46 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
               hệ thống sẽ hỏi lại trước khi thực hiện.
             </p>
           )}
-          {expired && live && !replaced && (
+          {expired && live && (
             <p className="plan-card__note">Đã hết hạn. Hãy yêu cầu lại để lập kế hoạch mới.</p>
+          )}
+          {choosing && (
+            <div className="plan-card__choose" role="group" aria-label="Thay kế hoạch đang chờ?">
+              <p className="plan-card__note">Kế hoạch này có thay một kế hoạch đang chờ không?</p>
+              <p className="plan-card__compare">
+                <span className="plan-card__tag">Mới</span> {actionLine(result.steps)}
+              </p>
+              {outstanding.map((other) => (
+                <button
+                  key={other.id}
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setChoosing(false);
+                    proceed(other.result.plan_id);
+                  }}
+                >
+                  <span className="plan-card__tag">Cũ</span> Thay: {actionLine(other.result.steps)}
+                </button>
+              ))}
+              <div className="plan-card__buttons">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setChoosing(false);
+                    proceed(null);
+                  }}
+                >
+                  Giữ cả hai
+                </button>
+                <button type="button" className="button button--quiet" onClick={() => setChoosing(false)}>
+                  Không thực hiện
+                </button>
+              </div>
+            </div>
           )}
           {(actions.run || actions.reject) && (
             <div className="plan-card__buttons">
@@ -262,12 +326,20 @@ export function PlanCard({ entry, role, now, onRun, onReject, onOpenHistory }: P
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
-            onRun(entry, { confirmSensitive: true });
+            onRun(entry, { confirmSensitive: true, replacesPlanId: replacing });
           }}
         />
       )}
     </article>
   );
+}
+
+/** One line naming what a plan does, for the replacement choice: "Đèn phòng khách: bật". */
+function actionLine(steps: { device_id: string; device_name?: string | null; capability: CheckedStep["capability"]; value: CheckedStep["value"] }[]): string {
+  if (steps.length === 0) return "không có thao tác";
+  return steps
+    .map((step) => `${step.device_name ?? step.device_id} — ${CAPABILITY_LABEL[step.capability]}: ${formatValue(step.capability, step.value)}`)
+    .join("; ");
 }
 
 function CheckedStepRow({ step, role, advisory }: { step: CheckedStep; role: Role; advisory: boolean }) {

@@ -58,8 +58,8 @@ describe("expiry", () => {
   });
 });
 
-const OWNER = { role: "owner" as const, superseded: false };
-const MEMBER = { role: "member" as const, superseded: false };
+const OWNER = { role: "owner" as const };
+const MEMBER = { role: "member" as const };
 const NONE = { run: false, selfConfirm: false, reject: false, block: null };
 const SENSITIVE_STEPS = [
   { device_id: "d1", device_name: "Đèn", capability: "on_off" as const, value: true, needs_confirmation: false },
@@ -128,9 +128,9 @@ describe("one confirm-and-run action", () => {
     }
   });
 
-  it("never runs a superseded plan: a correction or new request replaced it", () => {
-    expect(planActions(plan(), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
-    expect(planActions(plan({ status: "approved" }), { ...OWNER, superseded: true }, NOW)).toEqual(NONE);
+  it("never runs a plan that has expired, even when the person is the owner", () => {
+    const expired = plan({ expires_at: new Date(NOW - 1000).toISOString() });
+    expect(planActions(expired, OWNER, NOW)).toEqual(NONE);
   });
 });
 

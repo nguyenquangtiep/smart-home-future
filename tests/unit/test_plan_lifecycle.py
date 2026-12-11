@@ -367,3 +367,244 @@ def test_two_runs_of_one_plan_claim_it_once(client: TestClient) -> None:
 def test_the_plan_result_shape_tells_the_client_what_was_withdrawn() -> None:
     assert "withdrawn_plan_id" in PlanResult.model_fields
     assert PlanResult.model_fields["withdrawn_plan_id"].default is None
+
+
+# ---- CP1: an ambiguous decline asks first; the answer decides ---------------------------------
+
+
+from smarthome.agent.planner import KEEP_PLAN_TEXT, WITHDRAW_QUESTION  # noqa: E402
+from smarthome.api.routes.plans import CANCEL_WITHDRAWN as _WITHDRAWN  # noqa: E402
+
+DECLINE = "Để tôi tự bật sau, cảm ơn."
+
+
+def test_an_ambiguous_decline_asks_before_withdrawing(client: TestClient) -> None:
+    plan = _pending(client)
+    asked = _post(client, DECLINE, OWNER, prior=plan)
+    assert asked["status"] == "clarify" and asked["can_run"] is False
+    assert asked["questions"] == [WITHDRAW_QUESTION]
+    assert asked["withdrawn_plan_id"] is None
+    assert (
+        asked["context"]["withdraw_question"] is True
+        and asked["context"]["plan_id"] == plan["plan_id"]
+    )
+    assert _stored(client, plan["plan_id"])["status"] == "pending_approval"
+    assert _commands(client) == []
+
+
+def test_an_affirmative_answer_withdraws_the_referenced_plan_only(client: TestClient) -> None:
+    unrelated = _pending(client, BEDROOM_LIGHT)
+    plan = _pending(client)
+    asked = _post(client, DECLINE, OWNER, prior=plan)
+    confirmed = _post(client, "Có", OWNER, prior=asked)
+    assert confirmed["withdrawn_plan_id"] == plan["plan_id"]
+    assert confirmed["summary"] == _WITHDRAWN
+    assert _stored(client, plan["plan_id"])["status"] == "rejected"
+    assert _stored(client, unrelated["plan_id"])["status"] == "pending_approval"
+    assert _commands(client) == []
+
+
+def test_a_negative_answer_keeps_the_plan_and_it_stays_approvable(client: TestClient) -> None:
+    plan = _pending(client)
+    asked = _post(client, DECLINE, OWNER, prior=plan)
+    kept = _post(client, "Không", OWNER, prior=asked)
+    assert kept["withdrawn_plan_id"] is None and kept["summary"] == KEEP_PLAN_TEXT
+    assert _stored(client, plan["plan_id"])["status"] == "pending_approval"
+    assert _approve(client, plan).status_code == 200
+    assert _commands(client) == []
+
+
+def test_an_unrelated_reply_to_the_question_does_not_withdraw(client: TestClient) -> None:
+    client.app.state.planner_provider = ScriptedProvider(_reply("answer", "Trời đang mát."))
+    plan = _pending(client)
+    asked = _post(client, DECLINE, OWNER, prior=plan)
+    other = _post(client, "Trời hôm nay thế nào nhỉ?", OWNER, prior=asked)
+    assert other["withdrawn_plan_id"] is None
+    assert _stored(client, plan["plan_id"])["status"] == "pending_approval"
+
+
+def test_a_forged_question_flag_cannot_start_a_withdrawal(client: TestClient) -> None:
+    plan = _pending(client)
+    # The client adds the question flag to the plan's context without the server's signature.
+    forged = {**plan, "context": {**plan["context"], "withdraw_question": True}}
+    reply = _post(client, "Có", OWNER, prior=forged)
+    assert reply["withdrawn_plan_id"] is None
+    assert _stored(client, plan["plan_id"])["status"] == "pending_approval"
+
+
+def test_another_member_cannot_answer_my_withdrawal_question(client: TestClient) -> None:
+    plan = _pending(client)
+    asked = _post(client, DECLINE, OWNER, prior=plan)
+    reply = _post(client, "Có", MEMBER, prior=asked)
+    assert reply["withdrawn_plan_id"] is None
+    assert _stored(client, plan["plan_id"])["status"] == "pending_approval"
+
+
+# ---- CP2: replacement is one unit ----------------------------------------------------------------
+
+
+def test_a_replacement_that_loses_a_race_rolls_back_both_plans(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = _pending(client, LIVING_LIGHT)
+    new = _pending(client, BEDROOM_LIGHT)
+    store = client.app.state.plans._store
+    original = store.save_all_if
+
+    async def withdrawn_meanwhile(writes):  # someone withdraws the new plan just before the write
+        racer = await store.get(HOME_ID, new["plan_id"])
+        assert racer is not None
+        await store.save_if(
+            racer.model_copy(update={"status": PlanStatus.REJECTED}), PlanStatus.PENDING_APPROVAL
+        )
+        return await original(writes)
+
+    monkeypatch.setattr(store, "save_all_if", withdrawn_meanwhile)
+    refused = _approve(client, new, replaces=old["plan_id"])
+    assert refused.status_code == 409
+    assert _stored(client, old["plan_id"])["status"] == "pending_approval"  # not withdrawn
+    assert _stored(client, new["plan_id"])["status"] == "rejected"
+
+
+def test_two_replacements_of_one_plan_have_exactly_one_winner(client: TestClient) -> None:
+    old = _pending(client, LIVING_LIGHT)
+    first = _pending(client, BEDROOM_LIGHT)
+    second = _pending(client, LIVING_LIGHT)
+    plans = client.app.state.plans
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+
+    async def race() -> list[object]:
+        return list(
+            await asyncio.gather(
+                plans.approve(
+                    actor, first["plan_id"], first["digest"], replaces_plan_id=old["plan_id"]
+                ),
+                plans.approve(
+                    actor, second["plan_id"], second["digest"], replaces_plan_id=old["plan_id"]
+                ),
+                return_exceptions=True,
+            )
+        )
+
+    outcomes = client.portal.call(race)
+    assert sum(isinstance(o, StoredPlan) for o in outcomes) == 1
+    assert _stored(client, old["plan_id"])["status"] == "rejected"
+    approved = [p for p in (first, second) if _stored(client, p["plan_id"])["status"] == "approved"]
+    assert len(approved) == 1
+    assert _commands(client) == []
+
+
+def test_a_replacement_racing_a_withdrawal_of_the_old_plan_stays_consistent(
+    client: TestClient,
+) -> None:
+    old = _pending(client, LIVING_LIGHT)
+    new = _pending(client, BEDROOM_LIGHT)
+    plans = client.app.state.plans
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+
+    async def race() -> list[object]:
+        return list(
+            await asyncio.gather(
+                plans.approve(
+                    actor, new["plan_id"], new["digest"], replaces_plan_id=old["plan_id"]
+                ),
+                plans.reject(actor, old["plan_id"]),
+                return_exceptions=True,
+            )
+        )
+
+    approve_outcome, reject_outcome = client.portal.call(race)
+    old_status = _stored(client, old["plan_id"])["status"]
+    new_status = _stored(client, new["plan_id"])["status"]
+    assert old_status == "rejected"  # the old plan ends withdrawn whichever step came first
+    # The new plan is approved only if the replacement went through; otherwise it still waits.
+    assert new_status == (
+        "approved" if isinstance(approve_outcome, StoredPlan) else "pending_approval"
+    )
+    assert _commands(client) == []
+
+
+def test_a_replacement_that_is_refused_by_expiry_withdraws_nothing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = _pending(client, LIVING_LIGHT)
+    new = _pending(client, BEDROOM_LIGHT)
+    control = client.app.state.control
+    later = control.now() + timedelta(minutes=11)
+    monkeypatch.setattr(control, "now", lambda: later)
+    refused = _approve(client, new, replaces=old["plan_id"])
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "PLAN_EXPIRED"
+    # The new plan expires first and the replacement stops: the old plan is untouched.
+    assert _stored(client, new["plan_id"])["status"] == "expired"
+    assert _stored(client, old["plan_id"])["status"] == "pending_approval"
+
+
+# ---- restoring outstanding plans after a reload ------------------------------------------------
+
+
+def _outstanding(client: TestClient, headers=OWNER) -> list[dict[str, Any]]:
+    resp = client.get(PLANS, headers=headers)
+    assert resp.status_code == 200, resp.text
+    body: list[dict[str, Any]] = resp.json()
+    return body
+
+
+def test_outstanding_plans_are_restored_for_their_creator_only(client: TestClient) -> None:
+    mine = _pending(client, LIVING_LIGHT, headers=OWNER)
+    theirs = _pending(client, BEDROOM_LIGHT, headers=MEMBER)
+    ids = {item["plan"]["id"] for item in _outstanding(client, OWNER)}
+    assert mine["plan_id"] in ids and theirs["plan_id"] not in ids
+
+
+def test_a_restored_plan_can_be_withdrawn_with_its_restored_reference(client: TestClient) -> None:
+    plan = _pending(client)
+    item = next(i for i in _outstanding(client) if i["plan"]["id"] == plan["plan_id"])
+    assert item["context"]["plan_id"] == plan["plan_id"]
+    reply = _post(
+        client,
+        CANCEL,
+        OWNER,
+        prior={"context": item["context"], "context_token": item["context_token"]},
+    )
+    assert reply["withdrawn_plan_id"] == plan["plan_id"]
+
+
+def test_finished_and_withdrawn_plans_are_not_restored(client: TestClient) -> None:
+    withdrawn = _pending(client, LIVING_LIGHT)
+    client.post(f"{PLANS}/{withdrawn['plan_id']}/reject", headers=OWNER)
+    ids = {item["plan"]["id"] for item in _outstanding(client)}
+    assert withdrawn["plan_id"] not in ids
+
+
+def test_a_demo_visitor_restores_only_their_own_plans(client: TestClient) -> None:
+    plans = client.app.state.plans
+    steps = [
+        PlanStep(
+            device_id="dev-living-light",
+            device_name="Đèn",
+            capability=CapabilityKind("on_off"),
+            value=True,
+        )
+    ]
+    visitor_a = Actor(
+        user_id="user-owner",
+        home_id=HOME_ID,
+        role=Role.OWNER,
+        demo_session=True,
+        demo_binding="a" * 64,
+    )
+    visitor_b = Actor(
+        user_id="user-owner",
+        home_id=HOME_ID,
+        role=Role.OWNER,
+        demo_session=True,
+        demo_binding="b" * 64,
+    )
+    client.portal.call(plans.register, visitor_a, "c" * 32, steps)
+    assert [p.id for p in client.portal.call(plans.list_for_actor, visitor_b)] == []
+    assert [p.id for p in client.portal.call(plans.list_for_actor, visitor_a)] == ["c" * 32]
+
+
+def test_a_guest_restores_nothing(client: TestClient) -> None:
+    resp = client.get(PLANS, headers={"x-dev-user": "user-guest", "Origin": ORIGIN})
+    assert resp.status_code == 403

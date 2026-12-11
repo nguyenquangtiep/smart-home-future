@@ -20,6 +20,10 @@ def _in_range(at: datetime, since: datetime | None, until: datetime | None) -> b
     return (since is None or at >= since) and (until is None or at < until)
 
 
+class _Refused(Exception):
+    """Raised inside a transaction so that every write of ``save_all_if`` is rolled back."""
+
+
 class MemoryPlanStore:
     durable = False
 
@@ -50,6 +54,21 @@ class MemoryPlanStore:
                 continue
             counts[plan.status.value] = counts.get(plan.status.value, 0) + 1
         return counts
+
+    async def save_all_if(self, writes: list[tuple[StoredPlan, PlanStatus]]) -> bool:
+        # No await between the checks and the writes: atomic within the event loop.
+        for plan, expected in writes:
+            current = self._plans.get((plan.home_id, plan.id))
+            if current is None or current.status is not expected:
+                return False
+        for plan, _expected in writes:
+            self._plans[(plan.home_id, plan.id)] = plan.model_copy(deep=True)
+        return True
+
+    async def list_live(self, home_id: str) -> list[StoredPlan]:
+        live = (PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED)
+        plans = [p for p in self._plans.values() if p.home_id == home_id and p.status in live]
+        return [p.model_copy(deep=True) for p in sorted(plans, key=lambda p: p.created_at)]
 
     async def interrupt_executing(self, at: datetime) -> list[str]:
         closed: list[str] = []
@@ -148,6 +167,28 @@ class PostgresPlanStore:
         )
         return {row["status"]: row["n"] for row in rows}
 
+    async def save_all_if(self, writes: list[tuple[StoredPlan, PlanStatus]]) -> bool:
+        """One transaction. The rows are updated in a fixed order (by household and plan id), so
+        two replacements that touch the same plans cannot wait on each other in opposite order.
+        A write that does not match raises inside the transaction, which rolls back every write."""
+        ordered = sorted(writes, key=lambda item: (item[0].home_id, item[0].id))
+
+        def work(conn: Conn) -> None:
+            for plan, expected in ordered:
+                params = (*_params(plan), plan.home_id, plan.id, expected.value)
+                if conn.execute(_UPDATE_IF_SQL, params).rowcount != 1:
+                    raise _Refused
+
+        try:
+            await self._pg.run(work)
+        except _Refused:
+            return False
+        return True
+
+    async def list_live(self, home_id: str) -> list[StoredPlan]:
+        rows = await self._pg.run(lambda conn: conn.execute(_LIVE_SQL, (home_id,)).fetchall())
+        return [_plan_from_row(row) for row in rows]
+
     async def interrupt_executing(self, at: datetime) -> list[str]:
         rows = await self._pg.run(lambda conn: conn.execute(_INTERRUPT_SQL, (at,)).fetchall())
         return [row["id"] for row in rows]
@@ -159,6 +200,10 @@ _COLUMNS = (
     "session_binding"
 )
 _SELECT_SQL = f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s AND id = %s"
+_LIVE_SQL = (
+    f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s "
+    "AND status IN ('pending_approval', 'approved') ORDER BY created_at"
+)
 _INSERT_SQL = """
 INSERT INTO plans (id, home_id, status, created_by, created_at, expires_at, steps, digest, results,
                    session_binding)

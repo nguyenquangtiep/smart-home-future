@@ -218,6 +218,14 @@ def plan_digest(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _visible_to(actor: Actor, plan: StoredPlan) -> bool:
+    """A demo visitor sees only plans of their own visitor; a plan bound to a demo visitor is
+    invisible to any other session of that account. Others see every plan of their household."""
+    if plan.session_binding == session_binding(actor):
+        return True
+    return not (actor.demo_session or plan.session_binding is not None)
+
+
 class PlanStore(Protocol):
     """Persistence port for plans. Memory and PostgreSQL stores implement it."""
 
@@ -228,6 +236,15 @@ class PlanStore(Protocol):
     async def save_if(self, plan: StoredPlan, expected: PlanStatus) -> bool:
         """Write ``plan`` only if the stored status is still ``expected``. This compare-and-set is
         what makes approval, the single run and each terminal transition happen once."""
+        ...
+
+    async def save_all_if(self, writes: list[tuple[StoredPlan, PlanStatus]]) -> bool:
+        """Apply several compare-and-set writes as one unit: every expected status must still hold
+        and every write happens, or none does. Used to replace a plan atomically."""
+        ...
+
+    async def list_live(self, home_id: str) -> list[StoredPlan]:
+        """Plans of one household that still wait for approval or for their run."""
         ...
 
     async def interrupt_executing(self, at: datetime) -> list[str]: ...
@@ -320,19 +337,47 @@ class PlanService:
                 raise in_progress()
             if old.status not in LIVE_PLAN_STATUSES:
                 raise not_pending()
+        now = self._control.now()
         approved = plan.model_copy(
-            update={
-                "status": PlanStatus.APPROVED,
-                "approved_by": actor.user_id,
-                "approved_at": self._control.now(),
-            }
+            update={"status": PlanStatus.APPROVED, "approved_by": actor.user_id, "approved_at": now}
         )
-        if old is not None:
-            await self._withdraw(actor, old, "plan.superseded")
-        if not await self._store.save_if(approved, PlanStatus.PENDING_APPROVAL):
-            raise await self._conflict(actor, plan.id, running=False)
+        if old is None:
+            if not await self._store.save_if(approved, PlanStatus.PENDING_APPROVAL):
+                raise await self._conflict(actor, plan.id, running=False)
+        else:
+            # One unit: the old plan is withdrawn only if the new one is approved in the same
+            # transaction, and the new one is approved only if the old one is withdrawn. Each
+            # write keeps its expected status, so a concurrent change to either plan fails both.
+            withdrawn = old.model_copy(update={"status": PlanStatus.REJECTED, "rejected_at": now})
+            writes = [(withdrawn, old.status), (approved, PlanStatus.PENDING_APPROVAL)]
+            if not await self._store.save_all_if(writes):
+                raise await self._replacement_conflict(actor, old.id, plan.id)
+            await self._audit(actor, "plan.superseded", plan_id=old.id, replaced_by=plan.id)
         await self._audit(actor, "plan.approved", plan_id=plan.id, steps=len(plan.steps))
         return approved
+
+    async def _replacement_conflict(self, actor: Actor, old_id: str, new_id: str) -> PlanError:
+        """Why a replacement was not made, from the statuses the store holds now."""
+        current_old = await self._store.get(actor.home_id, old_id)
+        if current_old is not None and current_old.status is PlanStatus.EXECUTING:
+            return in_progress()
+        if current_old is None or current_old.status not in LIVE_PLAN_STATUSES:
+            return not_pending()
+        return await self._conflict(actor, new_id, running=False)
+
+    async def list_for_actor(self, actor: Actor) -> list[StoredPlan]:
+        """The plans this person can still act on, for restoring them after a page reload. Scoped
+        exactly like ``get``: the creator only, the same household, and the same demo visitor."""
+        if actor.role is Role.GUEST:
+            raise forbidden_role()
+        visible: list[StoredPlan] = []
+        for plan in await self._store.list_live(actor.home_id):
+            if plan.created_by != actor.user_id or not _visible_to(actor, plan):
+                continue
+            plan = await self._close_if_due(plan)
+            if plan.status in LIVE_PLAN_STATUSES:
+                visible.append(plan)
+        return visible
 
     async def reject(self, actor: Actor, plan_id: str) -> StoredPlan:
         """Withdraw a plan that has not started: pending approval, or approved but not yet run.
@@ -538,13 +583,7 @@ class PlanService:
         if actor.role is Role.GUEST:
             raise forbidden_role()
         plan = await self._store.get(actor.home_id, plan_id)
-        if plan is None:
-            raise not_found()
-        # A demo visitor sees only plans of their own session; others look absent (404). A plan
-        # bound to a demo session is likewise invisible to any other session of that account.
-        if plan.session_binding != session_binding(actor) and (
-            actor.demo_session or plan.session_binding is not None
-        ):
+        if plan is None or not _visible_to(actor, plan):
             raise not_found()
         return plan
 

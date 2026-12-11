@@ -64,11 +64,13 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 
 **Vòng đời kế hoạch (cập nhật 2026-12-11):** hủy rõ ràng rút đúng kế hoạch mà ngữ cảnh đã ký tham chiếu; kế hoạch đã duyệt nhưng chưa chạy rút được; kế hoạch đang chạy không rút được; thay thế có xác nhận (`replaces_plan_id`) do máy chủ kiểm. Giao diện không còn tự rút kế hoạch cũ khi có kế hoạch mới. 20 test kiểm kho lưu, gồm tranh chấp, khác người, khác hộ và khác khách demo. Chi tiết và giới hạn: báo cáo QA mục 8I.
 
+**Vòng đời kế hoạch và giao diện (đã hoàn tất, cập nhật 2026-12-11):** từ chối mơ hồ được hỏi lại và chỉ rút khi người dùng xác nhận; thay thế nguyên tử trên PostgreSQL và kho bộ nhớ; giao diện có lựa chọn thay thế do người dùng quyết định, khôi phục kế hoạch sau khi tải lại, và kiểm tra cứng "Cuộc trò chuyện mới". Bằng chứng: 35 test đơn vị lifecycle, 6 test PostgreSQL lifecycle, **484 test tích hợp PostgreSQL đạt** trên cụm cô lập, 108 test web, kịch bản trình duyệt 18/18 (máy tính và một bước điện thoại). Chi tiết và giới hạn: báo cáo QA mục 8J.
+
 **Chặn phát hành (release blockers):**
 
-1. **Từ chối bằng lời không rút kế hoạch.** Đã sửa cho hủy rõ ràng (rút đúng kế hoạch đã ký tham chiếu). "Để tôi tự bật sau" vẫn chỉ là trả lời vì mơ hồ; cần lượt hỏi lại (xem báo cáo QA 8I.5).
-2. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Cần ủy quyền và đúng 12 lượt.
-3. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ được hướng dẫn trong prompt, chưa có kiểm tra cứng.
+1. Chất lượng mô hình thật theo giao thức v2: chưa có bằng chứng. Cần ủy quyền và đúng 12 lượt (lệnh ở báo cáo QA mục 9).
+2. Lỗi nội dung (bám trạng thái, không bịa sở thích, không hứa lập lịch, không nói quá về tiết kiệm) chỉ được hướng dẫn trong prompt, chưa có kiểm tra cứng.
+3. Kiểm thử trình duyệt còn hẹp: S6 (hủy thất bại khi kế hoạch đã chạy) và đường lỗi "Cuộc trò chuyện mới" chưa kiểm trên trình duyệt; giao diện điện thoại mới kiểm một bước.
 
 **Giới hạn còn lại:** ca nhiều lượt có lượt thứ hai phụ thuộc câu trả lời thật của lượt đầu; quyết định sản phẩm về nhu cầu gián tiếp (`indirect-03`), câu hỏi dự phòng và bước trong câu trả lời còn mở; chưa chạy bộ hồi quy đầy đủ cục bộ, để CI xác nhận.
 
