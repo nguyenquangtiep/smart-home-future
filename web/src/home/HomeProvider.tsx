@@ -21,6 +21,7 @@ import {
   type CommandMap,
   type TrackedCommand,
 } from "./commandTracking";
+import { belongsToHome, recordsForHome, responseForHome } from "./homeGuard";
 
 export const STREAM_SUBPROTOCOL = "smarthome.realtime.v1";
 /** Close code the backend uses when a socket's authorization is revoked (S2-03). */
@@ -85,7 +86,14 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
   // REST gives the first picture and the fallback when realtime is unavailable.
   const loadHome = useCallback(() => {
     apiRequest<HomeResponse>(`/api/v1/homes/${homeId}`)
-      .then((response) => setRest({ status: "ready", home: response.home, devices: response.devices }))
+      .then((response) => {
+        const accepted = responseForHome(response, homeId);
+        if (accepted === null) {
+          setRest({ status: "error", message: "Phản hồi không khớp với nhà đang mở." });
+          return;
+        }
+        setRest({ status: "ready", home: accepted.home, devices: accepted.devices });
+      })
       .catch((error: unknown) => {
         handleError(error);
         setRest({ status: "error", message: error instanceof Error ? error.message : "Không tải được nhà." });
@@ -105,7 +113,8 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     apiRequest<CommandRecord[]>(`/api/v1/homes/${homeId}/commands?limit=50`)
       .then((records) => {
         if (!active) return;
-        setRestCommands((current) => records.reduce((map, record) => upsert(map, fromRecord(record)), current));
+        const own = recordsForHome(records, homeId);
+        setRestCommands((current) => own.reduce((map, record) => upsert(map, fromRecord(record)), current));
       })
       .catch((error: unknown) => {
         handleError(error);
@@ -195,7 +204,9 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
   const loadTrackedCommand = useCallback(
     function fetchTracked(commandId: string, attempt: number): void {
       apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${commandId}`)
-        .then((record) => setRestCommands((map) => upsert(map, fromRecord(record))))
+        .then((record) => {
+          if (belongsToHome(record, homeId)) setRestCommands((map) => upsert(map, fromRecord(record)));
+        })
         .catch((error: unknown) => {
           const status = error instanceof ApiError ? error.status : null;
           if (!isRetryableTrackError(status) || attempt >= TRACK_ATTEMPT_LIMIT) return;
@@ -229,6 +240,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
         pollAttempts.current[command.id] = attempts + 1;
         apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${command.id}`)
           .then((record) => {
+            if (!belongsToHome(record, homeId)) return;
             setRestCommands((map) => upsert(map, fromRecord(record)));
             if (cacheRef.current.seq === null && isTerminal(fromRecord(record))) loadHome();
           })
@@ -248,7 +260,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
       });
       // Policy rejections (403/409/422) still return the command record with its reasons.
       if (isCommandRecord(payload)) {
-        setRestCommands((map) => upsert(map, fromRecord(payload)));
+        if (belongsToHome(payload, homeId)) setRestCommands((map) => upsert(map, fromRecord(payload)));
         if (cacheRef.current.seq === null && isTerminal(fromRecord(payload))) loadHome();
         if (status === 202 || (status >= 400 && status < 500)) return payload;
       }
@@ -267,7 +279,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
           body: { approve },
           csrfToken,
         });
-        setRestCommands((map) => upsert(map, fromRecord(record)));
+        if (belongsToHome(record, homeId)) setRestCommands((map) => upsert(map, fromRecord(record)));
         if (cacheRef.current.seq === null && isTerminal(fromRecord(record))) loadHome();
         return record;
       } catch (error) {
