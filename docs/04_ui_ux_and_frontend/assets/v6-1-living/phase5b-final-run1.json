@@ -1,0 +1,401 @@
+{
+  "runId": "run1",
+  "measuredAt": "2026-12-12T08:43:07.357Z",
+  "checks": {
+    "baseline": {
+      "frames": 26,
+      "drawCalls": 199,
+      "triangles": 146878,
+      "textures": 15,
+      "geometries": 97,
+      "programs": 16,
+      "activeLights": 4,
+      "shadowPasses": 1
+    },
+    "idle_frames_3s": 2,
+    "scroll_zoom": {
+      "framesDuringZoom": 15,
+      "framesAfterSettle": 0,
+      "counters": {
+        "frames": 45,
+        "drawCalls": 157,
+        "triangles": 146374,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      }
+    },
+    "pan": {
+      "framesDuringPan": 40,
+      "framesAfterRelease": 2
+    },
+    "room_switching": [
+      {
+        "room": "lh-living",
+        "counters": {
+          "frames": 134,
+          "drawCalls": 237,
+          "triangles": 158038,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "room": "lh-kitchen",
+        "counters": {
+          "frames": 137,
+          "drawCalls": 166,
+          "triangles": 142026,
+          "textures": 15,
+          "geometries": 132,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "room": "lh-dining",
+        "counters": {
+          "frames": 140,
+          "drawCalls": 145,
+          "triangles": 173866,
+          "textures": 15,
+          "geometries": 134,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "room": "lh-guest",
+        "counters": {
+          "frames": 143,
+          "drawCalls": 152,
+          "triangles": 152834,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "room": "lh-living",
+        "counters": {
+          "frames": 151,
+          "drawCalls": 239,
+          "triangles": 158334,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      }
+    ],
+    "floor_switching": [
+      {
+        "floor": "Tầng lầu",
+        "counters": {
+          "frames": 154,
+          "drawCalls": 100,
+          "triangles": 53844,
+          "textures": 15,
+          "geometries": 77,
+          "programs": 21,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "floor": "Tầng trệt",
+        "counters": {
+          "frames": 159,
+          "drawCalls": 197,
+          "triangles": 111750,
+          "textures": 15,
+          "geometries": 90,
+          "programs": 23,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "floor": "Toàn nhà",
+        "counters": {
+          "frames": 166,
+          "drawCalls": 239,
+          "triangles": 158334,
+          "textures": 15,
+          "geometries": 123,
+          "programs": 28,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      }
+    ],
+    "quality_switching__failed": true,
+    "view_cycle_1__failed": true,
+    "view_cycle_2__failed": true,
+    "home_cycle_1__failed": true,
+    "home_cycle_2__failed": true,
+    "home_cycle_3__failed": true,
+    "home_cycle_4__failed": true,
+    "home_cycle_5__failed": true,
+    "home_cycle_6__failed": true,
+    "home_cycle_7__failed": true,
+    "home_cycle_8__failed": true,
+    "home_cycle_9__failed": true,
+    "home_cycle_10__failed": true,
+    "confirmed_change_while_3d": {
+      "from": false,
+      "to": true,
+      "commandStatus": 202,
+      "commandState": "dispatched",
+      "confirmedValue": true,
+      "framesAfterConfirmation": 0,
+      "idleAfter": 0
+    },
+    "glb_failure_and_recovery__failed": true
+  },
+  "cycles": {
+    "view": [
+      {
+        "cycle": 3,
+        "counters": {
+          "frames": 33,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 4,
+        "counters": {
+          "frames": 27,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 5,
+        "counters": {
+          "frames": 26,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 6,
+        "counters": {
+          "frames": 25,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 7,
+        "counters": {
+          "frames": 25,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 8,
+        "counters": {
+          "frames": 26,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 9,
+        "counters": {
+          "frames": 24,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      {
+        "cycle": 10,
+        "counters": {
+          "frames": 24,
+          "drawCalls": 396,
+          "triangles": 504962,
+          "textures": 23,
+          "geometries": 149,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      }
+    ],
+    "home": []
+  },
+  "errors": [
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "pageerror: Could not load /models/apartment/sofa_02.glb: Failed to fetch",
+    "console: %o\n\n%s\n\n%s\n Error: Could not load /models/apartment/sofa_02.glb: Failed to fetch\n    at http://localhost:5173/node_modules/.vite/deps/react-three-fiber.esm-CTcl8Gyi.js?v=394121d4:1413:52\n    at Object"
+  ],
+  "failures": [
+    {
+      "step": "quality_switching",
+      "error": "page not responsive after 120000 ms; recent samples [{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":74,\"draws\":396},{\"frames\":8,\"draws\":396},{\"frames\":73,\"draws\":396}]"
+    },
+    {
+      "step": "view_cycle_1",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396}]"
+    },
+    {
+      "step": "view_cycle_2",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":1,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396},{\"frames\":2,\"draws\":396}]"
+    },
+    {
+      "step": "home_cycle_1",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":2,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_2",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_3",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":2,\"draws\":null},{\"frames\":2,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_4",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_5",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":2,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_6",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_7",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_8",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_9",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "home_cycle_10",
+      "error": "page not responsive after 150000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null}]"
+    },
+    {
+      "step": "glb_failure_and_recovery",
+      "error": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first() to be visible\u001b[22m\n"
+    }
+  ],
+  "stability": {
+    "viewProgramsAfterWarmup": {
+      "values": [
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "stable": true,
+      "firstAfterWarmup": 17,
+      "lastValue": 17
+    },
+    "viewGeometriesAfterWarmup": {
+      "values": [
+        149,
+        149,
+        149,
+        149,
+        149,
+        149,
+        149,
+        149
+      ],
+      "stable": true,
+      "firstAfterWarmup": 149,
+      "lastValue": 149
+    },
+    "viewTexturesAfterWarmup": {
+      "values": [
+        23,
+        23,
+        23,
+        23,
+        23,
+        23,
+        23,
+        23
+      ],
+      "stable": true,
+      "firstAfterWarmup": 23,
+      "lastValue": 23
+    },
+    "homeProgramsLiving": {
+      "values": [],
+      "stable": null
+    },
+    "homeGeometriesLiving": {
+      "values": [],
+      "stable": null
+    },
+    "homeTexturesLiving": {
+      "values": [],
+      "stable": null
+    }
+  },
+  "finishedAt": "2026-12-12T09:40:08.062Z"
+}

@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-final-run2-glb-glb_failure_fallback_renders",
+  "takenAt": "2026-12-12T09:57:24.070Z",
+  "url": "about:blank",
+  "framesIn500ms": 16,
+  "memory": {
+    "usedMB": 1,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}

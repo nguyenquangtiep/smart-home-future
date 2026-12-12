@@ -1,0 +1,61 @@
+{
+  "runId": "run4",
+  "scenario": "zoom-pan",
+  "measuredAt": "2026-12-12T10:01:10.378Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 8911,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 21,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 22,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      },
+      "durationMs": 12708
+    },
+    "idle_before_interaction": {
+      "framesIn3s": 1,
+      "durationMs": 3414
+    },
+    "scroll_zoom": {
+      "framesDuringZoom": 13,
+      "framesIn3sAfterSettle": 1,
+      "counters": {
+        "frames": 37,
+        "drawCalls": 157,
+        "triangles": 146374,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      },
+      "durationMs": 23404
+    },
+    "pan_right_drag": {
+      "framesDuringPan": 36,
+      "framesIn3sAfterRelease": 5,
+      "durationMs": 34481
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:02:25.287Z"
+}

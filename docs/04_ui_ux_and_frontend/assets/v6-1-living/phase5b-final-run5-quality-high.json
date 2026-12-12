@@ -1,0 +1,76 @@
+{
+  "runId": "run5",
+  "scenario": "quality-high",
+  "measuredAt": "2026-12-12T10:19:19.251Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 12039,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 12,
+            "drawCalls": 157,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 13,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 16132
+    },
+    "quality_high": {
+      "quality": "high",
+      "ready": {
+        "readyAfterMs": 3508,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 12,
+            "drawCalls": 388,
+            "programs": 17,
+            "geometries": 159,
+            "textures": 23
+          }
+        }
+      },
+      "counters": {
+        "frames": 12,
+        "drawCalls": 388,
+        "triangles": 526188,
+        "textures": 23,
+        "geometries": 159,
+        "programs": 17,
+        "activeLights": 6,
+        "shadowPasses": 2
+      },
+      "idleFramesIn3s": 7,
+      "durationMs": 19515
+    },
+    "confirmed_state_at_this_quality": {
+      "from": true,
+      "to": false,
+      "commandHttp": 202,
+      "commandState": "dispatched",
+      "confirmed": false,
+      "framesIn2s": 0,
+      "idleFramesIn3s": 2,
+      "durationMs": 21888
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:20:19.487Z"
+}

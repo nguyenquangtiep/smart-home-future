@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-final-run2-views-open_living_3d",
+  "takenAt": "2026-12-12T09:57:20.692Z",
+  "url": "about:blank",
+  "framesIn500ms": "unavailable: page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "memory": {
+    "usedMB": 1,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}

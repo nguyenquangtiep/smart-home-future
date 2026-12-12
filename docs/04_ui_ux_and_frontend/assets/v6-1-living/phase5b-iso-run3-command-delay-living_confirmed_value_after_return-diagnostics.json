@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-iso-run3-command-delay-living_confirmed_value_after_return",
+  "takenAt": "2026-12-12T10:24:13.128Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 12,
+  "memory": {
+    "usedMB": 72,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": null
+}

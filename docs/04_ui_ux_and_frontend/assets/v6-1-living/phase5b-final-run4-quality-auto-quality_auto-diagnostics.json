@@ -1,0 +1,20 @@
+{
+  "label": "phase5b-final-run4-quality-auto-quality_auto",
+  "takenAt": "2026-12-12T10:07:31.311Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 31,
+  "memory": {
+    "usedMB": 70,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 31,
+    "drawCalls": 199,
+    "programs": 16
+  }
+}

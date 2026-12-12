@@ -1,0 +1,26 @@
+{
+  "runId": "run3",
+  "scenario": "history-delay",
+  "measuredAt": "2026-12-12T10:21:24.902Z",
+  "checks": {
+    "living_loaded_with_history_held": {
+      "heldRequests": 2
+    },
+    "switch_to_legacy_while_history_held": {
+      "livingOnlyNamesVisible": [],
+      "legacyPageShown": true
+    },
+    "release_held_living_history": {
+      "livingOnlyNamesVisible": [],
+      "alertShown": false
+    }
+  },
+  "blocked": [
+    {
+      "check": "switch_back_to_living",
+      "error": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:22:49.749Z"
+}

@@ -1,0 +1,16 @@
+{
+  "runId": "run3",
+  "scenario": "authorization",
+  "measuredAt": "2026-12-12T10:24:50.695Z",
+  "checks": {
+    "backend_authorization": {
+      "stranger_living_devices": 404,
+      "stranger_living_history": 404,
+      "guest_living_history": 403,
+      "owner_living_devices": 200
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:24:51.754Z"
+}

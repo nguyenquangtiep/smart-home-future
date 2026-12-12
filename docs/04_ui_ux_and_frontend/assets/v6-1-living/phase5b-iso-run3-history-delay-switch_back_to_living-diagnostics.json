@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-iso-run3-history-delay-switch_back_to_living",
+  "takenAt": "2026-12-12T10:22:45.402Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 4,
+  "memory": {
+    "usedMB": 67,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": null
+}

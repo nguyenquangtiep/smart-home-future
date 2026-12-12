@@ -1,0 +1,177 @@
+{
+  "runId": "run4",
+  "scenario": "homes",
+  "measuredAt": "2026-12-12T10:11:29.656Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 12234,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 11,
+            "drawCalls": 157,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 12,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 16253
+    },
+    "home_cycle_1": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18338
+    },
+    "home_cycle_2": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 19631
+    },
+    "home_cycle_3": {
+      "legacy": null,
+      "living": {
+        "frames": 8,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 20764
+    },
+    "home_cycle_4": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 20449
+    },
+    "home_cycle_5": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18808
+    },
+    "home_cycle_6": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18779
+    },
+    "home_cycle_7": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 19692
+    },
+    "home_cycle_8": {
+      "legacy": null,
+      "living": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 19459
+    },
+    "home_cycle_9": {
+      "legacy": null,
+      "living": {
+        "frames": 8,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 23949
+    },
+    "home_cycle_10": {
+      "legacy": null,
+      "living": {
+        "frames": 9,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 24535
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:15:15.537Z"
+}

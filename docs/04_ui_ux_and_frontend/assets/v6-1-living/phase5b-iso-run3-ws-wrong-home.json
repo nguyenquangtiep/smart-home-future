@@ -1,0 +1,22 @@
+{
+  "runId": "run3",
+  "scenario": "ws-wrong-home",
+  "measuredAt": "2026-12-12T10:24:30.765Z",
+  "checks": {
+    "living_socket_connected": {
+      "connections": 2,
+      "markerBefore": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    "inject_wrong_home_event": {
+      "markerBefore": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+      "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+      "connectionsAfterInjection": 3,
+      "livingOnlyNamesVisible": []
+    }
+  },
+  "blocked": [],
+  "pageErrors": [
+    "pageerror: WebSocket is already in CLOSING or CLOSED state."
+  ],
+  "finishedAt": "2026-12-12T10:24:50.201Z"
+}

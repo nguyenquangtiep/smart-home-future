@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-final-run1-home-7",
+  "takenAt": "2026-12-12T09:31:22.081Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 3,
+  "memory": {
+    "usedMB": 75,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}

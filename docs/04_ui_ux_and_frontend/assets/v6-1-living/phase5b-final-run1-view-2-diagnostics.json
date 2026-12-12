@@ -1,0 +1,20 @@
+{
+  "label": "phase5b-final-run1-view-2",
+  "takenAt": "2026-12-12T09:03:11.924Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 2,
+  "memory": {
+    "usedMB": 82,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 39,
+    "drawCalls": 396,
+    "programs": 17
+  }
+}

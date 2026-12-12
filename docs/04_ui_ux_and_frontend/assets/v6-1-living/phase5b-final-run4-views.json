@@ -1,0 +1,168 @@
+{
+  "runId": "run4",
+  "scenario": "views",
+  "measuredAt": "2026-12-12T10:07:40.476Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 9336,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 16,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 16,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 13436
+    },
+    "view_cycle_1": {
+      "counters": {
+        "frames": 16,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 15745
+    },
+    "view_cycle_2": {
+      "counters": {
+        "frames": 21,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18330
+    },
+    "view_cycle_3": {
+      "counters": {
+        "frames": 19,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 20770
+    },
+    "view_cycle_4": {
+      "counters": {
+        "frames": 18,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 24216
+    },
+    "view_cycle_5": {
+      "counters": {
+        "frames": 20,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 21308
+    },
+    "view_cycle_6": {
+      "counters": {
+        "frames": 12,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18509
+    },
+    "view_cycle_7": {
+      "counters": {
+        "frames": 21,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 31116
+    },
+    "view_cycle_8": {
+      "counters": {
+        "frames": 18,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 20384
+    },
+    "view_cycle_9": {
+      "counters": {
+        "frames": 21,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 18307
+    },
+    "view_cycle_10": {
+      "counters": {
+        "frames": 21,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 20276
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "cycles": [],
+  "finishedAt": "2026-12-12T10:11:29.155Z"
+}

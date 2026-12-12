@@ -1,0 +1,47 @@
+{
+  "runId": "run4",
+  "scenario": "change",
+  "measuredAt": "2026-12-12T10:03:37.667Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 9097,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 17,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 17,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      },
+      "durationMs": 13219
+    },
+    "confirmed_change_while_3d": {
+      "from": false,
+      "to": true,
+      "commandHttp": 202,
+      "commandState": "dispatched",
+      "confirmed": true,
+      "framesIn2s": 1,
+      "idleFramesIn3s": 1,
+      "durationMs": 17368
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:04:09.636Z"
+}

@@ -1,0 +1,147 @@
+{
+  "runId": "run4",
+  "scenario": "rooms-floors",
+  "measuredAt": "2026-12-12T10:02:25.753Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 9002,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 17,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 17,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      },
+      "durationMs": 12773
+    },
+    "room_switching": {
+      "0": {
+        "room": "lh-living",
+        "counters": {
+          "frames": 27,
+          "drawCalls": 239,
+          "triangles": 158334,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "1": {
+        "room": "lh-kitchen",
+        "counters": {
+          "frames": 30,
+          "drawCalls": 166,
+          "triangles": 142026,
+          "textures": 15,
+          "geometries": 132,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "2": {
+        "room": "lh-dining",
+        "counters": {
+          "frames": 32,
+          "drawCalls": 145,
+          "triangles": 173866,
+          "textures": 15,
+          "geometries": 134,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "3": {
+        "room": "lh-guest",
+        "counters": {
+          "frames": 34,
+          "drawCalls": 152,
+          "triangles": 152834,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "4": {
+        "room": "lh-living",
+        "counters": {
+          "frames": 36,
+          "drawCalls": 239,
+          "triangles": 158334,
+          "textures": 15,
+          "geometries": 133,
+          "programs": 17,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "durationMs": 38995
+    },
+    "floor_switching": {
+      "0": {
+        "floor": "Tầng lầu",
+        "counters": {
+          "frames": 38,
+          "drawCalls": 100,
+          "triangles": 53844,
+          "textures": 15,
+          "geometries": 77,
+          "programs": 21,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "1": {
+        "floor": "Tầng trệt",
+        "counters": {
+          "frames": 39,
+          "drawCalls": 100,
+          "triangles": 53844,
+          "textures": 15,
+          "geometries": 55,
+          "programs": 21,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "2": {
+        "floor": "Toàn nhà",
+        "counters": {
+          "frames": 43,
+          "drawCalls": 239,
+          "triangles": 158334,
+          "textures": 15,
+          "geometries": 123,
+          "programs": 28,
+          "activeLights": 4,
+          "shadowPasses": 1
+        }
+      },
+      "durationMs": 16652
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:03:37.165Z"
+}

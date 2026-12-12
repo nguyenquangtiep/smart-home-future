@@ -1,0 +1,9 @@
+{
+  "label": "phase5b-final-run1-glb",
+  "takenAt": "2026-12-12T09:40:07.778Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": "unavailable: page.evaluate: Target page, context or browser has been closed",
+  "memory": null,
+  "scroll": null,
+  "renderer": null
+}

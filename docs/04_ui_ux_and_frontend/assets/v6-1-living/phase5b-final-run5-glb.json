@@ -1,0 +1,71 @@
+{
+  "runId": "run5",
+  "scenario": "glb",
+  "measuredAt": "2026-12-12T10:17:30.648Z",
+  "checks": {
+    "glb_failure_fallback_renders": {
+      "ready": {
+        "readyAfterMs": 3896,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 16,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "livingAssetWarnings": 2,
+      "sample": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/living/sofa-l-silver.glb, reason: Failed to fetch}",
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/living/plant-indoor.glb, reason: Failed to fetch}"
+      ],
+      "counters": {
+        "frames": 16,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "idleFramesAfter3s": 4,
+      "durationMs": 17098
+    },
+    "glb_recovery": {
+      "ready": {
+        "readyAfterMs": 2033,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 17,
+            "drawCalls": 148,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "livingAssetWarnings": 0,
+      "counters": {
+        "frames": 17,
+        "drawCalls": 148,
+        "triangles": 140608,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 10504
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:18:02.718Z"
+}

@@ -1,0 +1,25 @@
+{
+  "runId": "run4",
+  "scenario": "history-delay",
+  "measuredAt": "2026-12-12T10:25:25.247Z",
+  "checks": {
+    "living_loaded_with_history_held": {
+      "heldRequests": 2
+    },
+    "switch_to_legacy_while_history_held": {
+      "livingOnlyNamesVisible": [],
+      "legacyPageShown": true
+    },
+    "release_held_living_history": {
+      "livingOnlyNamesVisible": [],
+      "alertShown": false
+    },
+    "switch_back_to_living": {
+      "livingMarker": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+      "pageErrors": 0
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:25:50.912Z"
+}

@@ -1,0 +1,45 @@
+{
+  "runId": "run4",
+  "scenario": "glb",
+  "measuredAt": "2026-12-12T10:15:16.113Z",
+  "checks": {
+    "glb_recovery": {
+      "ready": {
+        "readyAfterMs": 11673,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 14,
+            "drawCalls": 157,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "livingAssetWarnings": 0,
+      "counters": {
+        "frames": 15,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 6,
+        "shadowPasses": 1
+      },
+      "durationMs": 15320
+    }
+  },
+  "blocked": [
+    {
+      "check": "glb_failure_fallback_renders",
+      "error": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first() to be visible\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [
+    "pageerror: Could not load /models/apartment/sofa_02.glb: Failed to fetch"
+  ],
+  "finishedAt": "2026-12-12T10:16:39.741Z"
+}

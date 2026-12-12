@@ -1,0 +1,18 @@
+{
+  "runId": "run2",
+  "scenario": "glb",
+  "measuredAt": "2026-12-12T09:57:23.614Z",
+  "checks": {},
+  "blocked": [
+    {
+      "check": "glb_failure_fallback_renders",
+      "error": "page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5173/?stats=1\nCall log:\n\u001b[2m  - navigating to \"http://localhost:5173/?stats=1\", waiting until \"networkidle\"\u001b[22m\n"
+    },
+    {
+      "check": "glb_recovery",
+      "error": "page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5173/?stats=1\nCall log:\n\u001b[2m  - navigating to \"http://localhost:5173/?stats=1\", waiting until \"networkidle\"\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T09:57:25.300Z"
+}

@@ -1,0 +1,14 @@
+{
+  "runId": "run2",
+  "scenario": "quality-low",
+  "measuredAt": "2026-12-12T09:57:13.538Z",
+  "checks": {},
+  "blocked": [
+    {
+      "check": "open_living_3d",
+      "error": "page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5173/?stats=1\nCall log:\n\u001b[2m  - navigating to \"http://localhost:5173/?stats=1\", waiting until \"networkidle\"\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T09:57:14.810Z"
+}

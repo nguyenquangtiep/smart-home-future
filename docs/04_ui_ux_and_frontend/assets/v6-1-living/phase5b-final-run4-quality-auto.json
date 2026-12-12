@@ -1,0 +1,52 @@
+{
+  "runId": "run4",
+  "scenario": "quality-auto",
+  "measuredAt": "2026-12-12T10:06:46.903Z",
+  "checks": {
+    "open_living_3d": {
+      "ready": {
+        "readyAfterMs": 9899,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 8,
+            "drawCalls": 157,
+            "programs": 16,
+            "geometries": 97,
+            "textures": 15
+          }
+        }
+      },
+      "counters": {
+        "frames": 9,
+        "drawCalls": 190,
+        "triangles": 141112,
+        "textures": 15,
+        "geometries": 97,
+        "programs": 16,
+        "activeLights": 4,
+        "shadowPasses": 1
+      },
+      "durationMs": 13977
+    },
+    "confirmed_state_at_this_quality": {
+      "from": false,
+      "to": true,
+      "commandHttp": 202,
+      "commandState": "dispatched",
+      "confirmed": true,
+      "framesIn2s": 1,
+      "idleFramesIn3s": 1,
+      "durationMs": 5603
+    }
+  },
+  "blocked": [
+    {
+      "check": "quality_auto",
+      "error": "locator.selectOption: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('label').filter({ hasText: 'Chất lượng' }).locator('select')\u001b[22m\n\u001b[2m    - locator resolved to <select>…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      "
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:07:40.005Z"
+}

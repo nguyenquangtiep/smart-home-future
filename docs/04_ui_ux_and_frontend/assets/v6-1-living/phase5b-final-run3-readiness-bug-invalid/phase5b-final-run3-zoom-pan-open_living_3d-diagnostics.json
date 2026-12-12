@@ -1,0 +1,20 @@
+{
+  "label": "phase5b-final-run3-zoom-pan-open_living_3d",
+  "takenAt": "2026-12-12T10:00:26.017Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 3,
+  "memory": {
+    "usedMB": 72,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 56,
+    "drawCalls": 199,
+    "programs": 16
+  }
+}

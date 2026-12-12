@@ -1,0 +1,14 @@
+{
+  "runId": "run3",
+  "scenario": "zoom-pan",
+  "measuredAt": "2026-12-12T09:57:51.024Z",
+  "checks": {},
+  "blocked": [
+    {
+      "check": "open_living_3d",
+      "error": "scene not ready within 150000 ms; last sample {\"canvasVisible\":false,\"requiredPresent\":false,\"probe\":{\"frames\":54,\"drawCalls\":199,\"programs\":16,\"geometries\":97,\"textures\":15}}"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T10:00:29.395Z"
+}
