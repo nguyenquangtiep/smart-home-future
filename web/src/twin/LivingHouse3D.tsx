@@ -4,7 +4,8 @@ import { Environment, OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
 import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, type Scene as ThreeScene } from "three";
-import { LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
+import { CurtainPresentationContext, LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
+import { LIVING_WINDOW_PANEL_IDS, prefersReducedMotion, windowOpenness } from "./livingCurtainMotion";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, SUN_DISTANCE, approachHour, environmentAt, hoursSettled, type Environment as EnvironmentModel } from "./environment";
 import { type FloorView, floorsShown, roomVisibleInView } from "./housePreview";
@@ -329,6 +330,8 @@ interface LightingHandles {
   fill: RefObject<DirectionalLight | null>;
   windowLight: RefObject<PointLight | null>;
   exterior: RefObject<MeshBasicMaterial[]>;
+  /** Openness of the living window, 0 (curtains closed) to 1 (open), from the panels as drawn this frame. */
+  daylightOpenness: () => number;
 }
 
 /** Scale of the key sun light, kept from the approved scene. */
@@ -344,7 +347,7 @@ function sunPosition(environment: EnvironmentModel): [number, number, number] {
 
 /** Writes one environment state into the lights, the image-based light, the background and the exterior. */
 function applyEnvironment(environment: EnvironmentModel, handles: LightingHandles): void {
-  const { scene, hemisphere, sun, fill, windowLight, exterior } = handles;
+  const { scene, hemisphere, sun, fill, windowLight, exterior, daylightOpenness } = handles;
   if (hemisphere.current !== null) hemisphere.current.intensity = environment.ambientIntensity * AMBIENT_SCALE;
   if (hemisphere.current !== null) hemisphere.current.color.set(environment.ambientColor);
   if (sun.current !== null) {
@@ -353,15 +356,20 @@ function applyEnvironment(environment: EnvironmentModel, handles: LightingHandle
     sun.current.position.set(...sunPosition(environment));
   }
   if (fill.current !== null) fill.current.intensity = environment.fillIntensity;
-  if (windowLight.current !== null) windowLight.current.intensity = WINDOW_LIGHT_INTENSITY * environment.windowLightFactor;
+  // The window light is daylight: it is zero at night, and closed living curtains take it away as they move.
+  if (windowLight.current !== null) windowLight.current.intensity = WINDOW_LIGHT_INTENSITY * environment.windowLightFactor * daylightOpenness();
   scene.environmentIntensity = environment.environmentIntensity;
   if (scene.background instanceof Color) scene.background.set(environment.skyColor);
   for (const material of exterior.current ?? []) material.color.set(environment.exteriorTint);
 }
 
-/** True when the user asked the system to reduce motion. Missing matchMedia (tests, old browsers) means no preference. */
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Daylight openness of the living window, from the living curtain panels as they are drawn this frame. */
+function livingWindowOpenness(presentation: ReadonlyMap<string, number>): number {
+  const closures = LIVING_WINDOW_PANEL_IDS.flatMap((id) => {
+    const closure = presentation.get(id);
+    return closure === undefined ? [] : [closure];
+  });
+  return windowOpenness(closures);
 }
 
 /** Rate of the time transition: most of the change happens in about half a second. */
@@ -597,7 +605,18 @@ function Scene({
 
   // Lights, background and exterior colour are owned by DayNightRig, which applies the shared environment model.
   // The JSX deliberately sets no intensity or position: React would re-apply those on every render and undo the rig.
-  const lightingHandles: LightingHandles = { scene, hemisphere, sun, sunTarget, fill, windowLight, exterior: exteriorMaterials };
+  // Curtain panels publish their drawn closure here. The window light reads it each frame, so light follows the fabric.
+  const curtainPresentation = useMemo(() => new Map<string, number>(), []);
+  const lightingHandles: LightingHandles = {
+    scene,
+    hemisphere,
+    sun,
+    sunTarget,
+    fill,
+    windowLight,
+    exterior: exteriorMaterials,
+    daylightOpenness: () => livingWindowOpenness(curtainPresentation),
+  };
   const initialSky = useMemo(() => environmentAt(simulatedHour).skyColor, []);
   // Fixtures are mounted per quality level (budgetedFixtures). Rooms on floors that are not on screen are hidden.
   const fixtures = useMemo(() => budgetedFixtures(lighting ?? [], quality), [lighting, quality]);
@@ -661,7 +680,9 @@ function Scene({
         </mesh>
       )}
       <DeviceMarkers3D markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
-      <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
+      <CurtainPresentationContext.Provider value={curtainPresentation}>
+        <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
+      </CurtainPresentationContext.Provider>
       <LivingLights3D fixtures={fixtures} bounce={LIGHT_BUDGET[quality].accents} shadows={LIGHT_BUDGET[quality].downlightShadows} visibleRooms={visibleRooms} sceneKey={furnitureKey} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />

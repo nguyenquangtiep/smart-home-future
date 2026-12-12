@@ -1,5 +1,5 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
-import { useThree } from "@react-three/fiber";
+import { Component, Suspense, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import {
   BufferGeometry,
   CanvasTexture,
@@ -18,16 +18,16 @@ import { useAssetStates } from "./livingAssetLoader";
 import { FURNITURE_ATTACHMENTS } from "./livingAttachments";
 import { buildFurnitureChunks, primitivePieces, type FurnitureChunk } from "./livingGeometryBuild";
 import { detailFor, segmentsFor } from "./livingLod";
-import { MATERIAL_SPECS, curtainFoldProfile, type MaterialRole } from "./livingMaterials";
+import { MATERIAL_SPECS, type MaterialRole } from "./livingMaterials";
 import { paintArtwork } from "./livingArtwork";
 import { liftedCurtainPanel } from "./livingCurtains";
+import { CURTAIN_COLUMNS, shapeCurtainGeometry } from "./livingCurtainGeometry";
+import { approachClosure, prefersReducedMotion } from "./livingCurtainMotion";
 import type { CurtainPrimitive, Primitive } from "./livingPrimitives";
 import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
 import type { AssetPolicy, QualityProfile } from "./livingQuality";
 import { LIGHT_FIXTURE_REFS } from "./livingLights";
 
-/** Number of columns the curtain surface is split into; enough for smooth pleats. */
-const CURTAIN_COLUMNS = 48;
 
 /** Tile count of the linen across one furniture face. */
 const FABRIC_TILES = 2;
@@ -53,23 +53,11 @@ function surfaceProps(role: MaterialRole, colour: string | null, maps: PbrMaps |
   return { ...colourProps, roughness: spec.roughness, metalness: spec.metalness };
 }
 
-/** A curtain panel: a flat plane bent into pleats, so the folds catch the light and cast shade. */
-function useCurtainGeometry(width: number, height: number, folds: number, amplitude: number): BufferGeometry {
-  const geometry = useMemo(() => {
-    const created = new PlaneGeometry(width, height, CURTAIN_COLUMNS, 1);
-    const profile = curtainFoldProfile(folds, amplitude, CURTAIN_COLUMNS + 1);
-    const positions = created.getAttribute("position");
-    for (let i = 0; i < positions.count; i += 1) {
-      const column = i % (CURTAIN_COLUMNS + 1);
-      positions.setZ(i, profile[column] ?? 0);
-    }
-    created.computeVertexNormals();
-    return created;
-  }, [width, height, folds, amplitude]);
-  // A replaced panel geometry is no longer drawn; free its GPU buffers instead of keeping them for the session.
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return geometry;
-}
+/**
+ * Curtain panels as they are drawn this frame, keyed by panel id. The daylight rig reads it, so the window light follows
+ * the fabric while it moves. Null outside the Living scene, where no curtain is drawn.
+ */
+export const CurtainPresentationContext = createContext<Map<string, number> | null>(null);
 
 /**
  * Frees the GPU buffers of a furniture set that has been replaced or unmounted. three.js re-uploads a
@@ -95,21 +83,73 @@ function artworkTexture(): Texture {
   return texture;
 }
 
+/** Moves one panel's mesh and pleats to a drawn closure. Only this panel's transform and vertices change. */
+function placeCurtainPanel(mesh: Mesh, geometry: BufferGeometry, primitive: CurtainPrimitive, closure: number): void {
+  const panel = liftedCurtainPanel(primitive, closure);
+  mesh.position.set(panel.at[0], panel.at[1], panel.at[2]);
+  mesh.rotation.set(0, panel.rotationY ?? 0, 0);
+  shapeCurtainGeometry(geometry, panel.width, panel.folds, panel.amplitude);
+}
+
 /**
- * One curtain panel, redrawn at its confirmed closure. The panel geometry comes from curtainPanel, so the same
- * numbers place the panel in the static set and in the redraw. An identical closure reuses the geometry, and a
- * change asks the on-demand canvas for a frame.
+ * One curtain panel. It mounts at its confirmed closure and eases toward each new confirmed closure over about a
+ * second (livingCurtainMotion). The drawn closure is presentation only: it is published for the daylight rig, and it
+ * never changes the confirmed value passed in. The position is set imperatively, not as a prop, so a re-render cannot
+ * snap a panel that is still moving.
  */
 function CurtainMesh({ primitive, closure, maps }: { primitive: CurtainPrimitive; closure: number; maps: PbrMaps | null }) {
-  const panel = useMemo(() => liftedCurtainPanel(primitive, closure), [primitive, closure]);
-  const geometry = useCurtainGeometry(panel.width, panel.height, panel.folds, panel.amplitude);
+  const presentation = useContext(CurtainPresentationContext);
   const invalidate = useThree((state) => state.invalidate);
+  const [geometry] = useState(() => new PlaneGeometry(1, primitive.height, CURTAIN_COLUMNS, 1));
+  const meshRef = useRef<Mesh>(null);
+  const drawn = useRef(closure);
+  const target = useRef(closure);
+  target.current = closure;
+  const reducedMotion = useRef(prefersReducedMotion());
+  const moving = useRef(false);
+
+  // Mount at the confirmed closure without replaying an earlier movement. Cleanup frees the buffers and the entry.
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (mesh !== null) placeCurtainPanel(mesh, geometry, primitive, drawn.current);
+    presentation?.set(primitive.id, drawn.current);
+    return () => {
+      presentation?.delete(primitive.id);
+      geometry.dispose();
+    };
+  }, [geometry, primitive, presentation]);
+
+  // A new confirmed target starts the motion. The request pump below asks for one frame per animation tick and stops
+  // as soon as the panel reports that it has settled. The render loop is not relied on to continue by itself: a frame
+  // requested from inside useFrame stopped after a few steps in the probe, so each step is requested from outside.
   useEffect(() => {
-    invalidate();
-  }, [geometry, panel.at, invalidate]);
+    moving.current = true;
+    let frameId = 0;
+    const pump = () => {
+      invalidate();
+      if (moving.current) frameId = window.requestAnimationFrame(pump);
+    };
+    pump();
+    return () => window.cancelAnimationFrame(frameId);
+  }, [closure, invalidate]);
+
+  useFrame((_state, delta) => {
+    const mesh = meshRef.current;
+    if (mesh === null) return;
+    const next = approachClosure(drawn.current, target.current, delta, reducedMotion.current);
+    if (next === drawn.current) {
+      moving.current = false;
+      return;
+    }
+    drawn.current = next;
+    placeCurtainPanel(mesh, geometry, primitive, next);
+    presentation?.set(primitive.id, next);
+    moving.current = next !== target.current;
+  });
+
   return (
-    <mesh position={panel.at} rotation={[0, panel.rotationY ?? 0, 0]} castShadow receiveShadow geometry={geometry}>
-      <meshStandardMaterial {...surfaceProps(panel.material, panel.color, maps)} side={DoubleSide} />
+    <mesh ref={meshRef} castShadow receiveShadow geometry={geometry}>
+      <meshStandardMaterial {...surfaceProps(primitive.material, primitive.color, maps)} side={DoubleSide} />
     </mesh>
   );
 }
