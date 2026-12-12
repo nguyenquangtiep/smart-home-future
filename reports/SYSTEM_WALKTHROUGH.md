@@ -172,3 +172,11 @@ Trang Trợ lý giữ tối đa 10 lượt gần nhất và gửi kèm mỗi `PO
 6. Ghi bản ghi `route = deterministic`, rồi lưu kế hoạch có digest.
 
 Câu không khớp quy tắc mới tới hạn mức AI và mô hình, với prompt gọn hơn. Chi tiết: [AI_AGENT_DESIGN.md §10](../docs/06_ai_engineering/AI_AGENT_DESIGN.md#10-định-tuyến-lai-quy-tắc-trước-ai-sau-v503-phần-hai).
+
+## Luồng nội thất Legacy khi file GLB lỗi — đã triển khai (V6.1, 2026-12-12)
+
+Mỗi món nội thất Legacy yêu cầu file GLB qua bộ đệm chung (`livingAssetLoader.ts`). Khi file đang tải, không vẽ gì; khi tải xong, vẽ bản sao của file; khi lỗi (404 hoặc nội dung không hợp lệ), vẽ hình thay thế bằng hộp (`Models.tsx`, `Apartment.tsx`) tại đúng vị trí cũ, và trang Legacy hiện thông báo đếm số file lỗi. Bộ tải dùng bộ giải mã meshopt cho file nén. Tải lại trang là cách duy nhất để thử lại. Chi tiết: [V6.1, mục 18.18.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+Đo độ trễ từ trạng thái xác nhận đến khung hình: lệnh được gửi qua REST (cùng đường đi của ứng dụng); thông điệp realtime được ghi lại kèm thời điểm nhận bằng lớp bọc `WebSocket` trong trình duyệt; khung hình đầu tiên có số đèn khác trước lệnh được ghi lại bằng bộ lấy mẫu của `LivingStats3D`. Ba mốc dùng chung một đồng hồ `performance.now`. Chi tiết: [V6.1, mục 18.18.6](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+Realtime chỉ hoạt động khi máy chủ có `SMARTHOME_ALLOWED_ORIGINS` khớp với origin của trình duyệt. Thiếu cấu hình, WebSocket bị từ chối với HTTP 403 và giao diện hiển thị "Mất kết nối trực tiếp".

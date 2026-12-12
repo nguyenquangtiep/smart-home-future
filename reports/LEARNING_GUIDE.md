@@ -436,3 +436,13 @@ Mẹo: chạy `test_forged_turns_cannot_escape_the_data_block_or_authorize_a_sen
 - **Đo thì phải so trên cùng dữ liệu:** bộ `routing_vi.jsonl` chạy trên cả bản trước và bản sau. Token chỉ là ước tính khi chưa có tokenizer.
 
 Mẹo: chạy `python eval/scripts/run_routing_eval.py run --mode updated --json-out out.json`, rồi đặt `SMARTHOME_AI_INTENT_ROUTER_ENABLED=false` và chạy lại. Số lượt gọi mô hình sẽ tăng vọt.
+
+## Bài học V6.1 (Phase 5B, lượt đóng)
+
+- **Một phương án dự phòng chỉ dùng ở một nhà có thể che hồi quy.** Khi chuyển Legacy sang bộ tải chung, bộ giải mã meshopt bị mất. Chỉ có kiểm thử trình duyệt trên nhà Legacy mới thấy, vì kiểm thử đơn vị không tải file nén. Khi thay đổi bộ tải, cần kiểm tra mọi file đang dùng, không chỉ file mới.
+- **Một số đo không được lấy từ đồng hồ không chung.** Thời gian backend không thể cộng với thời gian trình duyệt. Đo ba mốc trên một đồng hồ trình duyệt cho kết quả đáng tin hơn một con số ghép.
+- **Một số đo chỉ tồn tại khi thành phần tương ứng còn được gắn.** Bộ đo renderer biến mất khi canvas 3D gỡ khỏi trang. Đo phải diễn ra trong khi thành phần còn gắn.
+- **Cấu hình môi trường là một phần của kết quả kiểm thử.** Realtime bị từ chối vì thiếu một biến cấu hình, và một chuỗi lần chạy đã dùng dữ liệu của trạng thái đó. Ghi rõ cấu hình trong bằng chứng.
+- **Kiểm tra nhãn trước khi chọn selector.** Nút chuyển 2D/3D nằm trong `.stage`, không phải thanh điều hướng bên trái. Chọn nhầm nút làm kiểm thử bị chặn mà không phải lỗi ứng dụng.
+
+Chi tiết và số liệu: [V6.1, mục 18.18](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

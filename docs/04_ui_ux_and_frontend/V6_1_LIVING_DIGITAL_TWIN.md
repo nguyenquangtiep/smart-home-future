@@ -3746,3 +3746,212 @@ Kiểm thử đơn vị của bộ lọc phản hồi (`homeGuard.test.ts`) đã
 
 Chưa đủ điều kiện. Các cổng còn thiếu là CP3 và CP4, cùng quyết định về lỗi Legacy và lỗi High. Phase 5C không được bắt đầu.
 
+### 18.18 Hoàn tất kiểm chứng Phase 5B: đèn bếp, phòng ăn, cửa sổ, độ trễ và sofa Legacy (lần 5)
+
+#### 18.18.1 Tóm tắt điều hành
+
+Lần này hoàn tất các hạng mục còn lại của Phase 5B bằng trình duyệt thật (Chrome qua Playwright, SwiftShader), trên mã và dữ liệu thật. Các điểm chính:
+
+- **Sofa Legacy khi file GLB lỗi:** đã sửa. Trước đó canvas Legacy trống hoàn toàn. Nay mỗi món nội thất có hình thay thế bằng hộp, nằm đúng vị trí, và trang hiển thị một thông báo không chặn thao tác.
+- **Lỗi hồi quy đã phát hiện và sửa:** khi chuyển Legacy sang bộ tải chung, hai bàn nén meshopt bị lỗi trên máy chủ hoạt động bình thường. Thông báo đếm sai (3 thay vì 1). Đã đăng ký bộ giải mã meshopt trong bộ tải chung và thêm kiểm thử hồi quy.
+- **Đèn bếp và phòng ăn:** đã đo bằng ảnh đối chiếu bật/tắt. Vùng tường, mặt bếp, bàn ăn và ghế tăng rõ rệt, không có điểm bão hòa, không lan sang phòng khách.
+- **Cửa sổ ngoài trời (+8,8):** đã tái hiện chính xác. Thí nghiệm đối chứng cho thấy thay đổi này **vẫn xảy ra khi ẩn cảnh ngoài trời** (+8,9). Nguyên nhân không nằm ở cảnh ngoài trời, mà nhiều khả năng là ánh sáng trong nhà phản chiếu trên kính hoặc phản ứng vật liệu kính. Chưa cô lập thêm.
+- **Độ trễ từ trạng thái xác nhận đến khung hình:** đã đo được bằng một đồng hồ trình duyệt. Trước đây chỉ số này luôn là `null` vì phép đo chờ một tín hiệu không bao giờ xảy ra trong khung nhìn 2D.
+- **Ba điều tra còn lại:** lỗi WebSocket chưa tái hiện; số lần vẽ 190 do cách đếm theo khung và chưa cô lập; chất lượng High không tái hiện lỗi "0 khung" (có 1 khung trong 2 giây).
+
+**Phase 5B được chấp nhận cục bộ** với các giới hạn nêu ở mục 18.18.8. PostgreSQL, GPU thật và nhà cung cấp LLM bên ngoài vẫn là yêu cầu phát hành riêng. **Phase 5C chưa được triển khai trong lần này;** mục 18.18.9 nêu bước tiếp theo.
+
+#### 18.18.2 Sofa Legacy khi GLB lỗi (đã sửa)
+
+**Nguyên nhân:** sofa Legacy dùng `GltfModel` (xem `web/src/twin/Models.tsx`) không có phương án dự phòng. Khi file lỗi, lỗi bị ném vào ranh giới cảnh và canvas bị ẩn.
+
+**Cách sửa:**
+
+| Thành phần | Thay đổi |
+|---|---|
+| `GltfModel` | Đọc file qua bộ đệm chung (`useAssetStates`), không ném lỗi vào React. Khi lỗi, vẽ hình thay thế bằng hộp (`SofaStandIn`, `TableStandIn`, `PlantStandIn`) ở đúng vị trí cũ. |
+| `furnitureView` (`furnitureAsset.ts`) | Hàm thuần: đang tải → không vẽ; đã tải → vẽ file; lỗi → vẽ hình thay thế. Không thử tải lại trong cùng trang. |
+| `LegacyAssetNotice` | Thông báo "N mô hình nội thất không tải được…" trên trang Legacy, chỉ hiện khi có file lỗi. Tải lại trang để thử lại. |
+| Bộ tải chung (`livingAssetLoader.ts`) | Đăng ký bộ giải mã meshopt (xem 18.18.3). |
+| Import ưa thích | Bỏ `useGLTF.preload` ở mức module, vì lỗi preload không được bắt. |
+
+Hình thay thế dùng hộp (`Box`) có sẵn, không thêm kiến trúc nội thất mới, không cần tài nguyên ngoài.
+
+**Kết quả trình duyệt** (bảng dưới: `phase5b-final-run12-legacy-glb-*` và `run13`; mỗi chế độ một lần chạy độc lập):
+
+| Chế độ | Thông báo | Yêu cầu sofa | Kết quả |
+|---|---|---|---|
+| Lỗi HTTP 404 | Hiện, 1 mô hình | 1 yêu cầu, 404 | Canvas vẽ, hình thay thế hiển thị, 10 mục thiết bị trong chế độ 2D, chọn được đèn trần (`aria-pressed=true`) |
+| Nội dung không hợp lệ (HTML 200) | Hiện, 1 mô hình | 1 yêu cầu, 200 | Lý do: `Unexpected token '<'`, hình thay thế hiển thị |
+| Tải bình thường | Không hiện | 1 yêu cầu, 200 | Vẽ file thật, 10 mục thiết bị |
+| Phục hồi | Hiện trước; sau tải lại không còn | 404 rồi 200 | Sau khi gỡ chặn và tải lại: không còn thông báo, 1 yêu cầu mới |
+
+Trong mọi chế độ không có lỗi trang nào (`pageErrors = 0`) và không có bước nào bị chặn.
+
+#### 18.18.3 Lỗi hồi quy bộ giải mã meshopt (đã phát hiện và sửa)
+
+Lần chạy `run8` cho thấy thông báo đếm 3 file lỗi trên máy chủ hoạt động bình thường. Cảnh báo ghi lý do `THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files` cho bàn cà phê và bàn phụ.
+
+**Nguyên nhân:** hai file này được nén meshopt. Trước đây Legacy tải chúng qua `useGLTF` của drei (có bộ giải mã). Sau khi chuyển sang bộ tải chung, `GLTFLoader` trần không có bộ giải mã. Đây là hồi quy do chính thay đổi 18.18.2 gây ra, và đã được bắt bằng kiểm thử trình duyệt trước khi commit.
+
+**Sửa:** `createGltfLoader()` gọi `setMeshoptDecoder(MeshoptDecoder)`. `livingAssetLoader.test.ts` có một kiểm thử xác nhận bộ giải mã đã được đăng ký. Sau sửa, `run9` và các lần sau chỉ báo đúng 1 file lỗi (sofa, do kịch bản chặn).
+
+**Đã kiểm tra lại nhà Living:** `run15` (GLB lỗi): 2 cảnh báo, cảnh vẫn vẽ (157 lệnh vẽ, 16 chương trình, 97 hình học, 15 kết cấu). Khôi phục: 0 cảnh báo, vẽ đầy đủ. Hành vi phương án dự phòng Living được giữ nguyên.
+
+#### 18.18.4 Đèn bếp và phòng ăn (CP4)
+
+**Phương pháp:** cùng camera, cùng giờ mô phỏng (Đêm), cùng chất lượng Trung bình, cùng khung nhìn, cùng trạng thái các đèn khác (tất cả tắt, trừ đèn đang đo). Trạng thái đèn được đọc lại từ nhãn marker (trạng thái đã xác nhận). Độ sáng là độ sáng ảnh theo Rec. 709 trên pixel sRGB, thang 0–255, **không phải lux**. Tỷ lệ "bão hòa" là phần pixel có độ sáng ≥ 250. Các vùng là hình chữ nhật cố định; mỗi bộ vùng đã được kiểm tra bằng ảnh phủ (overlay).
+
+Tệp: `phase5b-final-run19-cp4-*` (ảnh, `run-log.json`, `cp4-measurements.json`, overlay).
+
+| Vùng (bếp, đèn trần bếp bật) | Tắt | Bật | Chênh | Bão hòa |
+|---|---|---|---|---|
+| Tường trái | 90,8 | 130,8 | +40,0 | 0,0% |
+| Mặt bàn bếp | 77,6 | 99,3 | +21,7 | 0,0% |
+| Mặt tủ | 96,1 | 111,5 | +15,4 | 0,0% |
+| Sàn | 138,1 | 148,7 | +10,6 | 0,0% |
+| Kính cửa sổ | 53,2 | 75,8 | +22,6 | 0,0% |
+
+| Vùng (phòng ăn, đèn thả bật) | Tắt | Bật | Chênh | Bão hòa |
+|---|---|---|---|---|
+| Mặt bàn ăn | 104,5 | 223,1 | +118,6 | 0,0% |
+| Ghế trái (mặt ngồi) | 53,0 | 72,0 | +19,0 | 0,0% |
+| Sàn trái | 104,3 | 107,2 | +2,9 | 0,0% |
+| Tường phải sau | 95,1 | 95,5 | +0,4 | 0,0% |
+| Kính trái | 66,4 | 71,5 | +5,1 | 0,0% |
+| Kính phải | 36,9 | 37,4 | +0,5 | 0,0% |
+
+**Đánh giá:**
+- Đèn bếp làm sáng tường và mặt tủ có ý nghĩa; không có vùng bão hòa.
+- Đèn thả phòng ăn làm mặt bàn sáng mạnh nhất (+118,6) nhưng vẫn dưới ngưỡng bão hòa. Tường phía sau gần như không đổi, đúng với hướng chiếu của đèn thả. Đây không phải lỗi, nhưng cần ghi nhận: đèn thả chủ yếu chiếu xuống bàn và ghế.
+- **Lan sang phòng khách:** với chỉ đèn bếp bật hoặc chỉ đèn thả bật, bốn vùng đo trong phòng khách đều thay đổi **0,0** so với lúc tất cả tắt (`adjacency_living_delta_mean`). Không ghi nhận rò rỉ trong các vùng đo.
+
+#### 18.18.5 Cửa sổ ngoài trời +8,8 (đã điều tra bằng đối chứng)
+
+Thí nghiệm E (`run21`): cùng camera phòng khách, cùng giờ Đêm, đèn trần phòng khách tắt và bật, cảnh ngoài trời hiện và ẩn.
+
+| Vùng | Cảnh ngoài hiện: tắt → bật | Cảnh ngoài ẩn: tắt → bật |
+|---|---|---|
+| Cửa sổ | 54,6 → 63,4 (**+8,8**) | 87,0 → 95,9 (**+8,9**) |
+| Tường phía trên tranh | 92,3 → 166,0 (+73,7) | 92,3 → 166,0 (+73,7) |
+| Sofa (mặt ngồi) | 61,7 → 162,1 (+100,4) | 61,7 → 162,1 (+100,4) |
+| Sàn phải sofa | 115,1 → 115,8 (+0,7) | 115,1 → 115,8 (+0,7) |
+
+**Kết luận có căn cứ:**
+- Thay đổi +8,8 **tái hiện chính xác** và **không phụ thuộc cảnh ngoài trời**: khi ẩn cảnh ngoài trời, thay đổi là +8,9.
+- Cảnh ngoài trời tự làm vùng cửa sổ tối hơn (87,0 → 54,6, tức −32). Đây là tác động của cảnh ngoài trời, không liên quan đèn.
+- Overlay (`phase5b-final-run21-cp4e-living-ceiling-exterior-overlay.png`) cho thấy hình chữ nhật nằm trong ô kính, không chồng lên tường.
+- **Nguyên nhân khả dĩ nhất:** ánh sáng trong nhà phản chiếu hoặc phản ứng vật liệu của kính. **Chưa được chứng minh** là phản xạ vật lý chính xác. Không có lỗi rò rỉ ánh sáng ra ngoài cần sửa.
+- Không cần sửa về độ sáng ở đây. +9 luma trên kính là nhỏ so với tường (+74) và sofa (+100).
+
+**Quá sáng sofa:** mặt ngồi sofa đạt trung bình 162,1 sau khi bật đèn. Tỷ lệ pixel ≥ 250 là 0,0%. Không ghi nhận bão hòa.
+
+#### 18.18.6 Độ trễ từ trạng thái xác nhận đến khung hình (CP3)
+
+**Vì sao trước đây là `null`:** script cũ đợi biến `__labelChangedAt` (không có trong ứng dụng, chỉ do script đặt) và đợi số đèn đang hoạt động đổi trong khi chế độ 2D đã gỡ canvas 3D, nên không có số liệu để đọc. Đây là lỗi đo, không phải lỗi ứng dụng. Cũng không có nhãn văn bản cho từng đèn trong chế độ 3D để theo dõi.
+
+**Phương pháp mới** (`web/qa/phase5b-final-latency.mjs`): giữ chế độ 3D mở suốt phép đo; ghi mọi thông điệp realtime kèm thời điểm nhận (lớp bọc `WebSocket` tiêm trước khi ứng dụng mở kết nối); bộ lấy mẫu khung đọc số đèn của bộ đo renderer. Ba mốc trên **cùng một đồng hồ trình duyệt** (`performance.now`):
+
+- **t0:** gửi lệnh (REST, cùng đường đi của ứng dụng).
+- **t1:** thông điệp realtime mang đúng trạng thái xác nhận của đèn đến trình duyệt (trạng thái đã xác nhận nhận được ở phía giao diện).
+- **t2:** khung hình hoàn chỉnh đầu tiên có số đèn khác trước lệnh (cảnh đã phản ánh trạng thái).
+
+Đồng hồ backend không được dùng, nên không trộn thời gian máy chủ.
+
+**Kết quả** (`phase5b-final-run25-latency.json`, 5 chu kỳ bật/tắt đèn trần phòng khách, chất lượng Trung bình, SwiftShader):
+
+| Chu kỳ | Từ → đến | Số đèn trước → sau | t0→t1 (ms) | t1→t2 (ms) | t0→t2 (ms) | Backend xác nhận |
+|---|---|---|---|---|---|---|
+| 1 | tắt → bật | 4 → 6 | 3919 | 1203 | 5122 | có |
+| 2 | bật → tắt | 6 → 4 | 5035 | 2030 | 7066 | có |
+| 3 | tắt → bật | 4 → 6 | 2723 | 3353 | 6075 | có |
+| 4 | bật → tắt | 6 → 4 | 442 | 1471 | 1912 | có |
+| 5 | tắt → bật | 4 → 6 | 317 | 1514 | 1831 | có |
+| **Trung vị** | | | **2723** | **1514** | **5122** | |
+
+Ghi chú: mỗi chu kỳ đều có số đèn đúng với trạng thái đích. Phân tán lớn (t0→t2 từ 1,8 s đến 7,1 s) phản ánh tải của renderer phần mềm và không phải hiệu năng GPU. Đây là số đo trên SwiftShader, **không phải** độ trễ trên GPU hay thiết bị di động. Số đo không cho biết thời gian riêng của backend, vì không có đồng hồ chung.
+
+#### 18.18.7 Các điều tra còn lại
+
+**Lỗi WebSocket `already in CLOSING or CLOSED state`:** không tái hiện. Lần đầu xuất hiện trong `run3`; `run16` (sự kiện sai nhà) không có lỗi trang; lần chạy này diễn ra khi luồng realtime vẫn bị từ chối (xem mục 18.18.8). Kết luận từ mã:
+- Ứng dụng không gọi `send()` trên socket.
+- Mọi lệnh `close()` của ứng dụng đều được bảo vệ bằng `socket?.` và được gọi trong trạng thái cho phép.
+- Số kết nối cao (4 trước khi tiêm sự kiện) có thể do chế độ phát triển của React StrictMode (hai lần gắn hiệu ứng) và do các lần kết nối lại khi bắt tay bị từ chối trong môi trường cấu hình thiếu. Hai nguyên nhân này chưa được tách riêng.
+- Nguồn lỗi: không xác định được. Không sửa mã ứng dụng vì không có căn cứ.
+
+**Chất lượng High sau khi đổi trạng thái:** không tái hiện. `run17`: trạng thái xác nhận đạt (`from false → to true`), có 1 khung trong 2 giây sau thay đổi, không có khung trong 3 giây kế tiếp. Lần chạy trước đó (`run5`) có 0 khung là do nghẽn luồng chính của SwiftShader, không phải lỗi vẽ lại. Chất lượng High có 388 lệnh vẽ, 159 hình học, 23 kết cấu, 17 chương trình (Trung bình: 157 lệnh vẽ, 97 hình học, 15 kết cấu, 16 chương trình).
+
+**Số lệnh vẽ 190 so với 148/157:** bộ đo lấy tổng số lệnh vẽ **trong khung được lấy mẫu** (`LivingStats3D.tsx`, `gl.info.autoReset = false`, đọc rồi đặt lại mỗi khung). Vì vậy con số phụ thuộc vào việc khung đó có thêm lượt vẽ hay không. Các chu kỳ 190 xuất hiện ngay sau khi mở cảnh, khi có thể có lượt chuẩn bị bổ sung. Hình học, kết cấu và chương trình shader đều ổn định qua các chu kỳ (`run4`, `run17`). **Đây là giải thích có khả năng, chưa được cô lập bằng thí nghiệm.** Không kết luận rò rỉ tài nguyên.
+
+**Cô lập trạng thái giữa các nhà (`run16`):** sự kiện realtime của nhà khác bị tiêm vào socket Living: nhãn đèn không đổi (đã xác nhận), không có tên thiết bị Living trong nhà khác, có kết nối lại. Đây là kết quả lặp lại của mục 18.17.3.
+
+#### 18.18.8 Kết quả kiểm thử và giới hạn
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt |
+| Vitest, toàn bộ | **532/532** (gồm 3 kiểm thử `furnitureView` và 1 kiểm thử bộ giải mã meshopt) |
+| Build sản xuất (`vite build`) | Đạt |
+| Tài liệu (`tests/unit/test_docs.py`) | 243/243 (đã chạy lại sau khi thêm mục 18.18) |
+| Pytest, các kiểm thử liên quan (`test_living_home_api`, `test_intent_router`, `test_docs`) | 318 đạt, 0 bỏ qua |
+| Ruff (hai script Python mới) | Đạt |
+| Pytest toàn bộ backend, đánh giá AI 61/61 | **Không chạy lại trong lần này:** không có thay đổi backend. Kết quả gần nhất: xem mục 18.16 |
+| Kiểm tra governance (`phase5b-07`) | Không chạy lại trong lần này: không có thay đổi backend. Kết quả gần nhất: xem mục 18.15 |
+
+**Giới hạn còn lại:**
+1. Mọi số đo renderer là SwiftShader trên máy phát triển. Không phải GPU thật, không phải thiết bị di động.
+2. Độ trễ chỉ đo cho một đèn trần phòng khách và một chế độ chất lượng (Trung bình).
+3. Độ sáng ảnh không phải lux. Vùng đo cố định, không phải kết quả vật lý.
+4. Phản xạ trên kính chưa được chứng minh là vật lý chính xác.
+5. Chưa đo đèn Low và High cho bếp và phòng ăn; Low được phép bỏ phản xạ tường theo quyết định hiệu năng.
+6. Cấu hình phát triển: **realtime chỉ hoạt động khi đặt `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173`.** Thiếu biến này, WebSocket bị từ chối với HTTP 403 (`ORIGIN_NOT_CONFIGURED`). Trình duyệt hiển thị "Mất kết nối trực tiếp" và trạng thái chỉ được làm mới bằng truy vấn. Các lần chạy từ `run15` đến `run18` (kể cả `run16`, `run17`) chạy khi luồng realtime bị từ chối; `run19` trở đi chạy với cấu hình đúng. Các số liệu đèn trong mục 18.17 đọc từ REST nên vẫn hợp lệ, nhưng không xác nhận được đường realtime.
+7. PostgreSQL, GPU thật, nhà cung cấp LLM bên ngoài: chưa kiểm thử.
+
+#### 18.18.9 Đánh giá Phase 5B và Phase 5C
+
+**Các điều kiện chấp nhận Phase 5B:**
+
+| Điều kiện | Trạng thái |
+|---|---|
+| Lỗi vòng đời quan trọng đã được xử lý | Đạt. Sofa Legacy đã sửa; hồi quy meshopt đã bắt và sửa |
+| Cô lập nhà đã kiểm chứng trên trình duyệt | Đạt (mục 18.17.3, 18.18.7) |
+| Đèn bếp và phòng ăn đã đánh giá | Đạt (mục 18.18.4) |
+| Chiếu sáng tường và đồ nội thất hợp lý | Đạt. Không bão hòa; không lan giữa các phòng |
+| Hành vi xác nhận và governance không đổi | Backend không đổi trong lần này; kết quả gần nhất giữ nguyên |
+| Kiểm thử liên quan đạt | Đạt, theo mục 18.18.8 |
+| Bằng chứng và tài liệu đầy đủ | Đạt, các đường dẫn ở mục 18.18.10 |
+
+**Kết luận:** Phase 5B được chấp nhận cục bộ theo các điều kiện trên. PostgreSQL, GPU thật và LLM bên ngoài là yêu cầu phát hành riêng, không chặn phát triển cục bộ.
+
+**Phase 5C:** theo chỉ đạo, Phase 5C được tiếp tục sau khi Phase 5B được chấp nhận. Trong lần này chỉ hoàn tất phần đóng Phase 5B. **Chưa triển khai** đường cong mở rèm, ánh sáng ban ngày theo rèm, hoặc kiểm chứng trình duyệt cho rèm. Phạm vi Phase 5C lớn (kiểm kê rèm, kiến trúc hoạt ảnh, mô hình ánh sáng ban ngày, kiểm chứng ngày đêm, đo hiệu năng, governance, tài liệu), nên cần triển khai theo từng checkpoint trong các lượt tiếp theo.
+
+#### 18.18.10 Bằng chứng, commit và tệp thay đổi
+
+**Commit (cục bộ, chưa đẩy):**
+- `91fccde` — Hiển thị hình thay thế khi file GLB Legacy lỗi (mã, kiểm thử, script `phase5b-final-legacy-glb.mjs`, `phase5b-final-scenario.mjs`).
+- `55a23bc` — Bằng chứng trình duyệt cho sofa Legacy (run7–run15, lưu trữ lần chạy lỗi).
+- `de5faff` — Đo đèn bếp, phòng ăn, cửa sổ và độ trễ (script CP4, script độ trễ, bằng chứng run16, run17, run19, run21, run25, lưu trữ run18, run20, run22–24).
+
+**Bằng chứng (`docs/04_ui_ux_and_frontend/assets/v6-1-living/`):**
+- Legacy: `phase5b-final-run12-legacy-glb-*`, `phase5b-final-run13-legacy-glb-recovery*`, `phase5b-final-run15-glb.json`.
+- Cô lập: `phase5b-iso-run16-ws-wrong-home.json`.
+- Chất lượng High: `phase5b-final-run17-quality-high.json`.
+- Đèn bếp, phòng ăn, lối đi: `phase5b-final-run19-cp4-*` (ảnh, overlay, `cp4-measurements.json`, `run-log.json`).
+- Đối chứng cửa sổ: `phase5b-final-run21-cp4e-*` (ảnh, overlay, `measurements.json`).
+- Độ trễ: `phase5b-final-run25-latency.json`.
+- Lưu trữ lần chạy không hợp lệ: `phase5b-final-invalid-archive/` (run18: stream bị từ chối; run20: lỗi kịch bản; run22–24: phương pháp độ trễ thay thế).
+
+**Lệnh tái lập:**
+- Frontend: `cd web && npx tsc --noEmit && npx vitest run && npx vite build`
+- Tài liệu: `python -m pytest tests/unit/test_docs.py`
+- Backend liên quan: `python -m pytest tests/integration/test_living_home_api.py tests/unit/test_intent_router.py --basetemp=<thư mục ghi được>`
+- Trình duyệt (một trình duyệt tại một thời điểm; API với `SMARTHOME_LIVING_HOME_ENABLED=true`, `SMARTHOME_DEV_IDENTITY_ENABLED=true`, `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173`; Vite ở cổng 5173):
+  - `MODE=missing|invalid|normal|recovery RUN_ID=<id> node web/qa/phase5b-final-legacy-glb.mjs`
+  - `RUN_ID=<id> node web/qa/phase5b-final-lighting-cp4.mjs`, rồi `python web/qa/phase5b-final-lighting-cp4-measure.py <id>`
+  - `RUN_ID=<id> node web/qa/phase5b-final-living-ceiling-ablation.mjs`, rồi `python web/qa/phase5b-final-living-ceiling-measure.py <run-off> <id-on>`
+  - `RUN_ID=<id> CYCLES=5 node web/qa/phase5b-final-latency.mjs`
+
+**Tệp thay đổi trong lần này:** `web/src/twin/Models.tsx`, `Apartment.tsx`, `livingAssetLoader.ts`, `livingAssetLoader.test.ts`, `furnitureAsset.ts`, `furnitureAsset.test.ts`, `web/src/pages/ModelPage.tsx`, và các script QA nêu trên.
+
+**Ghi chú về tệp bị ghi đè:** trong lượt này, tôi đã ghi đè hai tệp `web/src/twin/livingAssetLoader.test.ts` (đã khôi phục từ git và thêm kiểm thử, không mất nội dung) và `furnitureAsset.ts`, `furnitureAsset.test.ts` (là tệp chưa theo dõi từ trước lượt này; nội dung cũ không khôi phục được, không có mã nào khác import chúng, và không có lịch sử git nào tham chiếu). Hai tệp này nay thuộc commit `91fccde`.
+

@@ -78,3 +78,7 @@ Phần hai thêm định tuyến lai:
 - "Tối nay 7h tôi về" chỉ nhận gợi ý, không có gì tự chạy.
 
 Mọi đề xuất, từ quy tắc hay từ AI, vẫn qua cùng policy và cùng bước xác nhận. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#v503--hội-thoại-nhiều-lượt-và-trải-nghiệm-xác-nhận--2026-12-10).
+
+## V6.1 Phase 5B — hoàn tất kiểm chứng và chấp nhận cục bộ (2026-12-12)
+
+Sofa Legacy không còn làm trống canvas khi file GLB lỗi: nội thất có hình thay thế bằng hộp tại đúng vị trí, kèm thông báo không chặn. Đèn bếp và phòng ăn đã được đo trên trình duyệt, không có điểm bão hòa và không lan sang phòng khách. Thay đổi +8,8 của cửa sổ ngoài trời tái hiện chính xác và vẫn xảy ra khi ẩn cảnh ngoài trời, nên không do cảnh ngoài trời. Độ trễ từ trạng thái xác nhận đến khung hình đo được bằng ba mốc trên một đồng hồ (trung vị khoảng 5,1 s trên SwiftShader, không phải số liệu GPU). Chi tiết và giới hạn: [V6.1, mục 18.18](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md). Phase 5C được tiếp tục nhưng chưa triển khai trong lượt này.
