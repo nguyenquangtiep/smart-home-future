@@ -4,6 +4,7 @@ import { LIVING_HOME } from "./houseModel";
 import { FURNITURE_ATTACHMENTS } from "./livingAttachments";
 import { livingBindings } from "./livingDevices";
 import {
+  BOUNCE_WALL_MARGIN,
   LIGHT_BUDGET,
   LIGHT_DEVICE_KINDS,
   LIGHT_FIXTURE_REFS,
@@ -15,6 +16,7 @@ import {
   lightingPlan,
   type FixtureLighting,
 } from "./livingLights";
+import type { Vec3 } from "./livingPrimitives";
 
 const LIGHT_IDS = Object.keys(LIGHT_DEVICE_KINDS);
 
@@ -198,17 +200,42 @@ describe("room isolation", () => {
     expect(beams.get("lh-light-living-ceiling")).toBe(80);
   });
 
-  it("keeps the room bounce of every downlight inside its room", () => {
+  it("stops the room bounce before the floor of the neighbouring room", () => {
     for (const fixture of lightingPlan([])) {
       if (fixture.bounceCandela === 0) continue;
       const room = roomOf(fixture.roomId);
       expect(room, fixture.deviceId).toBeDefined();
       const [x, z, w, d] = room?.footprint ?? [0, 0, 0, 0];
-      const [lx, , lz] = fixture.at;
+      const [lx, lh, lz] = fixture.at;
       const r = fixture.bounceReach;
       expect(r, fixture.deviceId).toBeGreaterThan(0);
-      expect(lx - r >= x - 1e-9 && lx + r <= x + w + 1e-9 && lz - r >= z - 1e-9 && lz + r <= z + d + 1e-9, fixture.deviceId).toBe(true);
+      // The nearest wall of the room; a floor point 0.5 m beyond it lies outside the bounce reach.
+      const clearance = Math.min(lx - x, x + w - lx, lz - z, z + d - lz);
+      const beyondWallOnFloor = Math.hypot(clearance + BOUNCE_WALL_MARGIN, lh);
+      expect(r, fixture.deviceId).toBeLessThan(beyondWallOnFloor);
     }
+  });
+
+  it("lights the walls of the living room with the bounce, and not the floor of the next room", () => {
+    const ceiling = lightingPlan([]).find((fixture) => fixture.deviceId === "lh-light-living-ceiling");
+    expect(ceiling).toBeDefined();
+    if (ceiling === undefined) return;
+    // Irradiance at a wall point and at a kitchen floor point, at full brightness: the same attenuation as three.js
+    // (inverse square with the cutoff window), so the wall must receive a usable share of the lamp's light.
+    const irradiance = (point: Vec3, normal: Vec3): number => {
+      const toLamp = [ceiling.at[0] - point[0], ceiling.at[1] - point[1], ceiling.at[2] - point[2]];
+      const distance = Math.hypot(...toLamp);
+      const dot = toLamp.reduce((sum, component, index) => sum + component * (normal[index] ?? 0), 0);
+      const cosine = Math.max(0, dot / distance);
+      const window = Math.max(0, 1 - (distance / ceiling.bounceReach) ** 4) ** 2;
+      return ((ceiling.bounceCandela / Math.max(distance * distance, 0.01)) * cosine) * window;
+    };
+    const wall = irradiance([3.0, 1.2, 2.5], [1, 0, 0]);
+    const sofaSeat = irradiance([5.5, 0.45, 1.0], [0, 1, 0]);
+    const kitchenFloor = irradiance([8.6, 0, 2.5], [0, 1, 0]);
+    expect(wall).toBeGreaterThan(0.5);
+    expect(wall).toBeLessThan(sofaSeat);
+    expect(kitchenFloor).toBe(0);
   });
 
   it("does not light a room that has its light off", () => {

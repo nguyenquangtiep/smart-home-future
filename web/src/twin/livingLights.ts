@@ -40,8 +40,8 @@ export interface LightFixtureSpec {
 
 /** Fixed optical settings per fixture kind. A device has no optical capability, so these are not device values. */
 export const LIGHT_FIXTURE_SPECS: Readonly<Record<LightFixtureSpec["kind"], LightFixtureSpec>> = {
-  ceiling: { kind: "ceiling", optic: "downlight", candela: 14, reach: 4.2, beamDegrees: 80, bounceCandela: 2.5 },
-  pendant: { kind: "pendant", optic: "downlight", candela: 7, reach: 3.2, beamDegrees: 55, bounceCandela: 1.5 },
+  ceiling: { kind: "ceiling", optic: "downlight", candela: 14, reach: 4.2, beamDegrees: 80, bounceCandela: 21 },
+  pendant: { kind: "pendant", optic: "downlight", candela: 7, reach: 3.2, beamDegrees: 55, bounceCandela: 5 },
   // Lamps stand close to a wall (0.45 to 0.6 m), so a point light would reach through it. A 90 degree spot aimed at
   // the centre of its room cannot point back at that wall, so the light stays in the room.
   bedside: { kind: "bedside", optic: "spot", candela: 3.0, reach: 2.2, beamDegrees: 90, bounceCandela: 0 },
@@ -161,13 +161,30 @@ function fittedBeam(spec: LightFixtureSpec, roomId: string, at: Vec3): number | 
   return Math.min(spec.beamDegrees, fitted);
 }
 
-/** Reach of the room bounce: the clearance to the nearest wall, capped at the bounce reach of the specification. */
+/**
+ * Height of the surfaces that stand just beyond a wall (a kitchen counter, a bedside table). The bounce must not reach
+ * them, because a shadowless light passes through the wall.
+ */
+export const BOUNCE_NEIGHBOUR_HEIGHT = 0.9;
+/** Distance beyond the nearest wall that the bounce may still reach: the wall thickness and nearby furniture. */
+export const BOUNCE_WALL_MARGIN = 0.5;
+/** Longest bounce reach in metres. Limits the cost and the spill into a room farther away. */
+export const BOUNCE_MAX_REACH = 3.6;
+
+/**
+ * Reach of the room bounce. It must reach the walls of the room, which sit about 2.5 m from a ceiling lamp, but it stops
+ * before the neighbouring room's counters and floor (a shadowless light cannot be stopped by a wall). The reach is the
+ * distance to a surface 0.5 m beyond the nearest wall at counter height, capped at BOUNCE_MAX_REACH.
+ */
 function bounceReachOf(spec: LightFixtureSpec, roomId: string, at: Vec3): number {
   if (spec.bounceCandela === 0) return 0;
   const room = LIVING_HOME.rooms.find((candidate) => candidate.id === roomId);
   if (room === undefined) return 0;
   const [x, z, w, d] = room.footprint;
-  return Math.min(2.5, at[0] - x, x + w - at[0], at[2] - z, z + d - at[2]);
+  const clearance = Math.min(at[0] - x, x + w - at[0], at[2] - z, z + d - at[2]);
+  const beyondWall = clearance + BOUNCE_WALL_MARGIN;
+  const drop = at[1] - BOUNCE_NEIGHBOUR_HEIGHT;
+  return Math.min(BOUNCE_MAX_REACH, Math.hypot(beyondWall, drop));
 }
 
 /** The lights of the Living Home, with their confirmed state. Bindings come from the checked contract. */
