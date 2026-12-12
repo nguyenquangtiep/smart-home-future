@@ -1,0 +1,64 @@
+{
+  "method": "mean Rec.709 luma of sRGB pixels, 0-255, not illuminance",
+  "prefix": "phase5a-00-before",
+  "shots": {
+    "room-morning": {
+      "size": [
+        1140,
+        593
+      ],
+      "interior_wall": 187.9,
+      "furniture_surface": 166.1,
+      "interior_floor": 174.1,
+      "exterior_window": 189.8
+    },
+    "room-noon": {
+      "size": [
+        1140,
+        593
+      ],
+      "interior_wall": 196.0,
+      "furniture_surface": 181.0,
+      "interior_floor": 179.4,
+      "exterior_window": 191.9
+    },
+    "room-sunset": {
+      "size": [
+        1140,
+        593
+      ],
+      "interior_wall": 180.4,
+      "furniture_surface": 151.4,
+      "interior_floor": 169.5,
+      "exterior_window": 188.1
+    },
+    "room-night": {
+      "size": [
+        1140,
+        593
+      ],
+      "interior_wall": 177.2,
+      "furniture_surface": 145.2,
+      "interior_floor": 167.7,
+      "exterior_window": 187.7
+    },
+    "window-noon": {
+      "size": [
+        1140,
+        593
+      ],
+      "exterior_window": 208.6,
+      "interior_wall": 195.9,
+      "furniture_surface": 150.2
+    },
+    "window-night": {
+      "size": [
+        1140,
+        593
+      ],
+      "exterior_window": 205.1,
+      "interior_wall": 192.0,
+      "furniture_surface": 132.4
+    }
+  }
+}

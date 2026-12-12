@@ -1,0 +1,247 @@
+{
+  "measuredAt": "2026-12-12",
+  "checks": {
+    "idle_frames_while_static": {
+      "windowMs": 3000,
+      "frames": 1
+    },
+    "time_switching": [
+      {
+        "time": "Sáng",
+        "framesDuringTransition": 3,
+        "framesUntilSettled": 5,
+        "framesAfterSettled": 1,
+        "counters": {
+          "frames": 30,
+          "drawCalls": 203,
+          "triangles": 110438,
+          "textures": 16,
+          "geometries": 111,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "time": "Trưa",
+        "framesDuringTransition": 1,
+        "framesUntilSettled": 2,
+        "framesAfterSettled": 0,
+        "counters": {
+          "frames": 32,
+          "drawCalls": 203,
+          "triangles": 110438,
+          "textures": 16,
+          "geometries": 111,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "time": "Hoàng hôn",
+        "framesDuringTransition": 1,
+        "framesUntilSettled": 2,
+        "framesAfterSettled": 1,
+        "counters": {
+          "frames": 35,
+          "drawCalls": 203,
+          "triangles": 110438,
+          "textures": 16,
+          "geometries": 111,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "time": "Đêm",
+        "framesDuringTransition": 1,
+        "framesUntilSettled": 2,
+        "framesAfterSettled": 0,
+        "counters": {
+          "frames": 37,
+          "drawCalls": 203,
+          "triangles": 110438,
+          "textures": 16,
+          "geometries": 111,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      }
+    ],
+    "quality_switching": [
+      {
+        "cycle": 1,
+        "quality": "low",
+        "counters": {
+          "frames": 7,
+          "drawCalls": 124,
+          "triangles": 220130,
+          "textures": 12,
+          "geometries": 55,
+          "sceneGeometries": 61,
+          "sceneMeshes": 61,
+          "programs": 15
+        }
+      },
+      {
+        "cycle": 2,
+        "quality": "medium",
+        "counters": {
+          "frames": 10,
+          "drawCalls": 161,
+          "triangles": 109934,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 3,
+        "quality": "high",
+        "counters": {
+          "frames": 3,
+          "drawCalls": 180,
+          "triangles": 172298,
+          "textures": 16,
+          "geometries": 116,
+          "sceneGeometries": 128,
+          "sceneMeshes": 128,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 4,
+        "quality": "medium",
+        "counters": {
+          "frames": 3,
+          "drawCalls": 161,
+          "triangles": 109934,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 5,
+        "quality": "low",
+        "counters": {
+          "frames": 6,
+          "drawCalls": 73,
+          "triangles": 213860,
+          "textures": 12,
+          "geometries": 55,
+          "sceneGeometries": 61,
+          "sceneMeshes": 61,
+          "programs": 15
+        }
+      },
+      {
+        "cycle": 6,
+        "quality": "medium",
+        "counters": {
+          "frames": 3,
+          "drawCalls": 161,
+          "triangles": 109934,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      }
+    ],
+    "view_switching_2d_3d": [
+      {
+        "cycle": 1,
+        "framesWhileIn2D": 0,
+        "counters": {
+          "frames": 14,
+          "drawCalls": 152,
+          "triangles": 104168,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 2,
+        "framesWhileIn2D": 0,
+        "counters": {
+          "frames": 8,
+          "drawCalls": 161,
+          "triangles": 109934,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 3,
+        "framesWhileIn2D": 0,
+        "counters": {
+          "frames": 14,
+          "drawCalls": 152,
+          "triangles": 104168,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 4,
+        "framesWhileIn2D": 0,
+        "counters": {
+          "frames": 13,
+          "drawCalls": 152,
+          "triangles": 104168,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      },
+      {
+        "cycle": 5,
+        "framesWhileIn2D": 0,
+        "counters": {
+          "frames": 13,
+          "drawCalls": 152,
+          "triangles": 104168,
+          "textures": 16,
+          "geometries": 102,
+          "sceneGeometries": 114,
+          "sceneMeshes": 114,
+          "programs": 18
+        }
+      }
+    ],
+    "camera_drag": {
+      "framesDuringDrag": 61,
+      "framesAfterRelease": 3
+    },
+    "glb_failure_fallback": {
+      "framesRendered": 13,
+      "assetWarnings": 2,
+      "sample": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/living/sofa-l-silver.glb, reason: Failed to fetch}",
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/living/plant-indoor.glb, reason: Failed to fetch}"
+      ]
+    }
+  },
+  "errors": [],
+  "pageErrorCount": 0
+}

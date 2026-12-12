@@ -1,0 +1,40 @@
+{
+  "method": "Phase 5A night ablation: one night contribution restored to its daytime value at a time; room view at 22:00, medium quality; mean Rec.709 luma 0-255 (not illuminance)",
+  "variants": {
+    "none": {
+      "label": "production (no change)",
+      "interior_wall": 91.1,
+      "furniture_surface": 62.2,
+      "interior_floor": 115.1,
+      "exterior_window": 54.6
+    },
+    "ibl": {
+      "label": "image-based light forced to 1.0",
+      "interior_wall": 172.7,
+      "furniture_surface": 135.3,
+      "interior_floor": 154.0,
+      "exterior_window": 90.8
+    },
+    "window": {
+      "label": "window light forced to 6.0",
+      "interior_wall": 100.4,
+      "furniture_surface": 68.5,
+      "interior_floor": 135.6,
+      "exterior_window": 54.6
+    },
+    "exterior": {
+      "label": "exterior tint forced to white (unlit bright exterior)",
+      "interior_wall": 91.1,
+      "furniture_surface": 62.2,
+      "interior_floor": 115.1,
+      "exterior_window": 131.2
+    },
+    "all": {
+      "label": "control: identical to none",
+      "interior_wall": 91.1,
+      "furniture_surface": 62.2,
+      "interior_floor": 115.1,
+      "exterior_window": 54.6
+    }
+  }
+}
