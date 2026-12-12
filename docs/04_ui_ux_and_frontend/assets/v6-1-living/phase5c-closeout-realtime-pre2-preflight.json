@@ -1,0 +1,14 @@
+{
+  "runId": "pre2",
+  "checks": {
+    "apiHealth": 200,
+    "frontendHealth": 200,
+    "websocketOpened": 2,
+    "streamMessagesBeforeCommand": 2,
+    "disconnectedBannerVisible": false,
+    "commandHttpStatus": 202,
+    "deliveredOverWebSocket": true
+  },
+  "pageErrors": [],
+  "passed": true
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CURTAIN_HEIGHT, curtainSet, type CurtainSpec } from "./livingCurtains";
 import { atFloorLevel } from "./livingFurnishing";
-import { type CurtainWindow, curtainWindowsOf, DAYLIGHT_SOURCE_DISTANCE, DAYLIGHT_SOURCE_INTENSITY, daylightOpeningFor, daylightOpenings, openingIntensity } from "./livingDaylight";
+import { type CurtainWindow, curtainWindowsOf, DAYLIGHT_SOURCE_DISTANCE, DAYLIGHT_SOURCE_INTENSITY, daylightOpeningFor, daylightOpenings, diffuseIntensity, diffuseSourcesOf, openingIntensity } from "./livingDaylight";
 import type { Footprint } from "./houseModel";
 import type { Primitive } from "./livingPrimitives";
 
@@ -148,5 +148,72 @@ describe("openingIntensity", () => {
     ]);
     expect(openingIntensity(living, drawn, 1)).toBe(0);
     expect(openingIntensity(master, drawn, 1)).toBeCloseTo(DAYLIGHT_SOURCE_INTENSITY, 9);
+  });
+});
+
+describe("diffuseSourcesOf", () => {
+  const windows: CurtainWindow[] = [GROUND, { spec: GUEST, elevation: 0, footprint: GUEST_ROOM }, UPPER, { spec: BEDROOM2, elevation: 3, footprint: BEDROOM2_ROOM }];
+
+  it("gives one source per room with a window and none for a room without one", () => {
+    const sources = diffuseSourcesOf(windows, ROOMS);
+    expect(sources.map((s) => s.roomId)).toEqual(["lh-living", "lh-guest", "lh-master", "lh-bedroom-2"]);
+    expect(diffuseSourcesOf([], ROOMS)).toEqual([]);
+  });
+
+  it("keeps the reach inside the room: half the shorter side, so no light passes a wall in plan", () => {
+    const living = diffuseSourcesOf(windows, ROOMS).find((s) => s.roomId === "lh-living");
+    expect(living?.reach).toBeCloseTo(2.5, 9);
+    const guest = diffuseSourcesOf(windows, ROOMS).find((s) => s.roomId === "lh-guest");
+    expect(guest?.reach).toBeCloseTo(2, 9);
+  });
+
+  it("is too short to reach a floor 3 m below, so an upper room does not light the room beneath", () => {
+    const master = diffuseSourcesOf(windows, ROOMS).find((s) => s.roomId === "lh-master");
+    // The master source is 4.5 m above the ground floor; its reach must stay below that drop.
+    expect(master?.reach).toBeLessThan(4.5);
+    expect(master?.position[1]).toBeCloseTo(3 + 1.5, 9);
+  });
+
+  it("scales admittance with glazed area per floor area", () => {
+    const living = diffuseSourcesOf(windows, ROOMS).find((s) => s.roomId === "lh-living");
+    // 4.5 m wide by the curtain height over a 5 m by 5 m floor.
+    expect(living?.admittance).toBeCloseTo((4.5 * CURTAIN_HEIGHT) / 25, 9);
+  });
+});
+
+describe("diffuseIntensity", () => {
+  const living = diffuseSourcesOf([GROUND], ROOMS)[0];
+  const open = new Map([
+    ["curtain-west", 0],
+    ["curtain-east", 0],
+  ]);
+  const closed = new Map([
+    ["curtain-west", 1],
+    ["curtain-east", 1],
+  ]);
+
+  it("is zero when the curtains are closed, so closed curtains take the room's diffuse daylight away", () => {
+    expect(living).toBeDefined();
+    if (living) expect(diffuseIntensity(living, closed, 1)).toBe(0);
+  });
+
+  it("is zero at night, whatever the curtain position", () => {
+    if (living) {
+      expect(diffuseIntensity(living, open, 0)).toBe(0);
+      expect(diffuseIntensity(living, open, Number.NaN)).toBe(0);
+    }
+  });
+
+  it("is positive and rises with openness", () => {
+    const half = new Map([
+      ["curtain-west", 0.5],
+      ["curtain-east", 0.5],
+    ]);
+    if (living) {
+      const full = diffuseIntensity(living, open, 1);
+      const partial = diffuseIntensity(living, half, 1);
+      expect(full).toBeGreaterThan(partial);
+      expect(partial).toBeGreaterThan(0);
+    }
   });
 });

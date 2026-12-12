@@ -126,3 +126,58 @@ export function openingIntensity(opening: DaylightOpening, drawnClosures: Readon
   const factor = Number.isFinite(daylightFactor) ? Math.min(1, Math.max(0, daylightFactor)) : 0;
   return DAYLIGHT_SOURCE_INTENSITY * factor * windowOpenness(closures);
 }
+
+/** Height of the diffuse light above its room floor, in metres: mid-height of a room, so the light stays off the floor below. */
+export const DIFFUSE_SOURCE_HEIGHT = 1.5;
+/** Strength of a room's diffuse daylight per unit of window admittance, at full daylight and full openness. Calibrated, see section 18.20. */
+export const DIFFUSE_SOURCE_INTENSITY = 8;
+
+/**
+ * Room-local diffuse daylight: light scattered and reflected inside one room. One soft point light per room, at the room
+ * centre. Its reach is the room's inscribed radius (half the shorter side), so no light passes a wall in plan, and it is
+ * too short to reach a floor below or above. No shadow map is needed for this isolation.
+ */
+export interface DiffuseSource {
+  roomId: string;
+  position: readonly [number, number, number];
+  reach: number;
+  /** Glazed area over floor area. A room with twice the glazing per floor metre gets twice the diffuse light. */
+  admittance: number;
+  /** Panel ids of every curtain set in the room, so openness is the room's average. */
+  panelIds: readonly string[];
+}
+
+/** One diffuse source per room that has at least one window. Rooms without windows get none. */
+export function diffuseSourcesOf(windows: readonly CurtainWindow[], rooms: readonly { id: string; footprint: Footprint }[]): DiffuseSource[] {
+  const byRoom = new Map<string, CurtainWindow[]>();
+  for (const window of windows) {
+    byRoom.set(window.spec.roomId, [...(byRoom.get(window.spec.roomId) ?? []), window]);
+  }
+  return rooms.flatMap((room) => {
+    const roomWindows = byRoom.get(room.id);
+    if (roomWindows === undefined || roomWindows.length === 0) return [];
+    const [x, z, width, depth] = room.footprint;
+    const first = roomWindows[0];
+    if (first === undefined) return [];
+    const glazed = roomWindows.reduce((sum, window) => sum + (window.spec.windowTo - window.spec.windowFrom) * window.spec.height, 0);
+    return [
+      {
+        roomId: room.id,
+        position: [x + width / 2, first.elevation + DIFFUSE_SOURCE_HEIGHT, z + depth / 2],
+        reach: Math.min(width, depth) / 2,
+        admittance: glazed / (width * depth),
+        panelIds: roomWindows.flatMap((window) => [`${window.spec.idPrefix}-west`, `${window.spec.idPrefix}-east`]),
+      },
+    ];
+  });
+}
+
+/** Diffuse strength of one room: zero at night, and it follows the average openness of the room's curtains. */
+export function diffuseIntensity(source: DiffuseSource, drawnClosures: ReadonlyMap<string, number>, daylightFactor: number): number {
+  const closures = source.panelIds.flatMap((id) => {
+    const closure = drawnClosures.get(id);
+    return closure === undefined ? [] : [closure];
+  });
+  const factor = Number.isFinite(daylightFactor) ? Math.min(1, Math.max(0, daylightFactor)) : 0;
+  return DIFFUSE_SOURCE_INTENSITY * factor * source.admittance * windowOpenness(closures);
+}

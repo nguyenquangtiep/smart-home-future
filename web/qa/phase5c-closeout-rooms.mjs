@@ -113,7 +113,7 @@ try {
     try {
       await show(room);
       entry.sceneReady = await waitForSceneReady(page, { timeoutMs: 150000 });
-      for (const [state, value] of [["open", 100], ["closed", 0]]) {
+      for (const [state, value] of [["open", 100], ["half", 50], ["closed", 0]]) {
         const status = await command(room.curtain, "position", value);
         entry.states[state] = { httpStatus: status, confirmed: await waitConfirmed(room.curtain, "position", value) };
         await page.waitForTimeout(2500);

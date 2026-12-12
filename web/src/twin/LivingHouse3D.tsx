@@ -3,10 +3,10 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
-import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, SpotLight, type Scene as ThreeScene } from "three";
+import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, SpotLight, type Scene as ThreeScene } from "three";
 import { CurtainPresentationContext, LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
 import { prefersReducedMotion } from "./livingCurtainMotion";
-import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_ANGLE, DAYLIGHT_SOURCE_DECAY, openingIntensity, type DaylightOpening } from "./livingDaylight";
+import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_ANGLE, DAYLIGHT_SOURCE_DECAY, diffuseIntensity, diffuseSourcesOf, openingIntensity, type DaylightOpening, type DiffuseSource } from "./livingDaylight";
 import { floorPrimitives } from "./livingFurnishing";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, SUN_DISTANCE, approachHour, environmentAt, hoursSettled, type Environment as EnvironmentModel } from "./environment";
@@ -551,6 +551,9 @@ function Scene({
   // One daylight source per registered window, derived from the curtain specs of the house (livingDaylight.ts).
   const openings = useMemo(() => daylightOpenings(curtainWindowsOf(floorPrimitives(house, house.floors.map((floor) => floor.id)), house.rooms)), [house]);
   const daylightLights = useRef<(SpotLight | null)[]>([]);
+  // Room-local diffuse daylight: one soft point light per room with windows (livingDaylight.ts).
+  const diffuseSources = useMemo(() => diffuseSourcesOf(curtainWindowsOf(floorPrimitives(house, house.floors.map((floor) => floor.id)), house.rooms), house.rooms), [house]);
+  const diffuseLights = useRef<(PointLight | null)[]>([]);
   // Each daylight spotlight is aimed at the centre of its room floor. The targets must be in the scene for the light to aim.
   const daylightTargets = useMemo(
     () =>
@@ -622,6 +625,10 @@ function Scene({
         const light = daylightLights.current[index];
         if (light) light.intensity = openingIntensity(opening, curtainPresentation, daylightFactor);
       });
+      diffuseSources.forEach((source, index) => {
+        const light = diffuseLights.current[index];
+        if (light) light.intensity = diffuseIntensity(source, curtainPresentation, daylightFactor);
+      });
     },
   };
   const initialSky = useMemo(() => environmentAt(simulatedHour).skyColor, []);
@@ -685,6 +692,17 @@ function Scene({
           </Fragment>
         );
       })}
+      {diffuseSources.map((source: DiffuseSource, index) => (
+        <pointLight
+          key={`diffuse-${source.roomId}`}
+          ref={(light: PointLight | null) => {
+            diffuseLights.current[index] = light;
+          }}
+          position={[...source.position]}
+          distance={source.reach}
+          decay={DAYLIGHT_SOURCE_DECAY}
+        />
+      ))}
       {statsRequested() && <LivingStats3D />}
       {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>
