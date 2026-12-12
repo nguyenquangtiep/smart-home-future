@@ -1,0 +1,16 @@
+{
+  "runId": "gov1",
+  "scenario": "authorization",
+  "measuredAt": "2026-12-12T15:56:29.194Z",
+  "checks": {
+    "backend_authorization": {
+      "stranger_living_devices": 404,
+      "stranger_living_history": 404,
+      "guest_living_history": 403,
+      "owner_living_devices": 200
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T15:56:30.466Z"
+}

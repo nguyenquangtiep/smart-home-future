@@ -1,0 +1,34 @@
+{
+  "runId": "lc2",
+  "scenario": "quality",
+  "measuredAt": "2026-12-12T15:59:17.722Z",
+  "steps": [
+    {
+      "quality": "low",
+      "backendPosition": 50,
+      "positionUnchanged": true,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "medium",
+      "backendPosition": 50,
+      "positionUnchanged": true,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "high",
+      "backendPosition": 50,
+      "positionUnchanged": true,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "auto",
+      "backendPosition": 50,
+      "positionUnchanged": true,
+      "commandsIssued": 0
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 1,
+  "blocked": null
+}

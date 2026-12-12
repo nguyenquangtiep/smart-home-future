@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-closeout-lc-lc1-quality-blocked",
+  "takenAt": "2026-12-12T15:59:04.443Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 3,
+  "memory": {
+    "usedMB": 66,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1043,
+    "viewport": 900
+  },
+  "renderer": null
+}

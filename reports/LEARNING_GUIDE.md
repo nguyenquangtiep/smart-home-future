@@ -455,3 +455,10 @@ Chi tiết và số liệu: [V6.1, mục 18.18](../docs/04_ui_ux_and_frontend/V6
 - **Phép đo ban đêm có thể bác bỏ giả định.** Ban đêm không có ánh sáng ban ngày, nhưng sàn vẫn tăng +17 khi mở rèm. Một kết luận "không có ánh sáng ban ngày ban đêm" chỉ đúng với tường và sofa.
 
 Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## Bài học V6.1 (Phase 5C, lượt hoàn tất)
+
+- **Đừng đoán khi sự kiện "biến mất".** Trước khi nghi ngờ mất sự kiện, hãy ghi lại loại thông điệp, thời điểm kết nối và mã đóng của socket. Trong lượt này, nguyên nhân là giới hạn bắt tay theo IP của máy chủ (mã 1006), không phải lỗi ứng dụng.
+- **Không nới giới hạn bảo mật để qua kiểm thử.** Kịch bản phải chờ trạng thái sẵn sàng và ghi "chưa xác minh" khi không đạt được.
+- **Kiểm thử mở trang nhiều lần tốn ngân sách bắt tay.** Mỗi trang mới là một lần bắt tay; chế độ phát triển có thể tốn gấp đôi.
+- **Phân biệt lỗi ứng dụng và lỗi công cụ.** Lỗi trang trong `routeWebSocket` ở chế độ phát triển cần kiểm trên bản sản xuất trước khi kết luận.

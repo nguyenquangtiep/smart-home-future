@@ -1,0 +1,194 @@
+{
+  "runId": "ws1",
+  "attempts": 30,
+  "summary": {
+    "byOutcome": {
+      "snapshot": 18,
+      "closed_before_snapshot": 12
+    },
+    "firstRefusalIndex": 19
+  },
+  "attemptsDetail": [
+    {
+      "index": 1,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 8
+    },
+    {
+      "index": 2,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 8
+    },
+    {
+      "index": 3,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 4,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 8
+    },
+    {
+      "index": 5,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 10
+    },
+    {
+      "index": 6,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 13
+    },
+    {
+      "index": 7,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 8,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 9,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 10
+    },
+    {
+      "index": 10,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 11,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 12,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 13,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 8
+    },
+    {
+      "index": 14,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 15,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 9
+    },
+    {
+      "index": 16,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 11
+    },
+    {
+      "index": 17,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 10
+    },
+    {
+      "index": 18,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 13
+    },
+    {
+      "index": 19,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 5
+    },
+    {
+      "index": 20,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 7
+    },
+    {
+      "index": 21,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 4
+    },
+    {
+      "index": 22,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 5
+    },
+    {
+      "index": 23,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 7
+    },
+    {
+      "index": 24,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 8
+    },
+    {
+      "index": 25,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 6
+    },
+    {
+      "index": 26,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 5
+    },
+    {
+      "index": 27,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 6
+    },
+    {
+      "index": 28,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 9
+    },
+    {
+      "index": 29,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 5
+    },
+    {
+      "index": 30,
+      "outcome": "closed_before_snapshot",
+      "code": 1006,
+      "ms": 5
+    }
+  ],
+  "takenAt": "2026-12-12T15:50:58.468Z"
+}

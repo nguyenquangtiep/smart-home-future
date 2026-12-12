@@ -184,3 +184,13 @@ Realtime chỉ hoạt động khi máy chủ có `SMARTHOME_ALLOWED_ORIGINS` kh�
 ## Luồng rèm và ánh sáng cửa sổ — Phase 5C (lượt đầu, 2026-12-12)
 
 Vị trí rèm đi theo đường: lệnh REST → backend xác nhận → trạng thái thiết bị → `confirmedCurtainClosures` (đích) → `CurtainMesh` (vị trí đang vẽ, chuyển động từng khung) → `CurtainPresentationContext` → đèn cửa sổ phòng khách (`daylightOpenness`). Vị trí đang vẽ chỉ tồn tại trong renderer; không gửi lên backend. Hình học mỗi cánh được ghi tại chỗ (`shapeCurtainGeometry`), không tạo lại. Chi tiết: [V6.1, mục 18.19.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## Luồng rèm: từ trợ lý đến ánh sáng ban ngày (Phase 5C, lượt hoàn tất, 2026-12-12)
+
+1. Người dùng gửi yêu cầu tại trang trợ lý; bộ định tuyến xác định tạo kế hoạch.
+2. Kế hoạch đi qua phân quyền, chính sách, phê duyệt (nếu cần), thực thi và xác minh.
+3. Trạng thái xác nhận được ghi và phát qua WebSocket (`device.view`); REST là đường dự phòng.
+4. Trình duyệt cập nhật bộ nhớ đệm. Chuyển động rèm là trạng thái trình bày; đích chỉ lấy từ vị trí xác nhận.
+5. Ánh sáng ban ngày theo độ mở của rèm đang vẽ, cộng khuếch tán theo phòng; đêm bằng 0.
+
+Lưu ý vận hành: máy chủ giới hạn 20 lần bắt tay WebSocket mỗi IP trong 60 giây. Kiểm thử mở nhiều trang sẽ chạm giới hạn này ([mục 18.21.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

@@ -1,0 +1,15 @@
+{
+  "runId": "gov1",
+  "scenario": "wrong-home-payload",
+  "measuredAt": "2026-12-12T15:55:44.606Z",
+  "checks": {
+    "mis_routed_home_response_refused": {
+      "alert": "Phản hồi không khớp với nhà đang mở.",
+      "livingOnlyNamesVisible": [],
+      "livingLightVisible": false
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T15:56:04.322Z"
+}

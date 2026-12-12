@@ -1,0 +1,24 @@
+{
+  "runId": "gov1",
+  "scenario": "command-delay",
+  "measuredAt": "2026-12-12T15:55:06.613Z",
+  "checks": {
+    "send_command_and_switch_before_answer": {
+      "commandHeldAt": 1,
+      "livingOnlyNamesVisible": []
+    },
+    "release_late_command_answer": {
+      "livingOnlyNamesVisible": [],
+      "alertShown": false
+    },
+    "living_confirmed_value_after_return": {
+      "markerBefore": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+      "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+      "backendOnOff": true,
+      "markerMatchesBackend": true
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T15:55:41.583Z"
+}

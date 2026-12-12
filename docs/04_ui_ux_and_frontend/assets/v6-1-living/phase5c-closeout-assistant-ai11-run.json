@@ -1,0 +1,614 @@
+{
+  "runId": "ai11",
+  "planner": "deterministic router (no external LLM provider)",
+  "cases": [
+    {
+      "key": "close-living",
+      "message": "Đóng rèm phòng khách",
+      "expected": {
+        "position": 0,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:02\n\nĐóng Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 0%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã chạy xong\n\nĐóng Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 0%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 0,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1032
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1053
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1053
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1069
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              0
+            ],
+            "tOffsetMs": 1326
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1326
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              0
+            ],
+            "tOffsetMs": 1335
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 245.79999999701977,
+            "ev": "open",
+            "tOffsetMs": -1444
+          },
+          {
+            "t": 660.5,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -1029
+          },
+          {
+            "t": 699.0999999940395,
+            "ev": "open",
+            "tOffsetMs": -990
+          }
+        ],
+        "streamPositionsAfterStart": [
+          100,
+          0,
+          0
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-close-living.png"
+    },
+    {
+      "key": "open-living",
+      "message": "Mở rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 0,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 0,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:02\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã xác nhận, chưa thực hiện\nHết hạn lúc 23:02\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nChưa chạy\n\nĐã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy.\n\nĐang thực hiện…",
+        "positionAfter": 100,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1029
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1049
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              0
+            ],
+            "tOffsetMs": 1049
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1049
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1324
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1324
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1333
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 235,
+            "ev": "open",
+            "tOffsetMs": -1220
+          },
+          {
+            "t": 499.80000000447035,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -956
+          },
+          {
+            "t": 544.7000000029802,
+            "ev": "open",
+            "tOffsetMs": -911
+          }
+        ],
+        "streamPositionsAfterStart": [
+          0,
+          100,
+          100
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-open-living.png"
+    },
+    {
+      "key": "open-living-again",
+      "message": "Mở rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "already"
+      },
+      "actual": {
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.\n\nRèm phòng khách đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "hasPlanCard": false,
+        "positionAfter": 100,
+        "realtimeDelivered": false,
+        "streamMessagesAfterStart": [],
+        "wsSocketsOpenedOnPage": 2,
+        "wsLifecycle": [
+          {
+            "t": 131.30000000447035,
+            "ev": "open",
+            "tOffsetMs": -1225
+          },
+          {
+            "t": 399.30000000447035,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -957
+          },
+          {
+            "t": 441.30000000447035,
+            "ev": "open",
+            "tOffsetMs": -915
+          }
+        ],
+        "streamPositionsAfterStart": []
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-open-living-again.png"
+    },
+    {
+      "key": "half-living",
+      "message": "Mở một nửa rèm phòng khách",
+      "expected": {
+        "position": 50,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "streamReadyBeforeRequest": false,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:03\n\nĐiều chỉnh Rèm phòng khách: 50%.\n\nRèm phòng khách\nMức mở: 50%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã xác nhận, chưa thực hiện\nHết hạn lúc 23:03\n\nĐiều chỉnh Rèm phòng khách: 50%.\n\nRèm phòng khách\nMức mở: 50%\nChưa chạy\n\nĐã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy.\n\nĐang thực hiện…",
+        "positionAfter": 50,
+        "realtimeDelivered": null,
+        "realtimeNote": "not_verified: stream snapshot never arrived on this page (handshake limit or reconnect backoff)"
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-half-living.png"
+    },
+    {
+      "key": "master-25",
+      "message": "Mở rèm phòng ngủ chính 25%",
+      "expected": {
+        "position": 25,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:03\n\nĐiều chỉnh Rèm phòng ngủ chính: 25%.\n\nRèm phòng ngủ chính\nMức mở: 25%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã chạy xong\n\nĐiều chỉnh Rèm phòng ngủ chính: 25%.\n\nRèm phòng ngủ chính\nMức mở: 25%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 25,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1209
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1250
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1268
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1268
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              25
+            ],
+            "tOffsetMs": 1501
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1511
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              25
+            ],
+            "tOffsetMs": 1525
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 269.5,
+            "ev": "open",
+            "tOffsetMs": -1433
+          },
+          {
+            "t": 680,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -1022
+          },
+          {
+            "t": 764,
+            "ev": "open",
+            "tOffsetMs": -938
+          }
+        ],
+        "streamPositionsAfterStart": [
+          100,
+          25,
+          25
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-master-25.png"
+    },
+    {
+      "key": "bedroom2-75",
+      "message": "Mở rèm phòng ngủ thứ hai 75%",
+      "expected": {
+        "position": 75,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:03\n\nĐiều chỉnh Rèm phòng ngủ thứ hai: 75%.\n\nRèm phòng ngủ thứ hai\nMức mở: 75%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã xác nhận, chưa thực hiện\nHết hạn lúc 23:03\n\nĐiều chỉnh Rèm phòng ngủ thứ hai: 75%.\n\nRèm phòng ngủ thứ hai\nMức mở: 75%\nChưa chạy\n\nĐã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy.\n\nĐang thực hiện…",
+        "positionAfter": 75,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1106
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1156
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1156
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1205
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              75
+            ],
+            "tOffsetMs": 1407
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1408
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              75
+            ],
+            "tOffsetMs": 1418
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 252.29999999701977,
+            "ev": "open",
+            "tOffsetMs": -1344
+          },
+          {
+            "t": 542.5999999940395,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -1054
+          },
+          {
+            "t": 587.8999999985099,
+            "ev": "open",
+            "tOffsetMs": -1009
+          }
+        ],
+        "streamPositionsAfterStart": [
+          100,
+          75,
+          75
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-bedroom2-75.png"
+    },
+    {
+      "key": "paraphrase-living-open",
+      "message": "Làm ơn mở giúp mình rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 0,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 0,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 23:03\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã xác nhận, chưa thực hiện\nHết hạn lúc 23:03\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nChưa chạy\n\nĐã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy.\n\nĐang thực hiện…",
+        "positionAfter": 100,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1080
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1108
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              0
+            ],
+            "tOffsetMs": 1124
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1125
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1379
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1388
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1389
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 265.5,
+            "ev": "open",
+            "tOffsetMs": -1249
+          },
+          {
+            "t": 606.2999999970198,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -908
+          },
+          {
+            "t": 670.5,
+            "ev": "open",
+            "tOffsetMs": -844
+          }
+        ],
+        "streamPositionsAfterStart": [
+          0,
+          100,
+          100
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-paraphrase-living-open.png"
+    },
+    {
+      "key": "paraphrase-master-down",
+      "message": "Kéo rèm phòng ngủ chính xuống",
+      "expected": {
+        "position": 0,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "positionAfter": 100
+      },
+      "matchedPosition": false,
+      "screenshot": "phase5c-closeout-assistant-ai11-paraphrase-master-down.png"
+    },
+    {
+      "key": "ambiguous-hé",
+      "message": "Mở hé rèm",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "streamReadyBeforeRequest": true,
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-ambiguous-hé.png"
+    },
+    {
+      "key": "ambiguous-chút",
+      "message": "Mở rèm một chút",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "streamReadyBeforeRequest": true,
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-ambiguous-chút.png"
+    },
+    {
+      "key": "ambiguous-ít",
+      "message": "Đóng rèm một ít",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "streamReadyBeforeRequest": false,
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-ambiguous-ít.png"
+    },
+    {
+      "key": "invalid-150",
+      "message": "Mở rèm phòng khách 150%",
+      "expected": {
+        "position": null,
+        "outcome": "reject"
+      },
+      "actual": {
+        "streamReadyBeforeRequest": true,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Không thể thực hiện\n\nĐiều chỉnh Rèm phòng khách: 150%.\n\nRèm phòng khách\nMức mở: 150%\nKhông được phép\n\nRèm phòng khách: giá trị lớn hơn mức tối đa 100.",
+        "hasPlanCard": false,
+        "positionAfter": 100
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai11-invalid-150.png"
+    }
+  ],
+  "pageErrors": [],
+  "disconnectedBannerVisible": false,
+  "finishedAt": "2026-12-12T15:54:12.873Z"
+}

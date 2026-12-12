@@ -1,0 +1,19 @@
+{
+  "runId": "lc2",
+  "scenario": "reload",
+  "measuredAt": "2026-12-12T16:00:32.177Z",
+  "steps": [
+    {
+      "setTo25": true
+    },
+    {
+      "afterReloadBackendPosition": 25
+    },
+    {
+      "restoredTo100": true
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

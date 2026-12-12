@@ -1,0 +1,22 @@
+{
+  "runId": "gov1",
+  "scenario": "ws-wrong-home",
+  "measuredAt": "2026-12-12T15:56:05.023Z",
+  "checks": {
+    "living_socket_connected": {
+      "connections": 2,
+      "markerBefore": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    "inject_wrong_home_event": {
+      "markerBefore": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+      "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+      "connectionsAfterInjection": 3,
+      "livingOnlyNamesVisible": []
+    }
+  },
+  "blocked": [],
+  "pageErrors": [
+    "pageerror: WebSocket is already in CLOSING or CLOSED state. | stack: "
+  ],
+  "finishedAt": "2026-12-12T15:56:28.538Z"
+}

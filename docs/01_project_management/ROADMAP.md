@@ -283,7 +283,12 @@ Hướng này được ghi nhận làm định hướng; **chưa triển khai** 
 
 **Ca hồi quy đã ghi nhận:**
 
-- **AI-CTX-01:** hội thoại nhiều lượt đã quan sát trong Phase 5C. Trong lượt này, chỉ có mã định danh được ghi; nội dung chi tiết cần lấy từ bản ghi gốc trước khi dùng làm ca kiểm thử.
+- **AI-CTX-01 (ca đầy đủ, quan sát trên bản demo công khai, không phải bản nhánh hiện tại):**
+  - Lượt 1: người dùng gõ "KHÓA CỬA". Kết quả: khóa cửa chính được khóa thành công.
+  - Lượt 2: người dùng gõ "TÔI VÀO PHÒNG NGỦ, GIÚP TÔI TẮT CÁC THIẾT BỊ ĐANG BẬT Ở PHÒNG KHÁCH". Trợ lý trả lời: "Với Khóa cửa chính, hãy nói rõ 'mở khóa' hoặc 'khóa cửa'."
+  - Hành vi mong đợi: nhận ra yêu cầu mới thay thế lệnh khóa cửa trước; hiểu "phòng ngủ" là bối cảnh; phạm vi hành động là phòng khách; đọc trạng thái xác nhận hiện tại; chỉ chọn thiết bị đang bật và hỗ trợ tắt (loại trừ khóa, phòng khác, thiết bị đã tắt, thao tác không hỗ trợ); mỗi hành động đi qua phân quyền, chính sách, phê duyệt và xác minh; không thực hiện thao tác khóa nào không liên quan; báo kết quả đã xác minh.
+  - Trạng thái: **lỗi quan sát cần tái hiện, chưa xác nhận là lỗi của nhánh hiện tại.** Nếu tái hiện mà có hành động khóa/mở khóa không mong muốn, đó là lỗi nghiêm trọng về an ninh.
+  - Không sửa bằng khớp đúng câu. Triển khai đầy đủ thuộc Phase 6.
 - **Giới hạn đã quan sát (Phase 5C):** "Kéo rèm phòng ngủ chính xuống" (tên phòng đứng giữa động từ và "xuống") không được bộ định tuyến hiểu. Ca này nằm trong bộ đánh giá Phase 6.
 
 Tham chiếu: [mục 18.20.8](../04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md), [DECISION_REGISTER C-5C-6](../../reports/DECISION_REGISTER.md).

@@ -4273,3 +4273,122 @@ Chưa push, chưa merge, chưa deploy.
 #### 18.20.15 Sẵn sàng cho Phase 5D
 
 **Chưa sẵn sàng.** Cần đóng các mục 18.20.14 (đặc biệt 1, 4 và 6) trước khi xem xét chấp nhận Phase 5C. Phase 5D chưa bắt đầu.
+
+### 18.21 Phase 5C: hoàn tất kiểm chứng realtime, trợ lý, quản trị và vòng đời (lần 8)
+
+> **Trạng thái: Phase 5C CHƯA đóng.** Lượt này giải quyết nguyên nhân mất sự kiện realtime, chạy bộ kiểm tra quản trị bằng trình duyệt và kiểm tra chất lượng, chuyển động giảm và tải lại. Chưa chạy: chuyển phòng, tầng, nhà và tab trong lúc rèm đang chuyển động; đo hiệu năng đầy đủ. Các mục này được liệt kê ở 18.21.7.
+
+#### 18.21.1 Tóm tắt điều hành
+
+- **Realtime:** các lần "không thấy sự kiện" trong kiểm thử trợ lý **không phải mất sự kiện** và không phải lỗi ứng dụng. Nguyên nhân là **giới hạn số lần bắt tay WebSocket theo IP** của máy chủ (20 lần trong 60 giây), bị kích hoạt bởi việc mở lại trang nhiều lần trong kịch bản kiểm thử. Ứng dụng kết nối lại theo lùi dần (backoff) đúng thiết kế, nên snapshot đến muộn hơn cửa sổ quan sát 5 giây.
+- **Sửa:** không nới giới hạn. Kịch bản kiểm thử chờ luồng sẵn sàng trước mỗi yêu cầu, và ghi "chưa xác minh" khi luồng không kết nối được trong thời hạn.
+- **Quản trị:** giới hạn quyền ở mức API (khách 403, ẩn danh 401, nhà không tồn tại 404, chủ 202) và bốn kịch bản cô lập trên trình duyệt đều đạt; kịch bản thứ năm còn một lỗi trang do công cụ kiểm thử (mục 18.21.4).
+- **Chất lượng và vòng đời:** bốn mức chất lượng không đổi trạng thái backend và không phát sinh lệnh; chuyển động giảm được bật đúng; tải lại giữ đúng vị trí xác nhận.
+
+#### 18.21.2 Kiến trúc realtime và nguyên nhân mất sự kiện
+
+Luồng cập nhật: REST → lệnh → xác minh → trạng thái xác nhận → luồng WebSocket (`device.view`) → bộ nhớ đệm phía trình duyệt → 2D, 3D, bảng điều khiển.
+
+| Giai đoạn | Kết quả đã đo |
+|---|---|
+| Giới hạn bắt tay (`ws_security.py`, `handshake_rate = 20` trong 60 s theo IP) | Probe tuần tự: 18 kết nối đầu thành công, từ lần 19 bị từ chối với mã đóng 1006 |
+| Sau khi cửa sổ 60 giây qua | 5/5 thành công (`phase5c-closeout-ws1-ws-probe.json`, `ws2`) |
+| Ứng dụng | Kết nối lại theo lùi dần (1 s, 2 s, …) đúng thiết kế; không gửi lệnh qua socket |
+
+Tại sao trước đây bị hiểu sai: mỗi trang mới tốn một lần bắt tay, và chế độ phát triển (`StrictMode`) đóng socket đầu tiên khi đang kết nối rồi mở lại, nên một trang tiêu tốn khoảng hai lần. Ca kiểm thử mở nhiều trang liên tiếp vượt giới hạn; snapshot đến sau cửa sổ 5 giây và ca bị ghi "không thấy". Đây là **kết luận thay thế** cho mục 18.20.8 ("chưa tìm được nguyên nhân chung").
+
+#### 18.21.3 Trợ lý (kết quả cuối, bộ định tuyến xác định)
+
+Bằng chứng: `phase5c-closeout-assistant-ai11-run.json`. Mỗi ca chờ luồng sẵn sàng trước khi gửi yêu cầu.
+
+| Ca | Kết quả | Realtime |
+|---|---|---|
+| Đóng phòng khách | 0% | Có |
+| Mở phòng khách | 100% | Có |
+| Mở lại (đã mở) | Không gửi lệnh | Không cần |
+| Nửa mở phòng khách | 50% (đúng) | **Chưa xác minh**: luồng không kết nối trong 20 s (giới hạn bắt tay) |
+| Phòng ngủ chính 25% | 25% | Có |
+| Phòng ngủ thứ hai 75% | 75% | Có |
+| Diễn đạt "Làm ơn mở giúp mình rèm phòng khách" | 100% | Có |
+| Diễn đạt "Kéo rèm phòng ngủ chính xuống" | Không hiểu (giới hạn ngữ nghĩa, không thêm luật) | — |
+| Mơ hồ (3 ca) | Hỏi lại phần trăm | — |
+| 150% | Từ chối | — |
+
+Kết quả: 11/12 ca đúng kỳ vọng; realtime được xác minh ở **6/7** thay đổi trạng thái (một ca chưa xác minh do giới hạn bắt tay, được ghi rõ, không tính là đạt). Đây là bộ định tuyến xác định; **không có kiểm thử nhà cung cấp LLM bên ngoài**.
+
+Kiểm thử backend hẹp về rèm, nhà Living, kế hoạch, bộ định tuyến: 350 đạt, 28 bỏ qua (PostgreSQL, không tính là đạt) — đã chạy ở lượt trước, không chạy lại.
+
+#### 18.21.4 Quản trị
+
+**Kiểm tra API (đã chạy lượt này):**
+
+| Tình huống | Kết quả |
+|---|---|
+| Ẩn danh gửi lệnh rèm | 401 |
+| Khách (`user-guest`) gửi lệnh rèm | 403 |
+| Nhà không tồn tại (`home-missing`) | 404 |
+| Chủ gửi lệnh hợp lệ (đối chứng) | 202, rèm đổi đúng, sau đó khôi phục về 100 |
+
+Lưu ý: phần nội dung lỗi không được ghi lại (lỗi ghi tệp trên shell); chỉ ghi mã trạng thái.
+
+**Kiểm tra cô lập trên trình duyệt (`phase5b-final-isolation.mjs`, chạy tuần tự, mỗi kịch bản một phiên):**
+
+| Kịch bản | Kết quả | Ghi chú |
+|---|---|---|
+| `history-delay` | Đạt, 0 lỗi trang | Lịch sử lệnh bị giữ, chuyển nhà, trả về: không có tên nhà Living khi ở nhà khác |
+| `command-delay` | Đạt, 0 lỗi trang | Phản hồi lệnh muộn không ghi đè; trạng thái xác nhận đúng backend |
+| `wrong-home-payload` | Đạt, 0 lỗi trang | Phản hồi sai nhà bị từ chối, hiện thông báo |
+| `authorization` | Đạt | Người lạ: 404 (thiết bị và lịch sử); khách: 403 (lịch sử); chủ: 200 |
+| `ws-wrong-home` | Đạt về cô lập; **1 lỗi trang** | Sự kiện sai nhà không đổi trạng thái; ứng dụng tự kết nối lại (3 kết nối). Lỗi trang: xem bên dưới |
+
+**Lỗi trang "WebSocket is already in CLOSING or CLOSED state" trong `ws-wrong-home`:**
+
+- Đã tái hiện. Xảy ra **ngay khi tải trang**, trước khi có sự kiện giả, nên không do sự kiện sai nhà.
+- Ứng dụng không gọi `send()` trên socket (đã kiểm tra mã nguồn). Trong chế độ phát triển, `StrictMode` đóng socket đang kết nối ở lần gắn đầu tiên (`socket?.close(1000, "unmount")`).
+- Trình chặn socket của Playwright (`routeWebSocket`) là nơi phát sinh lỗi trong kịch bản này. Đã sửa để ngừng chuyển tiếp khi socket trang đóng, nhưng lỗi vẫn còn, nên **nguyên nhân gần nhất là công cụ kiểm thử trong chế độ phát triển, chưa phải ứng dụng**. Chưa chứng minh được chi tiết nội bộ của Playwright từ đây.
+- Chưa xác minh trên bản dựng sản xuất. Đây là giới hạn công cụ, không phải lỗi đã biết của ứng dụng.
+
+**Quyền trên thiết bị rèm:** khách và người lạ không đổi được rèm (403/404 ở API).
+
+**Chưa chạy trên trình duyệt:** kịch bản từ chối khách trên giao diện, kiểm tra thất bại/chưa xác minh/không rõ trạng thái trên trình duyệt. Các trường hợp này được bao phủ ở mức backend trong bộ kiểm thử hiện có (không đánh dấu là đạt trên trình duyệt).
+
+#### 18.21.5 Chất lượng, chuyển động giảm và tải lại
+
+Bằng chứng: `phase5c-closeout-lc-lc2-*.json`.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Thấp, Vừa, Cao, Tự động (đổi trong menu "Chất lượng") | Rèm ở 50 trên backend ở cả bốn mức; **0 lệnh** phát sinh khi đổi; 0 lỗi trang |
+| Chuyển động giảm (`prefers-reduced-motion: reduce`) | Media query khớp; rèm đóng rồi mở, backend đạt 100 sau 0,4 s (đo vòng REST, **không phải** thời gian chuyển động hình ảnh) |
+| Tải lại trang | Đặt 25 → tải lại → backend vẫn 25; khôi phục về 100 |
+
+Giới hạn: chưa đo khung hình trong chuyển động giảm; chưa đo hình ảnh ở từng mức chất lượng.
+
+#### 18.21.6 Kiểm thử và bằng chứng
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript, Vitest 576/576, build, Ruff, tài liệu 243/243 | Đã đạt ở lượt trước; lượt này không đổi mã frontend |
+| Kiểm thử backend hẹp | Đã đạt ở lượt trước (350 đạt, 28 bỏ qua PostgreSQL) |
+| Đánh giá AI | 61/61 theo chính sách hiện tại (lượt trước) |
+| Realtime preflight (`phase5c-closeout-rt2`) | Đạt |
+
+Bằng chứng mới: `phase5c-closeout-ws1-ws-probe.json`, `phase5c-closeout-ws2-ws-probe.json`, `phase5c-closeout-assistant-ai8..ai11-run.json`, `phase5c-closeout-rt2-preflight.json`, `phase5b-iso-gov1-*` và `phase5b-iso-gov2-ws-wrong-home.json`, `phase5c-closeout-lc-lc1-*` và `lc2-*`.
+
+Quy định đặt tên: không ghi đè. Các bằng chứng cũ được giữ.
+
+#### 18.21.7 Chưa hoàn thành
+
+1. Chuyển phòng, tầng và nhà **khi rèm đang chuyển động** (chưa chạy).
+2. Ngắt quãng chuyển động (chưa chạy trên trình duyệt; chỉ có kiểm thử đơn vị từ lượt trước).
+3. Tab ẩn và quay lại (chưa chạy).
+4. Đo hiệu năng và độ trễ: số lệnh vẽ, tam giác, đèn, bóng, bộ nhớ đệm, khung hình khi chuyển động, thời gian hoàn tất — **chưa đo**.
+5. Kịch bản quản trị trên trình duyệt cho từ chối khách trên giao diện, thất bại, chưa xác minh.
+6. Ca diễn đạt "Kéo rèm … xuống" (Phase 6, không thêm luật).
+7. Ca 50% trong ai11 chưa xác minh realtime (giới hạn bắt tay).
+8. Ánh sáng phòng ngủ yếu (đã chấp nhận, Phase 5E).
+9. Lỗi "WebSocket is already in CLOSING or CLOSED state" chỉ ở bản phát triển có trình chặn; chưa kiểm trên bản sản xuất.
+
+#### 18.21.8 Phase 5D
+
+**Chưa sẵn sàng**: mục 18.21.7 (1–5) còn mở. Phase 5D chưa bắt đầu.

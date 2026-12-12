@@ -1,0 +1,43 @@
+{
+  "runId": "ws2",
+  "attempts": 5,
+  "summary": {
+    "byOutcome": {
+      "snapshot": 5
+    },
+    "firstRefusalIndex": null
+  },
+  "attemptsDetail": [
+    {
+      "index": 1,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 2,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 3,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 7
+    },
+    {
+      "index": 4,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 10
+    },
+    {
+      "index": 5,
+      "outcome": "snapshot",
+      "code": null,
+      "ms": 9
+    }
+  ],
+  "takenAt": "2026-12-12T15:52:11.671Z"
+}

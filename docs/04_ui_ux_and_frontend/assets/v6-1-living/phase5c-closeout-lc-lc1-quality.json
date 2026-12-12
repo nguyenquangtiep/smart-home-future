@@ -1,0 +1,9 @@
+{
+  "runId": "lc1",
+  "scenario": "quality",
+  "measuredAt": "2026-12-12T15:58:02.147Z",
+  "steps": [],
+  "pageErrors": [],
+  "commandRequests": 1,
+  "blocked": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Chất lượng') to be visible\u001b[22m\n\u001b[2m    84 × locator resolved to hidden <select>…</select>\u001b[22m\n"
+}

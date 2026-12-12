@@ -1,0 +1,98 @@
+{
+  "runId": "ai9",
+  "planner": "deterministic router (no external LLM provider)",
+  "cases": [
+    {
+      "key": "bedroom2-75",
+      "message": "Mở rèm phòng ngủ thứ hai 75%",
+      "expected": {
+        "position": 75,
+        "outcome": "plan"
+      },
+      "actual": {
+        "setupPosition": 100,
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:58\n\nĐiều chỉnh Rèm phòng ngủ thứ hai: 75%.\n\nRèm phòng ngủ thứ hai\nMức mở: 75%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "replyAfterRun": "Đã xác nhận, chưa thực hiện\nHết hạn lúc 22:58\n\nĐiều chỉnh Rèm phòng ngủ thứ hai: 75%.\n\nRèm phòng ngủ thứ hai\nMức mở: 75%\nChưa chạy\n\nĐã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy.\n\nĐang thực hiện…",
+        "positionAfter": 75,
+        "realtimeDelivered": true,
+        "streamMessagesAfterStart": [
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1033
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1053
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              100
+            ],
+            "tOffsetMs": 1073
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1073
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              75
+            ],
+            "tOffsetMs": 1348
+          },
+          {
+            "type": "command.updated",
+            "positions": [],
+            "tOffsetMs": 1358
+          },
+          {
+            "type": "device.view",
+            "positions": [
+              75
+            ],
+            "tOffsetMs": 1371
+          }
+        ],
+        "wsSocketsOpenedOnPage": 9,
+        "wsLifecycle": [
+          {
+            "t": 109.19999999552965,
+            "ev": "open",
+            "tOffsetMs": -1120
+          },
+          {
+            "t": 332.19999999552965,
+            "ev": "close",
+            "code": 1006,
+            "reason": "",
+            "tOffsetMs": -897
+          },
+          {
+            "t": 459.5,
+            "ev": "open",
+            "tOffsetMs": -770
+          }
+        ],
+        "streamPositionsAfterStart": [
+          100,
+          75,
+          75
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai9-bedroom2-75.png"
+    }
+  ],
+  "pageErrors": [],
+  "disconnectedBannerVisible": false,
+  "finishedAt": "2026-12-12T15:48:54.675Z"
+}

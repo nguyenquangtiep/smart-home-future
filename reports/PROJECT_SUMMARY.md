@@ -86,3 +86,10 @@ Sofa Legacy không còn làm trống canvas khi file GLB lỗi: nội thất có
 ## V6.1 Phase 5C — rèm chuyển động và ánh sáng cửa sổ (lượt đầu, 2026-12-12)
 
 Rèm phòng khách, phòng ngủ khách, phòng ngủ chính và phòng ngủ thứ hai đều nhận vị trí xác nhận từ backend và di chuyển mượt tới đó. Ban ngày, mở rèm phòng khách làm sàn sáng hơn rõ rệt (138,7 → 179,3, đơn vị luma ảnh). Ban đêm, tường và sofa không đổi khi mở rèm. Sàn và cửa sổ đêm tăng khoảng +17, nguyên nhân chưa xác định. Phase 5C chưa hoàn tất; chi tiết và giới hạn: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## V6.1 Phase 5C — tóm tắt lượt hoàn tất (2026-12-12)
+
+- Rèm phòng khách, phòng ngủ chính, phòng ngủ khách và phòng ngủ thứ hai đều chuyển động tới đích xác nhận; ánh sáng ban ngày theo độ mở; ban đêm bằng 0.
+- Trợ lý (bộ định tuyến xác định) đạt 11/12; thiếu một ca diễn đạt được ghi cho Phase 6.
+- Realtime: mất sự kiện trong kiểm thử do giới hạn bắt tay của máy chủ, không do ứng dụng. Không nới giới hạn.
+- Chưa đóng Phase 5C: còn các kiểm thử chuyển cảnh khi đang chuyển động và đo hiệu năng. Chi tiết: [mục 18.21](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

@@ -226,3 +226,11 @@ UI V3 (nhánh `ui/redesign-v3`, chưa promote): đã triển khai tương tác n
 
 Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên được stub phía trình duyệt, dữ liệu và quyền đi qua API thật bằng identity phát triển); WebSocket chỉ kiểm cho chủ nhà; Render chưa được dự án kiểm trên môi trường này. Lịch sử lệnh chỉ gồm lệnh của phiên hiện tại. Chi tiết trong [UI_V2_RELEASE_GATE](../docs/08_quality_assurance/UI_V2_RELEASE_GATE.md) mục 5.
 
+
+## V6.1 Phase 5C — lượt hoàn tất (2026-12-12, chưa đóng)
+
+- **Trạng thái:** Phase 5C **chưa đóng**. Đã xong: rèm chuyển động, ánh sáng ban ngày trực tiếp và khuếch tán theo phòng, cô lập tầng và tường, realtime (nguyên nhân giới hạn bắt tay đã xác định), trợ lý 11/12, quản trị API và bốn kịch bản cô lập trình duyệt, chất lượng và tải lại. Chưa xong: chuyển phòng/tầng/nhà khi đang chuyển động, ngắt quãng chuyển động trên trình duyệt, tab ẩn, đo hiệu năng và độ trễ ([mục 18.21.7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+- **Phase 5D:** chưa bắt đầu.
+- **Kiểm thử lượt này:** tài liệu 243/243. Các kiểm thử khác (Vitest, build, backend, đánh giá AI) đã chạy ở lượt trước trên cùng mã frontend; lượt này không đổi mã frontend.
+- **Commit cục bộ:** `2cd1e72` (script trợ lý), `1ff9fc8` (tài liệu, quyết định, lộ trình). Lượt này thêm script QA và bằng chứng chưa commit tại thời điểm viết.
+- **Yêu cầu phát hành còn mở:** PostgreSQL, GPU vật lý, điện thoại thật, nhà cung cấp LLM bên ngoài.
