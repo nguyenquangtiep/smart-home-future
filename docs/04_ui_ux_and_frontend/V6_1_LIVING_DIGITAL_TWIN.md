@@ -3576,3 +3576,109 @@ Với các mục trên, các hạng mục 5C có thể bắt đầu sau khi Giá
 - Mọi thay đổi có kiểm thử đơn vị hoặc bằng chứng trình duyệt; không ghi kết quả chưa chạy là đạt.
 - Trình duyệt chạy tuần tự, một trình duyệt mỗi lúc; các máy chủ (API và Vite) do phiên này khởi động và được dừng sau khi xong. Tiến trình MCP Playwright, Codex và các tiến trình khác không thuộc phiên không bị dừng.
 - Không đẩy, không merge, không triển khai, không bắt đầu Phase 5C.
+
+### 18.16 Quyết định chủ sở hữu và cổng trạng thái (Phase 5B, lần 3)
+
+#### 18.16.1 Tóm tắt điều hành
+
+Lần này xử lý hai quyết định của chủ sở hữu (C-5B-4 và C-5B-5) và thêm một cổng toàn vẹn trạng thái khi chuyển nhà. Kết quả được kiểm bằng kiểm thử tự động ở mức bộ định tuyến, API và bộ xử lý trạng thái phía trình duyệt. **Cổng sẵn sàng Phase 5B chưa đạt**: các kiểm tra vòng đời trên trình duyệt (thu phóng, pan, chuyển phòng, lỗi GLB, giải phóng tài nguyên), đo độ trễ xác nhận → khung hình, và đo bếp, phòng ăn chưa được thực hiện trong lần này. **Phase 5C chưa bắt đầu.**
+
+| Hạng mục | Quyết định hoặc kết quả | Trạng thái |
+|---|---|---|
+| C-5B-4 độ sáng và nguồn độc lập | Đặt độ sáng không bật đèn; "Bật đèn ở mức N%" là hai bước rõ ràng; kế hoạch báo "Đèn đang tắt" khi áp dụng cho đèn đang tắt | Đã triển khai và có kiểm thử |
+| C-5B-5 phản hồi xác thực | Không mở rộng hợp đồng trạng thái thiết bị; lệnh bị từ chối nằm trong lịch sử lệnh và nhật ký, có người gửi và lý do | Đã kiểm thử API |
+| Cổng toàn vẹn khi chuyển nhà | Phản hồi REST và lệnh chỉ được ghi vào trạng thái của nhà đang mở | Đã triển khai và có kiểm thử đơn vị |
+| Kiểm thử trình duyệt vòng đời, kitchen/dining, độ trễ | Chưa làm trong lần này | Chưa đạt |
+
+#### 18.16.2 Quyết định C-5B-4: độ sáng và nguồn là hai thuộc tính độc lập
+
+Quyết định của chủ sở hữu: độ sáng và nguồn điện không được ngầm định với nhau. Bộ định tuyến hiện có đã làm đúng điều này; lần này thêm kiểm thử để khóa hành vi và một ghi chú minh bạch trong kế hoạch.
+
+| Câu lệnh | Kế hoạch sinh ra | Hành vi khi thực thi |
+|---|---|---|
+| Đặt độ sáng đèn ở 50% (đèn đang tắt) | Một bước: độ sáng 50 | Đèn vẫn tắt; độ sáng 50 |
+| Bật đèn | Một bước: nguồn bật | Bật, giữ độ sáng đã cấu hình |
+| Bật đèn ở mức 50% | Hai bước: nguồn bật, độ sáng 50 | Hai bước được thực thi và xác minh độc lập |
+| Tắt đèn | Một bước: nguồn tắt | Tắt, giữ độ sáng đã cấu hình |
+| Bật lại đèn | Một bước: nguồn bật | Bật với độ sáng trước đó |
+
+```mermaid
+stateDiagram-v2
+  [*] --> TatGiuSang: Tắt đèn
+  TatGiuSang --> BatGiuSang: Bật đèn / Bật lại đèn
+  BatGiuSang --> TatGiuSang: Tắt đèn
+  TatGiuSang --> TatGiuSang: Đặt độ sáng N%
+  BatGiuSang --> BatGiuSang: Đặt độ sáng N%
+```
+
+**Giới hạn đã nêu rõ.** "Bật đèn ở mức 50%" không phải thao tác nguyên tử. Hai bước được thực thi tuần tự, mỗi bước có xác minh riêng. Nếu bước đầu thành công và bước sau thất bại, đèn sẽ ở trạng thái bật với độ sáng cũ; kế hoạch ghi kết quả của từng bước. Kiến trúc hiện tại không hứa giao dịch nguyên tử.
+
+**Thay đổi mã.** `src/smarthome/agent/router.py`: khi lệnh chỉ đặt độ sáng và mọi thiết bị có nguồn đều báo "tắt" với số liệu còn mới, kế hoạch thêm ghi chú "Đèn đang tắt: chỉ đổi độ sáng, đèn vẫn tắt". Không thêm bước nguồn nào.
+
+**Kiểm thử.** `tests/unit/test_intent_router.py`: bốn ca mới gồm lệnh chỉ độ sáng không đổi nguồn, lệnh bật kèm mức là hai bước, chuỗi bật, tắt, bật lại qua thực thi thật giữ đúng độ sáng, và lệnh bật kèm mức chạy thành công.
+
+#### 18.16.3 Quyết định C-5B-5: phản hồi xác thực tách khỏi trạng thái thiết bị
+
+Quyết định của chủ sở hữu: không mở rộng hợp đồng trạng thái để nhãn "Không được phép" tồn tại sau khi tải lại. Bốn khái niệm được giữ tách biệt:
+
+| Khái niệm | Nơi lưu | Sau khi tải lại |
+|---|---|---|
+| Trạng thái thiết bị đã xác nhận | Trạng thái nhà (`DeviceView`) | Hiển thị đúng, luôn là trạng thái đã xác nhận |
+| Vòng đời lệnh | Bản ghi lệnh trên máy chủ | Có trong lịch sử lệnh của nhà |
+| Phản hồi phân quyền theo người dùng | Trong phiên trình duyệt | Không còn; nhãn chỉ hiện trong phiên |
+| Nhật ký kiểm toán | Nhật ký backend | Lưu `command.rejected` cùng lý do |
+
+**Kiểm thử quyền.** `tests/integration/test_living_home_api.py`:
+
+- Khi khách gửi lệnh bị từ chối, bản ghi có trạng thái `rejected`, người gửi `user-guest` và lý do `FORBIDDEN_ROLE`. Chủ nhà đọc lại lịch sử và thấy cùng bản ghi đó.
+- Khách đọc lịch sử lệnh của nhà nhận 403. Người ngoài nhà nhận 404.
+- Trạng thái đèn không đổi sau lệnh bị từ chối.
+
+**Đánh giá.** Lịch sử lệnh của nhà là dữ liệu chung cho chủ nhà và thành viên, theo thiết kế hiện có. Khách không đọc được. Không có đường nào lộ lịch sử lệnh cho người không được phép.
+
+#### 18.16.4 Cổng toàn vẹn khi chuyển nhà
+
+Mục 4 của yêu cầu đòi hỏi: phản hồi của nhà cũ không được cập nhật nhà đang mở. Ba cơ chế đã có và được kiểm chứng:
+
+1. `App.tsx` gắn `HomeProvider` với khóa theo mã nhà; khi đổi nhà, toàn bộ trạng thái nhà cũ bị hủy.
+2. Luồng realtime từ chối thông điệp của nhà khác (`WRONG_HOME`), đã có kiểm thử từ trước.
+3. **Mới:** `web/src/home/homeGuard.ts`. `HomeProvider` chỉ ghi phản hồi nhà vào trạng thái khi `home.id` khớp với nhà được yêu cầu; lệnh chỉ được ghi khi `home_id` khớp. Phản hồi không khớp làm trang báo lỗi thay vì âm thầm hiển thị dữ liệu sai.
+
+```mermaid
+flowchart LR
+  R[Phản hồi REST hoặc lệnh] --> G{Khớp nhà đang mở?}
+  G -->|có| S[Ghi vào trạng thái nhà]
+  G -->|không| D[Loại bỏ]
+  W[Thông điệp realtime] --> C{home_id khớp?}
+  C -->|có| S
+  C -->|không| X[Đồng bộ lại]
+```
+
+**Kiểm thử.** `web/src/home/homeGuard.test.ts`: bốn ca gồm lệnh đúng nhà được nhận, lô lệnh cũ bị loại, phản hồi nhà khác bị từ chối, phản hồi đúng nhà được giữ nguyên.
+
+**Giới hạn.** Cổng này là kiểm thử đơn vị của hàm thuần. Chưa có kiểm thử render cho `HomeProvider`, vì dự án chưa cấu hình thư viện kiểm thử React, và lần này không thêm phụ thuộc mới. Kiểm chứng thực tế bằng trình duyệt khi chuyển nhà nhiều lần, với phản hồi bị trì hoãn, thuộc mục kiểm tra vòng đời còn lại.
+
+#### 18.16.5 Kết quả kiểm thử của lần này
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` | Đạt |
+| `npx vitest run` | 528/528 đạt (53 tệp), tăng 4 ca mới |
+| `npx vite build` | Đạt |
+| `python -m ruff check .` và `ruff format --check .` | Đạt |
+| `pytest` trên bộ liên quan (router, hành động, API nhà Living, lịch sử lệnh) | 151 đạt |
+
+| `pytest` đầy đủ (`--basetemp` trên Windows) | 1929 đạt, 271 bỏ qua (270 cần PostgreSQL, chưa cấu hình; 1 chỉ chạy trên POSIX), 1 cảnh báo, 113 s |
+| `python eval/scripts/run_eval.py` | 61/61 theo chính sách V6 hiện hành; 60/61 theo kỳ vọng lịch sử. Không sửa kỳ vọng |
+| `pytest tests/unit/test_docs.py` | 243/243 |
+
+#### 18.16.6 Điều kiện Phase 5B và Phase 5C
+
+Cổng sẵn sàng Phase 5C chưa đạt. Còn thiếu:
+
+1. Kiểm tra vòng đời trên trình duyệt: thu phóng, pan, chuyển phòng, lỗi GLB và phục hồi, giải phóng tài nguyên qua nhiều chu kỳ, chuyển nhà khi đang có phản hồi bị trì hoãn.
+2. Độ trễ từ xác nhận đến khung hình: chưa điều tra nguyên nhân giá trị `null`.
+3. Đo đèn bếp và phòng ăn, cùng với kiểm tra vùng sáng ngoài cửa sổ +8.8.
+4. PostgreSQL và GPU thật vẫn là điều kiện phát hành, không chặn phát triển cục bộ.
+
+Phase 5C (rèm động và ánh sáng tự nhiên) chưa được bắt đầu. Mã rèm hiện có (`web/src/twin/livingCurtains.ts`) mới xử lý vị trí đã xác nhận; chuyển động, ánh sáng ban ngày theo rèm chưa được triển khai.

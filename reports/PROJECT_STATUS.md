@@ -60,7 +60,8 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 - Trợ lý AI (bộ định tuyến xác định), quản trị, di động 390 px và Legacy Home: có bằng chứng trình duyệt; LLM ngoài chưa kiểm.
 - Kiểm thử: pytest 1923 đạt / 271 bỏ qua (270 cần PostgreSQL); vitest 524/524; tsc, build, ruff, eval 61/61 (theo chính sách hiện hành), tài liệu 243/243.
 - Commit cục bộ: `eab5111`, `dc9e555`, `6015552`, và commit tài liệu. Chưa push, chưa merge, chưa triển khai.
-- Chờ quyết định: C-5B-4, C-5B-5 trong [DECISION_REGISTER](DECISION_REGISTER.md).
+- Đã quyết định (2026-12-12, lần 3): C-5B-4 độ sáng và nguồn độc lập; C-5B-5 phản hồi xác thực không mở rộng hợp đồng trạng thái; C-5B-6 cổng trạng thái khi chuyển nhà. Chi tiết [mục 18.16](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+- Chưa đạt cổng sẵn sàng Phase 5B (kiểm tra vòng đời trên trình duyệt, độ trễ, bếp và phòng ăn). **Phase 5C chưa bắt đầu.** Kiểm thử: pytest 1929 đạt / 271 bỏ qua; vitest 528/528; eval 61/61.
 
 ## V6 — Trợ lý hội thoại nhận biết ngữ cảnh (PR #56, nháp) — cập nhật 2026-12-11
 

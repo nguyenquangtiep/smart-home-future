@@ -55,6 +55,10 @@ S2-09 bổ sung bằng chứng đa gateway HA, cách ly nhà qua WebSocket và A
 
 Trạng thái: **PARTIAL** (ngày 2026-12-07). Nhánh `feat/s2-10-integration-ha-lab` từ `main` `56607f2`. Gói A (củng cố Level A, ca quyền người phê duyệt trong HA) đã thực hiện. Gói B (lab Level B tái lập được) có mã và script, chưa chạy. Gói C (Level B trên HA thật) **BLOCKED**: Docker daemon không chạy trên máy hiện tại và chưa có môi trường lab được ủy quyền. Level C chờ phần cứng. P0 giữ 7/18. Chi tiết: [S2-10](../docs/08_quality_assurance/S2-10_HA_INTEGRATION_VERIFICATION.md). Gói lab có cổng bật chủ động, digest bắt buộc, mạng cô lập, TLS lab, cấu hình demo và smoke test ngoài `tests/`.
 
+## V6.1 Phase 5B — quyết định chủ sở hữu và cổng trạng thái (2026-12-12)
+
+Đã quyết định và kiểm thử: độ sáng và nguồn độc lập (C-5B-4); phản hồi xác thực không mở rộng hợp đồng trạng thái (C-5B-5); phản hồi nhà cũ không ghi vào nhà đang mở (C-5B-6). Chi tiết: [V6.1, mục 18.16](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md). Cổng sẵn sàng Phase 5B chưa đạt, Phase 5C chưa bắt đầu.
+
 ## G2 — Chất lượng và rủi ro AI (2026-12-09)
 
 Hệ thống đo được kiểm soát AI: 61 kịch bản tiếng Việt, 61/61 đạt, 0 vi phạm bất biến; có sổ 14 rủi ro, bằng chứng kiểm soát và phiên bản chính sách trong bản ghi mới. Chất lượng mô hình AI thật chưa đo. Chi tiết: [PROJECT_STATUS](PROJECT_STATUS.md#g2--chất-lượng-và-rủi-ro-ai--2026-12-09).

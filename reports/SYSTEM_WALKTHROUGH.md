@@ -37,6 +37,14 @@ sequenceDiagram
 
 Các file code trên nằm dưới src/smarthome/, test dưới tests/unit hoặc tests/integration. API input/output đầy đủ ở [Control API](../docs/05_backend/api/control-api.md), domain/DB ở [Database](../docs/05_backend/DATABASE_DESIGN.md). Mỗi lỗi phải đối chiếu code/status thực, không dùng luồng mục tiêu để khẳng định tính năng đã chạy.
 
+## Luồng độ sáng và nguồn đèn — đã triển khai (V6.1, 2026-12-12)
+
+Câu lệnh "đặt độ sáng" chỉ tạo bước độ sáng; "bật đèn ở mức N%" tạo hai bước nguồn rồi độ sáng; mỗi bước được xác minh riêng. Đèn tắt không bị bật ngầm. Chi tiết: [V6.1, mục 18.16.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## Luồng cổng trạng thái khi chuyển nhà — đã triển khai (V6.1, 2026-12-12)
+
+Phản hồi REST, lệnh và thông điệp realtime đều phải khớp nhà đang mở trước khi vào trạng thái. Chi tiết: [V6.1, mục 18.16.4](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
 ## Luồng tương lai — PLANNED
 
 Realtime WS, HA discovery/report/reconnect, UI và Digital Twin, AI structured planning/plan execution, automation/conflict detection, memory/personalization đều chưa triển khai. Luồng dự kiến UI→REST→policy/control→DeviceGateway→evidence→WS→view không cho UI/AI gọi gateway. Xem [LLD](../docs/03_architecture/README.md), [AI](../docs/06_ai_engineering/README.md), [IoT](../docs/07_iot_engineering/README.md). Khi code xuất hiện phải bổ sung input/output, DB, lớp/hàm, business rule, security, lỗi, test và limitations cho từng luồng; không dựng walkthrough runtime giả.

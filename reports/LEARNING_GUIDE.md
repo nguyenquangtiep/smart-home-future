@@ -135,6 +135,10 @@ Nguồn: docs/04_ui_ux_and_frontend/product/ui-desktop.md và VISUAL_DESIGN_STAN
 - Câu hỏi: dữ liệu nào được tin? Ai sở hữu quyết định? Nếu DB/mạng lỗi trước/sau tác động thì sao? Test chứng minh điều gì và chưa chứng minh điều gì?
 - Bài tập: lập bảng input/output/error cho một hàm liên quan; chạy test simulator phù hợp, ghi điều kiện tái lập; đề xuất một ca âm chưa được phủ. Không thay đổi production hoặc nâng trust profile để làm bài tập xanh.
 
+**Bài học V6.1 (Phase 5B):** trạng thái hiển thị phải tách khỏi phản hồi theo người dùng. Nhãn "Không được phép" là phản hồi trong phiên, không phải trạng thái thiết bị. Khi cần lưu lại, dùng lịch sử lệnh và nhật ký, đừng đưa vào hợp đồng trạng thái. Xem [mục 18.16.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+**Bài học V6.1 (cổng trạng thái):** một phản hồi bị trì hoãn không được ghi vào nhà khác chỉ vì component còn tồn tại. Kiểm tra mã nhà trên từng phản hồi; đừng chỉ dựa vào việc remount. Xem [mục 18.16.4](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
 ## 11. AI Agent
 
 Đọc agent/graph.py/nodes.py/tools.py và docs/06_ai_engineering/AI_AGENT_DESIGN.md. Chạy eval hiện có, phân biệt phân loại lời chào theo luật với structured planner; đề xuất plan không đồng nghĩa có tool thực thi.
