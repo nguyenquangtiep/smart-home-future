@@ -3,9 +3,10 @@
 Usage (from the repository root):
     python web/qa/phase5c-closeout-compare.py <before-prefix> <after-prefix> <out-name>
 
-Each prefix is the evidence prefix of one run, e.g. phase5c-closeout-base1 or phase5c-closeout-after1. For every room
-and curtain state it compares the two captures of the same room, camera and state. Results are image brightness
-(Rec. 709 luma, 0 to 255), not physical lux. The script never writes over an existing file: the output name must be new.
+Each prefix is the evidence prefix of one run, for example phase5c-closeout-base1.
+For every room and curtain state the script compares the two captures of the same
+room, camera and state. Results are image brightness (Rec. 709 luma, 0 to 255),
+not physical lux. The output name must be new; existing evidence is never overwritten.
 """
 
 import json
@@ -15,7 +16,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-EVIDENCE = Path(__file__).resolve().parents[2] / "docs" / "04_ui_ux_and_frontend" / "assets" / "v6-1-living"
+EVIDENCE = (
+    Path(__file__).resolve().parents[2]
+    / "docs"
+    / "04_ui_ux_and_frontend"
+    / "assets"
+    / "v6-1-living"
+)
 ROOMS = ["living", "master", "guest", "bedroom2"]
 STATES = ["open", "closed"]
 LUMA = np.array([0.2126, 0.7152, 0.0722])
@@ -51,7 +58,12 @@ def main() -> None:
             before = EVIDENCE / f"{before_prefix}-{room}-{state}.png"
             after = EVIDENCE / f"{after_prefix}-{room}-{state}.png"
             result[room][state] = compare(luma(before), luma(after))
-    payload = {"before": before_prefix, "after": after_prefix, "threshold": CHANGED_THRESHOLD, "rooms": result}
+    payload = {
+        "before": before_prefix,
+        "after": after_prefix,
+        "threshold": CHANGED_THRESHOLD,
+        "rooms": result,
+    }
     out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     print(out_path)
 
