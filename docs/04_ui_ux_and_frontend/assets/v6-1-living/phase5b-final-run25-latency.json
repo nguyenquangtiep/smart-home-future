@@ -1,0 +1,90 @@
+{
+  "runId": "run25",
+  "measuredAt": "2026-12-12T12:43:09.562Z",
+  "clock": "performance.now (browser)",
+  "quality": "medium",
+  "cycles": [
+    {
+      "cycle": 1,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": 6,
+      "commandToStreamMs": 3919,
+      "streamToFrameMs": 1203,
+      "commandToFrameMs": 5122,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 2,
+      "from": true,
+      "to": false,
+      "lightsBefore": 6,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": 4,
+      "commandToStreamMs": 5035,
+      "streamToFrameMs": 2030,
+      "commandToFrameMs": 7066,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 3,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": 6,
+      "commandToStreamMs": 2723,
+      "streamToFrameMs": 3353,
+      "commandToFrameMs": 6075,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 4,
+      "from": true,
+      "to": false,
+      "lightsBefore": 6,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": 4,
+      "commandToStreamMs": 442,
+      "streamToFrameMs": 1471,
+      "commandToFrameMs": 1912,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 5,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": 6,
+      "commandToStreamMs": 317,
+      "streamToFrameMs": 1514,
+      "commandToFrameMs": 1831,
+      "backendConfirmed": true
+    }
+  ],
+  "blocked": [],
+  "sceneReady": {
+    "readyAfterMs": 10088,
+    "final": {
+      "canvasVisible": true,
+      "requiredPresent": true,
+      "probe": {
+        "frames": 8,
+        "drawCalls": 157,
+        "programs": 16,
+        "geometries": 97,
+        "textures": 15
+      }
+    }
+  },
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T12:43:48.617Z"
+}

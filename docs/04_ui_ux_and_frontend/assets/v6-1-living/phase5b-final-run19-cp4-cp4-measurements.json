@@ -1,0 +1,159 @@
+{
+  "runId": "run19",
+  "method": "Rec. 709 mean luma per region on sRGB pixels; clipped share = pixels with luma >= 250. Image brightness, not lux. ",
+  "pairs": {
+    "kitchen": {
+      "off": "phase5b-final-run19-cp4-kitchen-night-lights-off.png",
+      "on": "phase5b-final-run19-cp4-kitchen-night-kitchen-ceiling-on.png",
+      "regions": {
+        "left_wall": {
+          "off": {
+            "mean": 90.8,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 130.8,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 40.0
+        },
+        "counter_top": {
+          "off": {
+            "mean": 77.6,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 99.3,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 21.7
+        },
+        "cabinet_front": {
+          "off": {
+            "mean": 96.1,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 111.5,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 15.4
+        },
+        "floor": {
+          "off": {
+            "mean": 138.1,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 148.7,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 10.6
+        },
+        "window_glass": {
+          "off": {
+            "mean": 53.2,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 75.8,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 22.6
+        }
+      }
+    },
+    "dining": {
+      "off": "phase5b-final-run19-cp4-dining-night-lights-off.png",
+      "on": "phase5b-final-run19-cp4-dining-night-pendant-on.png",
+      "regions": {
+        "table_top": {
+          "off": {
+            "mean": 104.5,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 223.1,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 118.6
+        },
+        "back_wall_right": {
+          "off": {
+            "mean": 95.1,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 95.5,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 0.4
+        },
+        "floor_left": {
+          "off": {
+            "mean": 104.3,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 107.2,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 2.9
+        },
+        "chair_left_seat": {
+          "off": {
+            "mean": 53.0,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 72.0,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 19.0
+        },
+        "window_glass_left": {
+          "off": {
+            "mean": 66.4,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 71.5,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 5.1
+        },
+        "window_glass_right": {
+          "off": {
+            "mean": 36.9,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 37.4,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 0.5
+        }
+      }
+    }
+  },
+  "adjacency_living_delta_mean": {
+    "kitchen-only": {
+      "wall_above_painting": 0.0,
+      "floor_right_of_sofa": 0.0,
+      "sofa_seat": 0.0,
+      "exterior_window": 0.0
+    },
+    "dining-only": {
+      "wall_above_painting": 0.0,
+      "floor_right_of_sofa": 0.0,
+      "sofa_seat": 0.0,
+      "exterior_window": 0.0
+    }
+  },
+  "exterior_ablation_window_mean": {
+    "exterior_window": {
+      "no_exterior": 87.0,
+      "exterior": 54.6
+    }
+  }
+}

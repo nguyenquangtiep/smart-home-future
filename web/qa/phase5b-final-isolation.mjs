@@ -4,12 +4,13 @@
 // only controlled difference is timing or the home named in the payload.
 //   RUN_ID=run3 SCENARIO=history-delay node qa/phase5b-final-isolation.mjs
 // Scenarios: history-delay | command-delay | wrong-home-payload | ws-wrong-home | authorization
+import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { BASE, launch, openSession, writeFailureDiagnostics } from "./lib.mjs";
 
 const RUN_ID = process.env.RUN_ID ?? "run3";
 const SCENARIO = process.env.SCENARIO ?? "history-delay";
-const OUT_DIR = process.env.OUT_DIR ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living";
+const OUT_DIR = process.env.OUT_DIR ?? fileURLToPath(new URL("../../docs/04_ui_ux_and_frontend/assets/v6-1-living", import.meta.url));
 const PREFIX = `phase5b-iso-${RUN_ID}-${SCENARIO}`;
 const API = "http://127.0.0.1:8000";
 const VIEWPORT = { width: 1440, height: 900 };
@@ -36,7 +37,7 @@ async function openBothHomes(browser) {
       }),
     }),
   );
-  session.page.on("pageerror", (e) => out.pageErrors.push(`pageerror: ${e.message.slice(0, 200)}`));
+  session.page.on("pageerror", (e) => out.pageErrors.push(`pageerror: ${e.message.slice(0, 200)} | stack: ${(e.stack ?? "").slice(0, 900)}`));
   return session;
 }
 

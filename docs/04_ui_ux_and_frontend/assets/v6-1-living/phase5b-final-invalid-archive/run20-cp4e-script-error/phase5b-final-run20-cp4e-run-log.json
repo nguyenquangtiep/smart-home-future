@@ -1,0 +1,43 @@
+{
+  "steps": [
+    {
+      "sceneReady": {
+        "readyAfterMs": 3388,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": null
+        }
+      }
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 1868,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": null
+        }
+      }
+    }
+  ],
+  "errors": [
+    "scenario: Cannot read properties of undefined (reading 'includes')"
+  ],
+  "failure": {
+    "label": "phase5b-final-run20-cp4e-scenario",
+    "takenAt": "2026-12-12T12:21:44.915Z",
+    "url": "http://localhost:5173/",
+    "framesIn500ms": 74,
+    "memory": {
+      "usedMB": 51,
+      "limitMB": 4192
+    },
+    "scroll": {
+      "y": 0,
+      "height": 953,
+      "viewport": 900
+    },
+    "renderer": null
+  }
+}

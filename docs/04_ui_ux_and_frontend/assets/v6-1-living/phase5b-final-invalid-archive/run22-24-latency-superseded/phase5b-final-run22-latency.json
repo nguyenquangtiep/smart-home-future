@@ -1,0 +1,108 @@
+{
+  "runId": "run22",
+  "measuredAt": "2026-12-12T12:24:21.673Z",
+  "clock": "performance.now (browser)",
+  "quality": "medium",
+  "cycles": [
+    {
+      "cycle": 1,
+      "from": true,
+      "to": false,
+      "lightsBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 179,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 2,
+      "from": false,
+      "to": true,
+      "lightsBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 199,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 3,
+      "from": true,
+      "to": false,
+      "lightsBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 198,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 4,
+      "from": false,
+      "to": true,
+      "lightsBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 196,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 5,
+      "from": true,
+      "to": false,
+      "lightsBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 209,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    }
+  ],
+  "blocked": [
+    {
+      "cycle": 1,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    },
+    {
+      "cycle": 2,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    },
+    {
+      "cycle": 3,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    },
+    {
+      "cycle": 4,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    },
+    {
+      "cycle": 5,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    }
+  ],
+  "sceneReady": 3617,
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T12:32:02.523Z"
+}

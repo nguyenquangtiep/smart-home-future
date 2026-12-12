@@ -1,0 +1,106 @@
+{
+  "runId": "run24",
+  "measuredAt": "2026-12-12T12:34:50.655Z",
+  "clock": "performance.now (browser)",
+  "quality": "medium",
+  "cycles": [
+    {
+      "cycle": 1,
+      "from": true,
+      "to": false,
+      "lightsBefore": 6,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 2,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 3,
+      "from": true,
+      "to": false,
+      "lightsBefore": 6,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 4,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": null,
+      "backendConfirmed": true
+    },
+    {
+      "cycle": 5,
+      "from": true,
+      "to": false,
+      "lightsBefore": 6,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "lightsAfter": null,
+      "backendConfirmed": true
+    }
+  ],
+  "blocked": [
+    {
+      "cycle": 1,
+      "reason": "stream message or completed frame not observed within 90 s",
+      "streamObserved": false,
+      "frameObserved": false
+    },
+    {
+      "cycle": 2,
+      "reason": "stream message or completed frame not observed within 90 s",
+      "streamObserved": false,
+      "frameObserved": false
+    },
+    {
+      "cycle": 3,
+      "reason": "stream message or completed frame not observed within 90 s",
+      "streamObserved": false,
+      "frameObserved": false
+    },
+    {
+      "cycle": 4,
+      "reason": "stream message or completed frame not observed within 90 s",
+      "streamObserved": false,
+      "frameObserved": false
+    },
+    {
+      "cycle": 5,
+      "reason": "stream message or completed frame not observed within 90 s",
+      "streamObserved": false,
+      "frameObserved": false
+    }
+  ],
+  "sceneReady": {
+    "readyAfterMs": 10680,
+    "final": {
+      "canvasVisible": true,
+      "requiredPresent": true,
+      "probe": {
+        "frames": 22,
+        "drawCalls": 148,
+        "programs": 16,
+        "geometries": 97,
+        "textures": 15
+      }
+    }
+  },
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T12:42:37.184Z"
+}

@@ -1,0 +1,105 @@
+{
+  "method": "Rec. 709 mean luma and clipped share (luma >= 250) per fixed region; image brightness, not lux. ",
+  "pairs": {
+    "exterior_shown": {
+      "off": "phase5b-final-run19-cp4-living-night-lights-off-exterior.png",
+      "on": "phase5b-final-run21-cp4e-living-night-living-ceiling-exterior.png",
+      "regions": {
+        "wall_above_painting": {
+          "off": {
+            "mean": 92.3,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 166.0,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 73.7
+        },
+        "floor_right_of_sofa": {
+          "off": {
+            "mean": 115.1,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 115.8,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 0.7
+        },
+        "sofa_seat": {
+          "off": {
+            "mean": 61.7,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 162.1,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 100.4
+        },
+        "exterior_window": {
+          "off": {
+            "mean": 54.6,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 63.4,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 8.8
+        }
+      }
+    },
+    "exterior_hidden": {
+      "off": "phase5b-final-run19-cp4-living-night-lights-off-no-exterior.png",
+      "on": "phase5b-final-run21-cp4e-living-night-living-ceiling-no-exterior.png",
+      "regions": {
+        "wall_above_painting": {
+          "off": {
+            "mean": 92.3,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 166.0,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 73.7
+        },
+        "floor_right_of_sofa": {
+          "off": {
+            "mean": 115.1,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 115.8,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 0.7
+        },
+        "sofa_seat": {
+          "off": {
+            "mean": 61.7,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 162.1,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 100.4
+        },
+        "exterior_window": {
+          "off": {
+            "mean": 87.0,
+            "clipped_share_pct": 0.0
+          },
+          "on": {
+            "mean": 95.9,
+            "clipped_share_pct": 0.0
+          },
+          "delta_mean": 8.9
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "runId": "run23",
+  "measuredAt": "2026-12-12T12:32:13.612Z",
+  "clock": "performance.now (browser)",
+  "quality": "medium",
+  "cycles": [
+    {
+      "cycle": 1,
+      "from": false,
+      "to": true,
+      "lightsBefore": 4,
+      "markerLabelBefore": null,
+      "httpStatus": 202,
+      "commandStatus": "dispatched",
+      "postReturnedMs": 4375,
+      "labelAtSet": false,
+      "frameAtSet": false,
+      "lightsAfter": null,
+      "backendConfirmed": true
+    }
+  ],
+  "blocked": [
+    {
+      "cycle": 1,
+      "reason": "label or frame not observed within 90 s",
+      "labelAt": null,
+      "frameAt": null
+    }
+  ],
+  "sceneReady": 8306,
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T12:34:00.846Z"
+}
