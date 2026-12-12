@@ -15,6 +15,8 @@ import { ContactDecals3D } from "./LivingDecals3D";
 import { blocksRoomView, hiddenByCutaway, SMALL_ROOM_SIDE, type PlanPoint, type RoomCutawayView } from "./livingCutaway";
 import { mergeBoxes } from "./livingGeometryBuild";
 import { QUALITY_PROFILES, type QualityLevel } from "./livingQuality";
+import { LIGHT_BUDGET, budgetedFixtures, type FixtureLighting } from "./livingLights";
+import { LivingLights3D } from "./LivingLights3D";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
@@ -93,6 +95,10 @@ interface Props {
   curtainClosures?: ReadonlyMap<string, number>;
   /** Simulated clock hour from the time control (environment.ts). Changes lighting only, never device state. */
   simulatedHour?: number;
+  /** Registered lights with their confirmed state (livingLights.ts). Empty when the Living Home is only a preview. */
+  lighting?: readonly FixtureLighting[];
+  /** Shows the procedural exterior seen through the windows. Inspection only: hiding it changes no lighting or state. */
+  exteriorVisible?: boolean;
 }
 
 /** One state marker per device. A click only reports the device id; the page decides what the click opens. */
@@ -535,6 +541,8 @@ function Scene({
   onSelectMarker,
   curtainClosures,
   simulatedHour = DEFAULT_SIMULATED_HOUR,
+  lighting,
+  exteriorVisible = true,
   active,
 }: Omit<Props, "active"> & { house: HouseConfig; active: boolean }) {
   const scene = useThree((state) => state.scene);
@@ -591,6 +599,10 @@ function Scene({
   // The JSX deliberately sets no intensity or position: React would re-apply those on every render and undo the rig.
   const lightingHandles: LightingHandles = { scene, hemisphere, sun, sunTarget, fill, windowLight, exterior: exteriorMaterials };
   const initialSky = useMemo(() => environmentAt(simulatedHour).skyColor, []);
+  // Fixtures are mounted per quality level (budgetedFixtures). Rooms on floors that are not on screen are hidden.
+  const fixtures = useMemo(() => budgetedFixtures(lighting ?? [], quality), [lighting, quality]);
+  const visibleRooms = useMemo(() => new Set(house.rooms.map((room) => room.id).filter((id) => roomVisibleInView(house, id, floorView))), [house, floorView]);
+  const furnitureKey = `${shown.join(",")}|${detailRoomId ?? ""}|${quality}`;
 
   return (
     <>
@@ -616,7 +628,9 @@ function Scene({
       />
       {/* Soft light that spreads into the room without casting shadows. Its strength follows the shared model (fillIntensity). */}
       <directionalLight ref={fill} position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} />
-      <ExteriorBackdrop materials={exteriorMaterials} />
+      <group visible={exteriorVisible}>
+        <ExteriorBackdrop materials={exteriorMaterials} />
+      </group>
       {preset !== null && profile.contactShadows && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
       <LivingWindowFrame house={house} />
       {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
@@ -648,6 +662,7 @@ function Scene({
       )}
       <DeviceMarkers3D markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
       <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
+      <LivingLights3D fixtures={fixtures} bounce={LIGHT_BUDGET[quality].accents} shadows={LIGHT_BUDGET[quality].downlightShadows} visibleRooms={visibleRooms} sceneKey={furnitureKey} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
@@ -674,6 +689,8 @@ export function LivingHouse3D({
   onSelectMarker,
   curtainClosures,
   simulatedHour,
+  lighting,
+  exteriorVisible,
 }: Props) {
   const profile = QUALITY_PROFILES[quality];
   const initial = useMemo(() => {
@@ -706,6 +723,8 @@ export function LivingHouse3D({
         onSelectMarker={onSelectMarker}
         curtainClosures={curtainClosures}
         simulatedHour={simulatedHour}
+        lighting={lighting}
+        exteriorVisible={exteriorVisible}
         active={active}
       />
     </Canvas>

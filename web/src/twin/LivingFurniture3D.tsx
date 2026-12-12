@@ -24,6 +24,7 @@ import { liftedCurtainPanel } from "./livingCurtains";
 import type { CurtainPrimitive, Primitive } from "./livingPrimitives";
 import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
 import type { AssetPolicy, QualityProfile } from "./livingQuality";
+import { LIGHT_FIXTURE_REFS } from "./livingLights";
 
 /** Number of columns the curtain surface is split into; enough for smooth pleats. */
 const CURTAIN_COLUMNS = 48;
@@ -134,9 +135,11 @@ function SeparateMesh({ piece, maps }: { piece: SeparatePiece; maps: PbrMaps | n
       </mesh>
     );
   }
-  const glow = piece.glow ? { emissive: "#ffffff", emissiveIntensity: 0.9 } : {};
+  // A registered light's part is lit from its confirmed state (LivingLights3D), so it has no fixed glow here.
+  const fixture = LIGHT_FIXTURE_REFS.has(piece.id);
+  const glow = piece.glow && !fixture ? { emissive: "#ffffff", emissiveIntensity: 0.9 } : {};
   return (
-    <mesh geometry={piece.geometry} castShadow receiveShadow>
+    <mesh name={piece.id} geometry={piece.geometry} castShadow receiveShadow>
       <meshStandardMaterial {...surfaceProps(piece.role, piece.colour, maps)} {...glow} />
     </mesh>
   );

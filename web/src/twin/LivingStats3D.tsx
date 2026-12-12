@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Mesh } from "three";
+import { Light, Mesh, PointLight, SpotLight } from "three";
 
 /** Counters the inspection probe reads from the page. Only written when the URL asks for them (?stats=1). */
 export interface LivingRenderStats {
@@ -17,6 +17,12 @@ export interface LivingRenderStats {
   /** Meshes in the scene graph right now. */
   sceneMeshes: number;
   programs: number;
+  /** Visible lights with a non-zero intensity right now, and how many of them are spot and point lights. */
+  activeLights: number;
+  activeSpotLights: number;
+  activePointLights: number;
+  /** Active lights that cast shadows. Each one costs a shadow render pass. */
+  shadowPasses: number;
   /** Recent frame-to-frame intervals in milliseconds (last 600 frames). */
   frameTimes: number[];
 }
@@ -33,6 +39,16 @@ export function statsRequested(): boolean {
 }
 
 const MAX_SAMPLES = 600;
+
+/** Whether a light is drawn: it and all its ancestors are visible, and its intensity is not zero. */
+function isLightInUse(light: Light): boolean {
+  let node: Light["parent"] = light;
+  while (node !== null) {
+    if (!node.visible) return false;
+    node = node.parent;
+  }
+  return light.intensity > 0;
+}
 
 /** Records renderer counters and frame intervals each frame. Renders nothing. */
 export function LivingStats3D() {
@@ -52,6 +68,10 @@ export function LivingStats3D() {
       sceneGeometries: 0,
       sceneMeshes: 0,
       programs: 0,
+      activeLights: 0,
+      activeSpotLights: 0,
+      activePointLights: 0,
+      shadowPasses: 0,
       frameTimes: [],
     };
     return () => {
@@ -81,11 +101,28 @@ export function LivingStats3D() {
     stats.programs = gl.info.programs?.length ?? 0;
     const geometryIds = new Set<string>();
     let meshes = 0;
+    let lights = 0;
+    let spots = 0;
+    let points = 0;
+    let shadows = 0;
     scene.traverse((node) => {
+      if (node instanceof Light) {
+        // A light counts only when the renderer would use it: it is visible and its intensity is not zero.
+        if (!isLightInUse(node)) return;
+        lights += 1;
+        if (node instanceof SpotLight) spots += 1;
+        if (node instanceof PointLight) points += 1;
+        if (node.castShadow) shadows += 1;
+        return;
+      }
       if (!(node instanceof Mesh)) return;
       meshes += 1;
       geometryIds.add(node.geometry.uuid);
     });
+    stats.activeLights = lights;
+    stats.activeSpotLights = spots;
+    stats.activePointLights = points;
+    stats.shadowPasses = shadows;
     stats.sceneGeometries = geometryIds.size;
     stats.sceneMeshes = meshes;
   });

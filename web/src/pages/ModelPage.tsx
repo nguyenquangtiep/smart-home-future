@@ -12,6 +12,7 @@ import type { CameraView } from "../twin/cameraViews";
 import { FLOOR_VIEWS, roomVisibleInView, type FloorView, type HouseChoice } from "../twin/housePreview";
 import { LIVING_HOME } from "../twin/houseModel";
 import { LIVING_HOME_ID, livingBindings, sceneMarkers } from "../twin/livingDevices";
+import { lightingPlan } from "../twin/livingLights";
 import { useConfirmedCurtainClosures } from "../twin/useConfirmedCurtains";
 import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
@@ -91,6 +92,8 @@ export function ModelPage({
   const quality = useMemo(() => resolveQuality(qualitySetting, deviceSignals()), [qualitySetting]);
   // Hides the walls close to the inspection camera. It is on by default, because small rooms need it.
   const [cutaway, setCutaway] = useState(true);
+  // Hides the procedural exterior seen through the windows, for inspection only. The lighting is not affected.
+  const [showExterior, setShowExterior] = useState<boolean>(true);
   const chooseQuality = (value: string) => {
     if (!isQualitySetting(value)) return;
     setQualitySetting(value);
@@ -112,6 +115,8 @@ export function ModelPage({
   const selected = living && !liveHome ? null : (devices.find((d) => d.id === selectedId) ?? null);
   // Living device markers exist only when the Living home is active. Each one carries a backend-derived state.
   const markers = useMemo(() => (liveHome ? sceneMarkers(LIVING_BINDINGS.bindings, devices, commands) : []), [liveHome, devices, commands]);
+  // Confirmed state of the registered lights. Only the backend value (and its trust status) decides a light.
+  const lighting = useMemo(() => (liveHome ? lightingPlan(devices, LIVING_BINDINGS.bindings) : []), [liveHome, devices]);
   // Curtain panels follow the confirmed backend position. Held values are cleared when Living Home is not active.
   const curtainClosures = useConfirmedCurtainClosures(LIVING_BINDINGS.bindings, devices, liveHome);
   const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
@@ -334,6 +339,10 @@ export function ModelPage({
                       <span>Nhìn về cửa sổ khi xem phòng</span>
                     </label>
                     <label className="inspect__check">
+                      <input type="checkbox" checked={showExterior} onChange={(event) => setShowExterior(event.target.checked)} />
+                      <span>Hiện cảnh ngoài cửa sổ</span>
+                    </label>
+                    <label className="inspect__check">
                       <input type="checkbox" checked={cutaway} onChange={(event) => setCutaway(event.target.checked)} />
                       <span>Ẩn tường gần camera khi xem phòng</span>
                     </label>
@@ -457,6 +466,8 @@ export function ModelPage({
                 onSelectMarker={liveHome ? selectDevice : undefined}
                 curtainClosures={curtainClosures}
                 simulatedHour={simulatedHour}
+                lighting={lighting}
+                exteriorVisible={showExterior}
               />
             </SceneBoundary>
           </div>
