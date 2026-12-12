@@ -128,3 +128,41 @@ export async function writeFailureDiagnostics(page, dir, label, selector = null)
   await page.screenshot({ path: `${dir}/${label}-failure.png` }).catch(() => {});
   return report;
 }
+
+/**
+ * Bounded scene readiness for SwiftShader (Phase 5B final). It does not require an interactive frame rate.
+ * Ready means: the canvas is visible; at least one relevant rendered frame has completed (counter `frames` >= 1
+ * with draw calls > 0) when the renderer probe exists; the renderer counters are equal in two samples taken one
+ * second apart; and the required UI selector, when given, matches at least once. Pages without the probe (the
+ * Legacy scene) are ready when the canvas is visible and the UI selector matches, after one settle second.
+ * Throws with the last sample on timeout, so the caller can record a blocked checkpoint and continue.
+ */
+export async function waitForSceneReady(page, { timeoutMs = 120000, requiredSelector = null } = {}) {
+  const started = Date.now();
+  let previous = null;
+  let last = null;
+  while (Date.now() - started < timeoutMs) {
+    last = await page.evaluate((selector) => {
+      const stats = window.__livingStats ?? null;
+      return {
+        canvasVisible: [...document.querySelectorAll(".stage__canvas canvas")].some((c) => c.getBoundingClientRect().width > 0),
+        requiredPresent: selector === null || document.querySelector(selector) !== null,
+        probe: stats === null ? null : { frames: stats.frames, drawCalls: stats.drawCalls, programs: stats.programs, geometries: stats.geometries, textures: stats.textures },
+      };
+    }, requiredSelector);
+    const base = last.canvasVisible && last.requiredPresent;
+    const completed = last.probe === null ? true : last.probe.frames >= 1 && last.probe.drawCalls > 0;
+    const stable =
+      previous !== null &&
+      (last.probe === null ||
+        (previous.probe !== null &&
+          previous.probe.drawCalls === last.probe.drawCalls &&
+          previous.probe.programs === last.probe.programs &&
+          previous.probe.geometries === last.probe.geometries &&
+          previous.probe.textures === last.probe.textures));
+    if (base && completed && stable) return { readyAfterMs: Date.now() - started, final: last };
+    previous = last;
+    await page.waitForTimeout(1000);
+  }
+  throw new Error(`scene not ready within ${timeoutMs} ms; last sample ${JSON.stringify(last)}`);
+}
