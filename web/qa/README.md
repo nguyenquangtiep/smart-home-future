@@ -27,3 +27,31 @@ Ví dụ: `BASE_URL=http://127.0.0.1:4173/ OUT_DIR=C:\tmp\shots node poc-shots.m
 - Phiên đăng nhập là **route giả lập** phía trình duyệt. Dữ liệu và lệnh vẫn đi qua API thật bằng identity phát triển (`X-Dev-User`). Đây không phải đăng nhập thật.
 - FPS đo bằng SwiftShader chỉ là tham khảo, không phải hiệu năng phần cứng thật.
 - Cần API chạy với `SMARTHOME_ALLOWED_ORIGINS` chứa origin của trang đang chụp, nếu không WebSocket bị từ chối.
+
+## Phase 5B closeout (V6.1)
+
+Các script dưới đây chạy tuần tự, mỗi lúc một trình duyệt. Cần API ở `127.0.0.1:8000` (có `SMARTHOME_LIVING_HOME_ENABLED=true` và `SMARTHOME_DEV_IDENTITY_ENABLED=true`) và Vite ở `BASE_URL`. Chạy từ thư mục `web/`. Mỗi lần chạy dùng `PHASE_PREFIX` hoặc `OUT_FILE` riêng để không ghi đè bằng chứng cũ.
+
+| Script | Mục đích | Kết quả ghi vào |
+|---|---|---|
+| `phase5b-lighting-lifecycle.mjs` | Vòng đời renderer: nhàn rỗi, bật/tắt đèn, đổi giờ, chất lượng, tầng, chuyển nhà, xoay camera | `OUT_FILE` |
+| `phase5b-closeout-light-sequence.mjs` | Chạy từng bước của lệnh bật/tắt đèn, có hoặc không chờ trang sẵn sàng, để tìm bước lỗi | `OUT_FILE` |
+| `phase5b-closeout-probe-2d.mjs` | Đo thời gian từ lúc bấm nút 2D đến khi marker xuất hiện | `OUT_FILE` |
+| `phase5b-closeout-assistant.mjs` | Trợ lý AI qua bộ định tuyến xác định, lệnh tiếng Việt, rồi đọc lại trạng thái và nhật ký | `OUT_FILE`, `PHASE_PREFIX` |
+| `phase5b-closeout-mobile-legacy.mjs` | Smoke test 390 × 844: nhà Living, đèn qua marker, chuyển sang Legacy Home, điều khiển thiết bị Legacy, quay lại | `OUT_FILE`, `PHASE_PREFIX` |
+| `phase5b-closeout-house-switch-probe.mjs` | Đọc không thay đổi trạng thái: kiểm tra chuyển nhà trên màn hình điện thoại (phát hiện lỗi quay về trang chủ) | stdout |
+| `phase5b-closeout-canvas-probe.mjs` | Đọc không thay đổi trạng thái: liệt kê canvas WebGL của trang 3D | stdout |
+| `phase5b-governance.mjs` | Kiểm thử quản trị trên luồng đèn (từ chối theo vai trò, cô lập người dùng và nhà, thời gian mô phỏng không gửi lệnh) | `PHASE_PREFIX` |
+
+Ví dụ lệnh tái lập:
+
+```bash
+cd web
+PHASE_PREFIX=phase5b-closeout-lifecycle OUT_FILE=../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-closeout-lifecycle.json node qa/phase5b-lighting-lifecycle.mjs
+PHASE_PREFIX=phase5b-closeout-assistant-run4 OUT_FILE=../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-closeout-assistant-run4.json node qa/phase5b-closeout-assistant.mjs  # đặt tiền tố mới cho mỗi lần chạy
+PHASE_PREFIX=phase5b-closeout-mobile-final2 OUT_FILE=../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-closeout-mobile-legacy-final2.json node qa/phase5b-closeout-mobile-legacy.mjs
+PHASE_PREFIX=phase5b-closeout-governance node qa/phase5b-governance.mjs
+python qa/phase5b-lighting-brightness.py ../docs/04_ui_ux_and_frontend/assets/v6-1-living phase5b-closeout-wall1 ../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-closeout-wall1-brightness.json --overlay ../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-closeout-wall1-roi-overlay.png
+```
+
+Giới hạn: đo bằng SwiftShader (WebGL phần mềm), không phải GPU thật. Các số thời gian chờ là số đo trên máy này. Phiên đăng nhập vẫn là route giả lập phía trình duyệt; dữ liệu và lệnh đi qua API thật.
