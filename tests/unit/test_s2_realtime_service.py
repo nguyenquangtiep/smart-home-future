@@ -443,15 +443,26 @@ def test_scheduler_survives_a_failing_tick():
     async def body():
         control, hub, service, _, _ = await setup(tick_s=0.001)
         boom = {"n": 0}
+        # Wait on the failing tick itself, not a fixed sleep, so machine speed does not matter.
+        second_failure = asyncio.Event()
+        third_failure = asyncio.Event()
 
         async def failing(limit=64):
             boom["n"] += 1
+            if boom["n"] >= 2:
+                second_failure.set()
+            if boom["n"] >= 3:
+                third_failure.set()
             raise RuntimeError("secret detail")
 
         control.expire_due_confirmations = failing
         service.start()
-        await asyncio.sleep(0.02)
+        # The timeout is a safety bound: a scheduler that stops ticking fails instead of hanging.
+        await asyncio.wait_for(second_failure.wait(), timeout=5)
         assert boom["n"] >= 2 and service.running
+        # A third failing tick proves the loop kept running beyond a single retry.
+        await asyncio.wait_for(third_failure.wait(), timeout=5)
+        assert service.running
         await service.stop()
 
     asyncio.run(body())
