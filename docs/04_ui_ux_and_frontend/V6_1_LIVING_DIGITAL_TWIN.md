@@ -3029,3 +3029,232 @@ Không đẩy lên remote, không merge, không triển khai.
 3. Quyết định có chấp nhận partial frame là giới hạn đã biết hay tiếp tục điều tra.
 
 Không có mục nào trong 5A được mô tả là đã kiểm chứng trên GPU hay thiết bị di động thật.
+
+## 18. Giai đoạn 5B: chiếu sáng nhân tạo theo trạng thái đã xác nhận
+
+### 18.1 Tóm tắt điều hành
+
+Phase 5B thêm ánh sáng nhân tạo có vị trí trong không gian 3D. Đèn chỉ thay đổi khi trạng thái thiết bị đã được backend xác nhận; đổi giờ mô phỏng không gửi lệnh nào. Trên ảnh chụp thật, đèn trần phòng khách làm sáng ghế sofa rõ rệt vào ban đêm (độ sáng ảnh từ 61.7 lên 126.1), còn phòng khách mà không có đèn bật thì không đổi. Phòng khách và phòng ngủ khách độc lập: bật đèn phòng này không làm thay đổi phòng kia (chênh lệch 0.0 ở mọi vùng đo).
+
+Có hai điểm chưa đạt. Thứ nhất, **tường sau phòng khách gần như không sáng thêm** (+0.3 ở đêm), nên yêu cầu "tường được chiếu sáng rõ" chưa đạt. Thứ hai, **kịch bản vòng đời renderer có đèn bật chưa chạy được** trong ba lần thử; đã ghi nhận bằng chứng chẩn đoán và báo là bị chặn. Ngoài ra, trợ lý AI, chụp chế độ màn hình điện thoại, kiểm tra Legacy Home và chạy lại toàn bộ backend chưa được thực hiện trong phiên này.
+
+### 18.2 Kiểm kê đèn đã đăng ký
+
+Nhà Living có 20 thiết bị mô phỏng, trong đó **9 thiết bị là đèn**. Các đèn đều có hai khả năng: bật/tắt (`on_off`) và độ sáng (`brightness`, 1–100 %). **Không có khả năng màu sắc hoặc nhiệt độ màu**, nên mọi đèn dùng cùng một màu ấm cố định `#ffd9a6`; đây là thiết kế hình ảnh, không phải trạng thái thiết bị.
+
+| Mã thiết bị | Tên | Tầng / phòng (`roomId`) | Điểm gắn (`attachment`, tọa độ m) | Loại chiếu sáng | Ghi chú |
+|---|---|---|---|---|---|
+| `lh-light-living-ceiling` | Đèn trần phòng khách | Tầng trệt / `lh-living` | `att-living-ceiling` (5.5, 2.79, 2.5) | downlight | bounce; bóng đổ ở High |
+| `lh-light-living-floor` | Đèn cây phòng khách | Tầng trệt / `lh-living` | `att-living-floor-lamp` (3.45, 1.5, 0.75) | spot 90°, hướng về tâm phòng | |
+| `lh-light-kitchen-ceiling` | Đèn trần bếp | Tầng trệt / `lh-kitchen` | `att-kitchen-ceiling` (9.8, 2.79, 2.0) | downlight, chùm thu hẹp theo tường | tránh sang phòng khách |
+| `lh-light-dining-pendant` | Đèn thả phòng ăn | Tầng trệt / `lh-dining` | `att-dining-pendant` (1.3, 1.85, 5.2) | downlight 55° | |
+| `lh-light-guest-bedside` | Đèn đầu giường phòng ngủ khách | Tầng trệt / `lh-guest` | `att-guest-bedside` (9.3, 0.62, 5.1) | spot 90° | |
+| `lh-light-master-ceiling` | Đèn trần phòng ngủ chính | Tầng lầu / `lh-master` | `att-master-ceiling` (3.0, 2.79, 2.5) | downlight | |
+| `lh-light-master-bedside-a` | Đèn đầu giường A | Tầng lầu / `lh-master` | `att-master-bedside-west` (0.6, 0.6, 1.0) | spot 90° | |
+| `lh-light-master-bedside-b` | Đèn đầu giường B | Tầng lầu / `lh-master` | `att-master-bedside-east` (0.6, 0.6, 3.9) | spot 90° | |
+| `lh-light-bedroom2-bedside` | Đèn đầu giường phòng ngủ thứ hai | Tầng lầu / `lh-bedroom-2` | `att-bedroom2-bedside` (9.2, 0.6, 0.5) | spot 90° | |
+
+Các phòng nằm trong mô hình `houseModel.ts`: tầng trệt (`living-ground`) gồm sảnh, phòng khách, bếp, phòng ăn, phòng ngủ khách và WC; tầng lầu (`living-upper`) gồm phòng ngủ chính, phòng ngủ thứ hai, WC, hành lang, phòng làm việc và ban công.
+
+Không thêm thiết bị mới. Các chi tiết phát sáng không gắn với thiết bị (ví dụ đèn gầm bếp, `kitchen-underglow`) vẫn sáng cố định như trước, không do backend điều khiển và không được coi là đèn đã đăng ký.
+
+### 18.3 Kiến trúc chiếu sáng
+
+Luồng xử lý giữ nguyên ranh giới đã có:
+
+```mermaid
+flowchart LR
+  A[Yêu cầu từ người dùng hoặc trợ lý] --> B[Phân quyền và chính sách]
+  B --> C[Thực thi qua ControlService]
+  C --> D[Xác minh báo cáo]
+  D --> E[Trạng thái đã xác nhận trong backend]
+  E --> F[lightingPlan trong livingLights.ts]
+  F --> G[LivingLights3D: spot, point, bounce]
+```
+
+- `web/src/twin/livingLights.ts`: ánh xạ thuần (không dùng three.js), gồm cấu hình quang học, kiểm kê, chuyển trạng thái thiết bị thành trạng thái đèn, và kế hoạch chiếu sáng. Cấu hình tĩnh (vị trí, cường độ candela, tầm chiếu, góc chùm) tách khỏi trạng thái động.
+- `web/src/twin/LivingLights3D.tsx`: tạo đèn three.js một lần cho mỗi canvas. Cường độ và hiển thị được ghi trực tiếp, không đưa vào JSX, nên đổi trạng thái không dựng lại hình học tĩnh.
+- Bounce (ánh sáng phản chiếu phòng): mỗi downlight có thêm một điểm sáng yếu để chiếu tường và trần gần đèn. Tầm chiếu được giới hạn bởi khoảng cách tới tường gần nhất, nên không tràn sang phòng khác; có kiểm thử xác nhận điều này.
+- Chất lượng: Low chỉ có downlight; Medium và High có đèn phụ; bóng đổ chỉ bật ở High.
+
+### 18.4 Ngữ nghĩa trạng thái đã xác nhận
+
+Đèn chỉ đọc từ trạng thái backend (`DeviceView`). Không có kho trạng thái phía trình duyệt.
+
+| Trạng thái backend | Hiển thị 3D | Nhãn trên marker | Ghi chú |
+|---|---|---|---|
+| `confirmed` / `simulated`, bật | sáng theo độ sáng | Đã xác nhận (mô phỏng). Bật | |
+| `confirmed` / `simulated`, tắt | tắt | Đã xác nhận (mô phỏng). Tắt | tắt xác định, khác "không rõ" |
+| `pending` | giữ giá trị xác nhận cuối | Đang chờ xác minh | |
+| `stale` hoặc thiết bị `offline` | giữ giá trị cuối, đánh dấu `last-known` | Trạng thái cũ / Mất kết nối | không coi là xác nhận mới |
+| `unknown` hoặc không có giá trị | tắt, đánh dấu `unknown` | Chưa rõ trạng thái | không bao giờ là "tắt đã xác nhận" |
+| Thiết bị không đăng ký | tắt, `unknown` | Chưa đăng ký với máy chủ | |
+
+Thay đổi trong phiên này: trước đó, đèn `stale` và `offline` bị vẽ tắt, và `unknown` cũng bị coi như tắt. Nay giá trị cuối được giữ và có nhãn độ tin cậy, còn trạng thái không rõ được tách riêng. Hai nhóm kiểm thử cũ về mục này đã được viết lại theo ngữ nghĩa mới (21 kiểm thử trong `livingLights.test.ts` đạt).
+
+### 18.5 Kết quả đo độ sáng ảnh
+
+Phương pháp: luma Rec. 709 (0–255) trung bình trên các vùng cố định theo pixel canvas; cùng camera, cửa sổ, chất lượng và giờ trong mỗi cặp. Đây là **độ sáng ảnh, không phải độ rọi (lux)** và không đo công suất đèn. Vùng đo đã được kiểm tra bằng ảnh phủ (`phase5b-06-roi-overlay.png`).
+
+Kết quả trên ảnh cuối `phase5b-06` (`phase5b-06-brightness.json`):
+
+| So sánh | Vùng | Trước | Sau | Chênh lệch |
+|---|---|---|---|---|
+| Trưa, đèn trần phòng khách | ghế sofa | 178.1 | 193.4 | +15.3 |
+| Đêm, đèn trần phòng khách | ghế sofa | 61.7 | 126.1 | +64.4 |
+| Đêm, đèn trần phòng khách | sàn cạnh sofa | 115.1 | 115.7 | +0.6 |
+| Đêm, đèn trần phòng khách | tường sau (trên tranh) | 92.3 | 92.6 | +0.3 |
+| Đêm, đèn trần phòng khách | cửa sổ (ngoại cảnh) | 54.6 | 54.6 | 0.0 |
+| Đêm, đèn trần phòng khách | phòng khách mà đèn đầu giường khách bật | 61.7 | 61.7 | 0.0 |
+| Đêm, đèn đầu giường khách | đầu giường | 92.8 | 100.2 | +7.4 |
+| Đêm, đèn đầu giường khách | giường | 73.5 | 85.0 | +11.5 |
+| Đêm, đèn trần phòng khách | phòng khách (góc tường trái) | 87.0 | 87.0 | 0.0 |
+| Đêm, đèn trần phòng khách | phòng ngủ khách, mọi vùng | — | — | 0.0 |
+
+So với số liệu sơ bộ trước khi thêm bounce (ghế sofa đêm +62, đầu giường khách +7.1, giường +5.7): ghế sofa tăng nhẹ lên +64.4, đầu giường và giường tăng vì cường độ đèn đầu giường được nâng từ 1.2 lên 3.0 cd. Số liệu sơ bộ được giữ để so sánh; số liệu cuối là số liệu dùng để kết luận.
+
+Đọc kết quả: **không có rò rỉ sáng giữa các phòng** ở các cặp đã đo. **Tường sau gần như không đổi**: đèn trần cách tường khoảng 3 m và chiếu gần như thẳng xuống, nên bounce 2.5 cd chưa đủ để làm tăng luma ở vùng này. Đây là giới hạn đã biết, cần điều chỉnh ở phase sau, không phải kết quả đạt.
+
+### 18.6 Chụp ảnh và bằng chứng
+
+Tất cả ảnh dùng tiền tố duy nhất; không ghi đè bằng chứng trước.
+
+- Chụp chính: `phase5b-06-*` (16 khung, 93 bước, 0 lỗi trang):
+  - Trưa tắt / bật đèn trần: `phase5b-06-living-noon-lights-off.png`, `phase5b-06-living-noon-living-ceiling-on.png`
+  - Đêm tắt / bật đèn trần: `phase5b-06-living-night-lights-off.png`, `phase5b-06-living-night-living-ceiling-on.png`
+  - Hai phòng độc lập: `phase5b-06-living-night-guest-bedside-only.png`, `phase5b-06-guest-night-living-ceiling-only.png`, `phase5b-06-guest-night-guest-bedside-only.png`, `phase5b-06-guest-night-lights-off.png`
+  - Nhiều đèn: `phase5b-06-living-night-multi-on.png`, `phase5b-06-master-night-multi-on.png`, `phase5b-06-master-noon-multi-on.png`
+  - So sánh chất lượng: `phase5b-06-living-night-multi-on-quality-{low,medium,high}.png`
+  - Toàn nhà có và không có ngoại cảnh: `phase5b-06-overview-night-multi-on-exterior.png`, `phase5b-06-overview-night-multi-on-no-exterior.png`
+- Ảnh kiểm tra vùng đo: `phase5b-06-roi-overlay.png`, `phase5b-06-roi-overlay-guest.png`.
+- Nhật ký: `phase5b-06-run-log.json`.
+- Chưa chụp: màn hình rộng bằng điện thoại (390×844) và ảnh so sánh chất lượng ở cùng bố cục với trường hợp toàn nhà.
+
+Lưu ý: ở chất lượng Low, kiểu sofa và bản đồ vật liệu cũng thay đổi, nên so sánh Low với Medium/High không phải là so sánh riêng về ánh sáng (đã ghi ở phase trước).
+
+### 18.7 Kiểm thử quản trị
+
+Kết quả từ `phase5b-07-governance.json` (không có lỗi):
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Chủ nhà bật đèn qua marker và drawer | Đạt: "Đã xác nhận (mô phỏng). Bật" | API `on_off = true` |
+| Khách không thấy nút điều khiển đèn | Đạt: 0 nút "Bật"/"Tắt"; drawer ghi "Vai trò khách chỉ xem trạng thái thiết bị" | `phase5b-07-S2-guest-drawer-no-control.png` |
+| Lệnh khách gửi trực tiếp lên backend | Đạt: HTTP 403, `FORBIDDEN_ROLE`, trạng thái `rejected`, đèn vẫn bật | API |
+| Trạng thái đã xác nhận được giữ sau khi tải lại | Đạt | API và thẻ thiết bị |
+| Thao tác đang chờ | Quan sát được: "Đang chờ xác minh. Bật → Tắt"; nhãn từ chối "Không được phép" cũng xuất hiện một lần trên góc nhìn chủ nhà | chuỗi nhãn trong JSON |
+| Đổi giờ mô phỏng không gửi lệnh | Đạt: lệnh mới nhất không đổi, trạng thái thiết bị không đổi | API |
+| Truy cập không đăng nhập | Đạt: 401 | API |
+| Người không thuộc nhà Living | Đạt: 404 cho đọc và ghi; trang hiển thị "Không tìm thấy nhà", không có tên thiết bị Living | `phase5b-07-S7-non-member-isolation.png` |
+| Cô lập giữa nhà Living và nhà mẫu | Đạt: lệnh qua sai nhà trả 404 ở cả hai chiều; danh sách thiết bị không lẫn | API |
+
+Ghi chú về S2: ảnh nhãn "Không được phép" trên trình duyệt chưa được chụp đầy đủ. Nhãn xuất hiện trong chuỗi quan sát của chủ nhà nhưng không còn sau khi khách tải lại trang, nên không dùng ảnh đó làm bằng chứng cuối cùng. Ảnh `phase5b-07-S2-guest-denied-label.png` ghi lại trạng thái sau khi tải lại.
+
+**Chưa chạy trong trình duyệt:** lỗi thực thi (`FAILED`) và xác nhận bị mất (`SILENT`). Các trạng thái này cần lỗi giả lập, mà phiên trực tiếp không cung cấp nếu không thêm endpoint gỡ lỗi (không được phép). Chúng được kiểm thử ở backend trong `tests/unit/test_execution.py` và `tests/unit/test_reliability_simulator.py`, nhưng **các bài kiểm thử đó không được chạy lại trong phiên này**.
+
+### 18.8 Vòng đời renderer
+
+- Kịch bản: `web/qa/phase5b-lighting-lifecycle.mjs`. Đã chạy nhiều lần; **chưa hoàn tất**.
+- Kết quả hợp lệ: thời gian rảnh (idle) đo được 1–2 khung hình trong 3 s khi không có thay đổi (đúng với chế độ demand, khung hình chỉ được vẽ khi có invalidation).
+- **Bị chặn** ở bước bật đèn trần phòng khách: sau khi chuyển sang 2D, marker của đèn không xuất hiện trong 30 s. Ảnh chẩn đoán (`phase5b-lifecycle-blocked-failure.png`) cho thấy trang vẫn ở 3D, trên khung nhìn phòng khách, với tầng trệt được chọn; lệnh chọn "Toàn nhà" chưa có hiệu lực. Đã thử ba cách (chọn toàn nhà; đặt lại camera rồi chọn toàn nhà; chẩn đoán) và chưa tìm ra nguyên nhân.
+- Vì vậy các mục sau **chưa có số liệu**: độ trễ từ xác nhận đến khung hình, số chương trình shader khi bật/tắt đèn, chuyển tầng, chuyển nhà lặp lại, quay camera, lỗi GLB, ổn định tài nguyên. Các số liệu đếm trong ảnh chụp chính (lời gọi vẽ, tam giác, đèn đang hoạt động, số lượt bóng) lấy từ phần thống kê của trang, không phải từ kịch bản vòng đời.
+- Số liệu nhanh đo được trong phiên: trang 3D cần khoảng 35 s để đáp ứng lại sau khi mở trên SwiftShader; sau đó khung hình hoạt động bình thường (xem 18.9).
+
+### 18.9 Click timeout: nguyên nhân gốc
+
+Lỗi ban đầu là `locator.click: Timeout` khi bấm nút "Phòng khách · ngang mắt", dù phần tử đã được tìm thấy và không bị vô hiệu hóa.
+
+Nguyên nhân đã xác minh: **luồng chính bị chiếm trong lúc dựng cảnh 3D** trên SwiftShader.
+
+| Thời điểm sau khi mở 3D | Khung hình requestAnimationFrame trong 2 s | Ghi chú |
+|---|---|---|
+| Trang tổng quan | 290 | bình thường |
+| Trang 3D, ngay sau khi mở | 1 | tác vụ dài 2.3–3.4 s |
+| Sau khoảng 10 s | 136–154 | khung hình rảnh, chỉ vẽ khi có invalidation |
+
+Playwright chờ phần tử "ổn định" bằng cách đợi các khung hình animation, nên khi luồng chính bị chiếm, thao tác bấm không kịp chạy và hết thời gian. Đây không phải lỗi selector, không phải lớp phủ che nút, và không phải do trạng thái nút.
+
+Cách xử lý: thêm hàm chờ sẵn sàng cảnh `waitForResponsivePage` trong `web/qa/lib.mjs`. Hàm này yêu cầu ba cửa sổ 500 ms liên tiếp có ít nhất 20 khung hình và số lời gọi vẽ không đổi, có giới hạn thời gian. Đã kiểm chứng: sau khi chờ, nút được bấm bình thường. Không tăng timeout và không bấm cưỡng bức.
+
+Chẩn đoán khi lỗi: `writeFailureDiagnostics` ghi JSON (URL, khung hình, bộ nhớ, cuộn, số lời gọi vẽ, phần tử dưới con trỏ) và ảnh màn hình.
+
+Giới hạn: thời gian chờ 35 s là số đo trên SwiftShader, không phải trên GPU thật. Người dùng trên máy có GPU có thể không gặp độ trễ này; chưa đo.
+
+### 18.10 Xử lý áp lực bộ nhớ
+
+- Các kịch bản trình duyệt chạy tuần tự, mỗi lúc một trình duyệt; không chạy song song.
+- Khi bộ nhớ trống còn khoảng 1.2–1.4 GB, tiến trình chờ nền bị hệ thống dừng; đã không khởi động lại tự động.
+- Tiến trình `node` chạy kịch bản vòng đời của phiên này (PID 7276) đã được dừng vì xác minh được là của phiên. Máy chủ Vite (5173) và API (uvicorn, PID 10412) được giữ lại vì do phiên này khởi động và đang khỏe mạnh.
+- Không dừng các tiến trình MCP Playwright, Codex hay tiến trình khác không thuộc phiên.
+
+### 18.11 Kiểm thử và xác minh
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` | đạt |
+| `npx vitest run` (toàn bộ) | 52 tệp, 523 kiểm thử đạt |
+| `npx vite build` | đạt (có cảnh báo kích thước chunk đã có từ trước) |
+| `python -m pytest tests/unit/test_docs.py --basetemp=<scratchpad>` | 243 đạt |
+| `python -m ruff check .` | đạt |
+| `python -m ruff format --check .` | đạt (378 tệp) |
+| Backend đầy đủ, AI evaluation | **không chạy lại** trong phiên này; mã backend không đổi trong 5B. Kết quả Phase 5A không áp dụng cho mã mới. |
+| PostgreSQL | 270 trường hợp bỏ qua, **không tính là đạt** |
+
+Lệnh tái lập (từ thư mục `web/`, với API và Vite đang chạy):
+
+```bash
+PHASE_PREFIX=phase5b-06 node qa/phase5b-lighting-shots.mjs
+PHASE_PREFIX=phase5b-07 node qa/phase5b-governance.mjs
+python qa/phase5b-lighting-brightness.py ../docs/04_ui_ux_and_frontend/assets/v6-1-living phase5b-06 ../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-06-brightness.json --overlay ../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-06-roi-overlay.png
+```
+
+Lệnh vòng đời (chưa thành công): `PHASE_PREFIX=... OUT_FILE=... node qa/phase5b-lighting-lifecycle.mjs`.
+
+### 18.12 Giới hạn còn lại
+
+1. **Tường sau gần như không được chiếu sáng thêm** (+0.3 ở đêm). Cần tăng bounce hoặc đổi cách chiếu cho tường; chưa làm.
+2. **Bounce của downlight còn yếu**; phần lớn ánh sáng nhân tạo nhìn thấy được chỉ là vùng ghế sofa và bề mặt gần đèn.
+3. **Vòng đời renderer có đèn bật chưa được xác nhận**; bị chặn ở bước chuyển 2D.
+4. **Lỗi thực thi và xác nhận bị mất** chưa được kiểm chứng trên trình duyệt; chỉ có kiểm thử backend hiện có.
+5. **Nhãn "Không được phép" trên trình duyệt** chỉ xuất hiện trong một chuỗi quan sát, không ổn định.
+6. **Trợ lý AI** (lệnh tiếng Việt như "bật đèn phòng khách") **chưa được kiểm thử**. Chưa có bằng chứng nào cho luồng này trong 5B.
+7. **Chụp màn hình điện thoại (390×844)** chưa thực hiện.
+8. **Kiểm tra Legacy Home** chưa thực hiện trong phiên này.
+9. **Không có độ rọi vật lý**: độ sáng ảnh chỉ so sánh tương đối trong cùng điều kiện.
+10. **Không có đo đạc GPU hoặc thiết bị di động thật.** Mọi số đo renderer là SwiftShader.
+11. **Độ trễ dựng cảnh ~35 s** trên SwiftShader.
+12. **Đèn không có màu hoặc nhiệt độ màu** trong backend; không có điều khiển màu.
+13. **Vật cản không rõ ở phòng tắm tầng trệt** vẫn được theo dõi; không xóa hình học để che.
+14. **PostgreSQL** (270 trường hợp bỏ qua) và **phần cứng vật lý** vẫn là chặn phát hành.
+
+### 18.13 File thay đổi và commit
+
+File mã và kiểm thử:
+
+- `web/src/twin/livingLights.ts`, `livingLights.test.ts` (mới)
+- `web/src/twin/LivingLights3D.tsx` (mới)
+- `web/src/twin/LivingFurniture3D.tsx`, `LivingHouse3D.tsx`, `LivingStats3D.tsx`
+- `web/src/pages/ModelPage.tsx`
+- `web/qa/lib.mjs` (hàm chờ sẵn sàng, Living session, chẩn đoán lỗi)
+- `web/qa/phase5b-lighting-shots.mjs`, `phase5b-lighting-lifecycle.mjs`, `phase5b-governance.mjs`, `phase5b-lighting-brightness.py`
+
+Bằng chứng (không ghi đè): `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-*` (xem 18.6, 18.7, 18.8).
+
+Commit cục bộ:
+
+| Commit | Nội dung |
+|---|---|
+| `1c91633` | Điểm kiểm tra: chiếu sáng không gian theo trạng thái đã xác nhận, kịch bản QA đầu tiên |
+| Commit chứa mục 18 này | Hoàn thiện: ngữ nghĩa trạng thái, hàm chờ sẵn sàng, chẩn đoán, bằng chứng và tài liệu (xem `git log`) |
+
+Không đẩy lên remote, không merge, không triển khai. Không commit `eval/results/*.json` chưa theo dõi hay ảnh `phase4b-*` chưa theo dõi.
+
+### 18.14 Sẵn sàng cho Phase 5C
+
+**Chưa sẵn sàng.** Trước khi bắt đầu 5C cần:
+
+1. Làm cho tường sau có ánh sáng nhân tạo rõ ràng, rồi đo lại theo cùng phương pháp.
+2. Gỡ chặn kịch bản vòng đời (chuyển 2D sau khi chọn toàn nhà) và thu thập số liệu shader, tài nguyên, chuyển tầng, chuyển nhà và quay camera.
+3. Chạy trợ lý AI bằng lệnh tiếng Việt qua bộ định tuyến xác định, không cần khóa nhà cung cấp LLM, và ghi lại luồng đầy đủ.
+4. Chụp màn hình điện thoại và kiểm tra Legacy Home.
+5. Chạy lại kiểm thử backend và AI evaluation nếu mã backend thay đổi.

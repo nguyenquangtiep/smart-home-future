@@ -66,30 +66,39 @@ describe("light inventory", () => {
 
 describe("confirmed state to light", () => {
   it("maps on with brightness 80 to 80 % intensity", () => {
-    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", 80)))).toEqual({ lit: true, intensity: 0.8 });
+    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", 80)))).toEqual({ lit: true, intensity: 0.8, knowledge: "confirmed" });
   });
 
-  it("is off whatever the stored brightness when on_off is false", () => {
-    expect(lightStateOf(light("x", capability("on_off", false), capability("brightness", 80))).lit).toBe(false);
+  it("is a confirmed off, not unknown, when the reading says off", () => {
+    expect(lightStateOf(light("x", capability("on_off", false), capability("brightness", 80)))).toEqual({ lit: false, intensity: 0, knowledge: "confirmed" });
   });
 
   it("keeps the last confirmed value while a command is pending", () => {
     const pending = light("x", capability("on_off", true, "pending"), capability("brightness", 60, "pending"));
-    expect(lightStateOf(pending)).toEqual({ lit: true, intensity: 0.6 });
+    expect(lightStateOf(pending)).toEqual({ lit: true, intensity: 0.6, knowledge: "pending" });
   });
 
-  it("is off for stale, unknown and offline readings", () => {
-    expect(lightStateOf(light("x", capability("on_off", true, "stale"), capability("brightness", 80))).lit).toBe(false);
-    expect(lightStateOf(light("x", capability("on_off", true, "unknown"), capability("brightness", 80))).lit).toBe(false);
-    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", 80), "offline")).lit).toBe(false);
+  it("keeps the last value of a stale reading and marks it last-known, not confirmed", () => {
+    expect(lightStateOf(light("x", capability("on_off", true, "stale"), capability("brightness", 80)))).toEqual({ lit: true, intensity: 0.8, knowledge: "last-known" });
+    expect(lightStateOf(light("x", capability("on_off", false, "stale"), capability("brightness", 80))).knowledge).toBe("last-known");
+  });
+
+  it("keeps the last value of an offline device and marks it last-known", () => {
+    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", 80), "offline"))).toEqual({ lit: true, intensity: 0.8, knowledge: "last-known" });
+  });
+
+  it("reports an unknown reading as unknown, never as a confirmed off", () => {
+    const unknown = lightStateOf(light("x", capability("on_off", true, "unknown"), capability("brightness", 80)));
+    expect(unknown).toEqual({ lit: false, intensity: 0, knowledge: "unknown" });
+    expect(lightStateOf(light("x", capability("on_off", null, "confirmed"), capability("brightness", 80)))).toEqual({ lit: false, intensity: 0, knowledge: "unknown" });
   });
 
   it("uses full intensity when a light is on but its brightness is not reported", () => {
-    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", null, "unknown")))).toEqual({ lit: true, intensity: 1 });
+    expect(lightStateOf(light("x", capability("on_off", true), capability("brightness", null, "unknown")))).toEqual({ lit: true, intensity: 1, knowledge: "confirmed" });
   });
 
-  it("treats an unregistered device as off", () => {
-    expect(lightStateOf(undefined)).toEqual({ lit: false, intensity: 0 });
+  it("treats an unregistered device as unknown", () => {
+    expect(lightStateOf(undefined)).toEqual({ lit: false, intensity: 0, knowledge: "unknown" });
   });
 
   it("maps brightness 1 to a very small but non-zero light, and off to zero light", () => {

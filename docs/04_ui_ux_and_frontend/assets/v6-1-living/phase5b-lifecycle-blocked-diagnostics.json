@@ -1,0 +1,25 @@
+{
+  "label": "phase5b-lifecycle-failure",
+  "takenAt": "2026-12-12T05:56:53.608Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 74,
+  "memory": {
+    "usedMB": 75,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1157,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 30,
+    "drawCalls": 203,
+    "programs": 25
+  },
+  "selector": "[aria-label^=\"Đèn trần phòng khách:\"]",
+  "matches": 0,
+  "hitTest": {
+    "error": "locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first()\u001b[22m\n"
+  }
+}

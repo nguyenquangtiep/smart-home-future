@@ -1,0 +1,135 @@
+{
+  "method": "Mean Rec.709 luma (0-255) of fixed canvas regions. Image brightness only.",
+  "comparisons": {
+    "living_noon_ceiling": {
+      "off_capture": "phase5b-06-living-noon-lights-off.png",
+      "on_capture": "phase5b-06-living-noon-living-ceiling-on.png",
+      "regions": {
+        "wall_above_painting": {
+          "off": 201.8,
+          "on": 201.8,
+          "delta": 0.0
+        },
+        "floor_right_of_sofa": {
+          "off": 179.4,
+          "on": 179.6,
+          "delta": 0.2
+        },
+        "sofa_seat": {
+          "off": 178.1,
+          "on": 193.4,
+          "delta": 15.3
+        },
+        "exterior_window": {
+          "off": 174.8,
+          "on": 174.8,
+          "delta": 0.0
+        }
+      }
+    },
+    "living_night_ceiling": {
+      "off_capture": "phase5b-06-living-night-lights-off.png",
+      "on_capture": "phase5b-06-living-night-living-ceiling-on.png",
+      "regions": {
+        "wall_above_painting": {
+          "off": 92.3,
+          "on": 92.6,
+          "delta": 0.3
+        },
+        "floor_right_of_sofa": {
+          "off": 115.1,
+          "on": 115.7,
+          "delta": 0.6
+        },
+        "sofa_seat": {
+          "off": 61.7,
+          "on": 126.1,
+          "delta": 64.4
+        },
+        "exterior_window": {
+          "off": 54.6,
+          "on": 54.6,
+          "delta": 0.0
+        }
+      }
+    },
+    "living_night_guest_bedside_leak": {
+      "off_capture": "phase5b-06-living-night-lights-off.png",
+      "on_capture": "phase5b-06-living-night-guest-bedside-only.png",
+      "regions": {
+        "wall_above_painting": {
+          "off": 92.3,
+          "on": 92.3,
+          "delta": 0.0
+        },
+        "floor_right_of_sofa": {
+          "off": 115.1,
+          "on": 115.1,
+          "delta": 0.0
+        },
+        "sofa_seat": {
+          "off": 61.7,
+          "on": 61.7,
+          "delta": 0.0
+        },
+        "exterior_window": {
+          "off": 54.6,
+          "on": 54.6,
+          "delta": 0.0
+        }
+      }
+    },
+    "guest_night_living_ceiling_leak": {
+      "off_capture": "phase5b-06-guest-night-lights-off.png",
+      "on_capture": "phase5b-06-guest-night-living-ceiling-only.png",
+      "regions": {
+        "wall_left": {
+          "off": 87.0,
+          "on": 87.0,
+          "delta": 0.0
+        },
+        "nightstand_and_lamp": {
+          "off": 92.8,
+          "on": 92.8,
+          "delta": 0.0
+        },
+        "bed": {
+          "off": 73.5,
+          "on": 73.5,
+          "delta": 0.0
+        },
+        "exterior_window": {
+          "off": 62.2,
+          "on": 62.2,
+          "delta": 0.0
+        }
+      }
+    },
+    "guest_night_own_bedside": {
+      "off_capture": "phase5b-06-guest-night-lights-off.png",
+      "on_capture": "phase5b-06-guest-night-guest-bedside-only.png",
+      "regions": {
+        "wall_left": {
+          "off": 87.0,
+          "on": 87.0,
+          "delta": 0.0
+        },
+        "nightstand_and_lamp": {
+          "off": 92.8,
+          "on": 100.2,
+          "delta": 7.4
+        },
+        "bed": {
+          "off": 73.5,
+          "on": 85.0,
+          "delta": 11.5
+        },
+        "exterior_window": {
+          "off": 62.2,
+          "on": 62.2,
+          "delta": 0.0
+        }
+      }
+    }
+  }
+}

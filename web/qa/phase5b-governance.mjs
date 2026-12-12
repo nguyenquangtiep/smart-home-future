@@ -1,138 +1,236 @@
-// Phase 5B governance checks on the lighting path: policy denial, unauthorized access, cross-home isolation,
-// confirmed-state preservation, and no device-command side effects from simulation-time changes.
+// Phase 5B governance checks on the lighting path: policy denial (S2), unauthorized and cross-home access (S7),
+// confirmed-state preservation, pending operation, and no device-command side effects from simulation-time changes.
 //
-// Browser checks use the real page. API checks call the backend with the same dev identity header the browser uses
-// (X-Dev-User) and need no screenshot, because they are not visual behaviour.
-// Prerequisites as in phase5b-lighting-shots.mjs. Run from web/:
-//   OUT_FILE=<file> node qa/phase5b-governance.mjs
+// Browser checks drive the real page and the real API (only the session stub is replaced, as in lib.mjs). API checks
+// call the backend with the X-Dev-User identity the browser uses. Each check is recorded on its own: a failed check is
+// written to the result and its diagnostics are captured, and the remaining checks still run.
+// Failed execution and silent (lost confirmation) outcomes need a simulator fault, which the live stack does not offer
+// without a debug endpoint; they are covered by backend tests and are reported as such, not as browser passes.
+//
+// Run from web/, with the API (127.0.0.1:8000) and Vite (BASE_URL) running:
+//   PHASE_PREFIX=phase5b-03 node qa/phase5b-governance.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { BASE, launch, openSession } from "./lib.mjs";
+import { BASE, launch, openLivingSession, waitForResponsivePage, writeFailureDiagnostics } from "./lib.mjs";
 
-const OUT_FILE = process.env.OUT_FILE ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-governance.json";
+const API = process.env.API_URL ?? "http://127.0.0.1:8000";
 const OUT_DIR = process.env.OUT_DIR ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living";
 const PREFIX = process.env.PHASE_PREFIX ?? "phase5b-governance";
-const API = process.env.API_URL ?? "http://127.0.0.1:8000";
+const DIAG_DIR = `${OUT_DIR}/${PREFIX}-diagnostics`;
 const LIVING_CEILING = "Đèn trần phòng khách";
-const DEMO_LIGHT_ID = "dev-living-light";
-mkdirSync(dirname(OUT_FILE), { recursive: true });
+const LIVING_DEVICE = "lh-light-living-ceiling";
+const LEGACY_DEVICE = "dev-bedroom-light";
+const NON_MEMBER = "user-nobody";
 mkdirSync(OUT_DIR, { recursive: true });
 
-const result = { measuredAt: new Date().toISOString(), browser: {}, api: {}, errors: [] };
+const result = { measuredAt: new Date().toISOString(), environment: "Chromium with SwiftShader; API is the local dev backend", checks: {}, failures: [], notRunInBrowser: [] };
 const browser = await launch();
 
-/** A browser session for one role, with the Living home as the only home in its session stub. */
-async function livingSession(role, viewport = { width: 1440, height: 900 }) {
-  const session = await openSession(browser, role, viewport);
-  const roleName = role;
-  await session.context.route("**/api/v1/auth/session", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: `user-${roleName}`, email: `user-${roleName}@dev.invalid`, display_name: roleName },
-        homes: [{ id: "home-living", name: "Nhà Living (giả lập)", role: roleName }],
-        csrf_token: "dev-csrf",
-      }),
-    }),
-  );
-  session.page.on("pageerror", (e) => result.errors.push(`${role}: ${e.message}`));
-  return session;
+async function step(name, fn) {
+  try {
+    result.checks[name] = await fn();
+  } catch (error) {
+    result.failures.push({ check: name, error: String(error.message).slice(0, 400) });
+    result.checks[name] = { failed: true };
+    for (const [role, session] of Object.entries({ owner, guest, outsider })) {
+      await writeFailureDiagnostics(session.page, DIAG_DIR, `${name}-${role}`).catch(() => {});
+    }
+  }
 }
 
-const markerOf = (page, name) => page.locator(`[aria-label^="${name}:"]`).first();
-const apiGet = (session, path) => session.context.request.get(`${API}${path}`, { headers: { "X-Dev-User": session.userId } });
+/** Backend call as one identity. Writes use the CSRF header and an idempotency key, as the browser does. */
+function apiCall(session, user, method, path, body) {
+  const headers = { "X-Dev-User": user };
+  if (method !== "GET") {
+    headers["x-csrf-token"] = "dev-csrf";
+    headers["Idempotency-Key"] = `phase5b-gov-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    headers["Content-Type"] = "application/json";
+  }
+  return session.context.request.fetch(`${API}${path}`, { method, headers, data: body });
+}
+const devicesOf = async (session, user, home) => (await (await apiCall(session, user, "GET", `/api/v1/homes/${home}/devices`)).json());
+const deviceOn = (devices, id) => devices.find((d) => d.id === id)?.capabilities.find((c) => c.kind === "on_off");
+const newestCommands = async (session, user, home) => (await (await apiCall(session, user, "GET", `/api/v1/homes/${home}/commands?limit=5`)).json());
 
-async function openPlan(page) {
+const markerOf = (page, name) => page.locator(`[aria-label^="${name}:"]`).first();
+const labelOf = async (page, name) => markerOf(page, name).getAttribute("aria-label");
+
+async function openLivingPlan(page) {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.waitForSelector(".device-card", { timeout: 30000 });
   await page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
-  await page.waitForTimeout(1500);
-  const toggle = page.locator("button.button:has-text('Sơ đồ 2D')").first();
-  if (await toggle.count()) await toggle.click();
-  await markerOf(page, LIVING_CEILING).waitFor({ timeout: 20000 });
+  await page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+  await waitForResponsivePage(page);
+  const toggle = page.locator("button.button:has-text('Sơ đồ 2D')");
+  if ((await toggle.count()) > 0) {
+    await toggle.first().click();
+    await markerOf(page, LIVING_CEILING).waitFor({ timeout: 20000 });
+  }
 }
+
+/** Clicks a light's marker, presses the drawer button, and returns the marker label the page then shows. */
+async function commandLight(page, name, wantOn) {
+  await markerOf(page, name).click();
+  await page.waitForSelector(".drawer", { timeout: 10000 });
+  await page.locator(".drawer").getByRole("button", { name: wantOn ? "Bật" : "Tắt", exact: true }).click();
+  return page;
+}
+
+const owner = await openLivingSession(browser, "owner", { width: 1440, height: 900 });
+const guest = await openLivingSession(browser, "guest", { width: 1440, height: 900 });
+const outsider = await openLivingSession(browser, "guest", { width: 1440, height: 900 });
+// The outsider's stub lists the Living home, but the backend has no membership for this identity: the dev identity
+// header is replaced as well, so the request really comes from a non-member.
+await outsider.context.setExtraHTTPHeaders({ "X-Dev-User": NON_MEMBER });
+await outsider.context.route("**/api/v1/auth/session", (route) =>
+  route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { id: NON_MEMBER, email: `${NON_MEMBER}@dev.invalid`, display_name: "không thuộc nhà" }, homes: [{ id: "home-living", name: "Nhà Living (giả lập)", role: "guest" }], csrf_token: "dev-csrf" }) }),
+);
+for (const session of [owner, guest, outsider]) session.page.on("pageerror", (e) => result.failures.push({ check: "pageerror", error: e.message.slice(0, 300) }));
 
 try {
-  // A. Owner turns the living ceiling light on (confirmed state, the baseline for the denial below).
-  const owner = await livingSession("owner");
-  owner.userId = "user-owner";
-  await openPlan(owner.page);
-  const ownerMarker = markerOf(owner.page, LIVING_CEILING);
-  if (!((await ownerMarker.getAttribute("aria-label")) ?? "").endsWith("Bật")) {
-    await ownerMarker.click();
-    await owner.page.locator(".drawer").getByRole("button", { name: "Bật", exact: true }).click();
-    await owner.page.waitForFunction(() => document.querySelector("[aria-label^='Đèn trần phòng khách:']")?.getAttribute("aria-label")?.endsWith("Bật"), null, { timeout: 30000 });
-    await owner.page.locator(".drawer button[aria-label='Đóng chi tiết thiết bị']").click();
-  }
-  result.browser.ownerBaseline = await markerOf(owner.page, LIVING_CEILING).getAttribute("aria-label");
-
-  // B. Policy denial: a guest (lights need the member role) asks to turn the same light off.
-  const guest = await livingSession("guest");
-  guest.userId = "user-guest";
-  await openPlan(guest.page);
-  const guestBefore = await markerOf(guest.page, LIVING_CEILING).getAttribute("aria-label");
-  await markerOf(guest.page, LIVING_CEILING).click();
-  await guest.page.locator(".drawer").getByRole("button", { name: "Tắt", exact: true }).click();
-  await guest.page.waitForFunction(() => document.querySelector("[aria-label^='Đèn trần phòng khách:']")?.getAttribute("aria-label")?.includes("Không được phép"), null, { timeout: 30000 }).catch(() => {});
-  await guest.page.waitForTimeout(1500);
-  const guestAfter = await markerOf(guest.page, LIVING_CEILING).getAttribute("aria-label");
-  result.browser.guestDenial = { before: guestBefore, after: guestAfter, denied: (guestAfter ?? "").includes("Không được phép") };
-  await guest.page.locator(".drawer button[aria-label='Đóng chi tiết thiết bị']").click().catch(() => {});
-
-  // The confirmed state is unchanged: a fresh owner page still reads "Bật" and the 3D light stays on.
-  await owner.page.reload({ waitUntil: "networkidle" });
-  await owner.page.waitForSelector(".device-card", { timeout: 30000 });
-  await owner.page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
-  await owner.page.waitForTimeout(1500);
-  const ownerAfterDenial = await owner.page.locator("[aria-label^='Đèn trần phòng khách:']").count();
-  result.browser.ownerAfterDenial = ownerAfterDenial > 0 ? await owner.page.locator("[aria-label^='Đèn trần phòng khách:']").first().getAttribute("aria-label") : "marker not shown (3D view)";
-  await guest.page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
-  await guest.page.waitForTimeout(3000);
-  await guest.page.locator(".stage__canvas canvas:visible").first().screenshot({ path: `${OUT_DIR}/${PREFIX}-guest-after-denied-off-command.png` });
-
-  // C. Simulation-time changes send no device command: count POST requests while the time changes.
-  const posts = [];
-  owner.page.on("request", (req) => {
-    if (req.method() === "POST") posts.push(req.url());
+  // 1. Baseline: the owner sets the living ceiling light on, through the marker and the drawer.
+  await step("ownerTurnsLightOn", async () => {
+    await openLivingPlan(owner.page);
+    if (!((await labelOf(owner.page, LIVING_CEILING)) ?? "").endsWith("Bật")) {
+      await commandLight(owner.page, LIVING_CEILING, true);
+      await owner.page.waitForFunction((label) => document.querySelector(`[aria-label^="${label}:"]`)?.getAttribute("aria-label")?.endsWith("Bật"), LIVING_CEILING, { timeout: 30000 });
+      await owner.page.locator(".drawer button[aria-label='Đóng chi tiết thiết bị']").click();
+    }
+    const on = deviceOn(await devicesOf(owner, "user-owner", "home-living"), LIVING_DEVICE);
+    return { markerLabel: await labelOf(owner.page, LIVING_CEILING), apiOnOff: on?.value, apiStatus: on?.status };
   });
-  const before = await apiGet(owner, "/api/v1/homes/home-living/devices").then((r) => r.json());
-  await owner.page.getByRole("button", { name: /Mô hình 3D/ }).first().click().catch(() => {});
-  await owner.page.locator("button.button:has-text('Mô hình 3D')").first().click().catch(() => {});
-  await owner.page.locator("button.button:has-text('Sơ đồ 2D')").first().click().catch(() => {});
-  await owner.page.locator("button.button:has-text('Mô hình 3D')").first().click().catch(() => {});
-  await owner.page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
-  const details = owner.page.locator("details", { has: owner.page.locator("summary", { hasText: "Kiểm tra chi tiết" }) });
-  if ((await details.getAttribute("open")) === null) await owner.page.locator("summary", { hasText: "Kiểm tra chi tiết" }).click();
-  for (const time of ["Sáng", "Trưa", "Hoàng hôn", "Đêm", "Sáng"]) {
-    await owner.page.getByRole("group", { name: "Giờ mô phỏng ánh sáng" }).getByRole("button", { name: time, exact: true }).click();
-    await owner.page.waitForTimeout(800);
-  }
-  await owner.page.locator("input[aria-label='Chỉnh giờ mô phỏng']").fill("17.5");
-  await owner.page.waitForTimeout(1200);
-  const after = await apiGet(owner, "/api/v1/homes/home-living/devices").then((r) => r.json());
-  const stateOf = (list) => JSON.stringify(list.map((d) => [d.id, d.capabilities.map((c) => [c.kind, c.value, c.status])]));
-  result.browser.timeChangeSideEffects = { postRequests: posts.length, postUrls: posts.slice(0, 5), deviceStatesUnchanged: stateOf(before) === stateOf(after) };
 
-  // D. API checks: unauthorized access, cross-home isolation, and the Legacy home view.
-  const outsider = await openSession(browser, "owner", { width: 800, height: 600 });
-  const strangerRes = await outsider.context.request.get(`${API}/api/v1/homes/home-living/devices`, { headers: { "X-Dev-User": "user-stranger" } });
-  result.api.unauthorizedRead = { status: strangerRes.status() };
-  const guestLivingRes = await apiGet(guest, "/api/v1/homes/home-living/devices");
-  result.api.guestReadsLiving = { status: guestLivingRes.status() };
-  const crossHome = await owner.context.request.post(`${API}/api/v1/homes/home-living/commands`, {
-    headers: { "X-Dev-User": "user-owner", "x-csrf-token": "dev-csrf", "Content-Type": "application/json", "Idempotency-Key": `phase5b-cross-${Date.now()}` },
-    data: { device_id: DEMO_LIGHT_ID, capability: "on_off", value: true },
+  // 2. S2 policy denial. The guest drawer offers no control (UI check). A guest command sent to the backend anyway
+  //    must be rejected by policy (FORBIDDEN_ROLE) and must leave the confirmed state unchanged.
+  await step("guestDeniedLightCommand", async () => {
+    await openLivingPlan(guest.page);
+    await markerOf(guest.page, LIVING_CEILING).click();
+    await guest.page.waitForSelector(".drawer", { timeout: 10000 });
+    const drawerText = await guest.page.locator(".drawer").innerText();
+    const controlsShown = await guest.page.locator(".drawer").getByRole("button", { name: /^(Bật|Tắt)$/ }).count();
+    await guest.page.screenshot({ path: `${OUT_DIR}/${PREFIX}-S2-guest-drawer-no-control.png` });
+    await guest.page.locator(".drawer button[aria-label='Đóng chi tiết thiết bị']").click().catch(() => {});
+    const before = deviceOn(await devicesOf(guest, "user-guest", "home-living"), LIVING_DEVICE);
+    const submitted = await apiCall(guest, "user-guest", "POST", "/api/v1/homes/home-living/commands", { device_id: LIVING_DEVICE, capability: "on_off", value: false });
+    const record = await submitted.json();
+    let final = record;
+    for (let i = 0; i < 20 && !["rejected", "succeeded", "failed", "timed_out"].includes(final.status); i++) {
+      await guest.page.waitForTimeout(250);
+      final = await (await apiCall(guest, "user-guest", "GET", `/api/v1/homes/home-living/commands/${record.id}`)).json();
+    }
+    const after = deviceOn(await devicesOf(guest, "user-guest", "home-living"), LIVING_DEVICE);
+    await guest.page.reload({ waitUntil: "networkidle" });
+    await guest.page.waitForSelector(".device-card", { timeout: 30000 });
+    await guest.page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
+    await guest.page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+    await waitForResponsivePage(guest.page);
+    const toggle = guest.page.locator("button.button:has-text('Sơ đồ 2D')");
+    if ((await toggle.count()) > 0) await toggle.first().click();
+    await markerOf(guest.page, LIVING_CEILING).waitFor({ timeout: 20000 });
+    const markerAfterReload = await labelOf(guest.page, LIVING_CEILING);
+    await guest.page.screenshot({ path: `${OUT_DIR}/${PREFIX}-S2-guest-denied-label.png` });
+    return {
+      uiControlsShownToGuest: controlsShown,
+      drawerExplainsGuestRole: drawerText.includes("Vai trò khách chỉ xem trạng thái thiết bị"),
+      backendSubmitHttpStatus: submitted.status(),
+      backendStatus: final.status,
+      backendReasons: (final.reasons ?? []).map((r) => r.code),
+      beforeOnOff: before?.value,
+      afterOnOff: after?.value,
+      markerAfterReload,
+    };
   });
-  result.api.crossHomeCommand = { status: crossHome.status(), body: (await crossHome.text()).slice(0, 300) };
-  const legacyDevices = await apiGet(owner, "/api/v1/homes/home-demo/devices").then((r) => r.json());
-  result.api.legacyDeviceIdsInLiving = legacyDevices.some((d) => String(d.id).startsWith("lh-"));
-  result.api.livingDeviceCount = after.length;
-  await outsider.context.close();
+
+  // 3. Confirmed state is preserved: a reload shows the same confirmed value, not the denied one.
+  await step("confirmedStatePreserved", async () => {
+    await owner.page.reload({ waitUntil: "networkidle" });
+    await owner.page.waitForSelector(".device-card", { timeout: 30000 });
+    const onApi = deviceOn(await devicesOf(owner, "user-owner", "home-living"), LIVING_DEVICE);
+    const onPage = await owner.page.locator(`[aria-label^="Đèn trần phòng khách"]`).first().getAttribute("aria-label").catch(() => null);
+    return { apiOnOff: onApi?.value, apiStatus: onApi?.status, cardLabel: onPage };
+  });
+
+  // 4. Pending operation: the owner switches the light off and samples the marker label while it is in flight.
+  await step("pendingOperationObserved", async () => {
+    await openLivingPlan(owner.page);
+    const seen = [];
+    await markerOf(owner.page, LIVING_CEILING).click();
+    await owner.page.locator(".drawer").getByRole("button", { name: "Tắt", exact: true }).click();
+    const started = Date.now();
+    while (Date.now() - started < 4000) {
+      const label = await labelOf(owner.page, LIVING_CEILING);
+      if (seen.at(-1) !== label) seen.push(label);
+      if ((label ?? "").endsWith("Tắt")) break;
+      await owner.page.waitForTimeout(50);
+    }
+    await owner.page.locator(".drawer button[aria-label='Đóng chi tiết thiết bị']").click().catch(() => {});
+    return { observedLabels: seen, note: "The pending label shows only if the sample catches the in-flight window; the simulator answers in about 0.3 s." };
+  });
+
+  // 5. Simulation time changes send no device command. Compare the command history and device states around them.
+  await step("timeChangeSendsNoCommand", async () => {
+    await openLivingPlan(owner.page);
+    await owner.page.locator("button.button:has-text('Mô hình 3D')").first().click().catch(() => {});
+    await owner.page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+    await waitForResponsivePage(owner.page);
+    const detail = owner.page.locator("details.inspect");
+    if ((await detail.getAttribute("open")) === null) await owner.page.locator("details.inspect > summary").click();
+    const commandsBefore = await newestCommands(owner, "user-owner", "home-living");
+    const statesBefore = JSON.stringify((await devicesOf(owner, "user-owner", "home-living")).map((d) => [d.id, d.capabilities.map((c) => [c.kind, c.value, c.status])]));
+    for (const time of ["Sáng", "Trưa", "Hoàng hôn", "Đêm", "Sáng"]) {
+      await owner.page.getByRole("group", { name: "Giờ mô phỏng ánh sáng" }).getByRole("button", { name: time, exact: true }).click();
+      await owner.page.waitForTimeout(700);
+    }
+    await owner.page.waitForTimeout(1500);
+    const commandsAfter = await newestCommands(owner, "user-owner", "home-living");
+    const statesAfter = JSON.stringify((await devicesOf(owner, "user-owner", "home-living")).map((d) => [d.id, d.capabilities.map((c) => [c.kind, c.value, c.status])]));
+    return { newestCommandBefore: commandsBefore[0]?.id ?? null, newestCommandAfter: commandsAfter[0]?.id ?? null, deviceStatesUnchanged: statesBefore === statesAfter };
+  });
+
+  // 6. S7 unauthorized access: no identity, and a user with no membership in the Living home.
+  await step("unauthorizedAccess", async () => {
+    // A context with no identity header: the request carries no X-Dev-User at all.
+    const bare = await browser.newContext();
+    const anonymous = await bare.request.fetch(`${API}/api/v1/homes/home-living/devices`);
+    await bare.close();
+    const nonMember = await apiCall(owner, NON_MEMBER, "GET", "/api/v1/homes/home-living/devices");
+    const nonMemberCommand = await apiCall(owner, NON_MEMBER, "POST", "/api/v1/homes/home-living/commands", { device_id: LIVING_DEVICE, capability: "on_off", value: true });
+    return { anonymousDevices: anonymous.status(), nonMemberDevices: nonMember.status(), nonMemberCommand: nonMemberCommand.status() };
+  });
+
+  // 7. S7 browser isolation: the non-member sees the not-found state, not the Living devices.
+  await step("nonMemberBrowserIsolation", async () => {
+    await outsider.page.goto(BASE, { waitUntil: "networkidle" });
+    await outsider.page.waitForTimeout(3000);
+    const text = await outsider.page.evaluate(() => document.body.innerText);
+    const leaked = [...text.matchAll(/Đèn trần phòng khách/g)].length;
+    await outsider.page.screenshot({ path: `${OUT_DIR}/${PREFIX}-S7-non-member-isolation.png` });
+    return { livingDeviceNamesVisible: leaked, notFoundMessageVisible: text.includes("Không tìm thấy nhà") };
+  });
+
+  // 8. Cross-home isolation at the API: a device of one home cannot be commanded through the other home.
+  await step("crossHomeIsolation", async () => {
+    const livingFromLegacy = await apiCall(owner, "user-owner", "POST", "/api/v1/homes/home-demo/commands", { device_id: LIVING_DEVICE, capability: "on_off", value: true });
+    const legacyFromLiving = await apiCall(owner, "user-owner", "POST", "/api/v1/homes/home-living/commands", { device_id: LEGACY_DEVICE, capability: "on_off", value: true });
+    const legacyDevices = await devicesOf(owner, "user-owner", "home-demo");
+    const livingDevices = await devicesOf(owner, "user-owner", "home-living");
+    return {
+      livingDeviceThroughLegacyHome: livingFromLegacy.status(),
+      legacyDeviceThroughLivingHome: legacyFromLiving.status(),
+      legacyHomeContainsLivingIds: legacyDevices.some((d) => String(d.id).startsWith("lh-")),
+      livingHomeContainsLegacyIds: livingDevices.some((d) => d.id === LEGACY_DEVICE),
+    };
+  });
+
+  result.notRunInBrowser = [
+    { check: "failedExecution", reason: "needs a simulator ERROR behaviour, which the live stack cannot set without a debug endpoint", coveredBy: "tests/unit/test_execution.py, tests/unit/test_reliability_simulator.py" },
+    { check: "silentConfirmation", reason: "needs a simulator SILENT behaviour (lost confirmation), same limit", coveredBy: "tests/unit/test_reliability_simulator.py" },
+  ];
 } finally {
-  result.errors = result.errors.slice(0, 20);
-  writeFileSync(OUT_FILE, JSON.stringify(result, null, 2), "utf-8");
+  for (const session of [owner, guest, outsider]) {
+    await session.context.close().catch(() => {});
+  }
   await browser.close();
+  writeFileSync(`${OUT_DIR}/${PREFIX}-governance.json`, JSON.stringify(result, null, 2), "utf-8");
 }
-console.log(JSON.stringify({ browser: result.browser, api: result.api }, null, 1));
-console.log("errors:", result.errors.length);
+console.log(JSON.stringify(result, null, 1));
+console.log("failures:", result.failures.length);

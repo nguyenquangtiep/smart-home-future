@@ -9,7 +9,7 @@
 //   PHASE_PREFIX=phase5b-02 node qa/phase5b-lighting-shots.mjs
 // Output names carry PHASE_PREFIX, so an earlier run is never overwritten. Default output: docs/.../v6-1-living.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { BASE, launch, openSession } from "./lib.mjs";
+import { BASE, launch, openLivingSession, waitForResponsivePage, writeFailureDiagnostics } from "./lib.mjs";
 
 const OUT = process.env.OUT_DIR ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living";
 const PREFIX = process.env.PHASE_PREFIX ?? "phase5b-capture";
@@ -38,23 +38,13 @@ const ROOM = { living: "Phòng khách · ngang mắt", guest: "lh-guest", master
 
 const log = { steps: [], errors: [] };
 const browser = await launch();
-const session = await openSession(browser, process.env.VIEWPORT === "mobile" ? "owner" : "owner", process.env.VIEWPORT === "mobile" ? { width: 390, height: 844 } : { width: 1440, height: 900 }, { mobile: process.env.VIEWPORT === "mobile" });
+const mobile = process.env.VIEWPORT === "mobile";
+const session = await openLivingSession(browser, "owner", mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, { mobile });
 const page = session.page;
 page.on("pageerror", (e) => log.errors.push(e.message));
 page.on("console", (m) => {
   if (m.type() === "error") log.errors.push(`console: ${m.text()}`);
 });
-await session.context.route("**/api/v1/auth/session", (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      user: { id: "user-owner", email: "user-owner@dev.invalid", display_name: "owner" },
-      homes: [{ id: "home-living", name: "Nhà Living (giả lập)", role: "owner" }],
-      csrf_token: "dev-csrf",
-    }),
-  }),
-);
 
 const markerOf = (name) => page.locator(`[aria-label^="${name}:"]`).first();
 const confirmedOn = async (name) => ((await markerOf(name).getAttribute("aria-label")) ?? "").endsWith("Bật");
@@ -97,7 +87,11 @@ async function switchView(target) {
     await page.waitForTimeout(1200);
   }
   if (target === "2d") await markerOf(LIGHTS.livingCeiling).waitFor({ timeout: 15000 });
-  else await page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+  else {
+    await page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+    // The 3D scene takes seconds to build on software rendering; input waits until the page responds again.
+    log.steps.push({ sceneReady: await waitForResponsivePage(page) });
+  }
 }
 
 /** Opens the detail panel (quality, room choice). Its open state belongs to its <details> element. */
@@ -144,7 +138,7 @@ try {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.waitForSelector(".device-card", { timeout: 30000 });
   await page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
-  await page.waitForTimeout(1500);
+  await switchView("3d");
 
   // 1. Noon and night, lights off and one light on (the living-room ceiling light).
   await setLights([]);
@@ -192,6 +186,10 @@ try {
   await capture("overview-night-multi-on-exterior");
   await show3D({ overview: true, time: "Đêm", exterior: false });
   await capture("overview-night-multi-on-no-exterior");
+} catch (error) {
+  log.errors.push(`scenario: ${String(error.message).slice(0, 300)}`);
+  log.failure = await writeFailureDiagnostics(page, OUT, `${PREFIX}-scenario`).catch((e) => ({ diagnosticsError: e.message }));
+  throw error;
 } finally {
   writeFileSync(`${OUT}/${PREFIX}-run-log.json`, JSON.stringify(log, null, 2), "utf-8");
   await browser.close();

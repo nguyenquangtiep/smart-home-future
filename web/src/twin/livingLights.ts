@@ -9,8 +9,7 @@
 // a short reach. No light has a colour or colour-temperature capability in the backend, so every fixture uses one
 // fixed warm colour. That colour is a rendering choice, not a device value.
 
-import type { DeviceView } from "../api/types";
-import { deviceVisual } from "./deviceVisual";
+import type { CapabilityView, DeviceView } from "../api/types";
 import { LIVING_HOME } from "./houseModel";
 import { livingBindings, type LivingDeviceBinding } from "./livingDevices";
 import { FURNITURE_ATTACHMENTS } from "./livingAttachments";
@@ -93,6 +92,8 @@ export interface FixtureLighting {
   lit: boolean;
   /** 0..1 from the confirmed brightness; 1 when the brightness is not reported. Zero when not lit. */
   intensity: number;
+  /** Trust in the lit and intensity values; an unknown lamp is drawn unlit and identified as unknown by its marker. */
+  knowledge: LightKnowledge;
 }
 
 /** The visual parts of the registered lights. Their emissive material follows the state; no other part does. */
@@ -102,10 +103,38 @@ export const LIGHT_FIXTURE_REFS: ReadonlySet<string> = new Set(
 );
 
 /** The state of one fixture from the confirmed device view. Pending keeps the last confirmed value, as the backend does. */
-export function lightStateOf(device: DeviceView | undefined): { lit: boolean; intensity: number } {
-  if (device === undefined) return { lit: false, intensity: 0 };
-  const visual = deviceVisual(device);
-  return { lit: visual.lit, intensity: visual.lit ? visual.intensity : 0 };
+/**
+ * How much the lamp state can be trusted, from the backend capability status:
+ * - confirmed: a verified (or simulated, see the status legend) reading.
+ * - pending: a command is waiting for verification; the last confirmed value is kept and marked pending.
+ * - last-known: the reading is stale or the device is offline; the last value is kept, but it may be out of date.
+ * - unknown: there is no reading. The lamp is drawn unlit, and it must not be read as a confirmed "off".
+ */
+export type LightKnowledge = "confirmed" | "pending" | "last-known" | "unknown";
+
+export interface LightState {
+  lit: boolean;
+  /** 0..1 from the brightness reading; 1 when the brightness is not reported. Zero when not lit. */
+  intensity: number;
+  knowledge: LightKnowledge;
+}
+
+const UNKNOWN_LIGHT: LightState = { lit: false, intensity: 0, knowledge: "unknown" };
+
+function knowledgeOf(device: DeviceView, onOff: CapabilityView): LightKnowledge {
+  if (onOff.status === "pending") return "pending";
+  if (onOff.status === "stale" || device.connectivity === "offline") return "last-known";
+  return "confirmed";
+}
+
+export function lightStateOf(device: DeviceView | undefined): LightState {
+  if (device === undefined) return UNKNOWN_LIGHT;
+  const onOff = device.capabilities.find((c) => c.kind === "on_off");
+  if (onOff === undefined || onOff.status === "unknown" || typeof onOff.value !== "boolean") return UNKNOWN_LIGHT;
+  if (!onOff.value) return { lit: false, intensity: 0, knowledge: knowledgeOf(device, onOff) };
+  const brightness = device.capabilities.find((c) => c.kind === "brightness");
+  const reading = brightness?.status === "unknown" ? undefined : brightness?.value;
+  return { lit: true, intensity: typeof reading === "number" ? reading / 100 : 1, knowledge: knowledgeOf(device, onOff) };
 }
 
 /** Aim point of a spot: the centre of its room at a low height, so the cone points into the room. */
@@ -168,6 +197,7 @@ export function lightingPlan(devices: readonly DeviceView[], bindings: readonly 
       visualRef: attachment.visualRef,
       lit: state.lit,
       intensity: state.intensity,
+      knowledge: state.knowledge,
     });
   }
   return plan;

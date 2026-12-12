@@ -1,0 +1,10 @@
+{
+  "measuredAt": "2026-12-12T05:51:40.618Z",
+  "environment": "Chromium with SwiftShader (software WebGL); not a physical GPU",
+  "checks": {
+    "idleRendering": {
+      "framesIn3s": 2
+    }
+  },
+  "errors": []
+}

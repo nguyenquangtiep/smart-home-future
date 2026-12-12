@@ -6,7 +6,7 @@
 //   PHASE_PREFIX=phase5b-02 OUT_FILE=<file> node qa/phase5b-lighting-lifecycle.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { BASE, launch, openSession } from "./lib.mjs";
+import { BASE, launch, openSession, writeFailureDiagnostics } from "./lib.mjs";
 
 const OUT_FILE = process.env.OUT_FILE ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-lighting-lifecycle.json";
 mkdirSync(dirname(OUT_FILE), { recursive: true });
@@ -58,6 +58,11 @@ async function switchView(target) {
 /** Sets a light through the 2D marker and the device drawer. Returns the time between the label change and the next frame that shows the change. */
 async function setLightMeasured(name, wantOn, key) {
   if ((await confirmedOn(name)) === wantOn) return null;
+  // The 2D plan shows only the floors selected in 3D, so the whole house is selected before switching.
+  await switchView("3d");
+  await page.getByRole("button", { name: "Đặt lại", exact: true }).click();
+  await page.getByRole("button", { name: "Toàn nhà", exact: true }).click();
+  await page.waitForTimeout(1500);
   await switchView("2d");
   await page.evaluate((label) => {
     window.__labelChangedAt = null;
@@ -181,6 +186,10 @@ try {
   await wait(2000);
   const dragSettled = await snapshot();
   result.checks.cameraDrag = { framesDuringAndRelease: dragEnd.frames - dragStart.frames, framesAfter2s: dragSettled.frames - dragEnd.frames };
+} catch (error) {
+  result.failures = [String(error.message).slice(0, 400)];
+  result.diagnostics = await writeFailureDiagnostics(page, dirname(OUT_FILE), "phase5b-lifecycle-failure", '[aria-label^="Đèn trần phòng khách:"]').catch((e) => ({ error: e.message }));
+  throw error;
 } finally {
   result.errors = result.errors.slice(0, 20);
   writeFileSync(OUT_FILE, JSON.stringify(result, null, 2), "utf-8");

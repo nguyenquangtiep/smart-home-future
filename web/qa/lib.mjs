@@ -36,3 +36,95 @@ export function launch(args = []) {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...args],
   });
 }
+
+/**
+ * Session whose only home is the Living home (home-living). The backend data stays real; only the
+ * /api/v1/auth/session stub is replaced, as in openSession.
+ */
+export async function openLivingSession(browser, role, viewport, options = {}) {
+  const session = await openSession(browser, role, viewport, options);
+  const userId = ROLE_USER[role];
+  await session.context.route("**/api/v1/auth/session", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user: { id: userId, email: `${userId}@dev.invalid`, display_name: ROLE_NAME[role] },
+        homes: [{ id: "home-living", name: "Nhà Living (giả lập)", role: ROLE_NAME[role] }],
+        csrf_token: "dev-csrf",
+      }),
+    }),
+  );
+  return session;
+}
+
+/** Animation frames delivered in one 500 ms window; a starved main thread delivers about 1. */
+function framesInWindow(page, windowMs = 500) {
+  return page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        let frames = 0;
+        const end = performance.now() + ms;
+        const tick = () => {
+          frames += 1;
+          if (performance.now() < end) requestAnimationFrame(tick);
+          else resolve(frames);
+        };
+        requestAnimationFrame(tick);
+      }),
+    windowMs,
+  );
+}
+
+/**
+ * Waits until the page can respond to input again after the 3D scene is built: three consecutive 500 ms windows
+ * deliver at least `minFrames` animation frames, and, when the renderer counters exist (?stats=1), the draw calls
+ * no longer change. Bounded by `timeoutMs`; on timeout it throws with the measured frame counts, so a stalled page
+ * is reported rather than hidden behind a fixed delay.
+ */
+export async function waitForResponsivePage(page, { timeoutMs = 90000, minFrames = 20 } = {}) {
+  const started = Date.now();
+  let streak = 0;
+  let lastDraws = null;
+  const history = [];
+  while (Date.now() - started < timeoutMs) {
+    const frames = await framesInWindow(page);
+    const draws = await page.evaluate(() => window.__livingStats?.drawCalls ?? null);
+    const settled = draws === null || draws === lastDraws;
+    history.push({ frames, draws });
+    streak = frames >= minFrames && settled ? streak + 1 : 0;
+    lastDraws = draws;
+    if (streak >= 3) return { readyAfterMs: Date.now() - started, samples: history.length };
+  }
+  throw new Error(`page not responsive after ${timeoutMs} ms; recent samples ${JSON.stringify(history.slice(-6))}`);
+}
+
+/**
+ * Writes a screenshot and a JSON report of the page at the moment of a failure: URL, frame rate, memory, scroll
+ * position, and what element lies under the given point or selector. Used by every browser script before rethrowing.
+ */
+export async function writeFailureDiagnostics(page, dir, label, selector = null) {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  mkdirSync(dir, { recursive: true });
+  const report = { label, takenAt: new Date().toISOString(), url: page.url() };
+  report.framesIn500ms = await framesInWindow(page).catch((e) => `unavailable: ${e.message.slice(0, 120)}`);
+  report.memory = await page.evaluate(() => (performance.memory ? { usedMB: Math.round(performance.memory.usedJSHeapSize / 1048576), limitMB: Math.round(performance.memory.jsHeapSizeLimit / 1048576) } : null)).catch(() => null);
+  report.scroll = await page.evaluate(() => ({ y: window.scrollY, height: document.documentElement.scrollHeight, viewport: innerHeight })).catch(() => null);
+  report.renderer = await page.evaluate(() => (window.__livingStats ? { frames: window.__livingStats.frames, drawCalls: window.__livingStats.drawCalls, programs: window.__livingStats.programs } : null)).catch(() => null);
+  if (selector !== null) {
+    report.selector = selector;
+    report.matches = await page.locator(selector).count().catch(() => -1);
+    report.hitTest = await page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return { box: [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)], disabled: el.disabled ?? false, ariaPressed: el.getAttribute("aria-pressed"), topElement: top ? `${top.tagName}.${String(top.className).slice(0, 80)} "${(top.textContent ?? "").slice(0, 40)}"` : null, coveredByOther: top !== null && top !== el && !el.contains(top) && !top.contains(el) };
+      })
+      .catch((e) => ({ error: e.message.slice(0, 200) }));
+  }
+  writeFileSync(`${dir}/${label}-diagnostics.json`, JSON.stringify(report, null, 2), "utf-8");
+  await page.screenshot({ path: `${dir}/${label}-failure.png` }).catch(() => {});
+  return report;
+}
