@@ -197,4 +197,8 @@ Lưu ý vận hành: máy chủ giới hạn 20 lần bắt tay WebSocket mỗi 
 
 ## Đọc hình học rèm khi kiểm thử (Phase 5C, 2026-12-12)
 
-Lớp trình bày ghi độ đóng đã vẽ vào một bản đồ chỉ-đọc. Bản đồ này chỉ có khi mở với `?stats=1` và được kiểm thử trình duyệt dùng để so với giá trị xác nhận. Không có đường ghi ngược về trạng thái thiết bị ([mục 18.22.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+Lớp trình bày ghi độ đóng đã vẽ vào một bản đồ chỉ-đọc. Bản đồ này có khi cảnh Living 3D được gắn (không cần `?stats=1`) và được kiểm thử trình duyệt dùng để so với giá trị xác nhận. Không có đường ghi ngược về trạng thái thiết bị ([mục 18.22.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+## Thiết bị hiển thị trong cảnh Living (Phase 5D, 2026-12-13)
+
+Luồng: trạng thái đã xác nhận của thiết bị → `applianceStates` (thuần, không ghi) → `LivingAppliances3D` (màn hình, cánh quạt, đèn trạng thái). Trạng thái không xác định không bao giờ được vẽ như tắt. Điểm gắn của tầng lầu được cộng độ cao tầng ở cảnh mới ([mục 18.24.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

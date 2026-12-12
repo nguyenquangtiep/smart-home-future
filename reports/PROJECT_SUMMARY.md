@@ -97,3 +97,7 @@ Rèm phòng khách, phòng ngủ khách, phòng ngủ chính và phòng ngủ th
 ## V6.1 Phase 5C — kiểm chứng vòng đời (2026-12-12)
 
 Rèm đổi đích đúng giữa chuyển động, giữ đúng sau chuyển 2D/3D, chuyển nhà và chuyển tầng. Khách bị từ chối không đổi gì. Phase 5C chưa đóng; xem [mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## V6.1 Phase 5D — tivi, quạt và điều hòa (2026-12-13)
+
+Ba nhóm thiết bị được thêm vào cảnh Living: màn hình tivi sáng khi bật, quạt quay khi bật và dừng khi tắt, đèn trạng thái điều hòa theo chế độ. Hiển thị chỉ đọc trạng thái đã xác nhận. Xem [mục 18.24](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

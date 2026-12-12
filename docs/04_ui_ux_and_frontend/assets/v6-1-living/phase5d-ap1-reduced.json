@@ -1,0 +1,24 @@
+{
+  "runId": "ap1",
+  "scenario": "reduced",
+  "measuredAt": "2026-12-12T17:29:10.266Z",
+  "steps": [
+    {
+      "reducedMotionActive": true,
+      "state": "fan-on reduced",
+      "image": "phase5d-ap1-reduced-1-study-fan-on-reduced-a.png",
+      "idle": {
+        "first": 35,
+        "last": 36,
+        "delta": 1,
+        "windowMs": 3000
+      }
+    },
+    {
+      "state": "fan-on reduced",
+      "image": "phase5d-ap1-reduced-2-study-fan-on-reduced-b.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

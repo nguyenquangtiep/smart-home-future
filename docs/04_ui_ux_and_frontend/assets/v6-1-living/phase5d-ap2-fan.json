@@ -1,0 +1,43 @@
+{
+  "runId": "ap2",
+  "scenario": "fan",
+  "measuredAt": "2026-12-12T17:26:47.947Z",
+  "steps": [
+    {
+      "state": "fan-off",
+      "image": "phase5d-ap2-fan-1-study-fan-off.png",
+      "idleBefore": {
+        "first": 33,
+        "last": 34,
+        "delta": 1,
+        "windowMs": 3000
+      }
+    },
+    {
+      "state": "fan-on",
+      "spinningFrames": {
+        "first": 59,
+        "last": 63,
+        "delta": 4,
+        "windowMs": 3000
+      },
+      "imageA": "phase5d-ap2-fan-2-study-fan-on-a.png"
+    },
+    {
+      "state": "fan-on",
+      "imageB": "phase5d-ap2-fan-3-study-fan-on-b.png"
+    },
+    {
+      "state": "fan-off-again",
+      "image": "phase5d-ap2-fan-4-study-fan-off-again.png",
+      "idleAfter": {
+        "first": 77,
+        "last": 78,
+        "delta": 1,
+        "windowMs": 3000
+      }
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

@@ -240,3 +240,8 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - Đã đo hình học rèm đã vẽ trên trình duyệt: đổi đích giữa chuyển động, chuyển 2D/3D, chuyển nhà, chuyển tầng, tải lại, khách bị từ chối. Hiệu năng SwiftShader ba chu kỳ: tài nguyên ổn định.
 - Lỗi WebSocket chỉ có ở bản phát triển (0 lỗi ở bản sản xuất).
 - Chưa đóng: chuyển phòng bằng nút khi đang chuyển động, tab ẩn, hình học theo từng mức chất lượng, chuyển động giảm ([mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Phase 5D chưa bắt đầu.
+
+## V6.1 Phase 5C — đóng cục bộ và Phase 5D (2026-12-13)
+
+- Phase 5C được chấp nhận cục bộ sau năm kiểm chứng vòng đời còn lại ([mục 18.23](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+- Phase 5D: tivi, quạt trần và hai điều hòa được vẽ theo trạng thái đã xác nhận. Đã kiểm chứng trên trình duyệt (SwiftShader), vitest 587/587, build đạt. Chưa kiểm chứng: thân điều hòa phòng ngủ chính trên hình ảnh, lệnh tự nhiên cho ba thiết bị này ([mục 18.24](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

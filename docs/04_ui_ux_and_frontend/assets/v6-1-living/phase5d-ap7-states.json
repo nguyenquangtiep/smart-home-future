@@ -1,0 +1,34 @@
+{
+  "runId": "ap7",
+  "scenario": "states",
+  "measuredAt": "2026-12-12T17:17:33.344Z",
+  "steps": [
+    {
+      "state": "tv-off ac-off",
+      "image": "phase5d-ap7-states-1-living-tv-off-ac-off.png",
+      "idle": {
+        "first": 39,
+        "last": 40,
+        "delta": 1,
+        "windowMs": 2500
+      }
+    },
+    {
+      "state": "tv-on ac-off",
+      "image": "phase5d-ap7-states-2-living-tv-on.png",
+      "tvConfirmed": true
+    },
+    {
+      "state": "tv-on ac-on cool",
+      "image": "phase5d-ap7-states-3-living-ac-cool.png",
+      "acMode": "cool"
+    },
+    {
+      "state": "ac-on dry",
+      "image": "phase5d-ap7-states-4-living-ac-dry.png",
+      "acMode": "dry"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

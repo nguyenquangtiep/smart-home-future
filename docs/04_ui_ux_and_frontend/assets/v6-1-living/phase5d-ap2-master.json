@@ -1,0 +1,18 @@
+{
+  "runId": "ap2",
+  "scenario": "master",
+  "measuredAt": "2026-12-12T17:33:06.200Z",
+  "steps": [
+    {
+      "state": "master-ac-off",
+      "image": "phase5d-ap2-master-1-master-ac-off.png"
+    },
+    {
+      "state": "master-ac-on-auto",
+      "image": "phase5d-ap2-master-2-master-ac-on-auto.png",
+      "acMode": "auto"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

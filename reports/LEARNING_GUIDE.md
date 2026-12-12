@@ -468,3 +468,9 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Kiểm tra phải so với giá trị mới.** Một kiểm tra "ổn định" có thể pass ngay vì trạng thái cũ đã đúng; lần này phải chờ giá trị xác nhận mới trước khi đo.
 - **Chọn đúng phần tử điều khiển.** `.first()` có thể trỏ vào điều hướng trùng tên; khoanh vùng theo thanh công cụ.
 - **Lỗi chỉ ở bản phát triển cần đối chứng với bản sản xuất** trước khi kết luận.
+
+## Bài học V6.1 (Phase 5D)
+
+- **Kiểm tra vật thể trước khi thêm vật thể mới.** Thân điều hòa mới được đặt trong thân có sẵn, nên đèn trạng thái bị che và không thấy trên ảnh. Ảnh đo pixel cho thấy điều này; ảnh nhìn bằng mắt thì không. Cách sửa: dùng thân có sẵn làm chuẩn.
+- **Màu đo được là bằng chứng, không phải cảm nhận.** So sánh giá trị RGB với màu thiết kế (ví dụ `#38bdf8`) giúp biết chắc trạng thái đúng.
+- **Bộ đếm khung hình thô không chứng minh chuyển động.** Quạt quay trên SwiftShader chỉ tạo một khung trong ba giây, nên chuyển động được chứng minh bằng so sánh pixel của cùng một vùng.

@@ -1,0 +1,96 @@
+{
+  "runId": "ap1",
+  "scenario": "resources",
+  "measuredAt": "2026-12-12T17:34:56.994Z",
+  "steps": [
+    {
+      "cycles": [
+        {
+          "cycle": 0,
+          "counts": {
+            "frames": 26,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 9,
+            "shadowPasses": 4
+          }
+        },
+        {
+          "cycle": 1,
+          "tvOn": true,
+          "counts": {
+            "frames": 37,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 10,
+            "shadowPasses": 4
+          }
+        },
+        {
+          "cycle": 2,
+          "tvOn": false,
+          "counts": {
+            "frames": 49,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 9,
+            "shadowPasses": 4
+          }
+        },
+        {
+          "cycle": 3,
+          "tvOn": true,
+          "counts": {
+            "frames": 61,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 10,
+            "shadowPasses": 4
+          }
+        },
+        {
+          "cycle": 4,
+          "tvOn": false,
+          "counts": {
+            "frames": 73,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 9,
+            "shadowPasses": 4
+          }
+        },
+        {
+          "cycle": 5,
+          "tvOn": true,
+          "counts": {
+            "frames": 84,
+            "drawCalls": 453,
+            "triangles": 308682,
+            "geometries": 115,
+            "textures": 24,
+            "programs": 24,
+            "activeLights": 10,
+            "shadowPasses": 4
+          }
+        }
+      ]
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

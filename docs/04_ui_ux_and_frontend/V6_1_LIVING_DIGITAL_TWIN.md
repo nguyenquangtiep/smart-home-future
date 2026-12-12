@@ -4538,3 +4538,85 @@ Phase 5C được chấp nhận cục bộ, theo mục 3 và mục 5 của bản
 - Thời gian rèm chuyển động tới đích 17–20 s trên SwiftShader; thời gian nhàn rỗi 2–3 khung mỗi 4 s.
 - Lỗi WebSocket chỉ có ở bản phát triển (xem 18.22.5). Cơ chế chính xác chưa được xác lập.
 - Trợ lý LLM bên ngoài, PostgreSQL và GPU vật lý thuộc kiểm chứng phát hành, chuyển sang Phase 6 và giai đoạn phát hành.
+
+## 18.24 Phase 5D: tivi, quạt trần và điều hòa theo trạng thái đã xác nhận
+
+### 18.24.1 Tóm tắt
+
+Phase 5D thêm hiển thị 3D cho ba nhóm thiết bị đã đăng ký trong nhà Living: tivi, quạt trần và hai điều hòa. Mỗi thiết bị chỉ hiển thị trạng thái đã được máy chủ xác nhận. Một trạng thái cũ, không xác định hoặc ngoại tuyến không bao giờ được vẽ như "tắt". Phần hiển thị không gửi lệnh và không đổi trạng thái thiết bị. Kiểm chứng gồm kiểm thử đơn vị, kiểm thử trình duyệt có ảnh chụp và đo pixel, và số đo tài nguyên renderer qua năm chu kỳ bật/tắt. Mọi số đo đều là SwiftShader, không phải GPU thật.
+
+### 18.24.2 Kiểm kê thiết bị
+
+| Mã thiết bị | Loại | Phòng và tầng | Khả năng được hỗ trợ | Nguồn hình học 3D |
+|---|---|---|---|---|
+| `lh-tv-living` | tivi | Phòng khách, tầng trệt | `on_off` | Màn hình có sẵn (`tv-screen`), vẽ thêm mặt màn hình |
+| `lh-fan-study` | quạt trần | Phòng làm việc, tầng lầu | `on_off` (không có tốc độ) | Vẽ mới: cánh, trục, đèn trạng thái |
+| `lh-ac-living` | điều hòa | Phòng khách, tầng trệt | `on_off`, `target_temperature`, `hvac_mode` (`cool`, `dry`, `fan_only`, `auto`) | Thân máy có sẵn (`ac-body`), thêm đèn trạng thái |
+| `lh-ac-master` | điều hòa | Phòng ngủ chính, tầng lầu | như trên | Chưa có thân máy trong nội thất: cảnh vẽ thân mới và đèn trạng thái |
+
+Quạt không có tốc độ vì hợp đồng thiết bị chỉ có bật/tắt. Nhiệt độ mục tiêu không được vẽ trên thân điều hòa. Giá trị này hiển thị trong ngăn thiết bị và sơ đồ 2D. Không có kênh, phát lại, luồng gió hay kết quả làm lạnh nào được vẽ, vì các giá trị đó không được hỗ trợ.
+
+### 18.24.3 Kiến trúc
+
+```mermaid
+flowchart LR
+  B[Backend: trạng thái đã xác nhận] --> D[DeviceView]
+  D --> A[livingAppliances.ts: applianceStates]
+  A --> S[LivingAppliances3D.tsx]
+  S --> M[Màn hình, quạt, đèn trạng thái]
+  A -. không ghi .-> X[Không có lệnh, không đổi trạng thái]
+```
+
+- `livingAppliances.ts` là module thuần, có kiểm thử đơn vị. Nó dùng lại quy tắc tin cậy `trusted()` từ `deviceVisual.ts`, nên quy tắc "không vẽ trạng thái cũ như đã xác nhận" được giữ một nơi duy nhất.
+- Giá trị `unknown` xuất hiện khi thiếu dữ liệu, dữ liệu cũ, không xác định hoặc ngoại tuyến. Lệnh đang chờ không thay đổi trạng thái vẽ; trạng thái vẽ vẫn là giá trị đã xác nhận gần nhất.
+- `LivingAppliances3D.tsx` chỉ đọc trạng thái. Nó được gắn trong cảnh Living và lấy dữ liệu từ `ModelPage.tsx`, cùng đường đi với đèn và rèm.
+- Vị trí thiết bị là toạ độ tương đối theo tầng. Cảnh cộng độ cao của tầng (tầng lầu cao 3,2 m). Các điểm gắn của rèm đã kiểm chứng cách này: ngưỡng cửa sổ 1,37 m là độ cao tương đối.
+
+### 18.24.4 Quyết định về thân điều hòa
+
+Lần vẽ đầu tiên thêm một thân điều hòa thứ hai trong phòng khách. Thân này nằm trong thân có sẵn trong nội thất, nên đèn trạng thái bị che và kiểm chứng pixel cho thấy đèn không hiển thị. Sửa đúng: cảnh chỉ vẽ đèn trạng thái ở mặt phía phòng của thân có sẵn. Thân điều hòa chỉ được vẽ khi nội thất không vẽ thân cho phòng đó. Quy tắc này đọc từ `FURNITURE_ATTACHMENTS` (`visualRef` khác `device-marker`), không dựa vào tên phòng.
+
+Các lần chạy chẩn đoán được giữ làm bằng chứng, không phải kết quả hoàn thiện: `phase5d-ap1-states` (chưa có điểm nhìn tường tivi), `phase5d-ap2-states` và `phase5d-ap3-states` (đèn trạng thái quá nhỏ hoặc bị che), `phase5d-ap4-states` (đèn đỏ thử), `phase5d-ap5-states` (đèn đặt trước thân máy), `phase5d-ap6-states` (đèn đỏ đặt 0,3 m phía trước), `phase5d-ap7-states` (thân máy xanh lá thử). Kết quả hoàn thiện nằm ở `phase5d-ap8-states` đến `phase5d-ap9-states` và `phase5d-ap3-fan`.
+
+### 18.24.5 Kết quả kiểm chứng trên trình duyệt
+
+Ảnh và số đo nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/` với tiền tố `phase5d-`. Mọi lệnh đi qua đường lệnh đã xác thực bình thường (chủ nhà), cùng đường với ngăn thiết bị.
+
+| Kiểm tra | Kết quả đo | Bằng chứng |
+|---|---|---|
+| Màn hình tivi tắt → bật | Trung bình vùng màn hình (12,9; 16,5; 21,5) → (113,1; 160,6; 221,5) | `phase5d-ap9-states-1`, `-2` |
+| Ánh sáng màn hình lên tường bên dưới | Tường phía dưới tivi sáng thêm khoảng 10 mức luma (169,8 → 180,1 ở kênh đỏ, trung bình ba kênh). Đo trên lần chạy `ap2`, trước khi sửa thân điều hòa; thay đổi này không liên quan đến điều hòa | `phase5d-ap2-states-1`, `-2` |
+| Đèn trạng thái điều hòa | Tắt `#374151` (55, 65, 81); làm mát `#38bdf8` (56, 189, 248); khô `#f59e0b` (245, 158, 11). Khớp màu thiết kế đúng từng điểm | `phase5d-ap9-states-1,3,4` |
+| Quạt trần quay khi bật | Vùng quạt khác nhau giữa hai khung cách 700 ms: 5,69. Phần còn lại của khung: 0,06 (đối chứng) | `phase5d-ap3-fan-2`, `-3` |
+| Quạt dừng khi tắt | Vùng quạt khác nhau giữa lúc tắt và lúc tắt lại: 6,28 (quạt dừng ở góc khác, đúng thiết kế: giữ góc cuối) | `phase5d-ap3-fan-1`, `-4` |
+| Chuyển động giảm | Vùng quạt khác nhau giữa hai khung: 0,0. Khung hình nghỉ | `phase5d-ap1-reduced-1,2` |
+| Tài nguyên qua 5 chu kỳ tivi và điều hòa | Lệnh gọi vẽ 453, tam giác 308.682, hình học 115, kết cấu 24, chương trình shader 24, đèn hoạt động dao động 9 ↔ 10, ổn định | `phase5d-ap1-resources.json` |
+
+Ghi chú về đo lường: bộ đếm khung hình thô (một khung trong ba giây khi quạt bật) không đủ để chứng minh chuyển động. Chuyển động được xác nhận bằng so sánh pixel. Mỗi khung của quạt mất khoảng một giây rưỡi trên SwiftShader.
+
+Đèn màn hình luôn có mặt và chỉ đổi cường độ (0 khi tắt, 3 cd khi bật), nên số chương trình shader không đổi. Đèn hoạt động đổi từ 9 sang 10 vì bộ đếm chỉ tính đèn có cường độ dương.
+
+### 18.24.6 Camera kiểm chứng
+
+Thêm một điểm nhìn nội thất `wall` ("Tường tivi và điều hòa") trong `livingCamera.ts`. Điểm này đứng ở phía tây phòng khách và nhìn về bức tường đông, nơi có tivi và điều hòa. Điểm nhìn nằm trong phòng khách, đúng các ràng buộc kiểm thử hiện có. Các điểm nhìn cũ không đổi.
+
+### 18.24.7 Giới hạn
+
+- Điều hòa phòng ngủ chính: thân máy và đèn trạng thái được cảnh vẽ, và màu theo chế độ được kiểm thử đơn vị. Chưa kiểm chứng hình ảnh trên trình duyệt, vì góc nhìn phòng ngủ chính ở tầm mắt không thấy bức tường đông. Ghi là chưa xác minh.
+- Quạt: trạng thái quay và dừng đã kiểm chứng bằng pixel. Tốc độ quay không đo được trên SwiftShader.
+- Trợ lý và lệnh bằng ngôn ngữ tự nhiên cho tivi, quạt và điều hòa chưa được chạy trong phase này. Các lệnh trong kiểm chứng đi qua đường lệnh đã xác thực, không qua bộ định tuyến trợ lý.
+- Phần hiển thị không có kênh, phát lại, nhiệt độ trên thân máy, hay luồng gió. Các giá trị đó không được hỗ trợ hoặc không đo được.
+- Điểm đánh dấu (`DeviceMarkers3D`) đặt thiết bị tầng lầu theo độ cao tương đối, không cộng độ cao tầng. Đây là lỗi tiềm ẩn đã thấy trong mã. Chưa kiểm chứng trên hình ảnh. Không sửa trong Phase 5D vì nằm ngoài phạm vi; ghi để xử lý ở Phase 5E.
+- Nhà mẫu (Legacy Home) không đổi: các thiết bị này chỉ được vẽ trong cảnh Living. `Apartment.tsx` đã có hình tivi và điều hòa riêng từ trước và không được chạm vào.
+
+### 18.24.8 Kiểm thử
+
+- `npx tsc --noEmit`: đạt.
+- `npx vitest run`: 58 tệp, 587 kiểm thử, đạt. `livingAppliances.test.ts` gồm 11 kiểm thử (trạng thái, trạng thái không xác định, lệnh đang chờ, góc quạt, quy tắc thân máy). `livingCamera.test.ts` gồm 8 kiểm thử và vẫn đạt với điểm nhìn mới.
+- `npx vite build`: đạt.
+- Kiểm chứng trình duyệt: `web/qa/phase5d-appliances.mjs`, năm kịch bản `states`, `fan`, `reduced`, `master`, `resources`. Kịch bản `master` đã chạy, nhưng ảnh không thấy thân điều hòa phòng ngủ chính. Ảnh được giữ làm bằng chứng và được ghi là chưa xác minh.
+- Tài liệu: xem kết quả kiểm thử tài liệu ở mục 18.24.9.
+
+### 18.24.9 Quyết định và hồ sơ
+
+Quyết định C-5D-1 đến C-5D-4 nằm trong `reports/DECISION_REGISTER.md`. Các báo cáo trung tâm có mục ngắn về Phase 5D: `PROJECT_STATUS`, `PROJECT_SUMMARY`, `SYSTEM_WALKTHROUGH`, `LEARNING_GUIDE`.
