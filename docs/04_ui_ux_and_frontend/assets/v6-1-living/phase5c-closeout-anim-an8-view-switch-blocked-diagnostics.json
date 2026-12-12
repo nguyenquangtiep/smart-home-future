@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-closeout-anim-an8-view-switch-blocked",
+  "takenAt": "2026-12-12T16:17:48.156Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 74,
+  "memory": {
+    "usedMB": 62,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 953,
+    "viewport": 900
+  },
+  "renderer": null
+}

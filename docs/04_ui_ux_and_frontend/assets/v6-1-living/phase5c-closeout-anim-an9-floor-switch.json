@@ -1,0 +1,23 @@
+{
+  "runId": "an9",
+  "scenario": "floor-switch",
+  "measuredAt": "2026-12-12T16:19:42.156Z",
+  "steps": [
+    {
+      "midMovementClosureWest": 0.5197747431303352,
+      "midMovementInProgress": true,
+      "backendPosition": 0,
+      "renderedSettled": true,
+      "settleMs": 2,
+      "drawn": {
+        "curtain-west": 1,
+        "curtain-east": 1,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

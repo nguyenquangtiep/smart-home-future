@@ -1,0 +1,63 @@
+{
+  "runId": "pf1",
+  "cycles": 3,
+  "measuredAt": "2026-12-12T16:21:02.939Z",
+  "renderer": "SwiftShader (software)",
+  "cycleResults": [
+    {
+      "cycle": 1,
+      "target": 0,
+      "commandStatus": 202,
+      "commandToConfirmedMs": 784,
+      "commandToStreamMs": 466,
+      "commandToRenderedSettleMs": 17916,
+      "afterMove": {
+        "frames": 37,
+        "drawCalls": 402,
+        "triangles": 414122,
+        "geometries": 97,
+        "textures": 23,
+        "programs": 16,
+        "activeLights": 11,
+        "shadowPasses": 5
+      },
+      "framesAdvancedInIdleWindow": 2,
+      "idleCounters": {
+        "frames": 42,
+        "drawCalls": 435,
+        "triangles": 408860,
+        "geometries": 97,
+        "textures": 23,
+        "programs": 16,
+        "activeLights": 9,
+        "shadowPasses": 4
+      }
+    }
+  ],
+  "idle": [
+    {
+      "label": "baseline",
+      "frames": 24,
+      "drawCalls": 444,
+      "triangles": 414626,
+      "geometries": 97,
+      "textures": 23,
+      "programs": 16,
+      "activeLights": 9,
+      "shadowPasses": 4
+    },
+    {
+      "label": "after-cycle-1",
+      "frames": 42,
+      "drawCalls": 435,
+      "triangles": 408860,
+      "geometries": 97,
+      "textures": 23,
+      "programs": 16,
+      "activeLights": 9,
+      "shadowPasses": 4
+    }
+  ],
+  "blocked": null,
+  "pageErrors": []
+}

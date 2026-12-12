@@ -93,3 +93,7 @@ Rèm phòng khách, phòng ngủ khách, phòng ngủ chính và phòng ngủ th
 - Trợ lý (bộ định tuyến xác định) đạt 11/12; thiếu một ca diễn đạt được ghi cho Phase 6.
 - Realtime: mất sự kiện trong kiểm thử do giới hạn bắt tay của máy chủ, không do ứng dụng. Không nới giới hạn.
 - Chưa đóng Phase 5C: còn các kiểm thử chuyển cảnh khi đang chuyển động và đo hiệu năng. Chi tiết: [mục 18.21](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## V6.1 Phase 5C — kiểm chứng vòng đời (2026-12-12)
+
+Rèm đổi đích đúng giữa chuyển động, giữ đúng sau chuyển 2D/3D, chuyển nhà và chuyển tầng. Khách bị từ chối không đổi gì. Phase 5C chưa đóng; xem [mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

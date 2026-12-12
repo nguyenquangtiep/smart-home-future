@@ -194,3 +194,7 @@ Vị trí rèm đi theo đường: lệnh REST → backend xác nhận → trạ
 5. Ánh sáng ban ngày theo độ mở của rèm đang vẽ, cộng khuếch tán theo phòng; đêm bằng 0.
 
 Lưu ý vận hành: máy chủ giới hạn 20 lần bắt tay WebSocket mỗi IP trong 60 giây. Kiểm thử mở nhiều trang sẽ chạm giới hạn này ([mục 18.21.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+## Đọc hình học rèm khi kiểm thử (Phase 5C, 2026-12-12)
+
+Lớp trình bày ghi độ đóng đã vẽ vào một bản đồ chỉ-đọc. Bản đồ này chỉ có khi mở với `?stats=1` và được kiểm thử trình duyệt dùng để so với giá trị xác nhận. Không có đường ghi ngược về trạng thái thiết bị ([mục 18.22.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

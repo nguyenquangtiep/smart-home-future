@@ -1,0 +1,9 @@
+{
+  "runId": "an8",
+  "scenario": "view-switch",
+  "measuredAt": "2026-12-12T16:15:20.282Z",
+  "steps": [],
+  "pageErrors": [],
+  "commandRequests": 1,
+  "blocked": "scene not ready within 120000 ms; last sample {\"canvasVisible\":false,\"requiredPresent\":true,\"probe\":null}"
+}

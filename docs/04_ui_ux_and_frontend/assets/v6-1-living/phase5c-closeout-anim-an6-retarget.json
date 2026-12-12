@@ -1,0 +1,41 @@
+{
+  "runId": "an6",
+  "scenario": "retarget",
+  "measuredAt": "2026-12-12T16:11:00.175Z",
+  "steps": [
+    {
+      "keysSeen": [
+        "curtain-west",
+        "curtain-east",
+        "guest-curtain-west",
+        "guest-curtain-east",
+        "master-curtain-west",
+        "master-curtain-east",
+        "bedroom2-curtain-west",
+        "bedroom2-curtain-east"
+      ]
+    },
+    {
+      "midMovementClosureWest": 0,
+      "midMovementInProgress": false,
+      "retargetRequestStatus": 202,
+      "confirmedTargetReached": true,
+      "backendPosition": 100,
+      "renderedSettled": true,
+      "settleMs": 10,
+      "drawn": {
+        "curtain-west": 0,
+        "curtain-east": 0,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0,
+        "master-curtain-west": 0,
+        "master-curtain-east": 0,
+        "bedroom2-curtain-west": 0,
+        "bedroom2-curtain-east": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 3,
+  "blocked": null
+}

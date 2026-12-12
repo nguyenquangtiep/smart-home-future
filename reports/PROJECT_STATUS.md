@@ -234,3 +234,9 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Kiểm thử lượt này:** tài liệu 243/243. Các kiểm thử khác (Vitest, build, backend, đánh giá AI) đã chạy ở lượt trước trên cùng mã frontend; lượt này không đổi mã frontend.
 - **Commit cục bộ:** `2cd1e72` (script trợ lý), `1ff9fc8` (tài liệu, quyết định, lộ trình). Lượt này thêm script QA và bằng chứng chưa commit tại thời điểm viết.
 - **Yêu cầu phát hành còn mở:** PostgreSQL, GPU vật lý, điện thoại thật, nhà cung cấp LLM bên ngoài.
+
+## V6.1 Phase 5C — lượt kiểm chứng vòng đời (2026-12-12, chưa đóng)
+
+- Đã đo hình học rèm đã vẽ trên trình duyệt: đổi đích giữa chuyển động, chuyển 2D/3D, chuyển nhà, chuyển tầng, tải lại, khách bị từ chối. Hiệu năng SwiftShader ba chu kỳ: tài nguyên ổn định.
+- Lỗi WebSocket chỉ có ở bản phát triển (0 lỗi ở bản sản xuất).
+- Chưa đóng: chuyển phòng bằng nút khi đang chuyển động, tab ẩn, hình học theo từng mức chất lượng, chuyển động giảm ([mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Phase 5D chưa bắt đầu.

@@ -4392,3 +4392,114 @@ Quy định đặt tên: không ghi đè. Các bằng chứng cũ được giữ
 #### 18.21.8 Phase 5D
 
 **Chưa sẵn sàng**: mục 18.21.7 (1–5) còn mở. Phase 5D chưa bắt đầu.
+
+### 18.22 Phase 5C: kiểm chứng vòng đời rèm trên trình duyệt, hiệu năng và quyết định đóng (lần 9)
+
+> **Trạng thái: Phase 5C CHƯA đóng.** Lượt này đo hình học rèm đã vẽ (không chỉ giá trị REST) cho chuyển cảnh giữa chuyển động, tải lại, quản trị khách và hiệu năng phần mềm. Chưa chạy: chuyển phòng bằng nút phòng khi đang chuyển động, tab ẩn, và kiểm tra hình ảnh cho từng mức chất lượng. Phase 5D chưa bắt đầu.
+
+#### 18.22.1 Tóm tắt điều hành
+
+- **Đã làm:** đọc vị trí rèm đã vẽ qua một bộ đọc chỉ-đọc `window.__livingCurtainDrawn` (không có điểm ghi, không đổi trạng thái); chạy các kịch bản trình duyệt tuần tự; so kịch bản với giá trị xác nhận; đo hiệu năng trên SwiftShader ba chu kỳ.
+- **Đạt:** đổi đích giữa chuyển động (rèm đang ở 0,86 rồi tới đích mới, ổn định sau 20,7 s theo đo phần mềm); chuyển 2D↔3D; chuyển nhà giữa chuyển động; chuyển tầng giữa chuyển động; tải lại; khách bị từ chối (403) không đổi đích hay hình học; chất lượng không đổi trạng thái (xem 18.21.5).
+- **Không đạt hoặc chưa đo:** tab ẩn; chuyển phòng bằng nút; kiểm tra hình ảnh chất lượng Thấp/Vừa/Cao/Tự động và chuyển động giảm; độ trễ hình ảnh đủ tin cậy trên SwiftShader (thời gian ổn định rất dài).
+- **Đã sửa lỗi kiểm thử (không sửa ứng dụng):** ba lần đầu của kịch bản đổi đích cho kết quả "đạt" giả vì kiểm tra không so với giá trị mới; chuyển 2D/3D chọn nhầm nút điều hướng; kịch bản chuyển nhà ban đầu dùng phiên một nhà nên không kiểm tra được cô lập nhà. Các tệp đó được giữ, đánh dấu không hợp lệ.
+
+#### 18.22.2 Bộ đọc hình học đã vẽ
+
+Thay đổi duy nhất trong mã ứng dụng: `LivingHouse3D.tsx` đăng ký `window.__livingCurtainDrawn`, trả về bản sao các độ đóng đã vẽ theo mã tấm (`curtain-west`, `curtain-east`, và tương ứng cho phòng khác). Mẫu giống `window.__livingStats` (chỉ có khi mở trang với `?stats=1`, và chỉ đọc). Không phải điểm cuối mạng, không ghi trạng thái, không làm đổi giá trị xác nhận. Kiểm tra kiểu TypeScript và Vitest đều đạt.
+
+Quy ước: độ đóng 0 = mở hết (vị trí 100), 1 = đóng hết (vị trí 0). Một cảnh được coi là ổn định khi hai tấm phòng khách đều cách đích dưới 0,01.
+
+#### 18.22.3 Kết quả kịch bản trình duyệt
+
+| Kịch bản | Bằng chứng | Kết quả |
+|---|---|---|
+| Đổi đích giữa chuyển động | `phase5c-closeout-anim-an7-retarget.json` | Giữa chuyển động 0,865 (đang đi); đích 100 xác nhận; hình học ổn định sau 20,7 s |
+| Chuyển 2D rồi 3D | `phase5c-closeout-anim-an9-view-switch.json` | Xác nhận 50; hình học 0,5; ổn định 15 ms sau khi quay lại |
+| Chuyển nhà giữa chuyển động | `phase5c-closeout-anim-an8-home-switch.json` | Nhà khác hiện "Mô hình căn hộ", không có cảnh Living; quay lại Living hiển thị đúng giá trị xác nhận 0 (đóng) ngay khi gắn lại |
+| Chuyển tầng giữa chuyển động | `phase5c-closeout-anim-an9-floor-switch.json` | Giữa chuyển động 0,52; sau khi chuyển tầng lên và xuống, hình học ổn định ở 0 |
+| Tải lại | `phase5c-closeout-anim-an9-reload.json` | Xác nhận 0; hình học đóng sau tải lại; không phát lại chuyển động cũ |
+| Khách gửi lệnh | `phase5c-closeout-anim-an9-guest-denial.json` | 403; xác nhận giữ 0; hình học giữ 1 (không đổi) |
+
+Giới hạn quan trọng: kịch bản chuyển nhà chưa xác nhận chuyển động còn đang diễn ra đúng lúc chuyển nhà; kịch bản đổi đích và chuyển tầng đã xác nhận điều đó.
+
+**Bằng chứng từ REST và kiểm tra cô lập trước đó:** lịch sử lệnh trên backend cho thấy các lệnh 100 → 0 → 100 đều `succeeded`. Kiểm tra cô lập trình duyệt lượt trước (18.21.4) vẫn đạt.
+
+#### 18.22.4 Hiệu năng (SwiftShader, phần mềm; không phải GPU)
+
+Bằng chứng: `phase5c-closeout-perf-pf2.json` (pf1 bị hỏng do bug ghi tệp, giữ lại để minh bạch).
+
+| Chu kỳ | Đích | Lệnh → xác nhận (ms) | Lệnh → luồng (ms) | Lệnh → hình học ổn định (ms) | Khung hình khi nhàn rỗi (4 s) |
+|---|---|---|---|---|---|
+| 1 | 0 | 1020 | 463 | 20096 | 3 |
+| 2 | 100 | 653 | 378 | 17222 | 2 |
+| 3 | 0 | 3800 | 328 | 18509 | 2 |
+
+Bộ đếm sau mỗi chu kỳ:
+
+| Chỉ số | Ban đầu | Sau chu kỳ 1–3 | Nhận xét |
+|---|---|---|---|
+| Geometries | 97 | 97 | Ổn định |
+| Textures | 23 | 23 | Ổn định |
+| Shader programs | 16 | 16 | Ổn định |
+| Draw calls | 391–433 | | Dao động nhỏ; không có xu hướng tăng |
+| Tam giác | 408k–420k | | Dao động nhỏ |
+| Đèn hoạt động | 9–11 | | Thay đổi theo ngân sách đèn khi khung hình thay đổi; chưa phân tích riêng |
+| Shadow passes | 4–5 | | Tương ứng đèn |
+
+Phân biệt: "lệnh → xác nhận" đo bằng REST (thăm dò 100 ms), "lệnh → luồng" đo bằng thông điệp `device.view` trong WebSocket của trang, "lệnh → hình học ổn định" đo trên đồng hồ `performance.now()` của trình duyệt. Không ghi đè các thời gian này lên nhau.
+
+**Không đo được:** thời gian hoàn tất chuyển động hình ảnh đáng tin cậy trên phần mềm (hơn 17 s); số khung hình khi nhàn rỗi không về 0 (2–3 khung mỗi 4 s), cần xem lại khi có GPU.
+
+#### 18.22.5 Vấn đề "CLOSING or CLOSED" trên bản sản xuất
+
+Đã so sánh có kiểm soát bằng cùng kịch bản `ws-wrong-home` và cùng trình chặn socket:
+
+| Bản dựng | Lỗi trang | Bằng chứng |
+|---|---|---|
+| Phát triển (`npm run dev`) | 2 | `phase5b-iso-gov2-ws-wrong-home.json` |
+| Sản xuất (`vite build` + preview có proxy) | 0 | `phase5b-iso-acc-prod1-ws-wrong-home.json` |
+
+Kết luận: lỗi xuất hiện theo chế độ phát triển (`StrictMode` đóng socket đang kết nối rồi mở lại), không xuất hiện trong bản sản xuất. Ứng dụng không gọi `send()` trên socket. Đây **không phải** lỗi vòng đời kết nối của ứng dụng đã xác nhận. Cơ chế cụ thể bên trong Playwright chưa được chứng minh; vì vậy ghi là "lỗi chỉ ở chế độ phát triển với công cụ chặn socket", không kết luận là lỗi công cụ đã biết. Không sửa ứng dụng.
+
+Realtime preflight trong lượt này (`phase5c-closeout-rt2-preflight.json` từ lượt trước; `phase5c-final-rt2-preflight.json`): đạt, luồng mở, không có banner mất kết nối, lệnh REST đến qua WebSocket.
+
+Giới hạn bắt tay WebSocket (20 lần / 60 s theo IP) được giữ nguyên. Kịch bản chờ luồng sẵn sàng trước khi gửi lệnh.
+
+#### 18.22.6 Kiểm thử và bằng chứng
+
+| Kiểm tra | Kết quả trong lượt này |
+|---|---|
+| TypeScript | Đạt |
+| Vitest | **576/576** (chạy lại sau khi thêm bộ đọc) |
+| Build sản xuất | Đạt |
+| Kiểm thử tài liệu | 243/243 |
+| Đánh giá AI | 61/61 (lượt trước, không đổi mã backend) |
+| Backend hẹp | 350 đạt, 28 bỏ qua PostgreSQL (lượt trước) |
+| Backend toàn bộ | Không chạy lại trong lượt này; con số 1929/271 là kết quả lịch sử |
+
+Không tính PostgreSQL bỏ qua là đạt. Không có thay đổi backend trong lượt này.
+
+#### 18.22.7 Lý do chưa đóng Phase 5C
+
+Theo tiêu chí đóng, còn các điểm chưa đạt:
+
+1. Chuyển phòng bằng nút khi đang chuyển động: chưa chạy.
+2. Tab ẩn và quay lại: chưa chạy (không điều khiển được trong cấu hình trình duyệt này).
+3. Chất lượng Thấp, Vừa, Cao, Tự động: đã kiểm tra trạng thái backend và không phát sinh lệnh (lượt trước), **chưa** kiểm tra hình học đã vẽ cho từng mức.
+4. Chuyển động giảm: đã kiểm tra bật media query và backend; **chưa** đo hình học theo khung hình.
+5. Đo thời gian hoàn tất hình ảnh đáng tin cậy: không khả thi trên SwiftShader với thời gian hơn 17 s.
+
+Các giới hạn không chặn phát triển cục bộ theo yêu cầu: độ sáng phòng ngủ yếu (chuyển Phase 5E), ca diễn đạt không hỗ trợ (Phase 6), PostgreSQL, GPU vật lý, LLM bên ngoài.
+
+#### 18.22.8 Tệp và commit
+
+- Mã: `web/src/twin/LivingHouse3D.tsx` (bộ đọc chỉ-đọc); `web/qa/phase5c-closeout-animation.mjs`; `web/qa/phase5c-closeout-perf.mjs`.
+- Bằng chứng mới: `phase5c-closeout-anim-an1..an9-*`, `phase5c-closeout-perf-pf1..pf2-*`, `phase5b-iso-acc-prod1-ws-wrong-home.json`, `phase5c-closeout-anim-an8-view-switch-blocked-*`.
+- Bằng chứng không hợp lệ được giữ: `an1`–`an6` (tiêu chí ổn định hoặc trình tự sai, xem 18.22.1), `an7-home-switch` (phiên một nhà), `pf1` (lỗi ghi tệp).
+
+Commit cục bộ: xem mục tóm tắt trong báo cáo cuối và `git log`. Chưa push, merge hoặc deploy.
+
+#### 18.22.9 Tiến trình
+
+Đã ghi lại PID, PID cha, thời điểm tạo và dòng lệnh của API, Vite và Vite preview trước khi dừng. Dừng từng PID đã xác minh, không dùng mẫu rộng. Tệp cấu hình preview tạm đã xóa. Các tiến trình `conhost.exe` do Windows quản lý không bị dừng.

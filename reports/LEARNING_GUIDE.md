@@ -462,3 +462,9 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Không nới giới hạn bảo mật để qua kiểm thử.** Kịch bản phải chờ trạng thái sẵn sàng và ghi "chưa xác minh" khi không đạt được.
 - **Kiểm thử mở trang nhiều lần tốn ngân sách bắt tay.** Mỗi trang mới là một lần bắt tay; chế độ phát triển có thể tốn gấp đôi.
 - **Phân biệt lỗi ứng dụng và lỗi công cụ.** Lỗi trang trong `routeWebSocket` ở chế độ phát triển cần kiểm trên bản sản xuất trước khi kết luận.
+
+## Bài học V6.1 (Phase 5C, lượt kiểm chứng vòng đời)
+
+- **Kiểm tra phải so với giá trị mới.** Một kiểm tra "ổn định" có thể pass ngay vì trạng thái cũ đã đúng; lần này phải chờ giá trị xác nhận mới trước khi đo.
+- **Chọn đúng phần tử điều khiển.** `.first()` có thể trỏ vào điều hướng trùng tên; khoanh vùng theo thanh công cụ.
+- **Lỗi chỉ ở bản phát triển cần đối chứng với bản sản xuất** trước khi kết luận.
