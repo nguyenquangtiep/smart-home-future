@@ -54,6 +54,10 @@ await context.addInitScript(() => {
       this.addEventListener("message", (event) => {
         window.__wsMessages.push({ t: performance.now(), data: typeof event.data === "string" ? event.data : null });
       });
+      // Socket lifecycle, so a missing stream can be told apart from a silent socket.
+      window.__wsEvents = window.__wsEvents || [];
+      this.addEventListener("open", () => window.__wsEvents.push({ t: performance.now(), ev: "open" }));
+      this.addEventListener("close", (event) => window.__wsEvents.push({ t: performance.now(), ev: "close", code: event.code, reason: event.reason }));
     }
   };
 });
@@ -115,7 +119,9 @@ try {
     await page.getByRole("button", { name: /^Trợ lý$/ }).first().click();
     await page.locator("#assistant-input").waitFor({ state: "visible", timeout: 20000 });
   };
-  for (const c of CASES) {
+  // ONLY=key1,key2 runs a subset for a focused reproduction; unset runs every case.
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  for (const c of CASES.filter((x) => !only || only.includes(x.key))) {
     const entry = { key: c.key, message: c.message, expected: c.expect, actual: {} };
     log.cases.push(entry);
     try {
@@ -130,6 +136,16 @@ try {
         entry.actual.setupPosition = await readPosition(DEVICES[c.room].id);
         await openAssistant();
       }
+      // The stream must be connected on this page before the request, or a missing event says nothing about delivery.
+      // The server limits WebSocket handshakes per IP (20 per 60 s), and each fresh page costs one, so a page can wait
+      // for the app's backoff reconnect; if the snapshot never arrives within the bound, realtime is recorded as not verified.
+      const streamDeadline0 = Date.now() + 20000;
+      let streamReady = false;
+      while (Date.now() < streamDeadline0 && !streamReady) {
+        streamReady = await page.evaluate(() => window.__wsMessages.some((m) => m.data !== null && m.data.includes('"snapshot"')));
+        if (!streamReady) await page.waitForTimeout(300);
+      }
+      entry.actual.streamReadyBeforeRequest = streamReady;
       const beforeCount = await replyCount();
       const beforePosition = c.room ? await readPosition(DEVICES[c.room].id) : null;
       entry.actual.positionBefore = beforePosition;
@@ -164,7 +180,10 @@ try {
         entry.actual.replyAfterRun = (await newest.innerText().catch(() => "")).slice(0, 400);
       }
       entry.actual.positionAfter = c.room ? await readPosition(DEVICES[c.room].id) : null;
-      if (c.room && entry.actual.positionAfter === c.expect.position) {
+      if (c.room && entry.actual.positionAfter === c.expect.position && !streamReady) {
+        entry.actual.realtimeDelivered = null;
+        entry.actual.realtimeNote = "not_verified: stream snapshot never arrived on this page (handshake limit or reconnect backoff)";
+      } else if (c.room && entry.actual.positionAfter === c.expect.position) {
         // The stream can publish a fraction of a second after REST confirms the state, so the check waits, bounded.
         const streamDeadline = Date.now() + 5000;
         let delivered = false;
@@ -173,6 +192,30 @@ try {
           if (!delivered) await page.waitForTimeout(250);
         }
         entry.actual.realtimeDelivered = delivered;
+        // Diagnostics: every stream message after the request started that names this device, by type and position.
+        entry.actual.streamMessagesAfterStart = await page.evaluate(
+          ({ id, t0 }) =>
+            window.__wsMessages
+              .filter((m) => m.t >= t0 && m.data !== null && m.data.includes(id))
+              .map((m) => {
+                try {
+                  const j = JSON.parse(m.data);
+                  const positions = [];
+                  const walk = (node) => {
+                    if (node === null || typeof node !== "object") return;
+                    if (node.id === id && Array.isArray(node.capabilities)) for (const c of node.capabilities) if (c.kind === "position") positions.push(c.value);
+                    Object.values(node).forEach(walk);
+                  };
+                  walk(j);
+                  return { type: j.type, positions, tOffsetMs: Math.round(m.t - t0) };
+                } catch {
+                  return { type: "unparsed", positions: [], tOffsetMs: Math.round(m.t - t0) };
+                }
+              }),
+          { id: DEVICES[c.room].id, t0 },
+        );
+        entry.actual.wsSocketsOpenedOnPage = await page.evaluate(() => window.__wsMessages.length);
+        entry.actual.wsLifecycle = await page.evaluate((t0) => (window.__wsEvents || []).map((e) => ({ ...e, tOffsetMs: Math.round(e.t - t0) })), t0);
         // Diagnostics: what the stream carried for this device after the request started.
         entry.actual.streamPositionsAfterStart = await page.evaluate(
           ({ id, t0 }) =>

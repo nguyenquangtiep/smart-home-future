@@ -186,8 +186,17 @@ try {
       connections += 1;
       socket = ws;
       const server = ws.connectToServer();
+      // The app closes this socket itself on a desync (the injected event below). Forwarding must stop then:
+      // sending to a closed page socket raised "WebSocket is already in CLOSING or CLOSED state" in the harness.
+      let pageClosed = false;
+      ws.onClose(() => {
+        pageClosed = true;
+        server.close();
+      });
       ws.onMessage((message) => server.send(message));
-      server.onMessage((message) => ws.send(message));
+      server.onMessage((message) => {
+        if (!pageClosed) ws.send(message);
+      });
     });
     await check(page, "living_socket_connected", async () => {
       await openLivingModel(page);
