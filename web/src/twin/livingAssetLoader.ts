@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Group } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
 export type AssetLoadState = { status: "pending" } | { status: "ready"; scene: Group } | { status: "failed"; reason: string };
 
@@ -70,7 +71,12 @@ export function createAssetCache(load: AssetLoader, warn: AssetWarning) {
 
 export type AssetCache = ReturnType<typeof createAssetCache>;
 
-const gltfLoader = new GLTFLoader();
+// Some Legacy furniture files are meshopt-compressed. Without the decoder GLTFLoader fails on them, so the loader
+// registers it once for every asset it loads.
+/** The GLTF loader used for every custom asset, with the meshopt decoder registered. */
+export const createGltfLoader = (): GLTFLoader => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+const gltfLoader = createGltfLoader();
 
 /** The application's cache. It loads with GLTFLoader and warns on the console when an asset is unavailable. */
 const appCache: AssetCache = createAssetCache(

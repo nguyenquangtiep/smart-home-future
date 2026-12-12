@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Group } from "three";
-import { createAssetCache, describeLoadError } from "./livingAssetLoader";
+import { createAssetCache, createGltfLoader, describeLoadError } from "./livingAssetLoader";
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -65,5 +65,11 @@ describe("describeLoadError", () => {
     expect(describeLoadError(new Error("404"))).toBe("404");
     expect(describeLoadError(new Error(""))).toBe("network or parse error");
     expect(describeLoadError({})).toBe("network or parse error");
+  });
+});
+
+describe("createGltfLoader", () => {
+  it("registers the meshopt decoder so compressed Legacy furniture files can be parsed", () => {
+    expect(createGltfLoader().meshoptDecoder).toBeDefined();
   });
 });

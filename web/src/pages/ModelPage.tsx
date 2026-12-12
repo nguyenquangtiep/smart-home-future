@@ -8,6 +8,7 @@ import { HouseScene } from "../twin/HouseScene";
 import { LivingHouse3D } from "../twin/LivingHouse3D";
 import { LivingPlan2D } from "../twin/LivingPlan2D";
 import { SceneBoundary } from "../twin/SceneBoundary";
+import { LegacyAssetNotice } from "../twin/Models";
 import type { CameraView } from "../twin/cameraViews";
 import { FLOOR_VIEWS, roomVisibleInView, type FloorView, type HouseChoice } from "../twin/housePreview";
 import { LIVING_HOME } from "../twin/houseModel";
@@ -426,6 +427,7 @@ export function ModelPage({
 
         {/* On a WebGL-capable browser the legacy canvas stays mounted, hidden in 2D and Living modes: unmounting it
             while its labels are portalled into the canvas container breaks React's DOM bookkeeping. */}
+        {!living && <LegacyAssetNotice />}
         {sceneAvailable && (
           <div
             className={`stage__canvas${showHotspots ? "" : " stage__canvas--clean"}`}

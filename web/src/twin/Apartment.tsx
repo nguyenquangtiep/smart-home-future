@@ -483,10 +483,23 @@ function LivingFurniture({ x, z }: RoomOrigin) {
   return (
     <>
       <Rug x={x + 3} z={z + 2.5} width={3.4} depth={2.5} color="#d7cbb6" />
-      <GltfModel url={MODEL.sofa} at={[x + 3, 0, z + 1.2]} tint="#8a9a8c" />
-      <GltfModel url={MODEL.coffeeTable} at={[x + 3, 0, z + 2.6]} />
-      <GltfModel url={MODEL.sideTable} at={[x + 5.1, 0, z + 1.2]} />
-      <GltfModel url={MODEL.plant} at={[x + 5.3, 0, z + 4.3]} />
+      <GltfModel
+        url={MODEL.sofa}
+        at={[x + 3, 0, z + 1.2]}
+        tint="#8a9a8c"
+        fallback={<SofaStandIn at={[x + 3, 0, z + 1.2]} color="#8a9a8c" />}
+      />
+      <GltfModel
+        url={MODEL.coffeeTable}
+        at={[x + 3, 0, z + 2.6]}
+        fallback={<TableStandIn at={[x + 3, 0, z + 2.6]} size={[1.0, 0.42, 0.6]} color="#6b5a48" />}
+      />
+      <GltfModel
+        url={MODEL.sideTable}
+        at={[x + 5.1, 0, z + 1.2]}
+        fallback={<TableStandIn at={[x + 5.1, 0, z + 1.2]} size={[0.5, 0.55, 0.5]} color="#6b5a48" />}
+      />
+      <GltfModel url={MODEL.plant} at={[x + 5.3, 0, z + 4.3]} fallback={<PlantStandIn at={[x + 5.3, 0, z + 4.3]} />} />
     </>
   );
 }
@@ -508,9 +521,17 @@ function BedroomFurniture({ x, z }: RoomOrigin) {
       <Box at={[bedX, 0.6, z + 0.95]} size={[1.64, 0.12, 0.22]} color="#d4c9b7" />
       <Box at={[bedX - 0.42, 0.66, headZ + 0.35]} size={[0.55, 0.14, 0.36]} color="#fdfcfa" />
       <Box at={[bedX + 0.42, 0.66, headZ + 0.35]} size={[0.55, 0.14, 0.36]} color="#fdfcfa" />
-      <GltfModel url={MODEL.sideTable} at={[x + 0.6, 0, z + 0.8]} />
-      <GltfModel url={MODEL.sideTable} at={[x + 3.4, 0, z + 0.8]} />
-      <GltfModel url={MODEL.plant} at={[x + 0.5, 0, z + 4.4]} />
+      <GltfModel
+        url={MODEL.sideTable}
+        at={[x + 0.6, 0, z + 0.8]}
+        fallback={<TableStandIn at={[x + 0.6, 0, z + 0.8]} size={[0.5, 0.55, 0.5]} color="#6b5a48" />}
+      />
+      <GltfModel
+        url={MODEL.sideTable}
+        at={[x + 3.4, 0, z + 0.8]}
+        fallback={<TableStandIn at={[x + 3.4, 0, z + 0.8]} size={[0.5, 0.55, 0.5]} color="#6b5a48" />}
+      />
+      <GltfModel url={MODEL.plant} at={[x + 0.5, 0, z + 4.4]} fallback={<PlantStandIn at={[x + 0.5, 0, z + 4.4]} />} />
     </>
   );
 }
@@ -522,6 +543,37 @@ function Box({ at, size, color }: { at: Vec3; size: Vec3; color: string }) {
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} roughness={0.75} />
     </mesh>
+  );
+}
+
+/**
+ * Procedural stand-ins for the Legacy furniture files. They are drawn only when a file failed to load, from the
+ * same position, and use boxes only (about 2 m x 0.85 m sofa, seat and back facing the coffee table).
+ */
+function SofaStandIn({ at, color }: { at: Vec3; color: string }) {
+  const [x, , z] = at;
+  return (
+    <>
+      <Box at={[x, 0.22, z]} size={[2.0, 0.44, 0.8]} color={color} />
+      <Box at={[x, 0.62, z - 0.34]} size={[2.0, 0.6, 0.18]} color={color} />
+      <Box at={[x - 0.91, 0.45, z]} size={[0.18, 0.3, 0.8]} color={color} />
+      <Box at={[x + 0.91, 0.45, z]} size={[0.18, 0.3, 0.8]} color={color} />
+    </>
+  );
+}
+
+function TableStandIn({ at, size, color }: { at: Vec3; size: Vec3; color: string }) {
+  const [x, , z] = at;
+  return <Box at={[x, size[1] / 2, z]} size={size} color={color} />;
+}
+
+function PlantStandIn({ at }: { at: Vec3 }) {
+  const [x, , z] = at;
+  return (
+    <>
+      <Box at={[x, 0.2, z]} size={[0.3, 0.4, 0.3]} color="#7a5a44" />
+      <Box at={[x, 0.7, z]} size={[0.4, 0.6, 0.4]} color="#4f7a4f" />
+    </>
   );
 }
 

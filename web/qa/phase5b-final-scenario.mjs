@@ -6,11 +6,12 @@
 //   RUN_ID=run2 SCENARIO=zoom-pan node qa/phase5b-final-scenario.mjs
 // Scenarios: zoom-pan | rooms-floors | quality-low | quality-medium | quality-high | quality-auto | views | homes | change | glb
 import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { BASE, launch, openSession, waitForSceneReady, writeFailureDiagnostics } from "./lib.mjs";
 
 const RUN_ID = process.env.RUN_ID ?? "run2";
 const SCENARIO = process.env.SCENARIO ?? "zoom-pan";
-const OUT_DIR = process.env.OUT_DIR ?? "../docs/04_ui_ux_and_frontend/assets/v6-1-living";
+const OUT_DIR = process.env.OUT_DIR ?? fileURLToPath(new URL("../../docs/04_ui_ux_and_frontend/assets/v6-1-living", import.meta.url));
 const PREFIX = `phase5b-final-${RUN_ID}-${SCENARIO}`;
 const LIGHT = "lh-light-living-ceiling";
 const READY_TIMEOUT = Number(process.env.READY_TIMEOUT_MS ?? 150000);
