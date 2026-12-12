@@ -1,0 +1,187 @@
+{
+  "measuredAt": "2026-12-12T07:29:49.220Z",
+  "environment": "Chromium with SwiftShader (software WebGL); not a physical GPU",
+  "checks": {
+    "idleRendering": {
+      "framesIn3s": 0
+    },
+    "lightOn": {
+      "latency": null,
+      "framesFromCommandToSettled": -4,
+      "activeLights": [
+        8,
+        10
+      ],
+      "programs": [
+        25,
+        25
+      ],
+      "drawCalls": [
+        203,
+        203
+      ],
+      "shadowPasses": 0
+    },
+    "lightOff2": {
+      "latency": null
+    },
+    "lightOff": {
+      "activeLights": [
+        10,
+        8
+      ],
+      "programs": [
+        25,
+        25
+      ]
+    },
+    "timeChange": {
+      "framesDuringTransition": 8,
+      "activeLights": [
+        8,
+        10
+      ]
+    },
+    "quality": [
+      {
+        "quality": "low",
+        "frames": 28,
+        "drawCalls": 124,
+        "triangles": 220130,
+        "textures": 12,
+        "geometries": 55,
+        "sceneGeometries": 61,
+        "programs": 15,
+        "activeLights": 4,
+        "activeSpotLights": 2,
+        "shadowPasses": 0
+      },
+      {
+        "quality": "medium",
+        "frames": 26,
+        "drawCalls": 203,
+        "triangles": 110438,
+        "textures": 16,
+        "geometries": 102,
+        "sceneGeometries": 114,
+        "programs": 18,
+        "activeLights": 8,
+        "activeSpotLights": 4,
+        "shadowPasses": 0
+      },
+      {
+        "quality": "high",
+        "frames": 27,
+        "drawCalls": 284,
+        "triangles": 265812,
+        "textures": 22,
+        "geometries": 116,
+        "sceneGeometries": 128,
+        "programs": 18,
+        "activeLights": 8,
+        "activeSpotLights": 4,
+        "shadowPasses": 2
+      },
+      {
+        "quality": "medium",
+        "frames": 25,
+        "drawCalls": 203,
+        "triangles": 110438,
+        "textures": 16,
+        "geometries": 102,
+        "sceneGeometries": 114,
+        "programs": 18,
+        "activeLights": 8,
+        "activeSpotLights": 4,
+        "shadowPasses": 0
+      }
+    ],
+    "floorViews": [
+      {
+        "floor": "Tầng trệt",
+        "frames": 26,
+        "drawCalls": 203,
+        "triangles": 110438,
+        "textures": 16,
+        "geometries": 102,
+        "sceneGeometries": 114,
+        "programs": 18,
+        "activeLights": 8,
+        "activeSpotLights": 4,
+        "shadowPasses": 0
+      },
+      {
+        "floor": "Tầng lầu",
+        "frames": 27,
+        "drawCalls": 203,
+        "triangles": 110438,
+        "textures": 16,
+        "geometries": 67,
+        "sceneGeometries": 61,
+        "programs": 18,
+        "activeLights": 7,
+        "activeSpotLights": 4,
+        "shadowPasses": 0
+      },
+      {
+        "floor": "Toàn nhà",
+        "frames": 29,
+        "drawCalls": 245,
+        "triangles": 157058,
+        "textures": 16,
+        "geometries": 133,
+        "sceneGeometries": 150,
+        "programs": 29,
+        "activeLights": 13,
+        "activeSpotLights": 8,
+        "shadowPasses": 0
+      }
+    ],
+    "houseSwitching": [
+      {
+        "cycle": 1,
+        "frames": 32,
+        "drawCalls": 245,
+        "triangles": 157058,
+        "textures": 16,
+        "geometries": 133,
+        "sceneGeometries": 150,
+        "programs": 29,
+        "activeLights": 13,
+        "activeSpotLights": 8,
+        "shadowPasses": 0
+      },
+      {
+        "cycle": 2,
+        "frames": 40,
+        "drawCalls": 194,
+        "triangles": 150788,
+        "textures": 16,
+        "geometries": 133,
+        "sceneGeometries": 150,
+        "programs": 29,
+        "activeLights": 13,
+        "activeSpotLights": 8,
+        "shadowPasses": 0
+      },
+      {
+        "cycle": 3,
+        "frames": 65,
+        "drawCalls": 194,
+        "triangles": 150788,
+        "textures": 16,
+        "geometries": 133,
+        "sceneGeometries": 150,
+        "programs": 29,
+        "activeLights": 13,
+        "activeSpotLights": 8,
+        "shadowPasses": 0
+      }
+    ],
+    "cameraDrag": {
+      "framesDuringAndRelease": 60,
+      "framesAfter2s": 0
+    }
+  },
+  "errors": []
+}

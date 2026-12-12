@@ -1,0 +1,461 @@
+{
+  "steps": [
+    {
+      "sceneReady": {
+        "readyAfterMs": 28791,
+        "samples": 10
+      }
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 6362,
+        "samples": 7
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "off",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "off",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 26414,
+        "samples": 10
+      }
+    },
+    {
+      "capture": "living-noon-lights-off"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 1525,
+        "samples": 3
+      }
+    },
+    {
+      "capture": "living-night-lights-off"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3617,
+        "samples": 3
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "on",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "off",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "off",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 51181,
+        "samples": 13
+      }
+    },
+    {
+      "capture": "living-noon-living-ceiling-on"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 4117,
+        "samples": 4
+      }
+    },
+    {
+      "capture": "living-night-living-ceiling-on"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3927,
+        "samples": 4
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "off",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "off",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 40942,
+        "samples": 7
+      }
+    },
+    {
+      "capture": "guest-night-lights-off"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 9420,
+        "samples": 6
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "off",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "off",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "on",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 38614,
+        "samples": 12
+      }
+    },
+    {
+      "capture": "living-night-guest-bedside-only"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 4297,
+        "samples": 4
+      }
+    },
+    {
+      "capture": "guest-night-guest-bedside-only"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3390,
+        "samples": 3
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "on",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "off",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "off",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "off",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "off",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Tắt"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 32774,
+        "samples": 8
+      }
+    },
+    {
+      "capture": "guest-night-living-ceiling-only"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 4003,
+        "samples": 4
+      }
+    },
+    {
+      "light": "Đèn trần phòng khách",
+      "wanted": "on",
+      "confirmed": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn cây phòng khách",
+      "wanted": "on",
+      "confirmed": "Đèn cây phòng khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn trần bếp",
+      "wanted": "on",
+      "confirmed": "Đèn trần bếp: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn thả phòng ăn",
+      "wanted": "on",
+      "confirmed": "Đèn thả phòng ăn: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn trần phòng ngủ chính",
+      "wanted": "on",
+      "confirmed": "Đèn trần phòng ngủ chính: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn đầu giường A phòng ngủ chính",
+      "wanted": "on",
+      "confirmed": "Đèn đầu giường A phòng ngủ chính: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn đầu giường B phòng ngủ chính",
+      "wanted": "on",
+      "confirmed": "Đèn đầu giường B phòng ngủ chính: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ khách",
+      "wanted": "on",
+      "confirmed": "Đèn đầu giường phòng ngủ khách: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "light": "Đèn đầu giường phòng ngủ thứ hai",
+      "wanted": "on",
+      "confirmed": "Đèn đầu giường phòng ngủ thứ hai: Đã xác nhận (mô phỏng). Bật"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 32142,
+        "samples": 8
+      }
+    },
+    {
+      "capture": "living-night-multi-on"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 4133,
+        "samples": 4
+      }
+    },
+    {
+      "capture": "master-night-multi-on"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3459,
+        "samples": 3
+      }
+    },
+    {
+      "capture": "master-noon-multi-on"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3397,
+        "samples": 3
+      }
+    },
+    {
+      "capture": "living-night-multi-on-quality-low"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3404,
+        "samples": 4
+      }
+    },
+    {
+      "capture": "living-night-multi-on-quality-medium"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 3874,
+        "samples": 4
+      }
+    },
+    {
+      "capture": "living-night-multi-on-quality-high"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 1675,
+        "samples": 3
+      }
+    },
+    {
+      "capture": "overview-night-multi-on-exterior"
+    },
+    {
+      "sceneReady": {
+        "readyAfterMs": 9397,
+        "samples": 6
+      }
+    },
+    {
+      "capture": "overview-night-multi-on-no-exterior"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,85 @@
+{
+  "measuredAt": "2026-12-12T07:59:57.974Z",
+  "environment": "Chromium with SwiftShader, touch emulation at 390 x 844; not a physical phone",
+  "steps": [
+    {
+      "label": "dashboard at 390 px",
+      "ok": true,
+      "ms": 2040,
+      "canvases": 0,
+      "value": null
+    },
+    {
+      "label": "model page, Living Home selected",
+      "ok": true,
+      "ms": 20776,
+      "canvases": 2,
+      "value": {
+        "canvases": 2
+      }
+    },
+    {
+      "label": "Living light switched off from its 2D marker (mobile drawer)",
+      "ok": true,
+      "ms": 4457,
+      "canvases": 1,
+      "value": {
+        "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    },
+    {
+      "label": "Legacy Home shows no Living-only light names",
+      "ok": true,
+      "ms": 4462,
+      "canvases": 1,
+      "value": {
+        "checkedNames": [
+          "Đèn cây phòng khách",
+          "Đèn đầu giường phòng ngủ khách",
+          "Đèn trần bếp"
+        ],
+        "leaked": []
+      }
+    },
+    {
+      "label": "Legacy device changes state through its 2D marker",
+      "ok": false,
+      "ms": 32412,
+      "canvases": 1,
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "label": "back to Living Home: confirmed light state preserved",
+      "ok": true,
+      "ms": 19948,
+      "canvases": 1,
+      "value": {
+        "markerAfterReturn": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    }
+  ],
+  "diagnostics": {
+    "label": "phase5b-closeout-mobile-failure",
+    "takenAt": "2026-12-12T08:01:02.847Z",
+    "url": "http://localhost:5173/?stats=1",
+    "framesIn500ms": 74,
+    "memory": {
+      "usedMB": 60,
+      "limitMB": 4192
+    },
+    "scroll": {
+      "y": 0,
+      "height": 1294,
+      "viewport": 844
+    },
+    "renderer": null
+  },
+  "results": {
+    "livingBefore": false,
+    "livingAfter": false
+  },
+  "pageErrors": [],
+  "ok": false
+}

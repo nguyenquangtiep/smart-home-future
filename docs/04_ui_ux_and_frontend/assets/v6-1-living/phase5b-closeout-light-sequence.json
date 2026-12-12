@@ -1,0 +1,204 @@
+{
+  "measuredAt": "2026-12-12T07:24:48.330Z",
+  "environment": "Chromium with SwiftShader; not a physical GPU",
+  "variants": {
+    "ungated": {
+      "gated": false,
+      "failedStep": null,
+      "totalMs": 37572,
+      "steps": [
+        {
+          "label": "open model page (Mô hình 3D)",
+          "atMs": 1720,
+          "ms": 97
+        },
+        {
+          "label": "3D canvas attached",
+          "atMs": 1817,
+          "ms": 2981
+        },
+        {
+          "label": "initial label = (no marker)",
+          "atMs": 9807,
+          "ms": 0
+        },
+        {
+          "label": "initial label",
+          "atMs": 4798,
+          "ms": 5009
+        },
+        {
+          "label": "reset view (Đặt lại)",
+          "atMs": 9807,
+          "ms": 6533
+        },
+        {
+          "label": "choose whole house (Toàn nhà)",
+          "atMs": 16340,
+          "ms": 1475
+        },
+        {
+          "label": "wait 1.5 s",
+          "atMs": 17815,
+          "ms": 1504
+        },
+        {
+          "label": "switch to 2D",
+          "atMs": 19319,
+          "ms": 16784
+        },
+        {
+          "label": "2D marker present",
+          "atMs": 36103,
+          "ms": 4
+        },
+        {
+          "label": "open marker drawer",
+          "atMs": 36107,
+          "ms": 49
+        },
+        {
+          "label": "drawer visible",
+          "atMs": 36156,
+          "ms": 11
+        },
+        {
+          "label": "command OFF (Tắt)",
+          "atMs": 36167,
+          "ms": 365
+        },
+        {
+          "label": "marker confirms OFF",
+          "atMs": 36532,
+          "ms": 303
+        },
+        {
+          "label": "close drawer",
+          "atMs": 36835,
+          "ms": 728
+        },
+        {
+          "label": "label after OFF = Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+          "atMs": 37572,
+          "ms": 0
+        },
+        {
+          "label": "label after OFF",
+          "atMs": 37563,
+          "ms": 9
+        }
+      ],
+      "pageErrors": [],
+      "diagnostics": null
+    },
+    "gated": {
+      "gated": true,
+      "failedStep": null,
+      "totalMs": 71311,
+      "steps": [
+        {
+          "label": "open model page (Mô hình 3D)",
+          "atMs": 1560,
+          "ms": 75
+        },
+        {
+          "label": "3D canvas attached",
+          "atMs": 1635,
+          "ms": 2041
+        },
+        {
+          "label": "after 3D build: responsive",
+          "atMs": 3676,
+          "ms": 41813
+        },
+        {
+          "label": "initial label = (no marker)",
+          "atMs": 50500,
+          "ms": 0
+        },
+        {
+          "label": "initial label",
+          "atMs": 45489,
+          "ms": 5011
+        },
+        {
+          "label": "reset view (Đặt lại)",
+          "atMs": 50500,
+          "ms": 207
+        },
+        {
+          "label": "choose whole house (Toàn nhà)",
+          "atMs": 50707,
+          "ms": 2484
+        },
+        {
+          "label": "after 3D reset: responsive",
+          "atMs": 53191,
+          "ms": 6758
+        },
+        {
+          "label": "wait 1.5 s",
+          "atMs": 59949,
+          "ms": 1536
+        },
+        {
+          "label": "switch to 2D",
+          "atMs": 61485,
+          "ms": 5902
+        },
+        {
+          "label": "after 2D switch: responsive",
+          "atMs": 67387,
+          "ms": 1519
+        },
+        {
+          "label": "2D marker present",
+          "atMs": 68906,
+          "ms": 3
+        },
+        {
+          "label": "open marker drawer",
+          "atMs": 68909,
+          "ms": 51
+        },
+        {
+          "label": "drawer visible",
+          "atMs": 68960,
+          "ms": 11
+        },
+        {
+          "label": "command OFF (Tắt)",
+          "atMs": 68971,
+          "ms": 257
+        },
+        {
+          "label": "marker confirms OFF",
+          "atMs": 69228,
+          "ms": 4
+        },
+        {
+          "label": "close drawer",
+          "atMs": 69232,
+          "ms": 560
+        },
+        {
+          "label": "after OFF: responsive",
+          "atMs": 69792,
+          "ms": 1517
+        },
+        {
+          "label": "label after OFF = Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+          "atMs": 71311,
+          "ms": 0
+        },
+        {
+          "label": "label after OFF",
+          "atMs": 71309,
+          "ms": 2
+        }
+      ],
+      "pageErrors": [],
+      "diagnostics": null
+    }
+  }
+}

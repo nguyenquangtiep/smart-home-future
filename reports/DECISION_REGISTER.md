@@ -236,3 +236,15 @@ Giới hạn còn mở (xem báo cáo QA 8J.3): S6 và đường lỗi "Cuộc t
 
 Bằng chứng: [kiểm chứng V6, mục 8I](../docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md).
 
+
+## V6.1 — Phase 5B closeout (2026-12-12)
+
+Quyết định kỹ thuật được ghi với lý do. Các câu hỏi sản phẩm còn mở được đánh dấu rõ, không tự chọn thay Giám đốc.
+
+| ID | Bộ phận | Quyết định | Lý do / đánh đổi |
+|---|---|---|---|
+| C-5B-1 | Frontend (chiếu sáng) | Tường được chiếu sáng bằng bounce có tầm giới hạn (0.5 m sau tường ở độ cao bàn, tối đa 3.6 m), không tăng ánh sáng môi trường toàn cục và không đổi màu vật liệu | Đo được: tường +73.7 độ sáng ảnh, phòng ngủ khách 0.0. Đánh đổi: điểm sáng không có bóng nên ranh giới phòng là xấp xỉ bằng khoảng cách ([mục 18.15.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)) |
+| C-5B-2 | Frontend (điều hướng) | Trang đang xem được giữ khi đổi nhà; dữ liệu nhà vẫn được đặt lại | Lỗi cũ đưa người dùng về trang chủ mỗi lần đổi nhà. Cô lập dữ liệu giữ nguyên ([mục 18.15.7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)) |
+| C-5B-3 | QA | Kịch bản vòng đời chờ trang sẵn sàng sau mỗi thao tác dựng 3D; không tăng timeout, không nhấn cưỡng bức | Trên SwiftShader, dựng 3D chiếm luồng chính 35 đến 42 s. Lỗi trình tự kiểm thử đã được sửa riêng ([mục 18.15.5](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)) |
+| C-5B-4 | Sản phẩm (chờ quyết định) | Lệnh "Đặt độ sáng … 50%" khi đèn đang tắt chỉ lưu độ sáng, không bật đèn | Hành vi hiện tại theo ngữ nghĩa thiết bị. Chờ Giám đốc quyết định có bật đèn hay không ([mục 18.15.8](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)) |
+| C-5B-5 | Sản phẩm / hợp đồng (chờ quyết định) | Nhãn "Không được phép" không còn sau khi tải lại trang | Giới hạn của hợp đồng trạng thái hiện tại: nhãn lấy từ lệnh trong phiên; nhật ký backend vẫn ghi `command.rejected`. Muốn nhãn tồn tại cần đưa lệnh gần nhất vào trạng thái thiết bị ([mục 18.15.9](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)) |

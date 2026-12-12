@@ -1,0 +1,30 @@
+{
+  "label": "phase5b-closeout-probe-immediate",
+  "takenAt": "2026-12-12T07:21:51.342Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 20,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 2136,
+    "viewport": 900
+  },
+  "renderer": null,
+  "selector": "[aria-label^=\"Đèn trần phòng khách:\"]",
+  "matches": 1,
+  "hitTest": {
+    "box": [
+      402,
+      497,
+      44,
+      26
+    ],
+    "disabled": false,
+    "ariaPressed": null,
+    "topElement": "SPAN.switch__knob \"\"",
+    "coveredByOther": false
+  }
+}

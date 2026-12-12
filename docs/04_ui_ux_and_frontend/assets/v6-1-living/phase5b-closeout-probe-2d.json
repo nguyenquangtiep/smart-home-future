@@ -1,0 +1,32 @@
+{
+  "measuredAt": "2026-12-12T07:23:23.918Z",
+  "environment": "Chromium with SwiftShader; not a physical GPU",
+  "variants": {
+    "immediate": {
+      "deviceCardMs": 1422,
+      "canvasAttachedMs": 2373,
+      "toggleVisible": true,
+      "toggleClickMs": 10607,
+      "markerMs": 42,
+      "markerLabel": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+      "mode2dShown": true,
+      "pageErrors": [],
+      "totalMs": 13116
+    },
+    "gated": {
+      "deviceCardMs": 1612,
+      "canvasAttachedMs": 4054,
+      "toggleVisible": true,
+      "responsive": {
+        "readyAfterMs": 41214,
+        "samples": 14
+      },
+      "toggleClickMs": 127,
+      "markerMs": 5,
+      "markerLabel": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+      "mode2dShown": true,
+      "pageErrors": [],
+      "totalMs": 45421
+    }
+  }
+}

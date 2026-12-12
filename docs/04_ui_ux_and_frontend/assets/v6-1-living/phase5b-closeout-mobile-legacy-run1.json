@@ -1,0 +1,78 @@
+{
+  "measuredAt": "2026-12-12T07:57:00.714Z",
+  "environment": "Chromium with SwiftShader, touch emulation at 390 x 844; not a physical phone",
+  "steps": [
+    {
+      "label": "dashboard at 390 px",
+      "ok": true,
+      "ms": 2052,
+      "canvases": 0,
+      "value": null
+    },
+    {
+      "label": "model page, Living Home selected",
+      "ok": true,
+      "ms": 16532,
+      "canvases": 2,
+      "value": {
+        "canvases": 2
+      }
+    },
+    {
+      "label": "Living light switched off from its 2D marker (mobile drawer)",
+      "ok": true,
+      "ms": 3371,
+      "canvases": 1,
+      "value": {
+        "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    },
+    {
+      "label": "Legacy Home shows no Living-only light names",
+      "ok": false,
+      "ms": 90382,
+      "canvases": 1,
+      "error": "page not responsive after 90000 ms; recent samples [{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":2,\"draws\":null}]"
+    },
+    {
+      "label": "Legacy device changes state through its 2D marker",
+      "ok": false,
+      "ms": 32838,
+      "canvases": 1,
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "label": "back to Living Home: confirmed light state preserved",
+      "ok": true,
+      "ms": 15778,
+      "canvases": 1,
+      "value": {
+        "markerAfterReturn": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    }
+  ],
+  "diagnostics": {
+    "label": "phase5b-closeout-mobile-failure",
+    "takenAt": "2026-12-12T07:59:29.152Z",
+    "url": "http://localhost:5173/?stats=1",
+    "framesIn500ms": 74,
+    "memory": {
+      "usedMB": 60,
+      "limitMB": 4192
+    },
+    "scroll": {
+      "y": 0,
+      "height": 1294,
+      "viewport": 844
+    },
+    "renderer": null
+  },
+  "results": {
+    "livingBefore": true,
+    "livingAfter": false
+  },
+  "pageErrors": [],
+  "ok": false
+}

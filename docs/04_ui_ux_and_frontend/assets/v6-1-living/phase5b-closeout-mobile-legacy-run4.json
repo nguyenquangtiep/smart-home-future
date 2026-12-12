@@ -1,0 +1,78 @@
+{
+  "measuredAt": "2026-12-12T08:03:09.611Z",
+  "environment": "Chromium with SwiftShader, touch emulation at 390 x 844; not a physical phone",
+  "steps": [
+    {
+      "label": "dashboard at 390 px",
+      "ok": true,
+      "ms": 2450,
+      "canvases": 0,
+      "value": null
+    },
+    {
+      "label": "model page, Living Home selected",
+      "ok": true,
+      "ms": 19762,
+      "canvases": 2,
+      "value": {
+        "canvases": 2
+      }
+    },
+    {
+      "label": "Living light switched off from its 2D marker (mobile drawer)",
+      "ok": true,
+      "ms": 5372,
+      "canvases": 1,
+      "value": {
+        "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    },
+    {
+      "label": "Legacy Home shows no Living-only light names",
+      "ok": true,
+      "ms": 3959,
+      "canvases": 1,
+      "value": {
+        "checkedNames": [
+          "Đèn cây phòng khách",
+          "Đèn đầu giường phòng ngủ khách",
+          "Đèn trần bếp"
+        ],
+        "leaked": []
+      }
+    },
+    {
+      "label": "Legacy device changes state from its dashboard card",
+      "ok": true,
+      "ms": 4445,
+      "canvases": 1,
+      "value": {
+        "device": "dev-bedroom-light",
+        "before": true,
+        "after": false
+      }
+    },
+    {
+      "label": "back to Living Home: confirmed light state preserved",
+      "ok": true,
+      "ms": 17984,
+      "canvases": 1,
+      "value": {
+        "markerAfterReturn": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    }
+  ],
+  "results": {
+    "livingBefore": false,
+    "livingAfter": false,
+    "legacyDevice": {
+      "id": "dev-bedroom-light",
+      "before": true,
+      "after": false
+    }
+  },
+  "pageErrors": [],
+  "ok": true
+}

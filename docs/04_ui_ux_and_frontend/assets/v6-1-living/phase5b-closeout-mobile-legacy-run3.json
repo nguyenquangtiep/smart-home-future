@@ -1,0 +1,91 @@
+{
+  "measuredAt": "2026-12-12T08:01:50.095Z",
+  "environment": "Chromium with SwiftShader, touch emulation at 390 x 844; not a physical phone",
+  "steps": [
+    {
+      "label": "dashboard at 390 px",
+      "ok": true,
+      "ms": 3237,
+      "canvases": 0,
+      "value": null
+    },
+    {
+      "label": "model page, Living Home selected",
+      "ok": true,
+      "ms": 23325,
+      "canvases": 2,
+      "value": {
+        "canvases": 2
+      }
+    },
+    {
+      "label": "Living light switched off from its 2D marker (mobile drawer)",
+      "ok": true,
+      "ms": 4090,
+      "canvases": 1,
+      "value": {
+        "markerAfter": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Tắt",
+        "backendOnOff": false
+      }
+    },
+    {
+      "label": "Legacy Home shows no Living-only light names",
+      "ok": true,
+      "ms": 4084,
+      "canvases": 1,
+      "value": {
+        "checkedNames": [
+          "Đèn cây phòng khách",
+          "Đèn đầu giường phòng ngủ khách",
+          "Đèn trần bếp"
+        ],
+        "leaked": []
+      }
+    },
+    {
+      "label": "Legacy device changes state from its dashboard card",
+      "ok": true,
+      "ms": 4518,
+      "canvases": 1,
+      "value": {
+        "device": "dev-bedroom-light",
+        "before": false,
+        "after": true
+      }
+    },
+    {
+      "label": "back to Living Home: confirmed light state preserved",
+      "ok": false,
+      "ms": 30015,
+      "canvases": 1,
+      "error": "locator.click: Timeout 30000ms exceeded."
+    }
+  ],
+  "diagnostics": {
+    "label": "phase5b-closeout-mobile-failure",
+    "takenAt": "2026-12-12T08:03:00.996Z",
+    "url": "http://localhost:5173/?stats=1",
+    "framesIn500ms": 74,
+    "memory": {
+      "usedMB": 62,
+      "limitMB": 4192
+    },
+    "scroll": {
+      "y": 0,
+      "height": 1612,
+      "viewport": 844
+    },
+    "renderer": null
+  },
+  "results": {
+    "livingBefore": false,
+    "livingAfter": false,
+    "legacyDevice": {
+      "id": "dev-bedroom-light",
+      "before": false,
+      "after": true
+    }
+  },
+  "pageErrors": [],
+  "ok": false
+}

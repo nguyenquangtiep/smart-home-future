@@ -50,6 +50,18 @@ Nhánh `feat/s2-03-websocket-security` (commit `7312605` sửa F4–F6, `3d41ba6
 
 Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47375112194): 618 test với PostgreSQL bắt buộc, eval 7/7, Mermaid 61/61, Docker. **Đã tích hợp:** [PR #7](https://github.com/nguyenquangtiep/smart-home-future/pull/7) merge ngày 2026-12-04 thành main `73d672a`; [CI main 47377149827](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47377149827) thành công với 620 test PostgreSQL, eval 7/7, Mermaid 65/65. Review sau tích hợp ghi F4–F7, xử lý trong task S2-03.
 
+## V6.1 — Phase 5B closeout (nhánh `feat/v6-1-living-digital-twin`) — cập nhật 2026-12-12
+
+**Trạng thái: hoàn thành có giới hạn, chưa đóng hoàn toàn.** Chi tiết và bằng chứng: [V6.1, mục 18.15](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+- Tường sau phòng khách: +0.3 → +73.7 độ sáng ảnh (đêm); phòng ngủ khách không đổi (0.0).
+- Kịch bản vòng đời: lỗi trình tự kiểm thử đã sửa; chạy đầy đủ không lỗi. Còn chưa đo: độ trễ xác nhận, GLB trong trình duyệt, thu phóng/pan, giải phóng tài nguyên, phản hồi cũ giữa hai nhà.
+- Lỗi ứng dụng đã sửa: đổi nhà đưa người dùng về trang chủ.
+- Trợ lý AI (bộ định tuyến xác định), quản trị, di động 390 px và Legacy Home: có bằng chứng trình duyệt; LLM ngoài chưa kiểm.
+- Kiểm thử: pytest 1923 đạt / 271 bỏ qua (270 cần PostgreSQL); vitest 524/524; tsc, build, ruff, eval 61/61 (theo chính sách hiện hành), tài liệu 243/243.
+- Commit cục bộ: `eab5111`, `dc9e555`, `6015552`, và commit tài liệu. Chưa push, chưa merge, chưa triển khai.
+- Chờ quyết định: C-5B-4, C-5B-5 trong [DECISION_REGISTER](DECISION_REGISTER.md).
+
 ## V6 — Trợ lý hội thoại nhận biết ngữ cảnh (PR #56, nháp) — cập nhật 2026-12-11
 
 **Trạng thái: CHẶN PHÁT HÀNH.** Mô hình Gemini thật **chưa được kiểm chứng** theo giao thức v2. Bằng chứng thật duy nhất là lần chạy gốc 7/10 ca theo kiểm tra tự động; đọc lại từng hội thoại thì chỉ 2 ca đạt sạch (`indirect-01`, `occupants-01`). Bằng chứng gốc được giữ nguyên trong `eval/results/real_model_baseline_v6_7of10.json`.
