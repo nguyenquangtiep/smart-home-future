@@ -558,3 +558,66 @@ def test_a_handoff_to_the_person_is_not_planned_as_a_command(client: TestClient)
     assert body["route"] == "llm"
     assert body["status"] == "answered" and body["can_run"] is False
     assert len(provider.prompts) == 1
+
+
+# ---- power and brightness are independent (owner decision C-5B-4) ------------------------
+
+LIVING_LIGHT = "dev-living-light"
+
+
+def _light_state(client: TestClient) -> tuple[object, object]:
+    devices = client.get(f"{BASE}/devices", headers=OWNER).json()
+    light = next(d for d in devices if d["id"] == LIVING_LIGHT)
+    by_kind = {c["kind"]: c["value"] for c in light["capabilities"]}
+    return by_kind["on_off"], by_kind["brightness"]
+
+
+def _run_plan(client: TestClient, reply: dict[str, Any]) -> dict[str, Any]:
+    approve = client.post(
+        f"{PLANS}/{reply['plan_id']}/approve", json={"digest": reply["digest"]}, headers=OWNER
+    )
+    assert approve.status_code == 200, approve.text
+    run = client.post(f"{PLANS}/{reply['plan_id']}/execute", headers=OWNER)
+    assert run.status_code == 200, run.text
+    return run.json()
+
+
+def test_brightness_only_request_on_an_off_light_plans_no_power_change(client: TestClient) -> None:
+    reply = Chat(client).say("Đặt độ sáng đèn trần phòng khách ở 50%")
+    assert _steps(reply) == [(LIVING_LIGHT, "brightness", 50.0)]
+    assert any("vẫn tắt" in line for line in reply["details"])
+
+
+def test_explicit_on_with_brightness_plans_power_and_brightness_as_two_steps(
+    client: TestClient,
+) -> None:
+    reply = Chat(client).say("Bật đèn trần phòng khách ở mức 50%")
+    assert _steps(reply) == [
+        (LIVING_LIGHT, "on_off", True),
+        (LIVING_LIGHT, "brightness", 50.0),
+    ]
+    assert not any("vẫn tắt" in line for line in reply["details"])
+
+
+def test_power_and_brightness_stay_independent_through_execution(client: TestClient) -> None:
+    chat = Chat(client)
+    # Starting point of the demo home: the living light is off at 80%.
+    assert _light_state(client) == (False, 80)
+
+    _run_plan(client, chat.say("Đặt độ sáng đèn trần phòng khách ở 50%"))
+    assert _light_state(client) == (False, 50), "brightness must not turn the light on"
+
+    _run_plan(client, chat.say("Bật đèn trần phòng khách"))
+    assert _light_state(client) == (True, 50), "turning on keeps the configured brightness"
+
+    _run_plan(client, chat.say("Tắt đèn trần phòng khách"))
+    assert _light_state(client) == (False, 50), "turning off keeps the configured brightness"
+
+    _run_plan(client, chat.say("Bật lại đèn trần phòng khách"))
+    assert _light_state(client) == (True, 50), "turning back on reuses the last brightness"
+
+
+def test_explicit_on_with_brightness_sets_both_when_run(client: TestClient) -> None:
+    run = _run_plan(client, Chat(client).say("Bật đèn trần phòng khách ở mức 30%"))
+    assert run["status"] == "succeeded", run
+    assert _light_state(client) == (True, 30)

@@ -126,6 +126,26 @@ def test_a_guest_cannot_control_a_light(client: TestClient) -> None:
     assert _value(client, "lh-light-living-ceiling", "on_off") is False
 
 
+def test_a_denied_command_is_recorded_with_its_actor_and_reason(client: TestClient) -> None:
+    """Authorization feedback lives in the command record, not in the device state."""
+    denied = _submit(client, "lh-light-living-ceiling", "on_off", True, GUEST).json()
+    assert denied["status"] == "rejected"
+    assert denied["actor_id"] == "user-guest"
+    assert denied["reasons"][0]["code"] == "FORBIDDEN_ROLE"
+
+    history = client.get(f"{LIVING}/commands", headers=OWNER).json()
+    recorded = next(r for r in history if r["id"] == denied["id"])
+    assert recorded["status"] == "rejected"
+    assert recorded["actor_id"] == "user-guest"
+    assert recorded["reasons"][0]["code"] == "FORBIDDEN_ROLE"
+    assert _value(client, "lh-light-living-ceiling", "on_off") is False
+
+
+def test_a_guest_cannot_read_the_household_command_list(client: TestClient) -> None:
+    assert client.get(f"{LIVING}/commands", headers=GUEST).status_code == 403
+    assert client.get(f"{LIVING}/commands", headers=STRANGER).status_code == 404
+
+
 def test_a_legacy_device_id_cannot_be_used_in_the_living_home(client: TestClient) -> None:
     assert _submit(client, "dev-living-light", "on_off", True, OWNER).status_code == 404
 

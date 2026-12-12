@@ -408,6 +408,16 @@ def _fraction(text: str) -> float | None:
 _VAGUE_AMOUNT = re.compile(r"\bhé\b|\bmột chút\b|\bmột ít\b|\bchút xíu\b")
 
 
+def _all_reported_off(devices: list[Device], snap: Snapshot) -> bool:
+    """True only when every target with a power switch reports a fresh "off" reading."""
+    readings = [
+        snap.reading(device, CapabilityKind.ON_OFF)
+        for device in devices
+        if device.capability(CapabilityKind.ON_OFF) is not None
+    ]
+    return bool(readings) and all(fresh and value is False for value, fresh in readings)
+
+
 def _vague_curtain_amount(text: str) -> bool:
     return bool(_CURTAIN_WORD.search(text) and _VAGUE_AMOUNT.search(text))
 
@@ -1227,6 +1237,16 @@ class _Router:
             summary = f"Điều chỉnh {names}: {describe_value(steps[0].capability, steps[0].value)}."
         else:
             summary = f"{verb} {names}."
+
+        if (
+            action == "set"
+            and cap is CapabilityKind.BRIGHTNESS
+            and _all_reported_off(devices, self.snap)
+        ):
+            details.append(
+                "Đèn đang tắt: chỉ đổi độ sáng, đèn vẫn tắt. "
+                "Nói “bật đèn ở mức …%” để bật đèn cùng độ sáng."
+            )
 
         first_room = devices[0].room_id if devices else None
         context = ConversationContext(
