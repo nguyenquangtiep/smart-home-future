@@ -1,0 +1,262 @@
+{
+  "runId": "ai6",
+  "planner": "deterministic router (no external LLM provider)",
+  "cases": [
+    {
+      "key": "close-living",
+      "message": "Đóng rèm phòng khách",
+      "expected": {
+        "position": 0,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:43\n\nĐóng Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 0%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "askedReplaceOrKeep": true,
+        "replyAfterRun": "Đã chạy xong\n\nĐóng Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 0%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 0,
+        "realtimeDelivered": true,
+        "streamPositionsAfterStart": [
+          100,
+          0,
+          0
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-close-living.png"
+    },
+    {
+      "key": "open-living",
+      "message": "Mở rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 0,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:43\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "askedReplaceOrKeep": true,
+        "replyAfterRun": "Đã chạy xong\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 100,
+        "realtimeDelivered": true,
+        "streamPositionsAfterStart": [
+          0,
+          100,
+          100
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-open-living.png"
+    },
+    {
+      "key": "open-living-again",
+      "message": "Mở rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "already"
+      },
+      "actual": {
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.\n\nRèm phòng khách đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "hasPlanCard": false,
+        "positionAfter": 100,
+        "realtimeDelivered": false,
+        "streamPositionsAfterStart": []
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-open-living-again.png"
+    },
+    {
+      "key": "half-living",
+      "message": "Mở một nửa rèm phòng khách",
+      "expected": {
+        "position": 50,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:44\n\nĐiều chỉnh Rèm phòng khách: 50%.\n\nRèm phòng khách\nMức mở: 50%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "askedReplaceOrKeep": true,
+        "replyAfterRun": "Đã chạy xong\n\nĐiều chỉnh Rèm phòng khách: 50%.\n\nRèm phòng khách\nMức mở: 50%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 50,
+        "realtimeDelivered": true,
+        "streamPositionsAfterStart": [
+          100,
+          50,
+          50
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-half-living.png"
+    },
+    {
+      "key": "master-25",
+      "message": "Mở rèm phòng ngủ chính 25%",
+      "expected": {
+        "position": 25,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:44\n\nĐiều chỉnh Rèm phòng ngủ chính: 25%.\n\nRèm phòng ngủ chính\nMức mở: 25%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "askedReplaceOrKeep": true,
+        "replyAfterRun": "Đã chạy xong\n\nĐiều chỉnh Rèm phòng ngủ chính: 25%.\n\nRèm phòng ngủ chính\nMức mở: 25%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 25,
+        "realtimeDelivered": true,
+        "streamPositionsAfterStart": [
+          100,
+          25,
+          25
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-master-25.png"
+    },
+    {
+      "key": "bedroom2-75",
+      "message": "Mở rèm phòng ngủ thứ hai 75%",
+      "expected": {
+        "position": 75,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 75,
+        "answered": true,
+        "replyText": "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.\n\nRèm phòng ngủ thứ hai đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "hasPlanCard": false,
+        "positionAfter": 75,
+        "realtimeDelivered": false,
+        "streamPositionsAfterStart": []
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-bedroom2-75.png"
+    },
+    {
+      "key": "paraphrase-living-open",
+      "message": "Làm ơn mở giúp mình rèm phòng khách",
+      "expected": {
+        "position": 100,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 50,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 22:44\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "askedReplaceOrKeep": true,
+        "replyAfterRun": "Đã chạy xong\n\nMở Rèm phòng khách.\n\nRèm phòng khách\nMức mở: 100%\nĐã xong, đã xác minh\nChi tiết\n\n1/1 bước đã xác minh.\n\nXem trong Lịch sử",
+        "positionAfter": 100,
+        "realtimeDelivered": true,
+        "streamPositionsAfterStart": [
+          50,
+          100,
+          100
+        ]
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-paraphrase-living-open.png"
+    },
+    {
+      "key": "paraphrase-master-down",
+      "message": "Kéo rèm phòng ngủ chính xuống",
+      "expected": {
+        "position": 0,
+        "outcome": "plan"
+      },
+      "actual": {
+        "positionBefore": 25,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "positionAfter": 25
+      },
+      "matchedPosition": false,
+      "screenshot": "phase5c-closeout-assistant-ai6-paraphrase-master-down.png"
+    },
+    {
+      "key": "ambiguous-hé",
+      "message": "Mở hé rèm",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-ambiguous-hé.png"
+    },
+    {
+      "key": "ambiguous-chút",
+      "message": "Mở rèm một chút",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-ambiguous-chút.png"
+    },
+    {
+      "key": "ambiguous-ít",
+      "message": "Đóng rèm một ít",
+      "expected": {
+        "position": null,
+        "outcome": "clarify"
+      },
+      "actual": {
+        "positionBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn rèm mở bao nhiêu phần trăm? (0% là đóng hết, 100% là mở hết)",
+        "hasPlanCard": false,
+        "positionAfter": null
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-ambiguous-ít.png"
+    },
+    {
+      "key": "invalid-150",
+      "message": "Mở rèm phòng khách 150%",
+      "expected": {
+        "position": null,
+        "outcome": "reject"
+      },
+      "actual": {
+        "positionBefore": 100,
+        "answered": true,
+        "replyText": "Không thể thực hiện\n\nĐiều chỉnh Rèm phòng khách: 150%.\n\nRèm phòng khách\nMức mở: 150%\nKhông được phép\n\nRèm phòng khách: giá trị lớn hơn mức tối đa 100.",
+        "hasPlanCard": false,
+        "positionAfter": 100
+      },
+      "matchedPosition": true,
+      "screenshot": "phase5c-closeout-assistant-ai6-invalid-150.png"
+    }
+  ],
+  "pageErrors": [],
+  "disconnectedBannerVisible": false,
+  "finishedAt": "2026-12-12T15:34:35.862Z"
+}
