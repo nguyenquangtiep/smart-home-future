@@ -4084,3 +4084,192 @@ Ban đêm (đóng → mở): tường 92,3 → 92,3 (không đổi); sofa 61,7 �
 
 Phase 5D (ti vi, quạt, điều hòa) **chưa bắt đầu**, theo chỉ đạo. Phase 5C cần hoàn tất mục 18.19.7 trước khi xem xét sẵn sàng cho 5D.
 
+
+### 18.20 Phase 5C: ánh sáng ban ngày trực tiếp và khuếch tán, cô lập tầng, trợ lý và quy trình tiến trình (lần 7)
+
+> **Trạng thái: Phase 5C CHƯA được chấp nhận.** Lượt này hoàn thiện ánh sáng ban ngày theo phòng, kiểm tra trợ lý bằng trình duyệt và xác minh realtime. Các mục còn thiếu được liệt kê ở 18.20.9.
+
+#### 18.20.1 Tóm tắt điều hành
+
+- **Đã làm:** ánh sáng trực tiếp (spotlight có bóng) cộng ánh sáng khuếch tán theo từng phòng; cô lập tầng và tường bằng hình học; hiệu chỉnh cường độ khuếch tán bằng một tham số dùng chung; chụp bốn phòng với ba trạng thái rèm; chụp ban đêm; kiểm thử trợ lý bằng trang trợ lý thật; kiểm tra realtime trước khi chạy trình duyệt.
+- **Không làm lại:** kiến trúc rèm (18.19), cơ chế chuyển động, cấu hình thiết bị.
+- **Kết quả chính:** rèm phòng khách mở hoàn toàn vẫn gần giao diện đã duyệt (trung bình +4,15 so với mốc, 20% điểm ảnh đổi). Phòng ngủ có ánh sáng ban ngày khi mở, nhưng còn yếu (chênh lệch trung bình khoảng 2,5 đến 6,2). Ban đêm, nội thất không đổi.
+- **Chưa đạt:** ánh sáng phòng ngủ còn yếu vì giới hạn hình học; kiểm thử trợ lý còn hai trường hợp lệnh chưa đạt; nhiều mục kiểm thử trình duyệt chưa chạy.
+
+#### 18.20.2 Hiệu chỉnh lịch sử: các số đo đã được thay thế
+
+Các kết luận dưới đây **không còn đúng** và được thay bằng số đo đã kiểm chứng. Bằng chứng gốc vẫn được giữ.
+
+| Kết luận cũ (nguồn) | Số đúng | Ghi chú |
+|---|---|---|
+| Đêm: sàn tăng khoảng +17 do ánh sáng (18.19.7, C-5C-3) | Sàn trong nhà 64,2 → 64,2 (không đổi). Phần thay đổi nằm trong khung cửa sổ | Đó là mặt đất ngoài nhà nhìn qua kính. Ánh sáng ban đêm bằng 0 nên không có nguồn sáng mới. **Thay thế C-5C-3.** |
+| Ban ngày: sàn tăng khoảng +40 (18.19, số đo đầu) | Sàn trong nhà tăng **+4,7** | +40 là vùng mặt đất ngoài kính, không phải sàn trong nhà. **Thay thế.** |
+| Tường đêm 92,3; sofa 61,7 | Không đổi (92,3 và 61,7) | Giữ nguyên, đã kiểm lại ở lượt này. |
+
+Số đo dùng độ sáng ảnh (luma Rec. 709, thang 0–255), không phải lux. Mỗi vùng đo được kiểm tra bằng ảnh chụp cùng camera.
+
+#### 18.20.3 Kiến trúc ánh sáng ban ngày
+
+Ánh sáng ban ngày gồm hai thành phần cùng dùng một mô hình dữ liệu:
+
+| Thành phần | Mô tả | Phụ thuộc | Cách cô lập |
+|---|---|---|---|
+| **Trực tiếp** (spotlight) | Một spotlight cho mỗi cửa sổ, hướng về tâm sàn phòng, góc nửa 1,3 rad | Độ mở rèm của cửa đó, hệ số ban ngày | Bóng đổ (Trung và Cao). Tường và sàn đổ bóng nên chặn được ánh sáng |
+| **Khuếch tán** (point light) | Một nguồn mềm cho mỗi phòng có cửa sổ, đặt ở tâm phòng, cao 1,5 m | Độ mở trung bình của rèm trong phòng, hệ số ban ngày, độ thông qua (diện tích kính / diện tích sàn) | Tầm chiếu bằng bán kính nội tiếp của phòng: ánh sáng dừng ở tường theo mặt phẳng, và quá ngắn để xuống tầng dưới |
+
+Tổng ánh sáng ban ngày = trực tiếp + khuếch tán. Cả hai bằng 0 khi `windowLightFactor` bằng 0 (ban đêm), và kiểm thử đơn vị xác nhận điều đó.
+
+**Tham số hiệu chỉnh dùng chung:**
+
+- `DAYLIGHT_SOURCE_INTENSITY = 6` và `DAYLIGHT_SOURCE_ANGLE = 1,3` rad (trực tiếp, giữ từ lượt trước).
+- `DIFFUSE_SOURCE_INTENSITY = 8` (khuếch tán). Đã thử 4 và 8; giá trị 8 được giữ vì phòng ngủ tăng ít hơn mà phòng khách tăng thêm khoảng 2 điểm.
+- Không có hệ số riêng theo tên phòng. Phòng ngủ khác phòng khách chỉ ở hình học và độ thông qua.
+
+**Giới hạn đã biết:** tường và tầng không được mô hình hóa trong ánh sáng khuếch tán (chỉ bằng bán kính). Hành lang mở giữa các phòng chưa được xử lý riêng.
+
+#### 18.20.4 Kết quả bốn phòng (ban ngày, trưa, cùng camera, chất lượng Trung)
+
+Nguồn: `phase5c-closeout-diff2-*` (đã đối chiếu với `phase5c-closeout-base1-*`). Chênh lệch = trạng thái mở trừ trạng thái đóng, trong cùng một lần chụp.
+
+| Phòng | Mở − Đóng (trung bình) | Điểm ảnh đổi (>8) | Nửa mở − Đóng | So với mốc (mở) | So với mốc (đóng) |
+|---|---|---|---|---|---|
+| Phòng khách | +27,00 | 52,2% | +21,99 | +4,15 | +0,28 |
+| Phòng ngủ chính | +5,59 | 11,3% | +2,45 | +0,99 | −0,63 |
+| Phòng ngủ khách | +2,51 | 8,8% | +1,10 | +2,53 | +0,01 |
+| Phòng ngủ thứ hai | +6,17 | 17,2% | +2,58 | +1,78 | −0,16 |
+
+**Đọc kết quả:**
+
+- Phòng khách vẫn gần với giao diện đã duyệt khi mở (+4,15 trên 178, khoảng 2%). Mức tăng nhỏ đến từ khuếch tán.
+- **Giải thích số −1,45 của lượt trước:** đó là hệ quả đúng của che khuất. Trước đây đèn điểm chiếu xuyên qua đồ nội thất; sau khi bật bóng, sofa và bàn chặn ánh sáng, nên vùng sau nội thất tối hơn. Đây là hiệu chỉnh đúng, không phải lỗi.
+- Phòng ngủ tăng rõ nhưng **còn yếu** (mở − đóng 2,5 đến 6,2). Nguyên nhân đã kiểm chứng: giường nằm ngay dưới cửa sổ phòng ngủ khách và chặn ánh sáng trực tiếp (thí nghiệm tắt bóng cho phòng ngủ khách mở +4,1 so với mốc, trong khi bản có bóng cho +1,4 cùng thời điểm; phần chênh là ánh sáng trực tiếp bị giường chặn). Khuếch tán bị giới hạn bởi bán kính nội tiếp (khoảng 2 đến 2,5 m), nên không phủ hết phòng. Tăng cường độ chung sẽ làm sáng thêm phòng khách, nên không làm.
+- **Chưa đạt yêu cầu "có ý nghĩa thị giác" với phòng ngủ.** Đây là giới hạn cần xử lý ở lượt sau (ví dụ tầm chiếu theo cửa sổ thay vì tâm phòng), không phải lỗi đã sửa.
+
+**Trạng thái nửa mở:** khi rèm nửa mở (50%) trong phòng khách, khác biệt so với đóng là +21,99. Đơn điệu theo độ mở ở mọi phòng (đóng < nửa mở < mở).
+
+#### 18.20.5 Cô lập tầng và tường
+
+- Đèn trên tầng không chiếu xuống phòng khách: thay đổi đóng của phòng khách là 0,28 trung bình và 1,0% điểm ảnh đổi, so với 2,8% trước khi đổi sang bóng (18.19). Phòng ngủ chính và phòng ngủ thứ hai khi đóng cũng chỉ thay đổi −0,63 và −0,16.
+- Phòng khách và phòng ngủ khách không chia sẻ nguồn sáng (đóng của phòng ngủ khách bằng 0,0% điểm ảnh đổi).
+- Bằng chứng: `phase5c-closeout-diff2-compare.json`.
+
+#### 18.20.6 Ban đêm
+
+Chụp `phase5c-closeout-night5-*` với hệ thống hiện tại:
+
+| Vùng | Đóng | Mở | Ghi chú |
+|---|---|---|---|
+| Tường trong nhà | 92,3 | 92,3 | Không đổi |
+| Sofa | 61,7 | 61,7 | Không đổi |
+| Sàn trong nhà | 64,2 | 64,2 | Không đổi |
+| Toàn khung phòng khách | — | +7,68 (24,3% điểm ảnh đổi) | Thay đổi nằm trong khung cửa sổ |
+| Toàn khung phòng ngủ chính | — | +1,87 | Trong vùng cửa sổ, 80% điểm ảnh đổi |
+| Toàn khung phòng ngủ thứ hai | — | +1,21 | Trong vùng cửa sổ, 61% điểm ảnh đổi |
+| Toàn khung phòng ngủ khách | — | 0,00 | Không thấy cảnh ngoài từ góc này |
+
+**Kết luận:** ban đêm không có ánh sáng ban ngày nào được bật. Mọi thay đổi nằm trong khung cửa sổ và đến từ việc nhìn thấy cảnh bên ngoài (mặt đất không chiếu sáng). Đây là hiện tượng hiển thị, không phải ánh sáng mặt trời giả. Chưa tách riêng nguyên nhân cho các phòng ngủ (chỉ có ablation cho phòng khách).
+
+#### 18.20.7 Realtime: kiểm tra trước khi chạy trình duyệt
+
+Bằng chứng: `phase5c-closeout-realtime-pre2-preflight.json`.
+
+- API và Vite phản hồi 200.
+- WebSocket mở (2 lần), không hiển thị "Mất kết nối trực tiếp".
+- Một lệnh REST đổi rèm thành 50% được thông báo qua luồng WebSocket (`deliveredOverWebSocket: true`).
+- Cấu hình: `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173` (phiên cục bộ, không đổi chính sách).
+
+**Phân biệt nguồn cập nhật:** các lần chụp phòng ngày/đêm (`diff2`, `night5`) dùng lệnh REST và không được coi là xác minh realtime. Kiểm thử trợ lý (18.20.8) có ghi riêng xem luồng WebSocket có mang giá trị mới hay không.
+
+#### 18.20.8 Trợ lý (bộ định tuyến xác định, không phải LLM bên ngoài)
+
+Trợ lý được chạy qua trang trợ lý thật: gửi yêu cầu, đợi thẻ kế hoạch, bấm "Thực hiện" trên thẻ. Vì còn kế hoạch chờ, thẻ hỏi "Thay kế hoạch đang chờ?"; kịch bản chọn **"Giữ cả hai"** (đúng lựa chọn của người dùng, không chọn thay thế). Trước mỗi yêu cầu, rèm được đưa về trạng thái khác đích bằng REST (thiết lập kiểm thử, không phải thao tác trợ lý). Bằng chứng: `phase5c-closeout-assistant-ai7-run.json` và ảnh từng ca.
+
+| Ca | Yêu cầu | Kết quả quan sát | Trạng thái | Realtime |
+|---|---|---|---|---|
+| Đóng | Đóng rèm phòng khách | 0% | Đạt | Có |
+| Mở | Mở rèm phòng khách | 100% | Đạt | Có |
+| Mở lại | Mở rèm phòng khách (đã mở) | Không gửi lệnh, báo "đã đúng trạng thái" | Đạt (đúng hành vi) | Không cần |
+| Nửa mở | Mở một nửa rèm phòng khách | 50% | Đạt | Có |
+| 25% | Mở rèm phòng ngủ chính 25% | 25% | Đạt | Có |
+| 75% | Mở rèm phòng ngủ thứ hai 75% | 75% | Đạt (REST) | **Chưa thấy trong ca này** |
+| Diễn đạt | Làm ơn mở giúp mình rèm phòng khách | 100% | Đạt (REST) | **Chưa thấy trong ca này** |
+| Diễn đạt | Kéo rèm phòng ngủ chính xuống | Không thay đổi, báo "cần trợ lý AI, hiện chưa bật" | **Chưa hiểu** | — |
+| Mơ hồ | Mở hé rèm / Mở rèm một chút / Đóng rèm một ít | Hỏi lại phần trăm, không gửi lệnh | Đạt (3/3) | — |
+| Không hợp lệ | Mở rèm phòng khách 150% | "Không thể thực hiện … lớn hơn mức tối đa 100" | Đạt | — |
+
+**Ghi chú quan trọng:**
+
+- Ca "Kéo rèm phòng ngủ chính xuống" là hành vi thật của bộ định tuyến: khi tên phòng đứng giữa động từ và "xuống", câu không được hiểu. Không thêm luật câu cụ thể để qua ca này; ghi nhận là giới hạn ngữ nghĩa cho Phase 6.
+- Với "Mở rèm phòng khách" lần thứ hai (đã mở), trợ lý đúng khi không gửi lệnh.
+- Trong ca 75%, luồng WebSocket không mang giá trị mới trong khoảng chờ (5 giây). Các ca 25% và nửa mở thì có. Chưa tìm được nguyên nhân chung. Một chẩn đoán riêng (gửi REST đổi phòng ngủ thứ hai khi trang trợ lý đang mở) cho thấy luồng **có** mang giá trị. Vì vậy đây là vấn đề chưa rõ, không phải kết luận "realtime hỏng".
+- Trợ lý bị giới hạn: không có nhà cung cấp LLM bên ngoài. Mọi kết luận trên thuộc bộ định tuyến xác định, không phải kiểm thử LLM.
+
+#### 18.20.9 Quản trị và kiểm thử backend
+
+- Kiểm thử backend hẹp (rèm, nhà Living, kế hoạch, bộ định tuyến): **350 đạt, 28 bỏ qua**. 28 ca bỏ qua là kiểm thử PostgreSQL cần `SMARTHOME_TEST_DATABASE_URL`; **không tính là đạt**. Đây là kiểm thử hẹp mới chạy trong lượt này, không phải toàn bộ bộ kiểm thử.
+- Đánh giá AI: **61/61 theo chính sách V6 hiện tại** (60/61 theo kỳ vọng lịch sử, không đổi kỳ vọng).
+- Kiểm thử quản trị trên trình duyệt (từ chối khách, nhà chéo, chờ, thất bại, chưa xác minh, trạng thái cũ/ngoại tuyến, phản hồi trễ khi đổi nhà, sự kiện sai nhà): **chưa chạy trong lượt này**. Các trường hợp này vẫn được bao phủ ở mức backend trong bộ kiểm thử hiện có; không đánh dấu là đạt trên trình duyệt.
+
+#### 18.20.10 Quy trình sở hữu tiến trình: lỗi đã mắc và cách sửa
+
+**Lỗi:** khi dọn dẹp, tôi dừng năm tiến trình bằng một mẫu dòng lệnh rộng thay vì hai tiến trình đã xác minh. Chúng đều khớp mẫu, nhưng không có bước kiểm tra cha và thời điểm tạo trước khi dừng. Không có tiến trình ngoài phiên bị dừng theo dấu hiệu hiện có, nhưng quy trình đó là sai.
+
+**Quy trình đã sửa (áp dụng từ lượt này):**
+
+1. Khi khởi động, ghi lại cho mỗi tiến trình: PID, PID cha, thời điểm tạo, dòng lệnh, nhiệm vụ. Lưu vào `phase5c-daylight-refine-processes.json` (ngoài kho mã).
+2. Trước khi dừng: đọc lại bản ghi, so khớp thời điểm tạo và dòng lệnh của đúng PID đó.
+3. Chỉ dừng PID trong bản ghi, không dùng mẫu rộng. Dừng không ép buộc trước.
+4. Tiến trình con không có trong bản ghi (ở đây là `conhost.exe` do Windows quản lý) không bị dừng.
+5. Nếu không xác minh được, để nguyên tiến trình.
+
+#### 18.20.11 Kiểm thử cuối (lượt này)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt (thoát 0) |
+| Vitest (toàn bộ) | **576/576** đạt (57 tệp) |
+| Build sản phẩm | Đạt |
+| Kiểm thử tài liệu | **243/243** |
+| Ruff (script Python QA) | Đạt |
+| Backend hẹp (rèm, nhà Living, kế hoạch, bộ định tuyến) | 350 đạt, 28 bỏ qua (PostgreSQL) |
+| Đánh giá AI | 61/61 theo chính sách hiện tại |
+| Kiểm thử trình duyệt trợ lý | 11/12 ca khớp trạng thái mong đợi; 1 ca không hiểu ("Kéo rèm … xuống"); realtime chưa thấy ở 2 ca đã đổi trạng thái |
+| Kiểm thử trình duyệt chất lượng, chuyển động, quản trị | **Chưa chạy** |
+
+Mốc hoàn chỉnh của backend (1929 đạt, 271 bỏ qua) từ lượt trước **không được chạy lại**, không được ghi là kết quả mới.
+
+#### 18.20.12 Commit cục bộ
+
+| Commit | Nội dung |
+|---|---|
+| `71bd7c8` | Engine ánh sáng theo cửa sổ, giới hạn tầm chiếu theo phòng |
+| `ea1db79` | Sửa lint script so sánh |
+| `5dcc643` | Spotlight trực tiếp có bóng; sàn đổ bóng; script realtime preflight |
+| `2b417ed` | Khuếch tán theo phòng; nửa mở; hiệu chỉnh 4→8 |
+| `2cd1e72` | Script kiểm thử trợ lý và bằng chứng ai1–ai7 |
+
+Chưa push, chưa merge, chưa deploy.
+
+#### 18.20.13 Bằng chứng
+
+- Bốn phòng (mở, nửa mở, đóng): `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5c-closeout-diff1-*` và `phase5c-closeout-diff2-*` (diff2 là mốc hiện tại).
+- So sánh: `phase5c-closeout-diff1-compare.json`, `phase5c-closeout-diff2-compare.json`, `phase5c-closeout-noon-compare-1..3.json`.
+- Thí nghiệm tắt bóng: `phase5c-closeout-ablnoshadow-*`, `phase5c-closeout-ablation-noshadow.json`.
+- Ban đêm: `phase5c-closeout-night5-*` (hiện tại), `phase5c-closeout-night1..4-*` (lịch sử).
+- Realtime: `phase5c-closeout-realtime-pre1-*`, `phase5c-closeout-realtime-pre2-*`.
+- Trợ lý: `phase5c-closeout-assistant-ai1..ai7-*` (ai7 là kết quả hiện tại).
+- Các bằng chứng cũ không bị ghi đè.
+
+#### 18.20.14 Giới hạn còn lại
+
+1. Ánh sáng phòng ngủ còn yếu do giường và bán kính nội tiếp; cần thiết kế tầm chiếu theo cửa sổ ở lượt sau.
+2. Khuếch tán không mô hình hóa tường hay hành lang mở; cô lập dựa vào bán kính và tầng.
+3. Ban đêm, chỉ phòng khách được tách nguyên nhân (mặt đất ngoài kính); các phòng ngủ chưa có thí nghiệm riêng.
+4. Trợ lý: "Kéo rèm … xuống" với tên phòng ở giữa không được hiểu; cần Phase 6 (ngữ nghĩa). Ca 75% và ca diễn đạt chưa xác định được realtime ổn định.
+5. Trợ lý dùng bộ định tuyến xác định; không kiểm thử LLM bên ngoài.
+6. Chưa chạy kiểm thử trình duyệt cho: chất lượng Thấp/Trung/Cao/Tự động, chuyển động giảm, ẩn tab, đổi tầng/phòng/nhà khi đang chuyển động, tải lại, trở về nhàn rỗi, số đo hiệu năng và độ trễ, kiểm thử quản trị trên trình duyệt.
+7. Số liệu là SwiftShader trên máy phát triển, không phải GPU thật hay điện thoại. PostgreSQL, LLM bên ngoài và GPU vật lý là yêu cầu phát hành riêng.
+
+#### 18.20.15 Sẵn sàng cho Phase 5D
+
+**Chưa sẵn sàng.** Cần đóng các mục 18.20.14 (đặc biệt 1, 4 và 6) trước khi xem xét chấp nhận Phase 5C. Phase 5D chưa bắt đầu.

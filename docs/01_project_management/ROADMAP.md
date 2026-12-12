@@ -261,3 +261,30 @@ có lịch thật.*
 ## Cập nhật S2-09 — 2026-12-07
 
 S2-09 PARTIAL. Còn lại: trình duyệt WebSocket thật, trigger Windows, điều tra Windows. Level B/C và P0 không đổi. Chi tiết: [S2-09](../07_iot_engineering/S2-09_HA_RECONNECT_RECOVERY.md).
+
+## Phase 6 — Hướng kiến trúc AI đã duyệt (ghi nhận 2026-12-12)
+
+Hướng này được ghi nhận làm định hướng; **chưa triển khai** trong Phase 5C. Phase 5C không mở rộng kiến trúc AI.
+
+**Trụ AI đề xuất: Hybrid LLM Agent**
+
+- **Hiểu ngữ nghĩa:** mô hình ngôn ngữ hiểu ý định tiếng Việt, kể cả cách diễn đạt chưa thấy trước.
+- **Gọi công cụ và đọc trạng thái nhà trực tiếp:** agent lấy trạng thái thiết bị từ nguồn thật, không đoán.
+- **Khả năng thiết bị theo dữ liệu:** biết thiết bị làm được gì từ cấu hình, không từ danh sách cụm từ cứng.
+- **Lập kế hoạch nhiều thiết bị động:** một yêu cầu có thể sinh nhiều bước.
+- **Yêu cầu có điều kiện và loại trừ:** ví dụ "mở rèm trừ phòng khách", "chỉ khi trời tối".
+- **Ngữ cảnh và bộ nhớ:** quản lý hội thoại nhiều lượt.
+- **Cá nhân hóa có ủy quyền:** chỉ lưu sở thích khi người dùng cho phép.
+- **Quản trị xác định dùng chung:** quyền, xác nhận, xác minh và trạng thái thiết bị vẫn do bộ quản trị xác định quyết định, không do mô hình.
+- **Thực thi được xác minh:** lệnh chỉ được coi là xong khi trạng thái xác nhận khớp.
+- **Đánh giá:** dùng câu tiếng Việt diễn đạt khác chưa dùng khi phát triển, và hội thoại nhiều lượt.
+
+**Vai trò bộ định tuyến xác định:** giữ làm đường nhanh cho các lệnh đơn giản đã được hỗ trợ đầy đủ. Không xây thêm danh sách cụm từ cứng để đuổi theo ca đánh giá.
+
+**Ca hồi quy đã ghi nhận:**
+
+- **AI-CTX-01:** hội thoại nhiều lượt đã quan sát trong Phase 5C. Trong lượt này, chỉ có mã định danh được ghi; nội dung chi tiết cần lấy từ bản ghi gốc trước khi dùng làm ca kiểm thử.
+- **Giới hạn đã quan sát (Phase 5C):** "Kéo rèm phòng ngủ chính xuống" (tên phòng đứng giữa động từ và "xuống") không được bộ định tuyến hiểu. Ca này nằm trong bộ đánh giá Phase 6.
+
+Tham chiếu: [mục 18.20.8](../04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md), [DECISION_REGISTER C-5C-6](../../reports/DECISION_REGISTER.md).
+
