@@ -613,6 +613,14 @@ function Scene({
   // The JSX deliberately sets no intensity or position: React would re-apply those on every render and undo the rig.
   // Curtain panels publish their drawn closure here. The window light reads it each frame, so light follows the fabric.
   const curtainPresentation = useMemo(() => new Map<string, number>(), []);
+  // QA read-only view of the drawn closures (same pattern as window.__livingStats). It exposes no write path and
+  // changes no state; it lets browser checks compare rendered curtain positions with the confirmed REST values.
+  useEffect(() => {
+    window.__livingCurtainDrawn = () => Object.fromEntries(curtainPresentation);
+    return () => {
+      delete window.__livingCurtainDrawn;
+    };
+  }, [curtainPresentation]);
   const lightingHandles: LightingHandles = {
     scene,
     hemisphere,
@@ -801,3 +809,9 @@ export function LivingHouse3D({
   );
 }
 
+declare global {
+  interface Window {
+    /** QA only: read-only snapshot of drawn curtain closures keyed by panel id (0 = open, 1 = closed). */
+    __livingCurtainDrawn?: () => Record<string, number>;
+  }
+}
