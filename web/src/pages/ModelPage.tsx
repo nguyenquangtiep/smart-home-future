@@ -14,6 +14,7 @@ import { FLOOR_VIEWS, roomVisibleInView, type FloorView, type HouseChoice } from
 import { LIVING_HOME } from "../twin/houseModel";
 import { LIVING_HOME_ID, livingBindings, sceneMarkers } from "../twin/livingDevices";
 import { lightingPlan } from "../twin/livingLights";
+import { applianceStates } from "../twin/livingAppliances";
 import { useConfirmedCurtainClosures } from "../twin/useConfirmedCurtains";
 import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
@@ -118,6 +119,7 @@ export function ModelPage({
   const markers = useMemo(() => (liveHome ? sceneMarkers(LIVING_BINDINGS.bindings, devices, commands) : []), [liveHome, devices, commands]);
   // Confirmed state of the registered lights. Only the backend value (and its trust status) decides a light.
   const lighting = useMemo(() => (liveHome ? lightingPlan(devices, LIVING_BINDINGS.bindings) : []), [liveHome, devices]);
+  const appliances = useMemo(() => (liveHome ? applianceStates(devices, LIVING_BINDINGS.bindings) : []), [liveHome, devices]);
   // Curtain panels follow the confirmed backend position. Held values are cleared when Living Home is not active.
   const curtainClosures = useConfirmedCurtainClosures(LIVING_BINDINGS.bindings, devices, liveHome);
   const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
@@ -469,6 +471,7 @@ export function ModelPage({
                 curtainClosures={curtainClosures}
                 simulatedHour={simulatedHour}
                 lighting={lighting}
+                appliances={appliances}
                 exteriorVisible={showExterior}
               />
             </SceneBoundary>

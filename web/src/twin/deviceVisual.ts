@@ -24,7 +24,7 @@ function capability(device: DeviceView, kind: CapabilityKind): CapabilityView | 
 }
 
 /** A reading is trusted only when it has a value and is neither stale nor unknown. */
-function trusted(device: DeviceView, c: CapabilityView | undefined): c is CapabilityView {
+export function trusted(device: DeviceView, c: CapabilityView | undefined): c is CapabilityView {
   return c !== undefined && c.value !== null && c.status !== "stale" && c.status !== "unknown" && device.connectivity !== "offline";
 }
 

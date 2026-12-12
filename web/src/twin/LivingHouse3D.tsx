@@ -19,6 +19,8 @@ import { blocksRoomView, hiddenByCutaway, SMALL_ROOM_SIDE, type PlanPoint, type 
 import { mergeBoxes } from "./livingGeometryBuild";
 import { QUALITY_PROFILES, type QualityLevel } from "./livingQuality";
 import { LIGHT_BUDGET, budgetedFixtures, type FixtureLighting } from "./livingLights";
+import { LivingAppliances3D } from "./LivingAppliances3D";
+import type { ApplianceState } from "./livingAppliances";
 import { LIGHT_SHADOW_MAP_SIZE, LivingLights3D } from "./LivingLights3D";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
@@ -98,6 +100,8 @@ interface Props {
   simulatedHour?: number;
   /** Registered lights with their confirmed state (livingLights.ts). Empty when the Living Home is only a preview. */
   lighting?: readonly FixtureLighting[];
+  /** Television, ceiling fan and air conditioners with their confirmed state (livingAppliances.ts). */
+  appliances?: readonly ApplianceState[];
   /** Shows the procedural exterior seen through the windows. Inspection only: hiding it changes no lighting or state. */
   exteriorVisible?: boolean;
 }
@@ -541,6 +545,7 @@ function Scene({
   curtainClosures,
   simulatedHour = DEFAULT_SIMULATED_HOUR,
   lighting,
+  appliances,
   exteriorVisible = true,
   active,
 }: Omit<Props, "active"> & { house: HouseConfig; active: boolean }) {
@@ -740,6 +745,7 @@ function Scene({
       <CurtainPresentationContext.Provider value={curtainPresentation}>
         <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
       </CurtainPresentationContext.Provider>
+      <LivingAppliances3D house={house} appliances={appliances ?? []} visibleRooms={visibleRooms} />
       <LivingLights3D fixtures={fixtures} bounce={LIGHT_BUDGET[quality].accents} shadows={LIGHT_BUDGET[quality].downlightShadows} visibleRooms={visibleRooms} sceneKey={furnitureKey} />
       <CameraRig house={house} view={view} viewToken={viewToken} preset={preset} roomPose={roomPose} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={0.5} maxDistance={60} maxPolarAngle={Math.PI / 2 - 0.05} />
@@ -768,6 +774,7 @@ export function LivingHouse3D({
   curtainClosures,
   simulatedHour,
   lighting,
+  appliances,
   exteriorVisible,
 }: Props) {
   const profile = QUALITY_PROFILES[quality];
@@ -802,6 +809,7 @@ export function LivingHouse3D({
         curtainClosures={curtainClosures}
         simulatedHour={simulatedHour}
         lighting={lighting}
+        appliances={appliances}
         exteriorVisible={exteriorVisible}
         active={active}
       />

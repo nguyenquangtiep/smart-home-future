@@ -3,7 +3,7 @@
 // check geometry and materials up close. None of them changes device state.
 import type { CameraPose } from "./cameraViews";
 
-export type LivingCameraId = "reference" | "sofa" | "floor" | "window" | "table" | "overview";
+export type LivingCameraId = "reference" | "sofa" | "floor" | "window" | "table" | "wall" | "overview";
 
 export interface LivingCameraPreset {
   id: LivingCameraId;
@@ -54,6 +54,14 @@ export const LIVING_CAMERA_PRESETS: Readonly<Record<LivingCameraId, LivingCamera
     near: 0.05,
     far: 60,
   },
+  wall: {
+    id: "wall",
+    label: "Tường tivi và điều hòa",
+    pose: { position: [3.7, 1.35, 3.6], target: [7.8, 1.35, 3.6] },
+    fov: 55,
+    near: 0.05,
+    far: 60,
+  },
   overview: {
     id: "overview",
     label: "Tổng quan rộng",
@@ -65,4 +73,4 @@ export const LIVING_CAMERA_PRESETS: Readonly<Record<LivingCameraId, LivingCamera
 };
 
 /** Presets shown in the inspection control, in display order. */
-export const INSPECTION_PRESET_ORDER: readonly LivingCameraId[] = ["sofa", "floor", "window", "table", "overview"];
+export const INSPECTION_PRESET_ORDER: readonly LivingCameraId[] = ["sofa", "floor", "window", "table", "wall", "overview"];
