@@ -82,3 +82,7 @@ Mọi đề xuất, từ quy tắc hay từ AI, vẫn qua cùng policy và cùng
 ## V6.1 Phase 5B — hoàn tất kiểm chứng và chấp nhận cục bộ (2026-12-12)
 
 Sofa Legacy không còn làm trống canvas khi file GLB lỗi: nội thất có hình thay thế bằng hộp tại đúng vị trí, kèm thông báo không chặn. Đèn bếp và phòng ăn đã được đo trên trình duyệt, không có điểm bão hòa và không lan sang phòng khách. Thay đổi +8,8 của cửa sổ ngoài trời tái hiện chính xác và vẫn xảy ra khi ẩn cảnh ngoài trời, nên không do cảnh ngoài trời. Độ trễ từ trạng thái xác nhận đến khung hình đo được bằng ba mốc trên một đồng hồ (trung vị khoảng 5,1 s trên SwiftShader, không phải số liệu GPU). Chi tiết và giới hạn: [V6.1, mục 18.18](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md). Phase 5C được tiếp tục nhưng chưa triển khai trong lượt này.
+
+## V6.1 Phase 5C — rèm chuyển động và ánh sáng cửa sổ (lượt đầu, 2026-12-12)
+
+Rèm phòng khách, phòng ngủ khách, phòng ngủ chính và phòng ngủ thứ hai đều nhận vị trí xác nhận từ backend và di chuyển mượt tới đó. Ban ngày, mở rèm phòng khách làm sàn sáng hơn rõ rệt (138,7 → 179,3, đơn vị luma ảnh). Ban đêm, tường và sofa không đổi khi mở rèm. Sàn và cửa sổ đêm tăng khoảng +17, nguyên nhân chưa xác định. Phase 5C chưa hoàn tất; chi tiết và giới hạn: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

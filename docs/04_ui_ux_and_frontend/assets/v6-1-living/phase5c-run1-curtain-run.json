@@ -1,0 +1,325 @@
+{
+  "runId": "run1",
+  "startedAt": "2026-12-12T12:58:35.278Z",
+  "clock": "performance.now (browser)",
+  "scenarios": {
+    "preflight": {
+      "status": "passed",
+      "steps": [],
+      "disconnectedBanner": false,
+      "homeApiStatus": 200,
+      "streamMessagesAtLoad": 2
+    },
+    "setup-noon-lights-off": {
+      "status": "blocked",
+      "steps": [],
+      "blocker": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas').first()\u001b[22m\n",
+      "diagnostics": {
+        "label": "phase5c-run1-setup-noon-lights-off-blocked",
+        "takenAt": "2026-12-12T12:59:39.005Z",
+        "url": "http://localhost:5173/?stats=1",
+        "framesIn500ms": 74,
+        "memory": {
+          "usedMB": 21,
+          "limitMB": 4192
+        },
+        "scroll": {
+          "y": 0,
+          "height": 1675,
+          "viewport": 900
+        },
+        "renderer": null
+      }
+    },
+    "living-positions-noon": {
+      "status": "blocked",
+      "steps": [],
+      "blocker": "locator.screenshot: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first()\u001b[22m\n",
+      "diagnostics": {
+        "label": "phase5c-run1-living-positions-noon-blocked",
+        "takenAt": "2026-12-12T13:00:13.759Z",
+        "url": "http://localhost:5173/?stats=1",
+        "framesIn500ms": 73,
+        "memory": {
+          "usedMB": 23,
+          "limitMB": 4192
+        },
+        "scroll": {
+          "y": 0,
+          "height": 1730,
+          "viewport": 900
+        },
+        "renderer": null
+      }
+    },
+    "living-animation-frames": {
+      "status": "blocked",
+      "steps": [
+        {
+          "curtain": "Rèm phòng khách",
+          "target": 100,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        }
+      ],
+      "blocker": "locator.screenshot: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first()\u001b[22m\n",
+      "diagnostics": {
+        "label": "phase5c-run1-living-animation-frames-blocked",
+        "takenAt": "2026-12-12T13:00:49.573Z",
+        "url": "http://localhost:5173/?stats=1",
+        "framesIn500ms": 71,
+        "memory": {
+          "usedMB": 23,
+          "limitMB": 4192
+        },
+        "scroll": {
+          "y": 0,
+          "height": 1878,
+          "viewport": 900
+        },
+        "renderer": null
+      }
+    },
+    "living-interrupted-move": {
+      "status": "blocked",
+      "steps": [
+        {
+          "curtain": "Rèm phòng khách",
+          "target": 100,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        }
+      ],
+      "blocker": "locator.screenshot: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first()\u001b[22m\n",
+      "diagnostics": {
+        "label": "phase5c-run1-living-interrupted-move-blocked",
+        "takenAt": "2026-12-12T13:01:30.784Z",
+        "url": "http://localhost:5173/?stats=1",
+        "framesIn500ms": 73,
+        "memory": {
+          "usedMB": 21,
+          "limitMB": 4192
+        },
+        "scroll": {
+          "y": 0,
+          "height": 2026,
+          "viewport": 900
+        },
+        "renderer": null
+      }
+    },
+    "other-curtains-confirmed-positions": {
+      "status": "passed",
+      "steps": [
+        {
+          "curtain": "Rèm phòng ngủ khách",
+          "target": 0,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ khách",
+          "target": 25,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ khách",
+          "target": 50,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ khách",
+          "target": 75,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ khách",
+          "target": 100,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ chính",
+          "target": 0,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ chính",
+          "target": 25,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ chính",
+          "target": 50,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ chính",
+          "target": 75,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ chính",
+          "target": 100,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ thứ hai",
+          "target": 0,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ thứ hai",
+          "target": 25,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ thứ hai",
+          "target": 50,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ thứ hai",
+          "target": 75,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        },
+        {
+          "curtain": "Rèm phòng ngủ thứ hai",
+          "target": 100,
+          "httpStatus": 202,
+          "confirmed": true,
+          "realtimeDelivered": true,
+          "framesBeforeCommand": null,
+          "movementFramesIn1_5s": null,
+          "idleFramesIn2s": null,
+          "stats": null
+        }
+      ]
+    },
+    "living-night": {
+      "status": "blocked",
+      "steps": [],
+      "blocker": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas').first()\u001b[22m\n",
+      "diagnostics": {
+        "label": "phase5c-run1-living-night-blocked",
+        "takenAt": "2026-12-12T13:03:31.582Z",
+        "url": "http://localhost:5173/?stats=1",
+        "framesIn500ms": 73,
+        "memory": {
+          "usedMB": 24,
+          "limitMB": 4192
+        },
+        "scroll": {
+          "y": 0,
+          "height": 2026,
+          "viewport": 900
+        },
+        "renderer": null
+      }
+    },
+    "restore-open": {
+      "status": "passed",
+      "steps": [],
+      "final": {
+        "lh-curtain-living": 100,
+        "lh-curtain-guest": 100,
+        "lh-curtain-master": 100,
+        "lh-curtain-bedroom2": 100
+      }
+    }
+  },
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T13:03:32.255Z"
+}

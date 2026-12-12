@@ -1,0 +1,106 @@
+{
+  "runId": "probe1",
+  "samples": [
+    {
+      "ms": 126,
+      "frames": 21
+    },
+    {
+      "ms": 248,
+      "frames": 21
+    },
+    {
+      "ms": 388,
+      "frames": 21
+    },
+    {
+      "ms": 518,
+      "frames": 21
+    },
+    {
+      "ms": 643,
+      "frames": 21
+    },
+    {
+      "ms": 757,
+      "frames": 21
+    },
+    {
+      "ms": 862,
+      "frames": 21
+    },
+    {
+      "ms": 1015,
+      "frames": 21
+    },
+    {
+      "ms": 1169,
+      "frames": 21
+    },
+    {
+      "ms": 1280,
+      "frames": 21
+    },
+    {
+      "ms": 1397,
+      "frames": 21
+    },
+    {
+      "ms": 1518,
+      "frames": 21
+    },
+    {
+      "ms": 2284,
+      "frames": 22
+    },
+    {
+      "ms": 2401,
+      "frames": 23
+    },
+    {
+      "ms": 2553,
+      "frames": 23
+    },
+    {
+      "ms": 2675,
+      "frames": 23
+    },
+    {
+      "ms": 2782,
+      "frames": 23
+    },
+    {
+      "ms": 2893,
+      "frames": 23
+    },
+    {
+      "ms": 3052,
+      "frames": 23
+    },
+    {
+      "ms": 3177,
+      "frames": 23
+    }
+  ],
+  "error": null,
+  "sceneReady": {
+    "readyAfterMs": 11771,
+    "final": {
+      "canvasVisible": true,
+      "requiredPresent": true,
+      "probe": {
+        "frames": 8,
+        "drawCalls": 157,
+        "programs": 16,
+        "geometries": 97,
+        "textures": 15
+      }
+    }
+  },
+  "idleBefore": {
+    "frames": 21
+  },
+  "startPosition": 100,
+  "target": 0,
+  "confirmedAfter": 0
+}

@@ -1,0 +1,293 @@
+{
+  "runId": "probe5",
+  "samples": [
+    {
+      "ms": 109,
+      "frames": 22
+    },
+    {
+      "ms": 249,
+      "frames": 22
+    },
+    {
+      "ms": 399,
+      "frames": 22
+    },
+    {
+      "ms": 631,
+      "frames": 22
+    },
+    {
+      "ms": 745,
+      "frames": 22
+    },
+    {
+      "ms": 859,
+      "frames": 22
+    },
+    {
+      "ms": 971,
+      "frames": 22
+    },
+    {
+      "ms": 1162,
+      "frames": 22
+    },
+    {
+      "ms": 1320,
+      "frames": 22
+    },
+    {
+      "ms": 1429,
+      "frames": 22
+    },
+    {
+      "ms": 1542,
+      "frames": 22
+    },
+    {
+      "ms": 1649,
+      "frames": 22
+    },
+    {
+      "ms": 1765,
+      "frames": 22
+    },
+    {
+      "ms": 1914,
+      "frames": 22
+    },
+    {
+      "ms": 2032,
+      "frames": 22
+    },
+    {
+      "ms": 2149,
+      "frames": 22
+    },
+    {
+      "ms": 2350,
+      "frames": 22
+    },
+    {
+      "ms": 2488,
+      "frames": 22
+    },
+    {
+      "ms": 2605,
+      "frames": 22
+    },
+    {
+      "ms": 2713,
+      "frames": 22
+    }
+  ],
+  "error": null,
+  "trace": [
+    "[curtain-trace] curtain-west mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.3583999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=1.2924000000059606 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.28669999999552964 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=4.01630000000447 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.009299999997019769 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=2.1885 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.24860000000149013 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=1.4838999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.10020000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.16679999999701978 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.201 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.20289999999850988 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.23660000000149012 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.16720000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.20059999999403955 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.20020000000298024 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.2085 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.2548999999985099 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.15080000000447036 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.17809999999403953 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.21360000000149013 drawn=0 target=0",
+    "[curtain-trace] curtain-west mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] curtain-east mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-west mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] guest-curtain-east mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] master-curtain-west mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] master-curtain-east mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-west mesh=true delta=0.1855 drawn=0 target=0",
+    "[curtain-trace] bedroom2-curtain-east mesh=true delta=0.1855 drawn=0 target=0"
+  ],
+  "consoleErrors": [
+    "WebSocket connection to 'ws://localhost:5173/api/v1/homes/home-living/stream' failed: WebSocket is closed before the connection is established.",
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "[.WebGL-0x654c003f0e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x654c003f0e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x654c003f0e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x654c003f0e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "sceneReady": {
+    "readyAfterMs": 10380,
+    "final": {
+      "canvasVisible": true,
+      "requiredPresent": true,
+      "probe": {
+        "frames": 19,
+        "drawCalls": 148,
+        "programs": 16,
+        "geometries": 97,
+        "textures": 15
+      }
+    }
+  },
+  "idleBefore": {
+    "frames": 22
+  },
+  "startPosition": 100,
+  "target": 0,
+  "confirmedAfter": 0
+}

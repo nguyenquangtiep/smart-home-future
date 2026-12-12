@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-run2-living-animation-frames-blocked",
+  "takenAt": "2026-12-12T13:05:57.047Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 74,
+  "memory": {
+    "usedMB": 21,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 2026,
+    "viewport": 900
+  },
+  "renderer": null
+}

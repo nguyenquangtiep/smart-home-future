@@ -180,3 +180,7 @@ Mỗi món nội thất Legacy yêu cầu file GLB qua bộ đệm chung (`livin
 Đo độ trễ từ trạng thái xác nhận đến khung hình: lệnh được gửi qua REST (cùng đường đi của ứng dụng); thông điệp realtime được ghi lại kèm thời điểm nhận bằng lớp bọc `WebSocket` trong trình duyệt; khung hình đầu tiên có số đèn khác trước lệnh được ghi lại bằng bộ lấy mẫu của `LivingStats3D`. Ba mốc dùng chung một đồng hồ `performance.now`. Chi tiết: [V6.1, mục 18.18.6](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
 
 Realtime chỉ hoạt động khi máy chủ có `SMARTHOME_ALLOWED_ORIGINS` khớp với origin của trình duyệt. Thiếu cấu hình, WebSocket bị từ chối với HTTP 403 và giao diện hiển thị "Mất kết nối trực tiếp".
+
+## Luồng rèm và ánh sáng cửa sổ — Phase 5C (lượt đầu, 2026-12-12)
+
+Vị trí rèm đi theo đường: lệnh REST → backend xác nhận → trạng thái thiết bị → `confirmedCurtainClosures` (đích) → `CurtainMesh` (vị trí đang vẽ, chuyển động từng khung) → `CurtainPresentationContext` → đèn cửa sổ phòng khách (`daylightOpenness`). Vị trí đang vẽ chỉ tồn tại trong renderer; không gửi lên backend. Hình học mỗi cánh được ghi tại chỗ (`shapeCurtainGeometry`), không tạo lại. Chi tiết: [V6.1, mục 18.19.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

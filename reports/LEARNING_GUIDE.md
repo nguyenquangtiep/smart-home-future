@@ -446,3 +446,12 @@ Mẹo: chạy `python eval/scripts/run_routing_eval.py run --mode updated --json
 - **Kiểm tra nhãn trước khi chọn selector.** Nút chuyển 2D/3D nằm trong `.stage`, không phải thanh điều hướng bên trái. Chọn nhầm nút làm kiểm thử bị chặn mà không phải lỗi ứng dụng.
 
 Chi tiết và số liệu: [V6.1, mục 18.18](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## Bài học V6.1 (Phase 5C, lượt đầu)
+
+- **Đừng tin một bước mô phỏng dựa trên thời gian khung hình khi renderer vẽ theo yêu cầu.** Khung đầu sau khoảng nghỉ có độ trễ vài giây, nên một bước hàm mũ không giới hạn sẽ nhảy thẳng đến đích. Giới hạn bước ngay trong hàm thuần để không ai bỏ qua được.
+- **Chuyển động phải được kiểm chứng bằng ảnh giữa chừng.** Bộ đếm khung hình trong cửa sổ đo quá thô. Chỉ ảnh giữa chừng khác với hai đầu mới chứng minh được chuyển động.
+- **Một lỗi có thể nằm trong vòng lặp của thư viện.** Yêu cầu khung hình từ bên trong `useFrame` đã dừng sau vài bước. Cách xử lý là đưa yêu cầu ra ngoài. Cách này tránh vấn đề mà chưa chứng minh được nguyên nhân gốc.
+- **Phép đo ban đêm có thể bác bỏ giả định.** Ban đêm không có ánh sáng ban ngày, nhưng sàn vẫn tăng +17 khi mở rèm. Một kết luận "không có ánh sáng ban ngày ban đêm" chỉ đúng với tường và sofa.
+
+Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).

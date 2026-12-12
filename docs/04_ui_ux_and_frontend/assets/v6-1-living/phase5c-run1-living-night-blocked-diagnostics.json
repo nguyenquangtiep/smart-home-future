@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-run1-living-night-blocked",
+  "takenAt": "2026-12-12T13:03:31.582Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 24,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 2026,
+    "viewport": 900
+  },
+  "renderer": null
+}

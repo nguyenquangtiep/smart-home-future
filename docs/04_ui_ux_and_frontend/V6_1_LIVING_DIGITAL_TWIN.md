@@ -3955,3 +3955,132 @@ Ghi chú: mỗi chu kỳ đều có số đèn đúng với trạng thái đích
 
 **Ghi chú về tệp bị ghi đè:** trong lượt này, tôi đã ghi đè hai tệp `web/src/twin/livingAssetLoader.test.ts` (đã khôi phục từ git và thêm kiểm thử, không mất nội dung) và `furnitureAsset.ts`, `furnitureAsset.test.ts` (là tệp chưa theo dõi từ trước lượt này; nội dung cũ không khôi phục được, không có mã nào khác import chúng, và không có lịch sử git nào tham chiếu). Hai tệp này nay thuộc commit `91fccde`.
 
+### 18.19 Phase 5C (lượt đầu): rèm chuyển động và ánh sáng ban ngày theo cửa sổ
+
+#### 18.19.1 Tóm tắt điều hành
+
+Phase 5C bắt đầu từ trạng thái đã được chấp nhận của Phase 5B. Lượt này hoàn thành **phần chuyển động của rèm** và **ánh sáng ban ngày gắn với cửa sổ phòng khách**, có kiểm thử đơn vị và bằng chứng trình duyệt. **Phase 5C chưa hoàn tất:** chưa kiểm chứng đầy đủ ánh sáng ban ngày cho phòng ngủ, chưa kiểm chứng AI/governance và realtime cho lệnh rèm, chưa đo hiệu năng đầy đủ trên các mức chất lượng, và còn một hiện tượng ban đêm chưa giải thích được (mục 18.19.7).
+
+Các kết quả chính:
+
+- Bốn thiết bị rèm đã đăng ký (phòng khách, phòng ngủ khách, phòng ngủ chính, phòng ngủ thứ hai) đều nhận vị trí xác nhận 0, 25, 50, 75, 100 và trở về trạng thái đích, không có lỗi trang.
+- Rèm chuyển động mượt từ vị trí xác nhận cũ đến vị trí xác nhận mới. Ảnh giữa chuyển động khác hẳn cả hai đầu. Lệnh bị đảo chiều giữa chừng vẫn kết thúc đúng ở vị trí cuối.
+- Ban ngày, mở rèm phòng khách làm sàn tăng từ 138,7 lên 179,3 (đơn vị luma, không phải lux), đơn điệu theo mức mở ở mọi vùng đo.
+- Ban đêm, tường và ghế sofa không đổi khi mở rèm. Sàn và cửa sổ tăng khoảng +17 mà chưa biết nguyên nhân.
+- Trong lúc kiểm chứng đã phát hiện và sửa một lỗi: chuyển động dừng giữa chừng, và trước đó còn có lỗi nhảy một bước. Chi tiết ở mục 18.19.4.
+
+#### 18.19.2 Kiểm kê rèm (đọc từ cấu hình và hình học thực tế)
+
+| Thiết bị | Phòng và tầng | Vùng (attachment) | Khả năng | Nguồn trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| `lh-curtain-living` | Phòng khách, tầng trệt | `att-living-curtain-west`, `att-living-curtain-east` | `position` 0–100 | Xác nhận từ backend | Hai cánh vẽ bởi `curtain-west`, `curtain-east` |
+| `lh-curtain-guest` | Phòng ngủ khách, tầng trên | `att-guest-curtain-west`, `-east` | `position` 0–100 | Xác nhận từ backend | Cánh `guest-curtain-*` |
+| `lh-curtain-master` | Phòng ngủ chính, tầng trên | `att-master-curtain-west`, `-east` | `position` 0–100 | Xác nhận từ backend | Cánh `master-curtain-*` |
+| `lh-curtain-bedroom2` | Phòng ngủ thứ hai, tầng trên | `att-bedroom2-curtain-west`, `-east` | `position` 0–100 | Xác nhận từ backend | Cánh `bedroom2-curtain-*` |
+
+- Có tám cánh rèm, mỗi thiết bị điều khiển hai cánh. Quy ước không đổi: **0 là đóng, 100 là mở hoàn toàn**.
+- Không tìm thấy cánh rèm trang trí nào ngoài các attachment đã gắn thiết bị. Vì vậy không có điều khiển nào cần ẩn đi trong lượt này.
+- Đường AI đã có sẵn trong bộ định tuyến xác định (`router.py`): nhận các cách nói "mở/đóng rèm", tỷ lệ phần trăm và từ chỉ phân số (ví dụ "một nửa"), và yêu cầu làm rõ với các câu mơ hồ. Chưa chạy kiểm thử đường AI trong lượt này (mục 18.19.8).
+
+#### 18.19.3 Kiến trúc chuyển động
+
+Ba khái niệm được tách riêng:
+
+| Khái niệm | Nơi lưu | Vai trò |
+|---|---|---|
+| Vị trí xác nhận (đích) | Trạng thái thiết bị từ backend, qua `confirmedCurtainClosures` | Nguồn duy nhất để đặt đích. Lệnh đang chờ, bị từ chối, thất bại hoặc chưa xác minh không đổi đích |
+| Vị trí đang vẽ | Ref trong từng `CurtainMesh` | Chỉ là trạng thái trình bày giữa các khung hình. Không gửi lên backend và không thay thế trạng thái xác nhận |
+| Vị trí đang vẽ được công bố | `CurtainPresentationContext` (Map theo id cánh) | Cho đèn cửa sổ đọc độ mở theo từng khung hình |
+
+Thành phần chuyển động:
+
+- `livingCurtainMotion.ts` (hàm thuần): `approachClosure` tiến dần theo hàm mũ với tốc độ 5/s; bước tối đa mỗi khung 0,1 giây; khi chênh lệch dưới 0,002 thì đặt đúng đích; chế độ giảm chuyển động đặt ngay đích; `windowOpenness` tính độ mở trung bình của các cánh.
+- `livingCurtainGeometry.ts`: `shapeCurtainGeometry` ghi lại vị trí đỉnh (X, Z) của một cánh đã tạo sẵn. Không tạo lại hình học và không tải lại GPU. Có kiểm thử xác nhận kết quả trùng với cách dựng hình học cũ.
+- `LivingFurniture3D.tsx`: `CurtainMesh` giữ một hình học cho mỗi cánh; vị trí được đặt bằng lệnh, không qua prop, để một lần render lại không làm cánh đang chuyển động bị giật về đích. Khi cánh đang chuyển động, một vòng bơm khung hình (xem 18.19.4) yêu cầu khung kế tiếp; khi xong, vòng bơm dừng.
+- Khi trang vừa mở hoặc vừa quay lại, cánh bắt đầu tại vị trí xác nhận hiện tại, không phát lại chuyển động cũ.
+
+#### 18.19.4 Lỗi đã phát hiện và sửa trong lượt này
+
+Ba lỗi liên tiếp, đều phát hiện bằng trình duyệt:
+
+1. **Chuyển động bị nhảy một bước (`probe` lần đầu).** Renderer chỉ vẽ khi có yêu cầu (`frameloop="demand"`). Khung đầu sau một khoảng nghỉ có độ trễ vài giây, nên bước hàm mũ gần 100% và cánh nhảy thẳng đến đích. **Sửa:** giới hạn bước mỗi khung ở 0,1 giây (`CURTAIN_MAX_FRAME_STEP`), bên trong hàm thuần để không thể bỏ qua. Có kiểm thử cho khoảng nghỉ 5 giây.
+2. **Chuyển động dừng giữa chừng.** Sau khi áp hai bước, cánh dừng ở độ đóng 0,37 và không còn khung nào được yêu cầu, dù đích đã đúng (`probe4`: vết `[curtain-trace]` ghi lại từng khung, đã lưu trong `phase5c-probe4-anim-probe.json`). Nguyên nhân gốc trong vòng lặp của react-three-fiber chưa được cô lập đầy đủ. **Cách sửa:** không phụ thuộc vào việc gọi `invalidate()` từ bên trong `useFrame`; thay bằng một vòng bơm `requestAnimationFrame` gọi `invalidate()` từ bên ngoài, chỉ chạy khi cánh còn chuyển động. Đây là cách tránh vấn đề, không phải chứng minh nguyên nhân.
+3. **Quan sát không đáng tin ở `probe5`.** Stream realtime không kết nối được trong lần đó, nên trạng thái đến bằng truy vấn định kỳ và cửa sổ quan sát 2 giây không đủ. Lỗi WebSocket "closed before the connection is established" xuất hiện một lần lúc đóng trang probe. Lần chạy `run4` có realtime hoạt động (xem 18.19.6).
+
+Sau sửa, cả hai đầu của chuyển động đều đúng (xem 18.19.5).
+
+#### 18.19.5 Bằng chứng trình duyệt (`phase5c-run4`, chất lượng Trung bình, SwiftShader)
+
+Phương pháp: `web/qa/phase5c-curtain-run.mjs` chạy các kịch bản tuần tự trên một trình duyệt. Mỗi lệnh đi qua REST của ứng dụng. Realtime được ghi riêng: một lệnh chỉ được coi là đã đến qua realtime khi có thông điệp stream mang đúng giá trị mới.
+
+| Kịch bản | Kết quả |
+|---|---|
+| Realtime (preflight) | Không có banner "Mất kết nối trực tiếp"; `realtimeDelivered=true` cho mọi lệnh rèm trong `run4` |
+| Rèm phòng khách, 0/25/50/75/100 (ban ngày) | Cả năm lệnh được xác nhận; ảnh riêng cho từng mức |
+| Chuyển động 100→0 (ba ảnh giữa chừng) | Ảnh 1 nằm giữa hai đầu (chênh 19,9 so với mở và 6,1 so với đóng); ảnh 2 và 3 tiệm cận đóng (0,2 và 0,4) |
+| Đảo chiều giữa chừng (đóng, rồi mở sau 250 ms) | Xác nhận đúng 100; ảnh cuối chênh 0,2 so với ảnh mở tham chiếu |
+| Ba cánh còn lại, 0/25/50/75/100 | Cả 15 lệnh xác nhận đúng đích; không có lỗi trang |
+| Ban đêm, đóng và mở | Cả hai xác nhận; ảnh riêng |
+| Khôi phục | Cả bốn rèm trở về 100 |
+
+Giới hạn của số đo khung hình: bộ đếm `__livingStats.frames` chỉ đếm vài khung trong cửa sổ đo, nên không dùng làm bằng chứng số khung chuyển động. Bằng chứng chính là so sánh ảnh.
+
+Số đo độ sáng (`phase5c-run4-daylight-measurements.json`, cùng vùng và phương pháp với Phase 5B, luma Rec. 709, không phải lux):
+
+| Vùng | Đóng (0) | 25 | 50 | 75 | Mở (100) |
+|---|---|---|---|---|---|
+| Tường phía trên tranh | 197,6 | 198,6 | 199,8 | 200,7 | 201,7 |
+| Sàn bên phải sofa | 138,7 | 170,1 | 176,0 | 177,7 | 179,3 |
+| Mặt ngồi sofa | 175,7 | 176,3 | 176,9 | 177,5 | 178,0 |
+| Cửa sổ (gồm cảnh ngoài) | 104,2 | 145,6 | 174,8 | 174,8 | 174,8 |
+
+Ban đêm (đóng → mở): tường 92,3 → 92,3 (không đổi); sofa 61,7 → 61,7 (không đổi); sàn 98,0 → 115,1 (+17,1); cửa sổ 37,7 → 54,6 (+16,9). Ban ngày, cả bốn vùng đều đơn điệu theo mức mở.
+
+Đọc kết quả:
+
+- Ban ngày, rèm phòng khách ảnh hưởng chính đến sàn và cửa sổ. Tường và sofa thay đổi rất ít (tường +4). Cơ chế: ánh sáng cửa sổ là đèn điểm không đổ bóng, đặt ở phía ngoài bức tường, nên chủ yếu chiếu vào sàn và mặt kính; tường và sofa phụ thuộc nhiều hơn vào ánh sáng mặt trời đã bị bóng của vải chặn. Đây là đặc điểm cần lưu ý, không phải lỗi đã được xác nhận.
+- Ban đêm, tường và sofa không đổi, đúng yêu cầu: mở rèm không đưa thêm ánh sáng ban ngày vào các bề mặt này.
+- Nhưng **sàn và cửa sổ đêm tăng +17**. Ánh sáng cửa sổ và mặt trời đều bằng 0 lúc 22 giờ, nên nguyên nhân không phải ánh sáng ban ngày. Chưa cô lập được; xem mục 18.19.7.
+
+#### 18.19.6 Ánh sáng cửa sổ theo rèm (thay đổi mã)
+
+- `LivingHouse3D.tsx`: cường độ đèn cửa sổ phòng khách bằng `WINDOW_LIGHT_INTENSITY × windowLightFactor × windowOpenness(các cánh phòng khách đang vẽ)`. Khi mở hoàn toàn, công thức tái tạo đúng giá trị cũ; khi không có thông tin rèm, mặc định là mở.
+- `windowLightFactor` vẫn bằng `daylight`, nên ban đêm đèn cửa sổ bằng 0 và rèm không tạo ánh sáng ban ngày.
+- Giá trị được cập nhật mỗi khung hình từ `daylightOpenness`, nên ánh sáng đi cùng vải khi vải đang chuyển động.
+- Phòng ngủ **chưa có đèn cửa sổ mới**. Lý do: thêm đèn sẽ thay đổi vẻ ban trưa đã được duyệt cho các phòng này, và chưa có số đo trước/sau để so sánh. Phần ánh sáng mặt trời trong phòng ngủ đã bị bóng của vải chặn khi rèm đóng (vải là vật đổ bóng sẵn có). Mức độ tác động thật chưa được đo.
+
+#### 18.19.7 Giới hạn và việc chưa xong
+
+1. **Ban đêm, sàn và cửa sổ tăng +17 khi mở rèm.** Chưa xác định nguyên nhân. Việc cần làm: chụp đối chứng với cảnh ngoài ẩn/hiện và với rèm mở/đóng, tương tự thí nghiệm 18.18.5.
+2. **Phòng ngủ chưa đo ánh sáng ban ngày theo rèm.** Chưa có ảnh so sánh cho phòng ngủ khách, phòng ngủ chính hay phòng ngủ thứ hai.
+3. **Chưa kiểm chứng đường AI** (mở/đóng/một nửa/25%/75%) và chưa kiểm chứng governance cho lệnh rèm trong lượt này.
+4. **Chưa kiểm chứng giảm chuyển động** trong trình duyệt (chỉ có kiểm thử đơn vị).
+5. **Chưa đo hiệu năng đầy đủ** trên các mức Thấp, Cao và Tự động. Chỉ đo mức Trung bình, và số liệu khung hình chưa đáng tin (xem 18.19.5).
+6. **Chưa đo độ trễ từ xác nhận đến khung hình cho rèm.** Lượt này không có phép đo mới.
+7. **Bằng chứng là SwiftShader trên máy phát triển.** Không phải GPU thật, không phải thiết bị di động.
+8. **Thang đo là luma ảnh, không phải lux.** Không mô tả là ánh sáng vật lý.
+9. Phần khác của Phase 5B vẫn giữ nguyên giới hạn của mục 18.18.8: PostgreSQL, GPU thật, nhà cung cấp LLM bên ngoài.
+
+#### 18.19.8 Kiểm thử
+
+| Kiểm tra | Kết quả |
+|---|---|
+| TypeScript (`tsc --noEmit`) | Đạt |
+| Vitest, toàn bộ | **550/550** (gồm kiểm thử chuyển động, hình học rèm và bước tối đa) |
+| Build sản xuất (`vite build`) | Đạt |
+| Tài liệu (`tests/unit/test_docs.py`) | 243/243 |
+| Ruff (`phase5c-daylight-measure.py`) | Đạt (kiểm tra và định dạng) |
+| Trình duyệt | `run4`: tất cả kịch bản đạt, không lỗi trang |
+| Pytest backend, đánh giá AI, governance | **Không chạy trong lượt này**: không có thay đổi backend. Kết quả gần nhất: xem mục 18.18.8 |
+
+#### 18.19.9 Tệp và commit
+
+- Mã: `web/src/twin/livingCurtainMotion.ts` (+ kiểm thử), `livingCurtainGeometry.ts` (+ kiểm thử), `LivingFurniture3D.tsx`, `LivingHouse3D.tsx`.
+- Script QA: `web/qa/phase5c-curtain-run.mjs`, `web/qa/phase5c-anim-probe.mjs`, `web/qa/phase5c-daylight-measure.py`.
+- Bằng chứng (`docs/04_ui_ux_and_frontend/assets/v6-1-living/`): `phase5c-run4-*` (lần chạy chính, gồm JSON, ảnh, số đo, ảnh phủ vùng đo); `phase5c-run1-*` và `phase5c-run2-*` (lần chạy lỗi do chọn sai phần tử, giữ lại để đối chiếu); `phase5c-run3-*` (lần chạy trước khi sửa vòng bơm); `phase5c-probe1..5-anim-probe.json` (chẩn đoán chuyển động, `probe4` chứa vết từng khung).
+- Lệnh tái lập: `RUN_ID=<id> node web/qa/phase5c-curtain-run.mjs` rồi `PYTHONIOENCODING=utf-8 python web/qa/phase5c-daylight-measure.py <id>`. Cần API với `SMARTHOME_LIVING_HOME_ENABLED=true`, `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173`, và Vite ở cổng 5173.
+
+#### 18.19.10 Đánh giá Phase 5D
+
+Phase 5D (ti vi, quạt, điều hòa) **chưa bắt đầu**, theo chỉ đạo. Phase 5C cần hoàn tất mục 18.19.7 trước khi xem xét sẵn sàng cho 5D.
+

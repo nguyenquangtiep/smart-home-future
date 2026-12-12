@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-run1-living-positions-noon-blocked",
+  "takenAt": "2026-12-12T13:00:13.759Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 23,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1730,
+    "viewport": 900
+  },
+  "renderer": null
+}
