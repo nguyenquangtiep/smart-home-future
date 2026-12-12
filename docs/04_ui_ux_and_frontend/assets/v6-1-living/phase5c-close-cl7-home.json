@@ -1,0 +1,50 @@
+{
+  "runId": "cl7",
+  "scenario": "home",
+  "measuredAt": "2026-12-12T16:46:45.199Z",
+  "steps": [
+    {
+      "streamConnectedBeforeMove": true
+    },
+    {
+      "intermediateBeforeHomeSwitch": 0.777,
+      "inMotion": true,
+      "drawnSeriesEvery500ms": [
+        0.777,
+        0.777,
+        0.777,
+        0.777,
+        0.865,
+        0.919,
+        0.919,
+        0.919,
+        0.951,
+        0.951,
+        0.97,
+        0.983
+      ]
+    },
+    {
+      "otherHomeStage": "Mô hình căn hộ",
+      "otherHomeLivingGeometryPresent": false
+    },
+    {
+      "backendPosition": 0,
+      "renderedSettled": true,
+      "settleMs": 7,
+      "drawn": {
+        "curtain-west": 1,
+        "curtain-east": 1,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0,
+        "master-curtain-west": 0,
+        "master-curtain-east": 0,
+        "bedroom2-curtain-west": 0,
+        "bedroom2-curtain-east": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

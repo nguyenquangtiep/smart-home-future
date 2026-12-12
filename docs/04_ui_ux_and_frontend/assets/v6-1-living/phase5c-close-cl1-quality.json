@@ -1,0 +1,42 @@
+{
+  "runId": "cl1",
+  "scenario": "quality",
+  "measuredAt": "2026-12-12T16:50:11.034Z",
+  "steps": [
+    {
+      "quality": "low",
+      "backendPosition": 25,
+      "renderedSettled": true,
+      "settleMs": 1339,
+      "westDrawn": 0.75,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "medium",
+      "backendPosition": 25,
+      "renderedSettled": true,
+      "settleMs": 2277,
+      "westDrawn": 0.75,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "high",
+      "backendPosition": 25,
+      "renderedSettled": true,
+      "settleMs": 4778,
+      "westDrawn": 0.75,
+      "commandsIssued": 0
+    },
+    {
+      "quality": "auto",
+      "backendPosition": 25,
+      "renderedSettled": true,
+      "settleMs": 2203,
+      "westDrawn": 0.75,
+      "commandsIssued": 0
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 1,
+  "blocked": null
+}

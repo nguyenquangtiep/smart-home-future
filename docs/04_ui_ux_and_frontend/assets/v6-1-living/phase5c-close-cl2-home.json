@@ -1,0 +1,33 @@
+{
+  "runId": "cl2",
+  "scenario": "home",
+  "measuredAt": "2026-12-12T16:39:05.612Z",
+  "steps": [
+    {
+      "intermediateBeforeHomeSwitch": null,
+      "inMotion": false
+    },
+    {
+      "otherHomeStage": "Mô hình căn hộ",
+      "otherHomeLivingGeometryPresent": false
+    },
+    {
+      "backendPosition": 0,
+      "renderedSettled": true,
+      "settleMs": 7,
+      "drawn": {
+        "curtain-west": 1,
+        "curtain-east": 1,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0,
+        "master-curtain-west": 0,
+        "master-curtain-east": 0,
+        "bedroom2-curtain-west": 0,
+        "bedroom2-curtain-east": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

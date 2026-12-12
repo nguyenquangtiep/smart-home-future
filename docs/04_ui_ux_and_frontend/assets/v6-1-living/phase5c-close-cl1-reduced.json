@@ -1,0 +1,36 @@
+{
+  "runId": "cl1",
+  "scenario": "reduced",
+  "measuredAt": "2026-12-12T16:51:15.495Z",
+  "steps": [
+    {
+      "reducedMotionActive": true
+    },
+    {
+      "samplesAfterConfirm": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "intermediateSeen": false,
+      "renderedSettled": true,
+      "settleMs": 10,
+      "drawn": {
+        "curtain-west": 1,
+        "curtain-east": 1,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0,
+        "master-curtain-west": 0,
+        "master-curtain-east": 0,
+        "bedroom2-curtain-west": 0,
+        "bedroom2-curtain-east": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

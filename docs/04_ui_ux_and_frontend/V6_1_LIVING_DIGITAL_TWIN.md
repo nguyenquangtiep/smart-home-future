@@ -4406,7 +4406,7 @@ Quy định đặt tên: không ghi đè. Các bằng chứng cũ được giữ
 
 #### 18.22.2 Bộ đọc hình học đã vẽ
 
-Thay đổi duy nhất trong mã ứng dụng: `LivingHouse3D.tsx` đăng ký `window.__livingCurtainDrawn`, trả về bản sao các độ đóng đã vẽ theo mã tấm (`curtain-west`, `curtain-east`, và tương ứng cho phòng khác). Mẫu giống `window.__livingStats` (chỉ có khi mở trang với `?stats=1`, và chỉ đọc). Không phải điểm cuối mạng, không ghi trạng thái, không làm đổi giá trị xác nhận. Kiểm tra kiểu TypeScript và Vitest đều đạt.
+Thay đổi duy nhất trong mã ứng dụng: `LivingHouse3D.tsx` đăng ký `window.__livingCurtainDrawn`, trả về bản sao các độ đóng đã vẽ theo mã tấm (`curtain-west`, `curtain-east`, và tương ứng cho phòng khác). Mẫu giống `window.__livingStats`, nhưng **khác ở chỗ không cần `?stats=1`**: nó được đăng ký mỗi khi cảnh Living 3D được gắn và bị gỡ khi cảnh gỡ. Chỉ đọc: không có đường ghi, không phải điểm cuối mạng, không ghi trạng thái và không đổi giá trị xác nhận. Dữ liệu trả về chỉ là độ đóng của các tấm rèm trong cảnh Living mà người dùng đang xem trên màn hình; không có thông tin nhà khác. Kiểm chứng: khi chuyển sang nhà khác, cảnh Living được gỡ và bộ đọc biến mất (`phase5c-close-cl2-home.json`). Kiểm tra kiểu TypeScript và Vitest đều đạt.
 
 Quy ước: độ đóng 0 = mở hết (vị trí 100), 1 = đóng hết (vị trí 0). Một cảnh được coi là ổn định khi hai tấm phòng khách đều cách đích dưới 0,01.
 
@@ -4503,3 +4503,38 @@ Commit cục bộ: xem mục tóm tắt trong báo cáo cuối và `git log`. Ch
 #### 18.22.9 Tiến trình
 
 Đã ghi lại PID, PID cha, thời điểm tạo và dòng lệnh của API, Vite và Vite preview trước khi dừng. Dừng từng PID đã xác minh, không dùng mẫu rộng. Tệp cấu hình preview tạm đã xóa. Các tiến trình `conhost.exe` do Windows quản lý không bị dừng.
+
+### 18.23 Đóng Phase 5C trên máy cục bộ: kiểm chứng năm mục còn lại của vòng đời rèm
+
+Mục này đóng Phase 5C trên máy cục bộ, theo các điều kiện trong mục 18.22.7. Năm mục còn lại được kiểm chứng bằng trình duyệt trên SwiftShader. Mọi giá trị hình học lấy từ `window.__livingCurtainDrawn` (chỉ đọc, xem mục 18.22.2), so với giá trị xác nhận từ REST. Kịch bản chạy tuần tự, mỗi kịch bản một phiên trình duyệt, và được lưu với mã `phase5c-close-<RUN_ID>-<kịch bản>`.
+
+**Tóm tắt kết quả**
+
+| Mục | Kịch bản (bằng chứng hợp lệ) | Kết quả |
+|---|---|---|
+| A. Chuyển phòng khi đang chuyển động | `phase5c-close-cl2-room.json` | Trước khi chuyển, rèm đã ở độ đóng 0,63 và đang chuyển động. Trong lúc chuyển phòng, rèm ở 0,92. Sau 8,6 s rèm về đích xác nhận (đóng hoàn toàn). Số lệnh phát sinh ngoài dự kiến: 0. |
+| B. Chuyển nhà khi đang chuyển động | `phase5c-close-cl7-home.json` | Trước khi chuyển, mẫu hình học ghi 0,777 và tăng dần (0,777 → 0,983 trong 6 s). Nhà mẫu không có hình học Living. Quay lại Living, rèm về đích xác nhận sau 7 ms (đã ở đích từ trước). |
+| C. Tab nền | `phase5c-close-cl2-tab.json` | Trước khi đóng băng, rèm ở 0,94 (đang chuyển động). Sau khi tiếp tục, rèm ở 0,996, khớp đích xác nhận trong sai số 0,01 qua 6 mẫu liên tiếp. Không còn kẹt ở vị trí trung gian. |
+| D. Chất lượng Thấp, Vừa, Cao, Tự động | `phase5c-close-cl1-quality.json` | Cả bốn mức đều cho hình học 0,75 (khớp xác nhận 25 %). Số lệnh phát sinh: 0 cho mỗi mức. |
+| E. Chuyển động giảm | `phase5c-close-cl1-reduced.json` | Tùy chọn `prefers-reduced-motion` đang bật. Sáu mẫu ngay sau khi xác nhận đều là 1 (đích), không có giá trị trung gian. |
+
+**Các lần chạy không hợp lệ được giữ làm bằng chứng**
+
+- `phase5c-close-cl1-room.json`: bộ chọn phòng khớp nhiều phần tử, kịch bản dừng. Đã sửa bộ chọn và chạy lại.
+- `phase5c-close-cl2-home.json`, `cl3-home.json`, `cl4-home.json`: trước khi chuyển nhà, rèm chưa chuyển động vì trang chưa chọn nhà Living. Kịch bản không có điều kiện "đang chuyển động", nên không được tính là hợp lệ.
+- `phase5c-close-cl5-home.json`: kịch bản dừng vì nút "Nhà Living" chỉ có trong thanh công cụ 3D. Đã sửa thứ tự thao tác.
+- `phase5c-close-cl6-home.json`: đã có hình học chuyển động, nhưng cờ "đang chuyển động" tính sai (chỉ đọc một mẫu sau khi đã qua khoảng chuyển động). Sửa để cờ tính từ chuỗi mẫu.
+- `phase5c-close-cl1-tab.json`: bản đầu chưa ghi mẫu sau khi tiếp tục; giữ làm bằng chứng cho bản có chuỗi mẫu `cl2-tab`.
+
+**Giới hạn của kiểm chứng tab nền**
+
+Chrome không đặt `document.visibilityState` thành `hidden` trong phiên tự động hóa. Kịch bản dùng `Page.setWebLifecycleState` (trạng thái đóng băng) để mô phỏng tab nền. Tôi chưa xác minh rằng trạng thái này dừng vòng lặp hiển thị ở mức trình duyệt; kết quả chỉ cho thấy rèm không bị kẹt sau khi tiếp tục. Trên thiết bị thật cần kiểm chứng riêng.
+
+**Quyết định**
+
+Phase 5C được chấp nhận cục bộ, theo mục 3 và mục 5 của bản chỉ đạo cuối. Quyết định C-5C-15 (chưa đóng) được thay bằng C-5C-16. Các giới hạn chấp nhận được, không chặn việc đóng Phase 5C:
+
+- Daylight phòng ngủ yếu nhưng có tác dụng; hiệu chỉnh thẩm mỹ chuyển sang Phase 5E.
+- Thời gian rèm chuyển động tới đích 17–20 s trên SwiftShader; thời gian nhàn rỗi 2–3 khung mỗi 4 s.
+- Lỗi WebSocket chỉ có ở bản phát triển (xem 18.22.5). Cơ chế chính xác chưa được xác lập.
+- Trợ lý LLM bên ngoài, PostgreSQL và GPU vật lý thuộc kiểm chứng phát hành, chuyển sang Phase 6 và giai đoạn phát hành.

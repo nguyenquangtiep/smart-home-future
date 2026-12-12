@@ -1,0 +1,31 @@
+{
+  "runId": "cl2",
+  "scenario": "room",
+  "measuredAt": "2026-12-12T16:38:06.403Z",
+  "steps": [
+    {
+      "intermediateBeforeRoomSwitch": 0.6321205588285577,
+      "inMotion": true
+    },
+    {
+      "closureDuringRoomSwitch": 0.9206589793737039,
+      "backendPosition": 0,
+      "renderedSettled": true,
+      "settleMs": 8623,
+      "drawn": {
+        "curtain-west": 0.9940179980932251,
+        "curtain-east": 0.9940179980932251,
+        "guest-curtain-west": 0,
+        "guest-curtain-east": 0,
+        "master-curtain-west": 0,
+        "master-curtain-east": 0,
+        "bedroom2-curtain-west": 0,
+        "bedroom2-curtain-east": 0
+      },
+      "unintendedCommandsDuringSwitch": 0
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": null
+}

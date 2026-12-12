@@ -1,0 +1,9 @@
+{
+  "runId": "cl5",
+  "scenario": "home",
+  "measuredAt": "2026-12-12T16:44:36.809Z",
+  "steps": [],
+  "pageErrors": [],
+  "commandRequests": 0,
+  "blocked": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Nhà Living', exact: true }).first()\u001b[22m\n"
+}

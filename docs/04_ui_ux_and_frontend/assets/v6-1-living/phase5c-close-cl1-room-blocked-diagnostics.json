@@ -1,0 +1,16 @@
+{
+  "label": "phase5c-close-cl1-room-blocked",
+  "takenAt": "2026-12-12T16:37:44.056Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 1,
+  "memory": {
+    "usedMB": 69,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1157,
+    "viewport": 900
+  },
+  "renderer": null
+}

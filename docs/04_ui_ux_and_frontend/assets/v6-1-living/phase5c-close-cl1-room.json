@@ -1,0 +1,14 @@
+{
+  "runId": "cl1",
+  "scenario": "room",
+  "measuredAt": "2026-12-12T16:37:16.214Z",
+  "steps": [
+    {
+      "intermediateBeforeRoomSwitch": 0.3934693402873666,
+      "inMotion": true
+    }
+  ],
+  "pageErrors": [],
+  "commandRequests": 2,
+  "blocked": "locator.selectOption: Error: strict mode violation: locator('details.inspect').getByLabel('Phòng') resolved to 3 elements:\n    1) <select>…</select> aka getByLabel('PhòngChọn phòng để xem ngang')\n    2) <input type=\"checkbox\"/> aka getByRole('checkbox', { name: 'Nhìn về cửa sổ khi xem phòng' })\n    "
+}
