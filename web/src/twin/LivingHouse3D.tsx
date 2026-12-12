@@ -1,12 +1,12 @@
-import { Suspense, useEffect, useMemo } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
-import { Object3D, PerspectiveCamera } from "three";
+import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, type Scene as ThreeScene } from "three";
 import { LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
-import { DEFAULT_SIMULATED_HOUR, environmentAt } from "./environment";
+import { DEFAULT_SIMULATED_HOUR, SUN_DISTANCE, approachHour, environmentAt, hoursSettled, type Environment as EnvironmentModel } from "./environment";
 import { type FloorView, floorsShown, roomVisibleInView } from "./housePreview";
 import { LIVING_HOME, type HouseConfig } from "./houseModel";
 import { LIVING_CAMERA_PRESETS, type LivingCameraId } from "./livingCamera";
@@ -19,7 +19,7 @@ import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
 import { MARKER_COLOUR, type SceneMarker } from "./livingMarkers";
-import { exteriorBackdropTexture } from "./livingExterior";
+import { EXTERIOR_LAYERS, exteriorTexture } from "./livingExterior";
 import {
   FLOOR_THICKNESS,
   floorPlates,
@@ -288,14 +288,137 @@ function LivingRoomCeiling({ house }: { house: HouseConfig }) {
   );
 }
 
-/** Bright sky over a muted hedge, seen through the north glass wall. Unlit, so it stays bright at any time. */
-function ExteriorBackdrop() {
+/**
+ * Exterior seen through the north glass wall: a far layer (sky and distant buildings) and a near garden band, on two
+ * depths so the view shifts when the camera moves. Unlit, so the tint from the shared environment model sets the
+ * brightness. The materials are registered in `materials` so the day/night rig can update their colour.
+ */
+function ExteriorBackdrop({ materials }: { materials: RefObject<MeshBasicMaterial[]> }) {
   return (
-    <mesh position={[LIVING_CENTRE[0], 3, -6]}>
-      <planeGeometry args={[40, 8]} />
-      <meshBasicMaterial map={exteriorBackdropTexture()} />
-    </mesh>
+    <>
+      {EXTERIOR_LAYERS.map((layer, index) => (
+        <mesh key={layer.id} position={[LIVING_CENTRE[0], layer.y, layer.z]}>
+          <planeGeometry args={[layer.width, layer.height]} />
+          <meshBasicMaterial
+            ref={(material) => {
+              if (material === null || materials.current === null) return;
+              materials.current[index] = material;
+            }}
+            map={exteriorTexture(layer.id)}
+            transparent={layer.transparent}
+            depthWrite={!layer.transparent}
+          />
+        </mesh>
+      ))}
+    </>
   );
+}
+
+/** Light and environment objects the day/night rig updates. Each ref is filled by its JSX element. */
+interface LightingHandles {
+  scene: ThreeScene;
+  hemisphere: RefObject<HemisphereLight | null>;
+  sun: RefObject<DirectionalLight | null>;
+  sunTarget: Object3D;
+  fill: RefObject<DirectionalLight | null>;
+  windowLight: RefObject<PointLight | null>;
+  exterior: RefObject<MeshBasicMaterial[]>;
+}
+
+/** Scale of the key sun light, kept from the approved scene. */
+const SUN_SCALE = 1.9;
+/** Sun-like key light placed at the sun direction from the house centre (environment.ts). */
+function sunPosition(environment: EnvironmentModel): [number, number, number] {
+  return [
+    LIVING_CENTRE[0] + environment.sunDirection[0] * SUN_DISTANCE,
+    environment.sunDirection[1] * SUN_DISTANCE,
+    LIVING_CENTRE[2] + environment.sunDirection[2] * SUN_DISTANCE,
+  ];
+}
+
+/** Writes one environment state into the lights, the image-based light, the background and the exterior. */
+function applyEnvironment(environment: EnvironmentModel, handles: LightingHandles): void {
+  const { scene, hemisphere, sun, fill, windowLight, exterior } = handles;
+  if (hemisphere.current !== null) hemisphere.current.intensity = environment.ambientIntensity * AMBIENT_SCALE;
+  if (hemisphere.current !== null) hemisphere.current.color.set(environment.ambientColor);
+  if (sun.current !== null) {
+    sun.current.intensity = environment.sunIntensity * SUN_SCALE;
+    sun.current.color.set(environment.sunColor);
+    sun.current.position.set(...sunPosition(environment));
+  }
+  if (fill.current !== null) fill.current.intensity = environment.fillIntensity;
+  if (windowLight.current !== null) windowLight.current.intensity = WINDOW_LIGHT_INTENSITY * environment.windowLightFactor;
+  scene.environmentIntensity = environment.environmentIntensity;
+  if (scene.background instanceof Color) scene.background.set(environment.skyColor);
+  for (const material of exterior.current ?? []) material.color.set(environment.exteriorTint);
+}
+
+/** True when the user asked the system to reduce motion. Missing matchMedia (tests, old browsers) means no preference. */
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Rate of the time transition: most of the change happens in about half a second. */
+const CLOCK_EASE_RATE = 6;
+/** Warm-up frames after the canvas mounts or is shown again: 20 frames, one every 200 ms, about 4 seconds. */
+const WARMUP_FRAMES = 20;
+const WARMUP_INTERVAL_MS = 200;
+
+/**
+ * The canvas draws on demand, but the living scene is built over several commits (textures, GLB assets, a quality
+ * remount). In the probe (?stats=1) a frame requested by the commit could be lost, and the picture then stayed partial
+ * until the next interaction: the fifth quality switch drew 2 of about 200 draw calls. The warm-up calls the renderer's
+ * advance() directly, so it does not depend on the request loop. It reduces the problem but does not remove every
+ * partial frame; see the limitations in the Phase 5A report.
+ */
+function RenderWarmup({ trigger }: { trigger: boolean }) {
+  const advance = useThree((state) => state.advance);
+  useEffect(() => {
+    if (!trigger) return undefined;
+    let remaining = WARMUP_FRAMES;
+    const id = window.setInterval(() => {
+      advance(performance.now());
+      remaining -= 1;
+      if (remaining <= 0) window.clearInterval(id);
+    }, WARMUP_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [trigger, advance]);
+  return null;
+}
+
+/**
+ * Applies the shared environment model every frame. The displayed hour eases towards the requested hour along the
+ * shorter way round the clock, and the canvas asks for another frame only while that is still moving. With reduced
+ * motion the change is immediate. Changing the hour never touches device state.
+ */
+function DayNightRig({ hour, handles }: { hour: number; handles: LightingHandles }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const displayed = useRef(hour);
+  const reduced = useRef(prefersReducedMotion());
+  const target = useRef(hour);
+  target.current = hour;
+
+  // Apply the requested state before the first frame, so the first picture already shows it.
+  useLayoutEffect(() => {
+    applyEnvironment(environmentAt(displayed.current), handles);
+    // Mount-only: later hours are applied by the frame loop below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    invalidate();
+  }, [hour, invalidate]);
+
+  useFrame((_state, delta) => {
+    if (reduced.current || hoursSettled(displayed.current, target.current)) {
+      displayed.current = target.current;
+    } else {
+      displayed.current = approachHour(displayed.current, target.current, 1 - Math.exp(-delta * CLOCK_EASE_RATE));
+    }
+    applyEnvironment(environmentAt(displayed.current), handles);
+    if (!hoursSettled(displayed.current, target.current)) invalidate();
+  });
+  return null;
 }
 
 /** Slim graphite frame over the living-room glass wall: head, sill, jambs and mullions. */
@@ -412,8 +535,14 @@ function Scene({
   onSelectMarker,
   curtainClosures,
   simulatedHour = DEFAULT_SIMULATED_HOUR,
-}: Omit<Props, "active"> & { house: HouseConfig }) {
-  const environment = useMemo(() => environmentAt(simulatedHour), [simulatedHour]);
+  active,
+}: Omit<Props, "active"> & { house: HouseConfig; active: boolean }) {
+  const scene = useThree((state) => state.scene);
+  const hemisphere = useRef<HemisphereLight>(null);
+  const sun = useRef<DirectionalLight>(null);
+  const fill = useRef<DirectionalLight>(null);
+  const windowLight = useRef<PointLight>(null);
+  const exteriorMaterials = useRef<MeshBasicMaterial[]>([]);
   const profile = QUALITY_PROFILES[quality];
   // Every living-room camera preset except the overview looks into the living room, so that room is drawn in detail.
   const detailRoomId = inspectedRoomId ?? (preset !== null && preset !== "overview" ? LIVING_ROOM_ID : null);
@@ -458,16 +587,22 @@ function Scene({
     return target;
   }, []);
 
+  // Lights, background and exterior colour are owned by DayNightRig, which applies the shared environment model.
+  // The JSX deliberately sets no intensity or position: React would re-apply those on every render and undo the rig.
+  const lightingHandles: LightingHandles = { scene, hemisphere, sun, sunTarget, fill, windowLight, exterior: exteriorMaterials };
+  const initialSky = useMemo(() => environmentAt(simulatedHour).skyColor, []);
+
   return (
     <>
-      <color attach="background" args={[environment.skyColor]} />
+      <color attach="background" args={[initialSky]} />
       <LivingEnvironment />
       <primitive object={sunTarget} />
-      <hemisphereLight args={["#ffffff", NEUTRAL.wallGrey, environment.ambientIntensity * AMBIENT_SCALE]} />
+      <DayNightRig hour={simulatedHour} handles={lightingHandles} />
+      <RenderWarmup trigger={active} />
+      <hemisphereLight ref={hemisphere} args={["#ffffff", NEUTRAL.wallGrey, 1]} />
       <directionalLight
-        position={[LIVING_CENTRE[0] + 4, 9, LIVING_CENTRE[2] - 8]}
+        ref={sun}
         target={sunTarget}
-        intensity={environment.sunIntensity * 1.9}
         castShadow
         shadow-mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
         shadow-camera-left={-9}
@@ -479,13 +614,13 @@ function Scene({
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
       />
-      {/* Light that enters through the window and spreads into the room without casting shadows. */}
-      <directionalLight position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} intensity={0.5} />
-      {preset !== null && preset !== "overview" && <ExteriorBackdrop />}
+      {/* Soft light that spreads into the room without casting shadows. Its strength follows the shared model (fillIntensity). */}
+      <directionalLight ref={fill} position={[LIVING_CENTRE[0], 4, LIVING_CENTRE[2] - 6]} target={sunTarget} />
+      <ExteriorBackdrop materials={exteriorMaterials} />
       {preset !== null && profile.contactShadows && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
       <LivingWindowFrame house={house} />
       {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
-      <pointLight position={WINDOW_LIGHT_POSITION} intensity={WINDOW_LIGHT_INTENSITY} distance={12} decay={2} />
+      <pointLight ref={windowLight} position={WINDOW_LIGHT_POSITION} distance={12} decay={2} />
       {statsRequested() && <LivingStats3D />}
       {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>
@@ -571,6 +706,7 @@ export function LivingHouse3D({
         onSelectMarker={onSelectMarker}
         curtainClosures={curtainClosures}
         simulatedHour={simulatedHour}
+        active={active}
       />
     </Canvas>
   );
