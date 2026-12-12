@@ -40,10 +40,25 @@ export function App() {
   );
 }
 
+/** Current page and which lazily loaded pages were opened. Kept in Root so a house switch keeps the page. */
+interface ShellNavigation {
+  tab: Tab;
+  setTab: (next: Tab) => void;
+  modelOpened: boolean;
+  setModelOpened: (opened: boolean) => void;
+  assistantOpened: boolean;
+  setAssistantOpened: (opened: boolean) => void;
+}
+
 function Root() {
   const { state, expire } = useSession();
   // The house choice decides the active home. Living Home becomes active only when the session lists it.
   const [houseChoice, setHouseChoice] = useHouseChoice();
+  // The page the person is on lives outside the home-keyed provider: a house switch changes the data, not the page.
+  const [tab, setTab] = useState<Tab>("home");
+  const [modelOpened, setModelOpened] = useState(false);
+  const [assistantOpened, setAssistantOpened] = useState(false);
+  const navigation: ShellNavigation = { tab, setTab, modelOpened, setModelOpened, assistantOpened, setAssistantOpened };
   if (state.status === "loading") return <p className="page-note" role="status">Đang kiểm tra phiên…</p>;
   if (state.status === "anonymous") return <LoginPage />;
 
@@ -67,6 +82,7 @@ function Root() {
         roleName={ROLE_LABEL[home.role]}
         houseChoice={houseChoice}
         onHouseChange={setHouseChoice}
+        navigation={navigation}
       />
     </HomeProvider>
   );
@@ -77,18 +93,18 @@ function Shell({
   roleName,
   houseChoice,
   onHouseChange,
+  navigation,
 }: {
   userName: string;
   roleName: string;
   houseChoice: HouseChoice;
   onHouseChange: (choice: HouseChoice) => void;
+  navigation: ShellNavigation;
 }) {
   const { home, role, connection, connectionReason } = useHome();
   const { logout } = useSession();
-  const [tab, setTab] = useState<Tab>("home");
-  const [modelOpened, setModelOpened] = useState(false);
+  const { tab, setTab, modelOpened, setModelOpened, assistantOpened, setAssistantOpened } = navigation;
   // The assistant stays mounted once opened, so a conversation survives switching tabs.
-  const [assistantOpened, setAssistantOpened] = useState(false);
   const openTab = (next: Tab) => {
     if (next === "model") setModelOpened(true);
     if (next === "assistant") setAssistantOpened(true);
