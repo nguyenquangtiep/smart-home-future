@@ -61,7 +61,8 @@ Commit code S2-02 `6ecfd24` đã đạt [CI](https://github.com/nguyenquangtiep/
 - Kiểm thử: pytest 1923 đạt / 271 bỏ qua (270 cần PostgreSQL); vitest 524/524; tsc, build, ruff, eval 61/61 (theo chính sách hiện hành), tài liệu 243/243.
 - Commit cục bộ: `eab5111`, `dc9e555`, `6015552`, và commit tài liệu. Chưa push, chưa merge, chưa triển khai.
 - Đã quyết định (2026-12-12, lần 3): C-5B-4 độ sáng và nguồn độc lập; C-5B-5 phản hồi xác thực không mở rộng hợp đồng trạng thái; C-5B-6 cổng trạng thái khi chuyển nhà. Chi tiết [mục 18.16](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
-- Chưa đạt cổng sẵn sàng Phase 5B (kiểm tra vòng đời trên trình duyệt, độ trễ, bếp và phòng ăn). **Phase 5C chưa bắt đầu.** Kiểm thử: pytest 1929 đạt / 271 bỏ qua; vitest 528/528; eval 61/61.
+- Chưa đạt cổng sẵn sàng Phase 5B (kiểm tra vòng đời trên trình duyệt, độ trễ, bếp và phòng ăn). **Phase 5C chưa bắt đầu.**
+- Lần 4 (2026-12-12): đã chạy trên trình duyệt thật: vòng đời renderer (zoom, pan, phòng, tầng, bốn mức chất lượng, 10 chu kỳ 2D/3D và 10 chu kỳ nhà, GLB lỗi và phục hồi) và cô lập trạng thái giữa các nhà (lịch sử, lệnh bị giữ, phản hồi sai nhà, sự kiện realtime sai nhà, phân quyền). Chi tiết [mục 18.17](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md). Còn mở: độ trễ (CP3), bếp và phòng ăn (CP4), lỗi Legacy khi GLB lỗi, chất lượng High sau thay đổi. **Phase 5C vẫn chưa bắt đầu.** Kiểm thử: pytest 1929 đạt / 271 bỏ qua; vitest 528/528; eval 61/61.
 
 ## V6 — Trợ lý hội thoại nhận biết ngữ cảnh (PR #56, nháp) — cập nhật 2026-12-11
 

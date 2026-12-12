@@ -3682,3 +3682,67 @@ Cổng sẵn sàng Phase 5C chưa đạt. Còn thiếu:
 4. PostgreSQL và GPU thật vẫn là điều kiện phát hành, không chặn phát triển cục bộ.
 
 Phase 5C (rèm động và ánh sáng tự nhiên) chưa được bắt đầu. Mã rèm hiện có (`web/src/twin/livingCurtains.ts`) mới xử lý vị trí đã xác nhận; chuyển động, ánh sáng ban ngày theo rèm chưa được triển khai.
+
+### 18.17 Kiểm chứng trình duyệt: vòng đời renderer và cô lập nhà (Phase 5B, lần 4)
+
+#### 18.17.1 Tóm tắt điều hành
+
+Lần này thực hiện kiểm chứng trên trình duyệt thật (Chrome qua Playwright, SwiftShader) cho vòng đời renderer (CP1) và cô lập trạng thái giữa các nhà (CP2). Mỗi kịch bản chạy độc lập, một trình duyệt tại một thời điểm. **Phase 5B chưa đóng.** Chưa thực hiện CP3 (độ trễ từ xác nhận đến khung hình) và CP4 (đo bếp, phòng ăn, cửa sổ ngoài trời). Cổng sẵn sàng Phase 5B chưa đạt và **Phase 5C chưa bắt đầu**.
+
+Hai lỗi kiểm thử được sửa trong quá trình chạy: (1) cổng sẵn sàng cũ chờ tốc độ khung hình tương tác, không phù hợp với SwiftShader; (2) bộ đo chọn canvas đầu tiên trong DOM, đó là canvas Legacy đang ẩn. Cổng mới (`waitForSceneReady`, `web/qa/lib.mjs`) yêu cầu: canvas hiển thị, có ít nhất một khung hình hoàn chỉnh, có thẻ thiết bị cần thiết, và bộ đếm renderer ổn định qua hai mẫu cách nhau 1 giây. Có thời gian chờ giới hạn. Tốc độ khung hình chỉ được ghi lại, không là điều kiện.
+
+#### 18.17.2 Kết quả vòng đời (CP1)
+
+| Kiểm tra | Kết quả | Bằng chứng |
+|---|---|---|
+| Thu phóng bằng bánh xe | Có khung trong lúc thu phóng (13); sau khi dừng còn 1 khung trong 3 s | `phase5b-final-run4-zoom-pan.json` |
+| Pan (kéo chuột phải) | 36 khung trong lúc kéo; 5 khung trong 3 s sau khi thả (giảm dần do damping của OrbitControls) | như trên |
+| Chuyển phòng (5 lần chọn) | Đạt; mỗi lần sẵn sàng trong giới hạn | `phase5b-final-run4-rooms-floors.json` |
+| Chuyển tầng (3 tầng) | Đạt | như trên |
+| Chất lượng Low | Đạt; chương trình shader 15, kết cấu 12, thay đổi trạng thái xác nhận đạt | `phase5b-final-run5-quality-low.json` |
+| Chất lượng Medium | Đạt; 157 lệnh vẽ, 16 chương trình, 15 kết cấu | `phase5b-final-run5-quality-medium.json` |
+| Chất lượng High | Trạng thái xác nhận đạt, nhưng **0 khung trong 2 s sau thay đổi** (388 lệnh vẽ). Chưa kết luận: có thể do SwiftShader bị nghẽn luồng chính, cũng có thể là lỗi vẽ lại. Mở | `phase5b-final-run5-quality-high.json` |
+| Chất lượng Auto | Đạt | `phase5b-final-run5-quality-auto.json` |
+| 10 chu kỳ 2D/3D | Đạt. Chương trình 16, hình học 97, kết cấu 15, tam giác 140 608 không đổi qua 10 chu kỳ | `phase5b-final-run4-views.json` |
+| 10 chu kỳ đổi nhà Living/Legacy | Số liệu Living ổn định (16 chương trình, 97 hình học, 15 kết cấu). Ba chu kỳ có 190 lệnh vẽ thay vì 148, chưa giải thích. Legacy không có bộ đo | `phase5b-final-run4-homes.json` |
+| GLB Living bị lỗi | Đạt: cảnh vẫn vẽ bằng bản dựng thủ tục; có cảnh báo `living-assets` (2) | `phase5b-final-run5-glb.json` |
+| Phục hồi GLB | Đạt: không có cảnh báo, vẽ đầy đủ | như trên |
+
+**Lỗi đã xác minh (chưa sửa):** khi `sofa_02.glb` lỗi trong nhà Legacy, canvas 3D Legacy trống. Sofa Legacy (`GltfModel` trong `Apartment.tsx`) không có phương án dự phòng; ranh giới lỗi của cảnh làm mất canvas. Nhà Living không bị ảnh hưởng vì có `LivingFurniture3D`. Cần quyết định Legacy nên hiển thị gì thay sofa trước khi sửa.
+
+**Nguyên nhân kiểm thử lỗi ban đầu:** lần chạy đầu tiên của kịch bản GLB chọn nhà Legacy vì mặc định là Legacy, nên không kiểm được nhà Living. Đã buộc nhà Living bằng `smarthome.twin.house` trong `run5`.
+
+#### 18.17.3 Cô lập trạng thái giữa các nhà (CP2)
+
+| Kịch bản | Kết quả | Bằng chứng |
+|---|---|---|
+| Lịch sử lệnh của Living bị giữ, chuyển sang Legacy, rồi thả | Không có tên thiết bị chỉ thuộc Living trong Legacy; không có cảnh báo; quay lại Living, marker khớp trạng thái đã xác nhận | `phase5b-iso-run4-history-delay.json` |
+| Lệnh gửi từ Living bị giữ, chuyển sang Legacy trước khi có phản hồi, rồi thả | Không rò sang Legacy; quay lại Living, marker "Bật" khớp backend `on_off = true` | `phase5b-iso-run4-command-delay.json` |
+| Phản hồi nhà Legacy bị thay bằng dữ liệu Living | Trang từ chối, hiển thị "Phản hồi không khớp với nhà đang mở."; không hiển thị thiết bị Living | `phase5b-iso-run3-wrong-home-payload.json` |
+| Sự kiện realtime của nhà khác bị đưa vào socket Living đang mở | Socket đồng bộ lại (3 kết nối); trạng thái đèn không đổi; không lộ tên nhà khác. Có một lỗi trang `WebSocket is already in CLOSING or CLOSED state`, nguyên nhân chưa xác minh, có thể do lớp giả lập socket | `phase5b-iso-run3-ws-wrong-home.json` |
+| Phân quyền backend | Người ngoài nhà: 404 cho thiết bị và lịch sử; khách: 403 cho lịch sử; chủ nhà: 200 | `phase5b-iso-run3-authorization.json` |
+
+Kiểm thử đơn vị của bộ lọc phản hồi (`homeGuard.test.ts`) đã có từ lần trước. Lần này xác nhận hành vi đó trên trình duyệt với phản hồi bị định tuyến sai và sự kiện realtime sai nhà.
+
+#### 18.17.4 Bản ghi kỹ thuật
+
+- Cổng sẵn sàng mới: `web/qa/lib.mjs` (`waitForSceneReady`). Các kịch bản dùng nó: `web/qa/phase5b-final-scenario.mjs` (mỗi kịch bản một lần chạy) và `web/qa/phase5b-final-isolation.mjs`.
+- Bằng chứng nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-final-run4-*`, `phase5b-final-run5-*`, `phase5b-iso-run3-*`, `phase5b-iso-run4-*`.
+- Các lần chạy không hợp lệ được lưu riêng, không xóa: `phase5b-final-run2-server-down-invalid/` (máy chủ bị tắt) và `phase5b-final-run3-readiness-bug-invalid/` (lỗi cổng sẵn sàng).
+- Lần chạy `phase5b-final-run1` bị dừng vì cổng cũ; số liệu của nó chỉ dùng để chẩn đoán.
+
+#### 18.17.5 Chưa hoàn thành và giới hạn
+
+1. CP3 (độ trễ từ xác nhận đến khung hình): chưa đo, chưa điều tra. Chỉ số này vẫn không có giá trị.
+2. CP4 (bếp, phòng ăn, cửa sổ ngoài trời +8,8): chưa đo.
+3. Lỗi Legacy khi GLB lỗi: đã xác minh, chưa sửa; cần quyết định về phương án dự phòng.
+4. Chất lượng High sau thay đổi trạng thái: 0 khung trong 2 s, chưa kết luận.
+5. Ba chu kỳ Living với 190 lệnh vẽ: chưa giải thích.
+6. Lỗi WebSocket trong kịch bản sự kiện sai nhà: nguyên nhân chưa xác minh.
+7. Đo trên SwiftShader chỉ so sánh tương đối trên cùng một máy; không phải hiệu năng GPU thật.
+8. PostgreSQL, GPU thật, LLM bên ngoài: vẫn là yêu cầu phát hành riêng.
+
+#### 18.17.6 Đánh giá Phase 5C
+
+Chưa đủ điều kiện. Các cổng còn thiếu là CP3 và CP4, cùng quyết định về lỗi Legacy và lỗi High. Phase 5C không được bắt đầu.
+
