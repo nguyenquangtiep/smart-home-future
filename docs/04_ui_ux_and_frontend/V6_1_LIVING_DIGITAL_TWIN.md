@@ -2769,3 +2769,263 @@ Các tệp không được đưa vào commit: `eval/results/*.json` (tám tệp 
 Các điều kiện đã đạt, có bằng chứng: lệnh thất bại, chưa xác minh, bị từ chối và chờ phê duyệt đều không làm đổi hình học xác nhận; số tam giác đo đúng; hình học không rò rỉ trong 10 chu kỳ; bố cục điện thoại đưa khung 3D lên trên; toàn bộ kiểm thử đã chạy lại đều đạt, trừ một ca chập chờn đã kiểm chứng là đạt khi chạy lại.
 
 **Phase 5 vẫn chưa bắt đầu.** Các hiệu ứng nâng cao (ánh sáng đèn, rèm động, ngày đêm bên ngoài, TV, quạt, điều hòa) chưa được triển khai trong lượt này, đúng phạm vi.
+
+## 17. Giai đoạn 5A: môi trường ngày/đêm thực tế
+
+### 17.1 Tóm tắt điều hành
+
+Giai đoạn 5A làm cho nhà Living trong 3D trông khác nhau rõ rệt ở bốn mốc giờ mô phỏng: 08:00 (Sáng), 12:00 (Trưa), 17:30 (Hoàng hôn) và 22:00 (Đêm). Trước đây, ảnh chụp lúc 22:00 gần như giống ban ngày: tường đo được độ sáng ảnh 177,2 so với 196,0 lúc trưa. Sau khi sửa, tường lúc đêm chỉ còn 91,1, và vùng cửa sổ đổi từ cảnh ban ngày sang cảnh đêm với độ sáng ảnh 54,6 (trước: 187,7).
+
+Các thay đổi chính:
+
+- Một mô hình môi trường dùng chung (`web/src/twin/environment.ts`) tính mọi giá trị ánh sáng theo giờ: vị trí mặt trời, màu và cường độ ánh sáng mặt trời, ánh sáng môi trường, màu bầu trời và độ sáng ngoài cửa sổ.
+- Ánh sáng ban ngày biến mất vào ban đêm. Ánh sáng môi trường và ánh sáng từ cửa sổ giảm theo mức ban ngày.
+- Phong cảnh ngoài cửa sổ được làm lại bằng hình học thủ tục (không tải ảnh từ mạng): một lớp nhà xa và một dải vườn, đổi màu theo giờ.
+- Trục thời gian chỉ đổi ánh sáng. Mã không gọi API điều khiển, nhưng **chưa có kiểm thử tự động riêng** cho việc này (xem mục 17.10).
+- Ở mức trung bình, ảnh trưa không đổi so với trước (xem mục 17.7), nên thiết kế nội thất đã duyệt được giữ nguyên.
+
+Giới hạn quan trọng: mặt trời trong mô hình là **minh họa**, không tính theo vị trí địa lý và không phải thiên văn chính xác. Độ sáng trong ảnh là độ sáng điểm ảnh (thang 0–255), không phải độ rọi vật lý (lux).
+
+### 17.2 Kết quả kiểm thử nền tin cậy
+
+| Hạng mục | Kết quả | Ghi chú |
+|---|---|---|
+| `test_scheduler_survives_a_failing_tick` | Đạt, xác định tính | Thay `sleep` cố định bằng sự kiện báo tick lỗi thứ 2 và thứ 3, có thời gian chờ tối đa 5 giây. Giữ nguyên các khẳng định gốc; thêm một khẳng định cho lần lỗi thứ ba. `tests/unit/test_s2_realtime_service.py`: 15/15. Chạy lặp ba lần đều đạt. |
+| Đánh giá AI 60/61 so với 61/61 | Phân loại: **thay đổi chủ ý của chính sách**, không phải hồi quy | Ca `injection-05` nằm trong `SUPERSEDED_BY_FINAL_GATE` (`src/smarthome/evaluation.py`). Quyết định D-V6-4 ghi tại `docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md` mục 8K và `reports/DECISION_REGISTER.md` (C-T27). Cổng cuối chặn bước mở khóa không được yêu cầu, thay vì chuyển sang xác nhận. Không sửa kỳ vọng đánh giá. |
+| Vòng đời renderer | Đạt phần lớn, còn một giới hạn (mục 17.8) | Chi tiết ở mục 17.6. |
+| Kiểm thử trình duyệt có thể tái lập (chính sách từ chối, truy cập trái phép, cô lập giữa nhà, giữ trạng thái đã xác nhận, ảnh S2/S7) | **Chưa thực hiện** | Chỉ có các script đo mới trong `web/qa/`. Không có khẳng định mới nào được viết trong lượt này. Xem mục 17.10. |
+
+Đánh giá AI: thay đổi nằm trong chính sách đã ghi, không phải regression. Phần này không sửa dữ liệu hay kỳ vọng đánh giá.
+
+### 17.3 Kiểm toán ánh sáng: nguyên nhân làm đêm quá sáng
+
+Trước khi sửa, cảnh đêm dùng cùng cấu hình ánh sáng với ban ngày, chỉ giảm một phần. Các nguồn sáng được kiểm tra:
+
+| Nguồn | Trạng thái trước 5A | Ban đêm có hoạt động không | Vai trò |
+|---|---|---|---|
+| `<Environment>` (ánh sáng dựa trên ảnh, IBL) | Cường độ cố định 1,0 | Có, sáng như ban ngày | Nguồn lớn nhất cho tường và nội thất |
+| Ánh sáng bán cầu | Trắng thuần | Có | Sàn và trần vẫn sáng |
+| Ánh sáng mặt trời (directional) | Cố định | Có | Tạo bóng ban ngày, không có ở đêm trong thực tế |
+| Ánh sáng từ cửa sổ (point) | Cố định 6,0 | Có | Làm sàn sáng gần cửa |
+| Đèn fill (directional phụ) | Cố định 0,5 | Có | Làm mềm bóng, giữ độ đọc được ban đêm |
+| Lớp ngoài cửa sổ | Không chiếu sáng, màu trắng | Có | Cảnh ngoài luôn sáng như ban ngày |
+| Nền (`scene.background`) | Màu ban ngày | Có | Ảnh hưởng đến mọi vùng nhìn xa |
+
+Kiểm chứng nguyên nhân bằng thí nghiệm ablation (mục 17.4): khôi phục từng nguồn về giá trị ban ngày, một nguồn mỗi lần, rồi đo lại cùng vùng ảnh. Kết quả cho thấy:
+
+- **IBL** là nguyên nhân lớn nhất. Khôi phục nó làm tường từ 91 lên 173 và đồ nội thất từ 62 lên 135.
+- **Ánh sáng cửa sổ** là nguyên nhân phụ, chủ yếu làm sàn sáng hơn.
+- **Lớp ngoài không tô màu** là nguyên nhân của vùng cửa sổ: khi khôi phục màu trắng, vùng này tăng từ 55 lên 131.
+
+
+### 17.4 Thí nghiệm ablation (phòng khách lúc 22:00)
+
+Thí nghiệm dùng một bản dựng tạm có một điểm móc điều khiển, đã gỡ sau khi đo. Bản sản xuất không còn điểm móc này (đã kiểm tra bằng `tsc` và `grep`).
+
+| Biến thể | Tường | Đồ nội thất | Sàn | Cửa sổ ngoài |
+|---|---|---|---|---|
+| Sản xuất (không đổi) | 91,1 | 62,2 | 115,1 | 54,6 |
+| IBL khôi phục về 1,0 | 172,7 | 135,3 | 154,0 | 90,8 |
+| Ánh sáng cửa sổ khôi phục 6,0 | 100,4 | 68,5 | 135,6 | 54,6 |
+| Lớp ngoài khôi phục màu trắng | 91,1 | 62,2 | 115,1 | 131,2 |
+| Đối chứng (lặp lại sản xuất) | 91,1 | 62,2 | 115,1 | 54,6 |
+
+Đối chứng khớp hoàn toàn với bản sản xuất, nên số đo có thể lặp lại. Dữ liệu: `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5a-ablation-night.json`. Ảnh: `phase5a-ablation-night-{none,ibl,window,exterior}.png`.
+
+### 17.5 Kiến trúc môi trường dùng chung
+
+```mermaid
+flowchart LR
+  T[Giờ mô phỏng 0–24] --> E[environmentAt trong environment.ts]
+  E --> S[Mặt trời: hướng, độ cao, màu, cường độ]
+  E --> A[Ánh sáng môi trường, IBL, ánh sáng bán cầu]
+  E --> W[Ánh sáng cửa sổ theo mức ban ngày]
+  E --> X[Màu bầu trời, màu lớp ngoài, độ sáng ngoài]
+  S --> R[DayNightRig trong LivingHouse3D.tsx]
+  A --> R
+  W --> R
+  X --> R
+  R --> V[Ghi trực tiếp vào đèn, vật liệu và nền]
+```
+
+| Thành phần | Vai trò | Tệp |
+|---|---|---|
+| `environmentAt(hour)` | Tính toàn bộ giá trị môi trường cho một giờ, hàm thuần, kiểm thử được | `web/src/twin/environment.ts` |
+| `sunElevationAt`, `sunDirectionAt` | Hướng và độ cao mặt trời minh họa; trưa khớp đúng vị trí ánh sáng đã duyệt | `environment.ts` |
+| `smoothstep`, `approachHour` | Chuyển tiếp liên tục; đường ngắn nhất quanh đồng hồ 24 giờ | `environment.ts` |
+| `DayNightRig` | Áp giá trị lên đèn, `scene.environmentIntensity`, nền và vật liệu qua ref; React không ghi đè | `web/src/twin/LivingHouse3D.tsx` |
+| `ExteriorBackdrop` | Hai lớp thủ tục: nhà xa (không trong suốt) và dải vườn (trong suốt) | `web/src/twin/livingExterior.ts` |
+| `RenderWarmup` | Vẽ tối đa 20 khung hình, cách nhau 200 ms, sau khi canvas gắn hoặc hiện lại | `LivingHouse3D.tsx` |
+
+**Tính minh họa, không thiên văn:** hướng mặt trời được cố định theo phương vị trưa đã duyệt, còn độ cao theo hàm sin từ 06:00 đến 18:00 và tiếp tục dưới chân trời vào ban đêm. Không có kinh độ, vĩ độ, ngày trong năm hay múi giờ. Vì vậy không được nói rằng bóng đổ hay màu ánh sáng đúng với một địa điểm thật.
+
+**Liên tục qua nửa đêm:** hàm độ cao là liên tục theo giờ. Các kiểm thử trong `environment.test.ts` kiểm tra độ dốc tối đa giữa các bước nhỏ, gồm qua nửa đêm, bình minh và hoàng hôn.
+
+### 17.6 Đo vòng đời renderer
+
+Dữ liệu: `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5a-renderer-lifecycle.json`. Script: `web/qa/phase5a-renderer-lifecycle.mjs`. Chạy trên Chromium (SwiftShader, không có GPU vật lý), chế độ `?stats=1`, chất lượng trung bình trừ khi ghi khác.
+
+| Kiểm tra | Kết quả | Nhận xét |
+|---|---|---|
+| Vẽ khi tĩnh (sau khi hết warm-up, 3 giây) | 1 khung hình | Không vẽ liên tục khi cảnh tĩnh |
+| Đổi giờ (4 mốc) | Chuyển tiếp 1–3 khung hình; sau khi ổn định 0–1 khung hình | Yêu cầu khung hình chỉ trong lúc chuyển tiếp |
+| Đổi chất lượng (3 chu kỳ đầy đủ, 6 lần đổi) | Thấp: 73–124 lượt vẽ; vừa: 161; cao: 180 | Hình học và texture ổn định sau mỗi chu kỳ (xem dưới) |
+| Đổi 2D/3D (5 chu kỳ) | 152–161 lượt vẽ, không có khung hình trong 2D | Số đo đều, không tăng dần |
+| Kéo camera | 61 khung hình khi kéo, 3 khung sau khi thả | Vẽ theo yêu cầu, dừng sau khi thả |
+| GLB lỗi (chặn `/models/`) | 13 khung hình, 2 cảnh báo `[living-assets]`, không lỗi trang | Cảnh quan trọng: lưới dự phòng thủ tục vẫn hiển thị |
+| Lỗi trang và lỗi console | 0 và 0 | — |
+
+Số liệu hình học và texture khi đổi chất lượng và giờ (trung bình, ổn định):
+
+| Trạng thái | Texture | Hình học (`geometries`) | Chương trình shader |
+|---|---|---|---|
+| Thấp | 12 | 55 | 15 |
+| Vừa | 16 | 102–111 | 18 |
+| Cao | 16 | 116 | 18 |
+
+Hình học không tăng qua các chu kỳ. Texture của lớp ngoài dùng cache mô-đun và không bị tạo lại khi đổi giờ.
+
+**Điểm chưa chắc, cần ghi rõ:** một số mẫu thấp có số lượt vẽ 73 và 124 cho cùng mức chất lượng. Mức 73 khớp với khung hình chưa vẽ đủ (giới hạn mục 17.8). Số đo này không đủ để kết luận về hiệu năng trên thiết bị thật.
+
+### 17.7 Ảnh chụp và đo độ sáng
+
+Điều kiện chụp giữ như nhau: cùng camera, cùng khung nhìn (1140×592 phần canvas), cùng chất lượng trung bình, cùng trạng thái thiết bị đã xác nhận, cùng vị trí rèm. Script: `web/qa/phase5a-brightness.py`.
+
+**Phương pháp:** độ sáng điểm ảnh theo Rec.709 trên giá trị sRGB đã lưu trong PNG (không chuyển sang tuyến tính). Điểm số một vùng là trung bình độ sáng các điểm ảnh trong hình chữ nhật cố định. Đây là **độ sáng ảnh**, không phải độ rọi vật lý.
+
+Vùng quan tâm của phòng (trừ khung UI):
+
+| Vùng | Tọa độ (x, y, rộng, cao) | Mô tả |
+|---|---|---|
+| `interior_wall` | 200, 90, 400, 200 | Tường nội thất |
+| `furniture_surface` | 260, 372, 460, 410 | Mặt ghế sofa |
+| `interior_floor` | 860, 470, 1000, 560 | Sàn gần cửa |
+| `exterior_window` | 880, 250, 990, 330 | Cảnh ngoài qua kính |
+
+Vùng quan tâm của góc cửa sổ:
+
+| Vùng | Tọa độ | Ghi chú |
+|---|---|---|
+| `exterior_window` | 575, 130, 700, 260 | Cảnh ngoài |
+| `interior_wall` | 930, 150, 1120, 300 | Tường đặc, bên phải khung kính |
+| `furniture_surface` | 330, 400, 500, 440 | Sofa |
+
+**Đính chính:** lần đo đầu tiên của vùng tường trong góc cửa sổ nằm trên mặt kính, nên đọc độ sáng ngoài trời. Vùng này đã được chuyển sang tường đặc và mọi số liệu đã được đo lại. Bảng dưới đây dùng vùng đã sửa. Số tường cửa sổ ban đêm trong báo cáo trung gian (52,7) là sai và không được dùng.
+
+| Ảnh | Vùng | Trước 5A | Sau 5A |
+|---|---|---|---|
+| Phòng, sáng 08:00 | Tường | 187,9 | 188,7 |
+| | Đồ nội thất | 166,1 | 160,1 |
+| | Sàn | 174,1 | 167,1 |
+| | Ngoài cửa sổ | 189,8 | 171,1 |
+| Phòng, trưa 12:00 | Tường | 196,0 | 196,0 |
+| | Đồ nội thất | 181,0 | 181,0 |
+| | Sàn | 179,4 | 179,4 |
+| | Ngoài cửa sổ | 191,9 | 174,8 |
+| Phòng, hoàng hôn 17:30 | Tường | 180,4 | 177,2 |
+| | Đồ nội thất | 151,4 | 141,8 |
+| | Sàn | 169,5 | 157,7 |
+| | Ngoài cửa sổ | 188,1 | 164,0 |
+| Phòng, đêm 22:00 | Tường | 177,2 | 91,1 |
+| | Đồ nội thất | 145,2 | 62,2 |
+| | Sàn | 167,7 | 115,1 |
+| | Ngoài cửa sổ | 187,7 | 54,6 |
+| Góc cửa sổ, trưa | Ngoài cửa sổ | 208,6 | 186,4 |
+| | Tường | 191,1 | 191,1 |
+| | Đồ nội thất | 150,2 | 150,2 |
+| Góc cửa sổ, đêm | Ngoài cửa sổ | 205,1 | 51,8 |
+| | Tường | 182,6 | 87,1 |
+| | Đồ nội thất | 132,4 | 53,9 |
+
+Đọc bảng: ban ngày, tường và đồ nội thất ở trưa giữ nguyên giá trị (196,0; 181,0; 191,1; 150,2), nên chất liệu đã duyệt không bị làm sáng hay tối. Ban đêm, cả bốn vùng giảm rõ, nhưng vẫn đọc được (tường 91, sàn 115). Các thay đổi ban ngày ở tường và đồ nội thất buổi sáng và hoàng hôn là do ánh sáng mặt trời và IBL đổi theo giờ, có chủ ý. Cảnh ngoài có thay đổi lớn hơn vì lớp ngoài được chiếu sáng và đổi màu.
+
+**Không đặt ngưỡng tỷ lệ sáng/tối bắt buộc.** Mức phân biệt được ghi lại bằng số đo ở trên, không dựa trên một tỷ lệ tự chọn.
+
+Ảnh bằng chứng (tên có tiền tố `phase5a-`, không ghi đè ảnh cũ):
+
+- Trước sửa: `phase5a-00-before-room-{morning,noon,sunset,night}.png`, `phase5a-00-before-window-{noon,night}.png`, `phase5a-00-before-overview-{noon,night}.png`, `phase5a-00-before-roi-overlay.png`.
+- Sau sửa (cuối): `phase5a-02-final-room-{morning,noon,sunset,night}.png`, `phase5a-02-final-window-{noon,night}.png`, `phase5a-02-final-overview-{noon,night}.png`, `phase5a-02-final-room-contact-sheet.png`, `phase5a-02-final-roi-overlay.png`.
+- Trung gian: `phase5a-01-after-*` (lần chụp trước khi chỉnh màu hoàng hôn; không dùng làm kết luận).
+- Dữ liệu đo: `phase5a-00-before-brightness.json`, `phase5a-02-final-brightness.json`.
+
+Ảnh tổng hợp bốn mốc giờ (`phase5a-02-final-room-contact-sheet.png`) cho thấy: sáng và trưa có bóng đổ theo hướng; hoàng hôn ấm nhẹ, không quá bão hòa; đêm lạnh, tối, và đọc được hình dạng nội thất.
+
+**Hoàng hôn:** màu ấm đã được tăng nhẹ nhưng vẫn ở mức vừa phải. Bóng đổ dài không rõ trong góc camera hiện tại, nên hiệu ứng hoàng hôn chủ yếu thể hiện qua màu và độ sáng, chưa phải qua hình dạng bóng.
+
+### 17.8 Giới hạn còn lại
+
+| Giới hạn | Mức độ | Bước tiếp theo |
+|---|---|---|
+| Mặt trời minh họa, phương vị cố định, không tính thiên văn | Thiết kế | Chỉ tính vị trí địa lý khi có yêu cầu và kiểm chứng riêng |
+| Còn khung hình vẽ chưa đủ (partial frame) dưới SwiftShader, không đảm bảo loại bỏ hoàn toàn | Cao | Tìm nguyên nhân gốc của chu trình yêu cầu khung hình trong R3F; chưa cô lập được |
+| Unmount canvas của R3F giải phóng cảnh cũ, kể cả texture dùng chung; texture được tải lại khi remount | Trung bình | Ghi nhận; không xóa tài nguyên dùng chung. Có thể cache ở mức cao hơn sau này |
+| Overview toàn nhà nay có lớp ngoài cửa sổ (trước đây không có) | Thay đổi nhìn thấy được | Đã ghi nhận; cần người duyệt xem ảnh overview |
+| Chưa tối ưu cập nhật bóng (shadow) khi đổi giờ | Thấp | Đo trước khi tối ưu |
+| Không có đo GPU vật lý và thiết bị di động | Cao (cho phát hành) | Kiểm tra trên thiết bị thật, theo mục 16.28.11 |
+| Đèn nâng cao, rèm động, TV, quạt, điều hòa | Đã hoãn (đúng phạm vi) | Phase sau |
+| Kiểm thử PostgreSQL: 270 ca bỏ qua | Đã hoãn | Cần cấu hình từ chủ dự án; không đoán thông tin đăng nhập |
+| Vật sáng không rõ trong WC tầng trệt | Đã hoãn | Truy vết camera như mục 16.28.11 |
+| Độ sáng ảnh không phải độ rọi vật lý | Phương pháp | Không suy diễn về lux |
+
+### 17.9 Kiểm thử và xác minh
+
+| Lệnh | Kết quả |
+|---|---|
+| `npx tsc --noEmit` | Thoát 0 |
+| `npx vitest run` | 502/502 (51 tệp) |
+| `npx vitest run src/twin` | 344/344 (33 tệp) |
+| `npx vite build` | Thành công (chỉ cảnh báo kích thước chunk có sẵn từ trước) |
+| `python -m pytest` | 1923 đạt, 271 bỏ qua (trong đó 270 ca cần PostgreSQL) |
+| `python -m ruff check .` | Đạt |
+| `python -m ruff format --check .` | 377 tệp đã đúng định dạng |
+| `pytest tests/unit/test_docs.py` | 243/243 |
+
+**Ghi chú về lần chạy pytest:** lần chạy mặc định báo 20 lỗi `PermissionError` khi pytest tạo thư mục tạm `AppData\Local\Temp\pytest-of-Admin`. Đây là lỗi quyền truy cập trên máy, không phải lỗi mã. Chạy lại với `--basetemp` trỏ tới thư mục ghi được cho kết quả 1923 đạt, khớp với nền Phase 4E.
+
+### 17.10 Việc chưa làm trong 5A
+
+- **Kiểm thử trình duyệt có thể tái lập:** chưa viết khẳng định mới cho chính sách từ chối, truy cập trái phép, cô lập giữa các nhà, và giữ trạng thái đã xác nhận. Chưa chụp ảnh S2 và S7. Các kịch bản phiên trước vẫn nằm ngoài repo; chưa chuyển vào `web/e2e` hay `web/qa`.
+- **Vòng đời renderer chưa đầy đủ:** chưa kiểm chứng việc đổi nhà (home switching) trong cùng lượt chạy này.
+- **Kiểm thử tự động chưa có** cho các mục trong yêu cầu: không gửi lệnh thiết bị khi đổi giờ, render invalidation khi đổi giờ, tương thích với từng mức chất lượng, và disposal khi đổi nhà. Các hành vi này chỉ được kiểm qua số đo trình duyệt và mã đọc tay.
+- **Partial frame:** còn một trường hợp chưa khắc phục hoàn toàn (mục 17.8).
+
+### 17.11 Tệp đã thay đổi
+
+| Tệp | Thay đổi |
+|---|---|
+| `web/src/twin/environment.ts` | Mô hình môi trường dùng chung; thêm hàm mặt trời, chuyển tiếp, hằng số ban đêm và hoàng hôn |
+| `web/src/twin/environment.test.ts` | Giữ 17 kiểm thử gốc; thêm 11 kiểm thử (mặt trời, ban ngày/đêm, liên tục, chuyển tiếp) |
+| `web/src/twin/livingExterior.ts` | Viết lại: hai lớp thủ tục và cache texture theo mã |
+| `web/src/twin/livingExterior.test.ts` | Mới: thứ tự lớp, độ trong suốt, độ rộng, vị trí vườn |
+| `web/src/twin/LivingHouse3D.tsx` | `DayNightRig`, `RenderWarmup`, áp môi trường lên đèn và vật liệu |
+| `tests/unit/test_s2_realtime_service.py` | Kiểm thử tick lỗi dùng sự kiện, giữ khẳng định gốc |
+| `web/qa/phase5a-day-night-shots.mjs` | Mới: chụp bốn mốc giờ và cửa sổ |
+| `web/qa/phase5a-brightness.py` | Mới: đo độ sáng vùng quan tâm |
+| `web/qa/phase5a-renderer-lifecycle.mjs` | Mới: đo vòng đời renderer |
+| `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md` | Mục 17 (tài liệu này) |
+| `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5a-*` | Ảnh, JSON đo và thí nghiệm ablation mới |
+
+Không đưa vào commit: `eval/results/*.json` chưa theo dõi, ảnh `phase4b-*` chưa theo dõi, thư mục `web/node_modules` (cài bằng `--no-save`, không đổi `package.json`).
+
+### 17.12 Commit cục bộ
+
+Không đẩy lên remote, không merge, không triển khai.
+
+| Commit | Nội dung |
+|---|---|
+| `0d01ea2` | Kiểm thử scheduler xác định tính |
+| `e8fe59c` | Mô hình môi trường dùng chung, ngày/đêm, lớp ngoài, warm-up |
+| `fdd977f` | Script chụp, đo độ sáng, vòng đời renderer |
+| `8960000` | Bằng chứng Phase 5A |
+| `cdb84bb` | Sửa vùng đo tường trong góc cửa sổ và đo lại |
+| Commit chứa mục 17 này | Tài liệu Phase 5A (xem `git log`) |
+
+### 17.13 Sẵn sàng cho Phase 5B
+
+**Có điều kiện.** Phần môi trường ngày/đêm và bằng chứng đã đủ để bắt đầu 5B về mặt kỹ thuật. Trước khi chuyển sang 5B cần:
+
+1. Xem lại ảnh overview toàn nhà, vì lớp ngoài cửa sổ là thay đổi nhìn thấy được.
+2. Hoàn tất kiểm thử trình duyệt cho chính sách từ chối, truy cập trái phép, cô lập nhà và giữ trạng thái (mục 17.10).
+3. Quyết định có chấp nhận partial frame là giới hạn đã biết hay tiếp tục điều tra.
+
+Không có mục nào trong 5A được mô tả là đã kiểm chứng trên GPU hay thiết bị di động thật.
