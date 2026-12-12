@@ -1,0 +1,193 @@
+{
+  "runId": "abl1",
+  "prefix": "phase5c-closeout-ablnoshadow",
+  "time": "Trưa",
+  "quality": "medium",
+  "steps": [
+    {
+      "room": "living",
+      "states": {
+        "open": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-living-open.png"
+        },
+        "closed": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-living-closed.png"
+        }
+      },
+      "sceneReady": {
+        "readyAfterMs": 4959,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 23,
+            "drawCalls": 202,
+            "programs": 25,
+            "geometries": 111,
+            "textures": 16
+          }
+        }
+      },
+      "stats": {
+        "frames": 43,
+        "firstFrameMs": 2770.4000000059605,
+        "drawCalls": 160,
+        "triangles": 104264,
+        "textures": 16,
+        "geometries": 111,
+        "sceneGeometries": 114,
+        "sceneMeshes": 114,
+        "programs": 25,
+        "activeLights": 7,
+        "activeSpotLights": 4,
+        "activePointLights": 0,
+        "shadowPasses": 1
+      }
+    },
+    {
+      "room": "master",
+      "states": {
+        "open": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-master-open.png"
+        },
+        "closed": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-master-closed.png"
+        }
+      },
+      "sceneReady": {
+        "readyAfterMs": 1023,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 46,
+            "drawCalls": 69,
+            "programs": 21,
+            "geometries": 75,
+            "textures": 16
+          }
+        }
+      },
+      "stats": {
+        "frames": 62,
+        "firstFrameMs": 2770.4000000059605,
+        "drawCalls": 102,
+        "triangles": 63818,
+        "textures": 16,
+        "geometries": 75,
+        "sceneGeometries": 44,
+        "sceneMeshes": 44,
+        "programs": 21,
+        "activeLights": 7,
+        "activeSpotLights": 4,
+        "activePointLights": 0,
+        "shadowPasses": 1
+      }
+    },
+    {
+      "room": "guest",
+      "states": {
+        "open": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-guest-open.png"
+        },
+        "closed": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-guest-closed.png"
+        }
+      },
+      "sceneReady": {
+        "readyAfterMs": 1016,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 65,
+            "drawCalls": 86,
+            "programs": 20,
+            "geometries": 87,
+            "textures": 16
+          }
+        }
+      },
+      "stats": {
+        "frames": 79,
+        "firstFrameMs": 2770.4000000059605,
+        "drawCalls": 119,
+        "triangles": 101636,
+        "textures": 16,
+        "geometries": 87,
+        "sceneGeometries": 61,
+        "sceneMeshes": 61,
+        "programs": 20,
+        "activeLights": 6,
+        "activeSpotLights": 3,
+        "activePointLights": 0,
+        "shadowPasses": 1
+      }
+    },
+    {
+      "room": "bedroom2",
+      "states": {
+        "open": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-bedroom2-open.png"
+        },
+        "closed": {
+          "httpStatus": 202,
+          "confirmed": true,
+          "capture": "phase5c-closeout-ablnoshadow-bedroom2-closed.png"
+        }
+      },
+      "sceneReady": {
+        "readyAfterMs": 1213,
+        "final": {
+          "canvasVisible": true,
+          "requiredPresent": true,
+          "probe": {
+            "frames": 82,
+            "drawCalls": 76,
+            "programs": 21,
+            "geometries": 79,
+            "textures": 16
+          }
+        }
+      },
+      "stats": {
+        "frames": 95,
+        "firstFrameMs": 2770.4000000059605,
+        "drawCalls": 76,
+        "triangles": 66984,
+        "textures": 16,
+        "geometries": 79,
+        "sceneGeometries": 45,
+        "sceneMeshes": 45,
+        "programs": 21,
+        "activeLights": 6,
+        "activeSpotLights": 3,
+        "activePointLights": 0,
+        "shadowPasses": 1
+      }
+    }
+  ],
+  "blocked": [],
+  "pageErrors": [],
+  "finalPositions": {
+    "lh-curtain-living": 100,
+    "lh-curtain-master": 100,
+    "lh-curtain-guest": 100,
+    "lh-curtain-bedroom2": 100
+  },
+  "finishedAt": "2026-12-12T14:45:58.586Z"
+}

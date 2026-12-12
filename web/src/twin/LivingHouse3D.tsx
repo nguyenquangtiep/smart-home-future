@@ -1,12 +1,12 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
-import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, type Scene as ThreeScene } from "three";
+import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, SpotLight, type Scene as ThreeScene } from "three";
 import { CurtainPresentationContext, LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
 import { prefersReducedMotion } from "./livingCurtainMotion";
-import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_DECAY, openingIntensity, type DaylightOpening } from "./livingDaylight";
+import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_ANGLE, DAYLIGHT_SOURCE_DECAY, openingIntensity, type DaylightOpening } from "./livingDaylight";
 import { floorPrimitives } from "./livingFurnishing";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, SUN_DISTANCE, approachHour, environmentAt, hoursSettled, type Environment as EnvironmentModel } from "./environment";
@@ -19,7 +19,7 @@ import { blocksRoomView, hiddenByCutaway, SMALL_ROOM_SIDE, type PlanPoint, type 
 import { mergeBoxes } from "./livingGeometryBuild";
 import { QUALITY_PROFILES, type QualityLevel } from "./livingQuality";
 import { LIGHT_BUDGET, budgetedFixtures, type FixtureLighting } from "./livingLights";
-import { LivingLights3D } from "./LivingLights3D";
+import { LIGHT_SHADOW_MAP_SIZE, LivingLights3D } from "./LivingLights3D";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
@@ -197,7 +197,7 @@ function WoodFloorPlate({ position, size, color, emissive, onClick }: { position
   const maps = usePbrMaps(LIVING_FLOOR_URLS);
   const tiled = useMemo(() => tiledMaps(maps, size[0] / FLOOR_TILE_METRES, size[2] / FLOOR_TILE_METRES), [maps, size]);
   return (
-    <mesh position={position} receiveShadow onClick={onClick}>
+    <mesh position={position} castShadow receiveShadow onClick={onClick}>
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} map={tiled.map} normalMap={tiled.normalMap} roughnessMap={tiled.roughnessMap} roughness={1} emissive={emissive} />
     </mesh>
@@ -254,7 +254,7 @@ function FloorLayer({
         const emissive = selected ? SELECTED_EMISSIVE : "#000000";
         if (isRoom && plate.finish === "wood") {
           const flat = (
-            <mesh position={position} receiveShadow onClick={onClick}>
+            <mesh position={position} castShadow receiveShadow onClick={onClick}>
               <boxGeometry args={size} />
               <meshStandardMaterial color={color} roughness={0.7} emissive={emissive} />
             </mesh>
@@ -268,7 +268,7 @@ function FloorLayer({
           );
         }
         return (
-          <mesh key={`${plate.id}-${index}`} position={position} receiveShadow onClick={onClick}>
+          <mesh key={`${plate.id}-${index}`} position={position} castShadow receiveShadow onClick={onClick}>
             <boxGeometry args={size} />
             <meshStandardMaterial color={color} roughness={0.7} emissive={emissive} />
           </mesh>
@@ -550,7 +550,17 @@ function Scene({
   const fill = useRef<DirectionalLight>(null);
   // One daylight source per registered window, derived from the curtain specs of the house (livingDaylight.ts).
   const openings = useMemo(() => daylightOpenings(curtainWindowsOf(floorPrimitives(house, house.floors.map((floor) => floor.id)), house.rooms)), [house]);
-  const daylightLights = useRef<(PointLight | null)[]>([]);
+  const daylightLights = useRef<(SpotLight | null)[]>([]);
+  // Each daylight spotlight is aimed at the centre of its room floor. The targets must be in the scene for the light to aim.
+  const daylightTargets = useMemo(
+    () =>
+      openings.map((opening) => {
+        const target = new Object3D();
+        target.position.set(...opening.target);
+        return target;
+      }),
+    [openings],
+  );
   const exteriorMaterials = useRef<MeshBasicMaterial[]>([]);
   const profile = QUALITY_PROFILES[quality];
   // Every living-room camera preset except the overview looks into the living room, so that room is drawn in detail.
@@ -649,18 +659,32 @@ function Scene({
       </group>
       {preset !== null && profile.contactShadows && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
       <LivingWindowFrame house={house} />
-      {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
-      {openings.map((opening: DaylightOpening, index) => (
-        <pointLight
-          key={opening.id}
-          ref={(light: PointLight | null) => {
-            daylightLights.current[index] = light;
-          }}
-          position={[...opening.position]}
-          distance={opening.reach}
-          decay={DAYLIGHT_SOURCE_DECAY}
-        />
-      ))}
+      {/* Daylight from each window: a spotlight aimed into its room. On Medium and High it casts shadows, so walls and
+          floor slabs stop it; on Low it has no shadows and may reach through a wall (a documented Low limit). */}
+      {openings.map((opening: DaylightOpening, index) => {
+        const target = daylightTargets[index];
+        if (target === undefined) return null;
+        return (
+          <Fragment key={opening.id}>
+            <primitive object={target} />
+            <spotLight
+              ref={(light: SpotLight | null) => {
+                daylightLights.current[index] = light;
+              }}
+              position={[...opening.position]}
+              target={target}
+              angle={DAYLIGHT_SOURCE_ANGLE}
+              penumbra={0.5}
+              distance={opening.reach}
+              decay={DAYLIGHT_SOURCE_DECAY}
+              castShadow={quality !== "low"}
+              shadow-mapSize={[LIGHT_SHADOW_MAP_SIZE, LIGHT_SHADOW_MAP_SIZE]}
+              shadow-bias={-0.0005}
+              shadow-normalBias={0.02}
+            />
+          </Fragment>
+        );
+      })}
       {statsRequested() && <LivingStats3D />}
       {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>

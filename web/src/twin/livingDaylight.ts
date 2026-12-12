@@ -29,6 +29,11 @@ export const DAYLIGHT_SOURCE_OUTSET = 0.67;
 export const DAYLIGHT_SOURCE_DECAY = 2;
 /** Reach of the living-room source in metres. Kept as approved so the noon scene does not change. */
 export const DAYLIGHT_SOURCE_DISTANCE = 12;
+/**
+ * Half angle of the daylight cone, in radians. Each source is a spotlight aimed at its room centre, so light goes into
+ * the room and not out through the window's back. A wide cone keeps the approved living-room look.
+ */
+export const DAYLIGHT_SOURCE_ANGLE = 1.3;
 
 /** Curtain sets whose reach stays at the approved value instead of their room footprint (configuration, not algorithm). */
 const LIVING_APPROVED_REACH: ReadonlySet<string> = new Set(["curtain"]);
@@ -42,6 +47,8 @@ export interface DaylightOpening {
   panelIds: readonly string[];
   /** Position of the daylight source, just outside the glass. */
   position: readonly [number, number, number];
+  /** Point the source is aimed at: the centre of its room floor. */
+  target: readonly [number, number, number];
   /** Distance at which the source fades to zero, in metres. */
   reach: number;
 }
@@ -73,11 +80,13 @@ export function daylightOpeningFor(window: CurtainWindow): DaylightOpening {
   const { spec, elevation, footprint } = window;
   const outward = -Math.sign(spec.inward);
   const position: [number, number, number] = [(spec.windowFrom + spec.windowTo) / 2, elevation + DAYLIGHT_SOURCE_HEIGHT, spec.wallLine + outward * DAYLIGHT_SOURCE_OUTSET];
+  const [fx, fz, fw, fd] = footprint;
   return {
     id: spec.idPrefix,
     roomId: spec.roomId,
     panelIds: [`${spec.idPrefix}-west`, `${spec.idPrefix}-east`],
     position,
+    target: [fx + fw / 2, elevation, fz + fd / 2],
     reach: LIVING_APPROVED_REACH.has(spec.idPrefix) ? DAYLIGHT_SOURCE_DISTANCE : farthestCornerDistance(position, footprint, elevation),
   };
 }
