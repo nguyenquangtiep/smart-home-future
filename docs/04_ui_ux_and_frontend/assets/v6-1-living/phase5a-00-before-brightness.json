@@ -48,7 +48,7 @@
         593
       ],
       "exterior_window": 208.6,
-      "interior_wall": 195.9,
+      "interior_wall": 191.1,
       "furniture_surface": 150.2
     },
     "window-night": {
@@ -57,7 +57,7 @@
         593
       ],
       "exterior_window": 205.1,
-      "interior_wall": 192.0,
+      "interior_wall": 182.6,
       "furniture_surface": 132.4
     }
   }

@@ -33,7 +33,7 @@ ROOM_REGIONS: dict[str, tuple[int, int, int, int]] = {
 }
 WINDOW_REGIONS: dict[str, tuple[int, int, int, int]] = {
     "exterior_window": (575, 130, 700, 260),
-    "interior_wall": (300, 130, 520, 220),
+    "interior_wall": (930, 150, 1120, 300),
     "furniture_surface": (330, 400, 500, 440),
 }
 TIMES = ("morning", "noon", "sunset", "night")
