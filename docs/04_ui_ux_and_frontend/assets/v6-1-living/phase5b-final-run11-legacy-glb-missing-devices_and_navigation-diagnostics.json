@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-final-run11-legacy-glb-missing-devices_and_navigation",
+  "takenAt": "2026-12-12T11:52:58.267Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 72,
+  "memory": {
+    "usedMB": 55,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 964,
+    "viewport": 900
+  },
+  "renderer": null
+}

@@ -1,0 +1,29 @@
+{
+  "runId": "run6",
+  "mode": "missing",
+  "measuredAt": "2026-12-12T11:47:16.982Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": true,
+      "expectedShown": true
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        404
+      ]
+    }
+  },
+  "blocked": [
+    {
+      "name": "devices_and_navigation",
+      "error": "TimeoutError: locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage__canvas canvas:visible').first() to be visible\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:48:27.375Z"
+}

@@ -1,0 +1,51 @@
+{
+  "runId": "run10",
+  "mode": "invalid",
+  "measuredAt": "2026-12-12T11:51:16.929Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": true,
+      "noticeText": "1 mô hình nội thất không tải được, nên đang dùng hình thay thế đơn giản. Tải lại trang để thử tải lại.",
+      "expectedShown": true,
+      "modelOutcomes": [
+        {
+          "file": "sofa_02.glb",
+          "status": 200
+        },
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/sofa_02.glb, reason: Unexpected token '<', \"<!doctype \"... is not valid JSON}"
+      ]
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        200
+      ]
+    },
+    "devices_and_navigation": {
+      "deviceCardsIn2D": 0,
+      "toggleWhileIn2D": "Mô hình 3D",
+      "switchedTo2DAndBack": true
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:51:26.738Z"
+}

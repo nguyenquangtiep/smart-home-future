@@ -1,0 +1,16 @@
+{
+  "label": "phase5b-final-run14-glb-glb_recovery",
+  "takenAt": "2026-12-12T11:57:07.200Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 74,
+  "memory": {
+    "usedMB": 17,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}

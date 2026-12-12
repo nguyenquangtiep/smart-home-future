@@ -1,0 +1,51 @@
+{
+  "runId": "run11",
+  "mode": "missing",
+  "measuredAt": "2026-12-12T11:52:17.384Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": true,
+      "noticeText": "1 mô hình nội thất không tải được, nên đang dùng hình thay thế đơn giản. Tải lại trang để thử tải lại.",
+      "expectedShown": true,
+      "modelOutcomes": [
+        {
+          "file": "sofa_02.glb",
+          "status": 404
+        },
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/sofa_02.glb, reason: fetch for \"http://localhost:5173/models/apartment/sofa_02.glb\" responded with 404: Not Found}"
+      ]
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        404
+      ]
+    }
+  },
+  "blocked": [
+    {
+      "name": "devices_and_navigation",
+      "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.stage button').filter({ hasText: /Sơ đồ 2D|Mô hình 3D/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" class=\"button\" aria-pressed=\"true\">…</button>\u001b[22m\n\u001b[2m  - attempting click action"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:52:58.870Z"
+}

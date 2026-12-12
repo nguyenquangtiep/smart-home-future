@@ -1,0 +1,62 @@
+{
+  "runId": "run13",
+  "mode": "recovery",
+  "measuredAt": "2026-12-12T11:55:38.951Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": true,
+      "noticeText": "1 mô hình nội thất không tải được, nên đang dùng hình thay thế đơn giản. Tải lại trang để thử tải lại.",
+      "expectedShown": false,
+      "modelOutcomes": [
+        {
+          "file": "sofa_02.glb",
+          "status": 404
+        },
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/sofa_02.glb, reason: fetch for \"http://localhost:5173/models/apartment/sofa_02.glb\" responded with 404: Not Found}"
+      ]
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        404,
+        200
+      ]
+    },
+    "devices_and_navigation": {
+      "deviceItemsIn2D": 10,
+      "lightAriaPressed": "true",
+      "lightClass": "plan__list-item plan__list-item--selected"
+    },
+    "recovery_after_reload": {
+      "noticeShownAfterReload": false,
+      "requestsAfterReload": 1,
+      "statusesAfterReload": [
+        200
+      ],
+      "statusesBeforeReload": [
+        404
+      ]
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:55:57.257Z"
+}

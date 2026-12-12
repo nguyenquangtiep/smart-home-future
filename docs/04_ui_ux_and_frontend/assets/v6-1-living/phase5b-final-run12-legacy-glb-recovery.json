@@ -1,0 +1,58 @@
+{
+  "runId": "run12",
+  "mode": "recovery",
+  "measuredAt": "2026-12-12T11:55:13.784Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": false,
+      "noticeText": null,
+      "expectedShown": false,
+      "modelOutcomes": [
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        },
+        {
+          "file": "sofa_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": []
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        200,
+        200
+      ]
+    },
+    "devices_and_navigation": {
+      "deviceItemsIn2D": 10,
+      "lightAriaPressed": "true",
+      "lightClass": "plan__list-item plan__list-item--selected"
+    },
+    "recovery_after_reload": {
+      "noticeShownAfterReload": false,
+      "requestsAfterReload": 0,
+      "statuses": [
+        200,
+        200
+      ]
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:55:31.316Z"
+}

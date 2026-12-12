@@ -1,0 +1,53 @@
+{
+  "runId": "run8",
+  "mode": "missing",
+  "measuredAt": "2026-12-12T11:50:00.719Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": true,
+      "noticeText": "3 mô hình nội thất không tải được, nên đang dùng hình thay thế đơn giản. Tải lại trang để thử tải lại.",
+      "expectedShown": true,
+      "modelOutcomes": [
+        {
+          "file": "sofa_02.glb",
+          "status": 404
+        },
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": [
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/sofa_02.glb, reason: fetch for \"http://localhost:5173/models/apartment/sofa_02.glb\" responded with 404: Not Found}",
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/modern_coffee_table_01.glb, reason: THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files}",
+        "[living-assets] GLB asset unavailable; the procedural twin is shown instead. {asset: /models/apartment/side_table_01.glb, reason: THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files}"
+      ]
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        404
+      ]
+    },
+    "devices_and_navigation": {
+      "deviceCards": 0,
+      "toggleWhileIn2D": "Mô hình 3D",
+      "switchedTo2DAndBack": true
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:50:09.971Z"
+}

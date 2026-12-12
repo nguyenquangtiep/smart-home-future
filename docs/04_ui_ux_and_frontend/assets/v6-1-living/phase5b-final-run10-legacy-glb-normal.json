@@ -1,0 +1,49 @@
+{
+  "runId": "run10",
+  "mode": "normal",
+  "measuredAt": "2026-12-12T11:51:27.918Z",
+  "checks": {
+    "legacy_3d_renders": {
+      "canvasWidth": 1140,
+      "canvasHeight": 592
+    },
+    "notice": {
+      "noticeShown": false,
+      "noticeText": null,
+      "expectedShown": false,
+      "modelOutcomes": [
+        {
+          "file": "modern_coffee_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "side_table_01.glb",
+          "status": 200
+        },
+        {
+          "file": "potted_plant_02.glb",
+          "status": 200
+        },
+        {
+          "file": "sofa_02.glb",
+          "status": 200
+        }
+      ],
+      "assetWarnings": []
+    },
+    "sofa_request_count": {
+      "requests": 1,
+      "statuses": [
+        200
+      ]
+    },
+    "devices_and_navigation": {
+      "deviceCardsIn2D": 0,
+      "toggleWhileIn2D": "Mô hình 3D",
+      "switchedTo2DAndBack": true
+    }
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "finishedAt": "2026-12-12T11:51:38.830Z"
+}
