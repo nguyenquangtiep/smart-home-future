@@ -5,7 +5,9 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
 import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, type Scene as ThreeScene } from "three";
 import { CurtainPresentationContext, LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
-import { LIVING_WINDOW_PANEL_IDS, prefersReducedMotion, windowOpenness } from "./livingCurtainMotion";
+import { prefersReducedMotion } from "./livingCurtainMotion";
+import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_DECAY, openingIntensity, type DaylightOpening } from "./livingDaylight";
+import { floorPrimitives } from "./livingFurnishing";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
 import { DEFAULT_SIMULATED_HOUR, SUN_DISTANCE, approachHour, environmentAt, hoursSettled, type Environment as EnvironmentModel } from "./environment";
 import { type FloorView, floorsShown, roomVisibleInView } from "./housePreview";
@@ -56,8 +58,6 @@ const LIVING_CENTRE: readonly [number, number, number] = [5.5, 0, 2.5];
 /** Living room footprint [x, z, width, depth], used for wall-base shading. */
 const LIVING_ROOM_FOOTPRINT: readonly [number, number, number, number] = [3, 0, 5, 5];
 /** Window light sits just outside the north glass wall and falls into the room. */
-const WINDOW_LIGHT_POSITION: [number, number, number] = [5.5, 1.9, -0.6];
-const WINDOW_LIGHT_INTENSITY = 6;
 /** Hemisphere ambient share. Lower than before, so the far side of the room falls off from the window. */
 const AMBIENT_SCALE = 0.38;
 /** Tone-mapping exposure. Slightly under 1 keeps the walls grey rather than white. */
@@ -328,10 +328,9 @@ interface LightingHandles {
   sun: RefObject<DirectionalLight | null>;
   sunTarget: Object3D;
   fill: RefObject<DirectionalLight | null>;
-  windowLight: RefObject<PointLight | null>;
   exterior: RefObject<MeshBasicMaterial[]>;
-  /** Openness of the living window, 0 (curtains closed) to 1 (open), from the panels as drawn this frame. */
-  daylightOpenness: () => number;
+  /** Sets every daylight opening from the shared daylight factor and the openness of its drawn curtain panels. */
+  applyDaylight: (daylightFactor: number) => void;
 }
 
 /** Scale of the key sun light, kept from the approved scene. */
@@ -347,7 +346,7 @@ function sunPosition(environment: EnvironmentModel): [number, number, number] {
 
 /** Writes one environment state into the lights, the image-based light, the background and the exterior. */
 function applyEnvironment(environment: EnvironmentModel, handles: LightingHandles): void {
-  const { scene, hemisphere, sun, fill, windowLight, exterior, daylightOpenness } = handles;
+  const { scene, hemisphere, sun, fill, exterior, applyDaylight } = handles;
   if (hemisphere.current !== null) hemisphere.current.intensity = environment.ambientIntensity * AMBIENT_SCALE;
   if (hemisphere.current !== null) hemisphere.current.color.set(environment.ambientColor);
   if (sun.current !== null) {
@@ -356,21 +355,13 @@ function applyEnvironment(environment: EnvironmentModel, handles: LightingHandle
     sun.current.position.set(...sunPosition(environment));
   }
   if (fill.current !== null) fill.current.intensity = environment.fillIntensity;
-  // The window light is daylight: it is zero at night, and closed living curtains take it away as they move.
-  if (windowLight.current !== null) windowLight.current.intensity = WINDOW_LIGHT_INTENSITY * environment.windowLightFactor * daylightOpenness();
+  // Daylight sources are zero at night, so curtains add no light after dark; during the day each follows its curtains.
+  applyDaylight(environment.windowLightFactor);
   scene.environmentIntensity = environment.environmentIntensity;
   if (scene.background instanceof Color) scene.background.set(environment.skyColor);
   for (const material of exterior.current ?? []) material.color.set(environment.exteriorTint);
 }
 
-/** Daylight openness of the living window, from the living curtain panels as they are drawn this frame. */
-function livingWindowOpenness(presentation: ReadonlyMap<string, number>): number {
-  const closures = LIVING_WINDOW_PANEL_IDS.flatMap((id) => {
-    const closure = presentation.get(id);
-    return closure === undefined ? [] : [closure];
-  });
-  return windowOpenness(closures);
-}
 
 /** Rate of the time transition: most of the change happens in about half a second. */
 const CLOCK_EASE_RATE = 6;
@@ -557,7 +548,9 @@ function Scene({
   const hemisphere = useRef<HemisphereLight>(null);
   const sun = useRef<DirectionalLight>(null);
   const fill = useRef<DirectionalLight>(null);
-  const windowLight = useRef<PointLight>(null);
+  // One daylight source per registered window, derived from the curtain specs of the house (livingDaylight.ts).
+  const openings = useMemo(() => daylightOpenings(curtainWindowsOf(floorPrimitives(house, house.floors.map((floor) => floor.id)), house.rooms)), [house]);
+  const daylightLights = useRef<(PointLight | null)[]>([]);
   const exteriorMaterials = useRef<MeshBasicMaterial[]>([]);
   const profile = QUALITY_PROFILES[quality];
   // Every living-room camera preset except the overview looks into the living room, so that room is drawn in detail.
@@ -613,9 +606,13 @@ function Scene({
     sun,
     sunTarget,
     fill,
-    windowLight,
     exterior: exteriorMaterials,
-    daylightOpenness: () => livingWindowOpenness(curtainPresentation),
+    applyDaylight: (daylightFactor) => {
+      openings.forEach((opening, index) => {
+        const light = daylightLights.current[index];
+        if (light) light.intensity = openingIntensity(opening, curtainPresentation, daylightFactor);
+      });
+    },
   };
   const initialSky = useMemo(() => environmentAt(simulatedHour).skyColor, []);
   // Fixtures are mounted per quality level (budgetedFixtures). Rooms on floors that are not on screen are hidden.
@@ -653,7 +650,17 @@ function Scene({
       {preset !== null && profile.contactShadows && <ContactDecals3D footprint={LIVING_ROOM_FOOTPRINT} />}
       <LivingWindowFrame house={house} />
       {/* Daylight from the window: brightest next to the glass and falling off into the room. Not shadow-casting. */}
-      <pointLight ref={windowLight} position={WINDOW_LIGHT_POSITION} distance={12} decay={2} />
+      {openings.map((opening: DaylightOpening, index) => (
+        <pointLight
+          key={opening.id}
+          ref={(light: PointLight | null) => {
+            daylightLights.current[index] = light;
+          }}
+          position={[...opening.position]}
+          distance={opening.reach}
+          decay={DAYLIGHT_SOURCE_DECAY}
+        />
+      ))}
       {statsRequested() && <LivingStats3D />}
       {shown.includes(GROUND_FLOOR_ID) && <LivingRoomCeiling house={house} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[groundCentre[0], -0.21, groundCentre[1]]} receiveShadow>

@@ -1,0 +1,79 @@
+{
+  "before": "phase5c-closeout-base1",
+  "after": "phase5c-closeout-after2",
+  "threshold": 8.0,
+  "rooms": {
+    "living": {
+      "open": {
+        "mean_before": 178.36,
+        "mean_after": 178.48,
+        "mean_delta": 0.12,
+        "changed_share": 0.0001,
+        "brighter_share": 0.0001,
+        "darker_share": 0.0
+      },
+      "closed": {
+        "mean_before": 155.23,
+        "mean_after": 156.48,
+        "mean_delta": 1.24,
+        "changed_share": 0.0279,
+        "brighter_share": 0.0213,
+        "darker_share": 0.0067
+      }
+    },
+    "master": {
+      "open": {
+        "mean_before": 187.26,
+        "mean_after": 189.1,
+        "mean_delta": 1.84,
+        "changed_share": 0.0494,
+        "brighter_share": 0.0494,
+        "darker_share": 0.0
+      },
+      "closed": {
+        "mean_before": 183.29,
+        "mean_after": 183.55,
+        "mean_delta": 0.26,
+        "changed_share": 0.0084,
+        "brighter_share": 0.0052,
+        "darker_share": 0.0032
+      }
+    },
+    "guest": {
+      "open": {
+        "mean_before": 182.81,
+        "mean_after": 187.81,
+        "mean_delta": 5.01,
+        "changed_share": 0.2171,
+        "brighter_share": 0.2171,
+        "darker_share": 0.0
+      },
+      "closed": {
+        "mean_before": 182.81,
+        "mean_after": 183.12,
+        "mean_delta": 0.31,
+        "changed_share": 0.0,
+        "brighter_share": 0.0,
+        "darker_share": 0.0
+      }
+    },
+    "bedroom2": {
+      "open": {
+        "mean_before": 186.62,
+        "mean_after": 189.38,
+        "mean_delta": 2.75,
+        "changed_share": 0.1013,
+        "brighter_share": 0.1013,
+        "darker_share": 0.0
+      },
+      "closed": {
+        "mean_before": 182.39,
+        "mean_after": 182.55,
+        "mean_delta": 0.16,
+        "changed_share": 0.0003,
+        "brighter_share": 0.0003,
+        "darker_share": 0.0
+      }
+    }
+  }
+}
