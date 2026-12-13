@@ -69,6 +69,12 @@ def _proposal(summary: str, *steps: tuple[str, str, Any]) -> dict[str, Any]:
 
 # One fixed script per exact message. These are the QA scenarios, not product rules.
 SCENARIOS: dict[str, Scenario] = {
+    # A device-policy sensitive step: the front lock. The policy asks for its own confirmation
+    # (ADR 0015, 19), so this plan keeps the second, step-level confirmation.
+    "Mở khóa cửa trước giúp tôi": Scenario(
+        frame=_frame({"device_types": ["lock"]}),
+        proposal=_proposal("Mở khóa cửa trước.", ("dev-front-lock", "lock", "unlocked")),
+    ),
     # Living light on, air conditioner excluded by the declared frame.
     "Bật đèn trần phòng khách, ngoài điều hòa phòng khách ra": Scenario(
         frame=_frame(

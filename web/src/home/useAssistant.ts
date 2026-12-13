@@ -155,6 +155,7 @@ export function restoredReply(item: OutstandingPlan): ReplyEntry {
       value: step.value,
       why: "",
       outcome: step.needs_confirmation ? "require_confirmation" : "allow",
+      policy_confirmation: step.policy_confirmation,
       reason_code: null,
       reason_message: null,
     })),

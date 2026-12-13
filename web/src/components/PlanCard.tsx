@@ -77,7 +77,10 @@ export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onRej
   const view: PlanView = stored ?? {
     status: "pending_approval",
     expires_at: expiresAt ?? "",
-    steps: result.steps.map((step) => ({ needs_confirmation: step.outcome === "require_confirmation" })),
+    steps: result.steps.map((step) => ({
+      needs_confirmation: step.outcome === "require_confirmation",
+      policy_confirmation: step.policy_confirmation,
+    })),
   };
   const actions = planActions(view, { role }, now);
   const [replyLabel, replyTone] = replyHeadline(result, failure, role);
@@ -95,7 +98,11 @@ export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onRej
       : null;
   const busy = pending !== null;
   const hasPlan = result.can_run && result.digest !== null;
-  const sensitiveSteps = result.steps.filter((step) => step.outcome === "require_confirmation");
+  // Only steps the device policy marked get the second dialog. Inferred steps are covered by the
+  // one plan confirmation (ADR 0015, 19), with the owner-approval gate unchanged.
+  const sensitiveSteps = result.steps.filter(
+    (step) => step.policy_confirmation ?? step.outcome === "require_confirmation",
+  );
 
   // Running this plan: if another plan of the conversation still waits, the person chooses first
   // (replace it, or keep both). Nothing is withdrawn without that choice.

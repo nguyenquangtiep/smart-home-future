@@ -241,7 +241,11 @@ def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
             device_name=step.device_name or step.device_id,
             capability=step.capability,
             value=step.value,
+            # Owner-approval gate: any step that needs confirmation, including an inferred step the
+            # planner asks the owner to approve (ADR 0015, 13.1). Unchanged by this contract split.
             needs_confirmation=step.outcome == "require_confirmation",
+            # Independent device-policy requirement, derived from the policy decision itself.
+            policy_confirmation=step.policy_confirmation,
         )
         for step in checked
         if not step.already_satisfied

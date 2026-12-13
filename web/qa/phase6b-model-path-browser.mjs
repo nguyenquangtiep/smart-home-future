@@ -19,6 +19,8 @@ const LIGHT = "dev-living-light";
 const AC = "dev-living-ac";
 const TV = "dev-living-tv";
 const M_EXCLUDE_AC = "Bật đèn trần phòng khách, ngoài điều hòa phòng khách ra";
+const M_UNLOCK = "Mở khóa cửa trước giúp tôi";
+const LOCK_DEVICE = "dev-front-lock";
 const M_EXCLUDE_TV = "Bật đèn trần phòng khách và điều hòa phòng khách, trừ TV ra";
 const api = `${BASE}api/v1/homes/${HOME}`;
 const results = [];
@@ -42,6 +44,10 @@ async function pendingPlans(context) {
 }
 async function commands(context) {
   return await (await context.request.get(`${api}/commands`)).json();
+}
+// The API lists commands newest first, so the commands issued since a count are at the front.
+function commandsSince(list, countBefore) {
+  return list.slice(0, Math.max(0, list.length - countBefore));
 }
 async function devices(context) {
   return await (await context.request.get(`${api}/devices`)).json();
@@ -102,37 +108,26 @@ async function main() {
     check("MP2 cancellation sends zero commands", afterCancel === cmd1, `commands ${cmd1} -> ${afterCancel}`);
     check("MP2 no pending plan remains before the next request", (await pendingPlans(context)).length === 0);
 
-    // MP3: a sensitive step needs a second explicit confirmation in the dialog (PlanCard). The first
-    // click opens the dialog and sends nothing; cancelling it keeps the plan pending and sends nothing.
+    // MP3: an ordinary inferred plan needs ONE confirmation (ADR 0015, 19). The run button opens
+    // nothing else: no step-level dialog appears, and the single click sends exactly one command.
     const plan3 = await newPlanAfter(context, page, M_EXCLUDE_AC);
     check("MP3 the new plan is the only pending plan", (await pendingPlans(context)).length === 1);
-    const beforeDialog = (await commands(context)).length;
+    const beforeRun = (await commands(context)).length;
+    const tvBefore3 = deviceState(await devices(context), TV);
     await page.getByRole("button", { name: "Thực hiện", exact: true }).last().click();
-    await page.getByText("Xác nhận thao tác nhạy cảm?").waitFor({ timeout: WAIT });
-    const dialogText = await page.locator("body").innerText();
-    check("MP3 the dialog names the displayed light and action", dialogText.includes("Đèn trần phòng khách") && dialogText.includes("Bật"));
-    check("MP3 zero commands while the dialog is open", (await commands(context)).length === beforeDialog);
-    await page.screenshot({ path: `${OUT}/mp3a-second-confirmation-dialog.png` });
-    await page.getByRole("button", { name: "Hủy", exact: true }).last().click();
-    await page.waitForTimeout(800);
-    check("MP3 cancelling the dialog sends zero commands", (await commands(context)).length === beforeDialog);
-    check("MP3 cancelling the dialog keeps the plan pending", (await pendingPlans(context)).some((p) => p.id === plan3.id));
-
-    // MP3b: the second confirmation runs exactly the displayed plan: the light, once.
-    const runBefore = (await commands(context)).length;
-    await page.getByRole("button", { name: "Thực hiện", exact: true }).last().click();
-    await page.getByText("Xác nhận thao tác nhạy cảm?").waitFor({ timeout: WAIT });
-    await page.getByRole("button", { name: "Xác nhận và thực hiện", exact: true }).click();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1500);
+    check("MP3 no second sensitive dialog for an ordinary inferred plan", (await page.getByText("Xác nhận thao tác nhạy cảm?").count()) === 0);
+    await page.waitForTimeout(1500);
     const runAfter = await commands(context);
-    const newCommands = runAfter.slice(runBefore);
-    check("MP3b exactly one command after the second confirmation", newCommands.length === 1, `+${newCommands.length}`);
-    check("MP3b the command targets the displayed light", newCommands.every((c) => c.device_id === LIGHT));
-    check("MP3b no command reached the excluded air conditioner", !runAfter.some((c) => c.device_id === AC));
+    const newCommands = commandsSince(runAfter, beforeRun);
+    check("MP3 exactly one command after the single confirmation", newCommands.length === 1, `+${newCommands.length}`);
+    check("MP3 the command targets the displayed light", newCommands.every((c) => c.device_id === LIGHT));
+    check("MP3 no command reached the excluded air conditioner", !runAfter.some((c) => c.device_id === AC));
     const dev3 = await devices(context);
-    check("MP3b excluded air conditioner state is unchanged", deviceState(dev3, AC) === acBefore);
-    check("MP3b television state is unchanged", deviceState(dev3, TV) === tvBefore);
-    await page.screenshot({ path: `${OUT}/mp3b-after-approval.png` });
+    check("MP3 excluded air conditioner state is unchanged", deviceState(dev3, AC) === acBefore);
+    check("MP3 television state is unchanged", deviceState(dev3, TV) === tvBefore3);
+    await page.screenshot({ path: `${OUT}/mp3-single-confirmation-executed.png` });
+    const acLaterRun = await commands(context);
 
     // MP4: duplicate approval of the same plan is refused and sends nothing.
     const stored = await (await context.request.get(`${api}/plans/${plan3.id}`)).json();
@@ -142,7 +137,7 @@ async function main() {
       data: { digest },
     });
     check("MP4 duplicate approval refused", dup.status() === 409, `status=${dup.status()}`);
-    check("MP4 duplicate approval sends zero commands", (await commands(context)).length === runAfter.length);
+    check("MP4 duplicate approval sends zero commands", (await commands(context)).length === acLaterRun.length);
 
     // MP5: the model proposes the excluded TV. The plan is rejected, nothing is offered, nothing runs.
     const beforeTv = (await commands(context)).length;
@@ -152,6 +147,28 @@ async function main() {
     check("MP5 no approval button is offered for the rejected plan", (await page.getByRole("button", { name: "Thực hiện", exact: true }).count()) === 0);
     check("MP5 zero commands and no television command", (await commands(context)).length === beforeTv && !(await commands(context)).some((c) => c.device_id === TV));
     await page.screenshot({ path: `${OUT}/mp5-rejected-excluded-tv.png` });
+
+    // MP6: a policy-sensitive lock plan keeps its own confirmation (ADR 0015, 19). Zero commands
+    // until the step-level dialog is confirmed; cancelling the dialog keeps the plan pending.
+    const plan6 = await newPlanAfter(context, page, M_UNLOCK);
+    check("MP6 the lock plan is pending and names the front lock", plan6 !== null && JSON.stringify(plan6).includes(LOCK_DEVICE));
+    const beforeLock = (await commands(context)).length;
+    await page.getByRole("button", { name: "Thực hiện", exact: true }).last().click();
+    await page.getByText("Xác nhận thao tác nhạy cảm?").waitFor({ timeout: WAIT });
+    check("MP6 the dialog appears for the policy-sensitive lock step", true);
+    check("MP6 zero commands while the lock dialog is open", (await commands(context)).length === beforeLock);
+    await page.getByRole("button", { name: "Hủy", exact: true }).last().click();
+    await page.waitForTimeout(800);
+    check("MP6 cancelling the lock dialog sends zero commands", (await commands(context)).length === beforeLock);
+    check("MP6 cancelling the lock dialog keeps the plan pending", (await pendingPlans(context)).some((p) => p.id === plan6.id));
+    await page.getByRole("button", { name: "Thực hiện", exact: true }).last().click();
+    await page.getByText("Xác nhận thao tác nhạy cảm?").waitFor({ timeout: WAIT });
+    await page.getByRole("button", { name: "Xác nhận và thực hiện", exact: true }).click();
+    await page.waitForTimeout(2500);
+    const lockCommands = commandsSince(await commands(context), beforeLock);
+    check("MP6 exactly one command after the lock confirmation", lockCommands.length === 1, `+${lockCommands.length}`);
+    check("MP6 the command targets the front lock only", lockCommands.every((c) => c.device_id === LOCK_DEVICE));
+    await page.screenshot({ path: `${OUT}/mp6-lock-after-own-confirmation.png` });
 
     fs.writeFileSync(`${OUT}/results.json`, JSON.stringify({ results, log }, null, 2));
   } catch (err) {

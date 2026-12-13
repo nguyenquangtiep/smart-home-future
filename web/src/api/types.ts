@@ -257,6 +257,8 @@ export interface CheckedStep {
   outcome: StepOutcome;
   reason_code: string | null;
   reason_message: string | null;
+  /** The device policy itself asked for confirmation of this step (lock, door, ...). */
+  policy_confirmation?: boolean;
   /** The device already holds the requested state: the step is left out, nothing is sent. */
   already_satisfied?: boolean;
 }
@@ -337,7 +339,10 @@ export interface StoredPlanStep {
   device_name: string;
   capability: CapabilityKind;
   value: CommandValue;
+  /** Owner-approval gate: a member cannot approve this plan while it is true. */
   needs_confirmation: boolean;
+  /** Independent device-policy requirement for this step (absent on servers before ADR 0015, 19). */
+  policy_confirmation?: boolean;
 }
 export interface PlanStepResult {
   position: number;

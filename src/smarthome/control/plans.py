@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from smarthome.control.commands import TERMINAL, CommandStatus
 from smarthome.control.execution import (
@@ -142,7 +142,27 @@ class PlanStep(BaseModel):
     device_name: str  # snapshot at planning time, so the record stays readable after renames
     capability: CapabilityKind
     value: CommandValue
-    needs_confirmation: bool = False  # the policy said so when the plan was checked
+    # Owner-approval gate: a member cannot approve a plan while this is true (ADR 0015, 19).
+    needs_confirmation: bool = False
+    # The device policy asked for confirmation of this step at planning time (lock, door, ...).
+    # Only this flag opens the second, step-level confirmation in the browser.
+    policy_confirmation: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_policy_provenance(cls, data: object) -> object:
+        """Rows stored before the split have no ``policy_confirmation`` (ADR 0015, 19.5).
+
+        A row that never needed confirmation was allowed by policy, so ``False`` is exact for it.
+        A row that needed confirmation may have been an inferred step only, so it keeps the
+        conservative ``True``: the step-level confirmation the old system always showed. No row is
+        defaulted to ``False`` without that provenance.
+        """
+        if isinstance(data, dict) and "policy_confirmation" not in data:
+            legacy = dict(data)
+            legacy["policy_confirmation"] = bool(legacy.get("needs_confirmation", False))
+            return legacy
+        return data
 
 
 class PlanStepResult(BaseModel):

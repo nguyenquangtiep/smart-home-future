@@ -271,6 +271,17 @@ export function canApprove(role: Role, steps: { needs_confirmation: boolean }[])
   return role === "owner" || !needsOwnerApproval(steps);
 }
 
+/**
+ * Whether the run needs a second, step-level confirmation: a device policy asked for it (lock,
+ * door, ...). An inferred step only needs the one plan confirmation (ADR 0015, 19). A server that
+ * does not send the field gets the conservative answer: the step needs its own confirmation.
+ */
+export function policyConfirmationRequired(
+  steps: { needs_confirmation: boolean; policy_confirmation?: boolean }[],
+): boolean {
+  return steps.some((step) => step.policy_confirmation ?? step.needs_confirmation);
+}
+
 export function isExpired(expiresAt: string, nowMs: number): boolean {
   return Date.parse(expiresAt) <= nowMs;
 }
@@ -364,7 +375,7 @@ export function planActions(
   const sensitive = needsOwnerApproval(plan.steps);
   const reject = plan.status === "pending_approval";
   if (sensitive && ctx.role !== "owner") return { ...NO_ACTIONS, reject, block: "owner_required" };
-  return { run: true, selfConfirm: sensitive, reject, block: null };
+  return { run: true, selfConfirm: policyConfirmationRequired(plan.steps), reject, block: null };
 }
 
 /** Step outcome wording from the reader's point of view: an owner confirms it themselves. */

@@ -126,6 +126,9 @@ class CheckedStep(BaseModel):
     reason_message: str | None = None
     # The device already holds the requested state on trustworthy data: nothing to send.
     already_satisfied: bool = False
+    # The device policy itself asked for confirmation of this step (lock, door, other sensitive
+    # capabilities). Recorded before any planner relabelling, so it stays a policy fact.
+    policy_confirmation: bool = False
 
 
 class PlanResult(BaseModel):
@@ -249,6 +252,7 @@ def check_proposal(
                 reason_code=reason.code if reason else None,
                 reason_message=reason.message if reason else None,
                 already_satisfied=satisfied,
+                policy_confirmation=decision.outcome is Outcome.REQUIRE_CONFIRMATION,
             )
         )
 

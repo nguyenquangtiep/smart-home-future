@@ -61,6 +61,11 @@ CATEGORY_TARGETS = {
 
 
 def _runner() -> Any:
+    # The runner imports its sibling output_guard module; load it from the same folder, not from
+    # whichever test happened to put that folder on sys.path first.
+    scripts = str(RUNNER.parent)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
     spec = importlib.util.spec_from_file_location("run_semantic_eval", RUNNER)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
