@@ -57,7 +57,11 @@ class Intent(StrEnum):
 class PlanStatus(StrEnum):
     READY = "ready"  # every step is allowed
     NEEDS_CONFIRMATION = "needs_confirmation"  # allowed once the owner confirms
-    REJECTED = "rejected"  # at least one step is denied; nothing in it may run
+    REJECTED = "rejected"  # at least one step is invalid for this home or device; nothing may run
+    # C-6B-11 (Phase 6B): a denial by authorization or by policy has its own outcome, so it is not
+    # shown as a generic rejection. Both are denials: nothing in the plan may run.
+    AUTHORIZATION_DENIED = "authorization_denied"  # the role or the home does not allow the step
+    POLICY_DENIED = "policy_denied"  # a control policy rule denies the step (for example read-only)
     CLARIFY = "clarify"  # the request is ambiguous; the user must answer first
     UNSUPPORTED = "unsupported"  # the request is outside what devices can do here
     LLM_UNAVAILABLE = "llm_unavailable"  # no provider configured, or the call failed
@@ -254,11 +258,30 @@ def check_proposal(
     return _plan_status(checked), checked, []
 
 
+# Policy engine codes (control/policy.py), grouped by the kind of refusal they represent.
+AUTHORIZATION_DENIAL_CODES = frozenset({"FORBIDDEN_ROLE", "WRONG_HOME"})
+POLICY_DENIAL_CODES = frozenset({"READ_ONLY"})
+
+
+def _denial_status(checked: list[CheckedStep]) -> PlanStatus:
+    """The most specific status for the denied steps (C-6B-11).
+
+    Authorization wins over policy, and policy over validation: a plan denied for the person's role
+    is reported as that, not as a generic rejection, even when another step is also invalid.
+    """
+    codes = {step.reason_code for step in checked if step.outcome == Outcome.DENY.value}
+    if codes & AUTHORIZATION_DENIAL_CODES:
+        return PlanStatus.AUTHORIZATION_DENIED
+    if codes & POLICY_DENIAL_CODES:
+        return PlanStatus.POLICY_DENIED
+    return PlanStatus.REJECTED
+
+
 def _plan_status(checked: list[CheckedStep]) -> PlanStatus:
     """A denied step rejects the plan. Steps already in the requested state are not runnable:
     when nothing else is left, the request is answered instead of planned."""
     if Outcome.DENY.value in {step.outcome for step in checked}:
-        return PlanStatus.REJECTED
+        return _denial_status(checked)
     runnable = [step for step in checked if not step.already_satisfied]
     if not runnable:
         return PlanStatus.ANSWERED

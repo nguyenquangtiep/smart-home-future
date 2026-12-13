@@ -25,6 +25,8 @@ export const PLAN_CHECK_LABEL: Record<PlanCheckStatus, string> = {
   ready: "Sẵn sàng để thực hiện",
   needs_confirmation: "Cần chủ nhà xác nhận",
   rejected: "Không thể thực hiện",
+  authorization_denied: "Không được phép theo vai trò hoặc nhà",
+  policy_denied: "Bị chính sách an toàn chặn",
   clarify: "Cần làm rõ yêu cầu",
   unsupported: "Ngoài khả năng của hệ thống",
   llm_unavailable: "Trợ lý AI chưa sẵn sàng",

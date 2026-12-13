@@ -1,0 +1,3 @@
+# Byte-hashed semantic evaluation artifacts keep LF endings on every checkout, so their sha256
+# manifest values hold on Windows (core.autocrlf) and Linux alike (Phase 6B, C-6B-14).
+eval/datasets/semantic_6b/** text eol=lf

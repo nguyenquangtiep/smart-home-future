@@ -79,9 +79,21 @@ def named_device_ids(message: str, snap: Snapshot) -> frozenset[str]:
     return frozenset(found)
 
 
-def is_multi_device(steps: list[CheckedStep]) -> bool:
-    """True when the plan changes more than one device (ADR 0015, C-6B-1)."""
-    return len({step.device_id for step in steps}) > 1
+def is_explicit_single_command(
+    message: str, snap: Snapshot, steps: list[CheckedStep], *, answers_clarification: bool = False
+) -> bool:
+    """True when the steps change exactly one device the person identified (ADR 0015, C-6B-17).
+
+    The device is identified when the wording names it, or when the message answers a question the
+    server asked (a missing room or device). Several steps on that one device (power and
+    temperature) are still one device. A group resolved from a type or a room ("đóng hết rèm trong
+    nhà") is not identified by the wording, so it is confirmed. The deterministic router and the
+    model path both use this rule.
+    """
+    devices = {step.device_id for step in steps}
+    if len(devices) != 1:
+        return False
+    return answers_clarification or devices <= named_device_ids(message, snap)
 
 
 def is_sensitive(device: Device, capability: CapabilityKind) -> bool:

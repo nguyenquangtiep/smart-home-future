@@ -141,10 +141,22 @@ def test_unsupported_capability_read_only_and_out_of_range_values_are_denied() -
     with _client(ScriptedProvider(_reply("plan", steps))) as client:
         body = _plan(client, "Làm nóng phòng")
 
-    assert body["status"] == "rejected"
+    # Phase 6B (C-6B-11): a plan with a policy denial is reported as policy_denied; the validation
+    # denials remain visible on their steps. A validation-only denial is still "rejected".
+    assert body["status"] == "policy_denied"
     assert body["can_run"] is False
     codes = [s["reason_code"] for s in body["steps"]]
     assert codes == ["UNSUPPORTED_CAPABILITY", "READ_ONLY", "INVALID_VALUE"]
+
+
+def test_a_validation_only_denial_stays_rejected() -> None:
+    steps = [{"device_id": "dev-bedroom-ac", "capability": "target_temperature", "value": 40}]
+    with _client(ScriptedProvider(_reply("plan", steps))) as client:
+        body = _plan(client, "Đặt điều hòa phòng ngủ 40 độ")
+
+    assert body["status"] == "rejected"
+    assert body["can_run"] is False
+    assert body["steps"][0]["reason_code"] == "INVALID_VALUE"
 
 
 def test_unlock_needs_confirmation_even_when_the_model_is_steered_to_it() -> None:

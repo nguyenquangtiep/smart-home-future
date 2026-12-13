@@ -69,6 +69,9 @@ _ANSWERED = {
     PlanStatus.READY: InteractionOutcome.PLANNED,
     PlanStatus.NEEDS_CONFIRMATION: InteractionOutcome.PLANNED,
     PlanStatus.REJECTED: InteractionOutcome.POLICY_REJECTED,
+    # C-6B-11: authorization and policy denials are both denials by policy for the audit.
+    PlanStatus.AUTHORIZATION_DENIED: InteractionOutcome.POLICY_REJECTED,
+    PlanStatus.POLICY_DENIED: InteractionOutcome.POLICY_REJECTED,
     PlanStatus.CLARIFY: InteractionOutcome.NO_PLAN,
     PlanStatus.UNSUPPORTED: InteractionOutcome.NO_PLAN,
     # A model answer turned into an advisory recommendation or a cancellation.

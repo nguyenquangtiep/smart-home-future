@@ -30,7 +30,7 @@ from pydantic import ValidationError
 from smarthome.agent import eligibility
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext
 from smarthome.agent.conversation import Turn, neutralize, render
-from smarthome.agent.gate import apply_frame, is_multi_device, may_run_now
+from smarthome.agent.gate import apply_frame, is_explicit_single_command, may_run_now
 from smarthome.agent.grounding import household_context, serialize
 from smarthome.agent.intent import IntentFrame
 from smarthome.agent.interactions import (
@@ -221,7 +221,7 @@ def _user_prompt(
 
 TOOL_LOOP_CODE_PREFIX = "tool_loop_"
 INTENT_FRAMED = "INTENT_FRAMED"
-MULTI_DEVICE_CONFIRMATION = "MULTI_DEVICE_CONFIRMATION"  # ADR 0015 C-6B-1
+SCOPE_CONFIRMATION = "SCOPE_CONFIRMATION"  # ADR 0015 C-6B-1, C-6B-17: not a named single command
 UNSUPPORTED_SUMMARY = "Nhà này chưa có thiết bị điều khiển được việc bạn nêu."
 
 
@@ -504,12 +504,13 @@ def plan_request(
                 decision.proposal, actor, list(snap.devices), snap.views
             )
             status = PlanStatus.ADVISORY if decision.kind == "advisory" else checked_status
-            if status is PlanStatus.READY and is_multi_device(steps):
-                # Phase 6B (ADR 0015, C-6B-1): a plan that changes several devices is confirmed even
-                # when each step is allowed. A single device keeps the existing policy; an unnamed
-                # single-device group is a documented limit, not yet covered here.
+            if status is PlanStatus.READY and not is_explicit_single_command(
+                message, snap, steps, answers_clarification=bool(context.missing)
+            ):
+                # Phase 6B (ADR 0015, C-6B-1, C-6B-17): only one step on a device the wording names
+                # runs directly. Groups, multi-device plans and unnamed single devices are offered.
                 status = PlanStatus.NEEDS_CONFIRMATION
-                applied.append(MULTI_DEVICE_CONFIRMATION)
+                applied.append(SCOPE_CONFIRMATION)
         assert status is not None
         summary = decision.summary
         if status is PlanStatus.ANSWERED and steps:

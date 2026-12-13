@@ -236,6 +236,9 @@ export type PlanCheckStatus =
   | "ready"
   | "needs_confirmation"
   | "rejected"
+  // Phase 6B (C-6B-11): a denial by the person's role or home, and a denial by a control policy.
+  | "authorization_denied"
+  | "policy_denied"
   | "clarify"
   | "unsupported"
   | "llm_unavailable"
@@ -366,6 +369,8 @@ export type AiPlanStatus =
   | "ready"
   | "needs_confirmation"
   | "rejected"
+  | "authorization_denied"
+  | "policy_denied"
   | "clarify"
   | "unsupported"
   | "llm_unavailable"

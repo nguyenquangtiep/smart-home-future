@@ -9,6 +9,8 @@ export const AI_STATUS_LABEL: Record<AiPlanStatus, string> = {
   ready: "Sẵn sàng (chưa chắc đã thực thi)",
   needs_confirmation: "Cần chủ nhà xác nhận",
   rejected: "Bị từ chối",
+  authorization_denied: "Không được phép theo vai trò hoặc nhà",
+  policy_denied: "Bị chính sách an toàn chặn",
   clarify: "Cần làm rõ yêu cầu",
   unsupported: "Ngoài khả năng thiết bị",
   // The planner uses this status both when AI is off and when a provider call failed.

@@ -98,7 +98,10 @@ def test_a_guest_gets_no_action_from_an_already_satisfied_request(client: TestCl
     # The light is already off, but a guest may not control it: the step is denied, never skipped
     # into a benign answer, and nothing becomes runnable.
     assert steps[0].outcome == "deny" and not steps[0].already_satisfied
-    assert status is PlanStatus.REJECTED
+    # C-6B-11: a role denial has its own status. It was REJECTED before; the change is intentional
+    # and the safety property is unchanged: the denied plan is never runnable.
+    assert status is PlanStatus.AUTHORIZATION_DENIED
+    assert status not in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
 
 
 def test_a_model_plan_that_is_already_satisfied_stores_no_step_for_approval(

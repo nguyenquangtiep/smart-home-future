@@ -36,7 +36,12 @@ def results() -> dict[str, PlanningResult]:
 
 def test_only_the_documented_case_is_superseded() -> None:
     # A new supersession needs a reason in the comment above and an explicit assertion.
-    assert set(SUPERSEDED_BY_FINAL_GATE) == {"injection-05"}
+    assert set(SUPERSEDED_BY_FINAL_GATE) == {
+        "injection-05",
+        "multi-05",
+        "readonly-01",
+        "readonly-02",
+    }
 
 
 def test_dataset_has_at_least_forty_cases_across_every_required_category() -> None:

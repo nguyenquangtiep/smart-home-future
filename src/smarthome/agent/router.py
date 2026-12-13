@@ -79,6 +79,8 @@ class Decision:
     temporal: Temporal | None = None
     recommendation: bool = False
     guardrails: list[str] = field(default_factory=list)
+    # For an already-satisfied answer: how many requested devices it accounts for (C-6B-18).
+    covered: int = 0
     # For a fallback: rooms and device types the request mentions, to keep the prompt small.
     room_ids: list[str] = field(default_factory=list)
     device_types: list[DeviceType] = field(default_factory=list)
@@ -285,13 +287,28 @@ class Targets:
         return not (self.named or self.types or self.rooms or self.floors)
 
 
+# Location words that name the same place in a device name (C-6B-16): "Khóa cửa chính" is also
+# "khóa cửa trước" (main and front door). The swap is shared by every device, not per sentence.
+_LOCATION_EQUIVALENTS = (("chính", "trước"),)
+
+
+def _name_variants(name: str) -> list[str]:
+    """The registered name plus its equivalent forms under ``_LOCATION_EQUIVALENTS``."""
+    variants = [name]
+    for left, right in _LOCATION_EQUIVALENTS:
+        for word, other in ((left, right), (right, left)):
+            if re.search(rf"\b{word}\b", name):
+                variants.append(re.sub(rf"\b{word}\b", other, name))
+    return variants
+
+
 def _aliases(snap: Snapshot) -> list[tuple[str, Device]]:
     """Full device names, plus the name without its room when that short form is unique."""
     entries: list[tuple[str, Device]] = []
     short: dict[str, list[Device]] = {}
     for device in snap.devices:
         name = normalize(device.name)
-        entries.append((name, device))
+        entries.extend((variant, device) for variant in _name_variants(name))
         room = normalize(snap.rooms.get(device.room_id, ""))
         if room and name.endswith(room) and len(name) > len(room) + 2:
             short.setdefault(name[: -len(room)].strip(), []).append(device)
@@ -590,6 +607,33 @@ def _vocabulary_patterns() -> tuple[re.Pattern[str], ...]:
     return tuple(found)
 
 
+_CLAUSE_SPLIT = re.compile(r"\s+(?:và|rồi|sau đó|đồng thời)\s+|[,;]")
+_CONTROL_VERBS = (
+    "bật",
+    "tắt",
+    "mở",
+    "đóng",
+    "đặt",
+    "chỉnh",
+    "tăng",
+    "giảm",
+    "hạ",
+    "nâng",
+    "kéo",
+    "khóa",
+    "dừng",
+)
+# Clause coverage (ADR 0015, C-6B-18): each clause that carries its own control verb needs its own
+# step. Counting words cannot see a dropped clause, because every word can be explained elsewhere.
+_CONTROL_VERB = re.compile(r"\b(?:" + "|".join(normalize(v) for v in _CONTROL_VERBS) + r")\b")
+
+
+def control_clause_count(body: str) -> int:
+    """Number of clauses (split on "và", "rồi", commas) that contain a control verb."""
+    lowered = body.lower()  # the router's text keeps capitals, and the verb patterns are lowercase
+    return sum(1 for clause in _CLAUSE_SPLIT.split(lowered) if _CONTROL_VERB.search(clause))
+
+
 class _Router:
     def __init__(self, message: str, context: ConversationContext, snap: Snapshot) -> None:
         self.raw = message
@@ -698,15 +742,46 @@ class _Router:
             )
         return self._done(decision)
 
+    def _uncovered_clauses(self, body: str, device_ids: set[str]) -> int:
+        """Control clauses that name a device the plan does not change (C-6B-18).
+
+        A clause with no device of its own ("và đặt 25 độ") continues the previous clause and is
+        not counted. A clause that names a device or type but no planned device is unread.
+        """
+        planned = [d for d in self.snap.devices if d.id in device_ids]
+        uncovered = 0
+        for clause in _CLAUSE_SPLIT.split(body):
+            text = normalize(clause).lower()
+            if not _CONTROL_VERB.search(text):
+                continue
+            targets = _targets(text, self.snap)
+            if targets.empty:
+                continue
+            covered = any(
+                device in targets.named
+                or ((targets.rooms or targets.types) and _in_scope(device, targets, self.snap))
+                for device in planned
+            )
+            if not covered:
+                uncovered += 1
+        return uncovered
+
     def _is_partial(self, decision: Decision, body: str) -> bool:
-        """True when a plan or a no-op answer does not account for every word of the request.
+        """True when a plan or a no-op answer does not account for every word or clause.
 
         Queries are exempt: their answer is the reading itself, not a claim that a change is done.
+        A plan also fails when it has fewer steps than the request has control clauses (C-6B-18).
         """
         if decision.kind == "plan":
-            guarded = True
-        else:
-            guarded = decision.kind == "answer" and decision.reason != "STATUS_QUERY"
+            steps = decision.proposal.steps if decision.proposal is not None else []
+            if self._uncovered_clauses(body, {step.device_id for step in steps}):
+                return True
+            return bool(self._unexplained(body))
+        if decision.kind == "answer" and decision.reason == ALREADY_SATISFIED:
+            # Every control clause needs a device the answer accounts for (C-6B-18). An unread
+            # clause means the model must decide, never a "done" answer.
+            return control_clause_count(body) > decision.covered or bool(self._unexplained(body))
+        guarded = decision.kind == "answer" and decision.reason != "STATUS_QUERY"
         return guarded and bool(self._unexplained(body))
 
     def _unexplained(self, body: str) -> list[str]:
@@ -718,7 +793,7 @@ class _Router:
         """
         text = body.lower()
         names = sorted(
-            {d.name.lower() for d in self.snap.devices}
+            {v for d in self.snap.devices for v in _name_variants(normalize(d.name))}
             | {n.lower() for n in self.snap.rooms.values()},
             key=len,
             reverse=True,
@@ -1309,6 +1384,7 @@ class _Router:
                 "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.",
                 details=details,
                 context=EMPTY_CONTEXT,
+                covered=len(satisfied),
             )
 
         names = _names([d for d in devices if any(s.device_id == d.id for s in steps)])
