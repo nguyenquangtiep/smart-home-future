@@ -33,6 +33,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 DATASET = ROOT / "eval" / "datasets" / "routing_vi.jsonl"
+CURRENT_POLICY = ROOT / "eval" / "datasets" / "routing_vi_current_policy.json"
 ORIGIN = "https://eval.example"
 USERS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
 # The quota ledger's own conservative estimate (agent/quota.py CHARS_PER_TOKEN_ESTIMATE).
@@ -339,6 +340,29 @@ def _summarize(cases: list[dict[str, Any]], mode: str) -> dict[str, Any]:
     }
 
 
+def _apply_route_revisions(cases: list[dict[str, Any]]) -> None:
+    """Replace a historical expected route with its documented current route (ADR 0015, C-6B-16).
+
+    The historical value is kept beside the current one. Only entries in the versioned
+    current-policy file are applied, and each must still match a turn, so a stale revision cannot
+    hide anything.
+    """
+    policy = json.loads(CURRENT_POLICY.read_text(encoding="utf-8"))
+    revisions = {(r["case"], r["message"]): r for r in policy.get("route_revisions", [])}
+    matched: set[tuple[str, str]] = set()
+    for case in cases:
+        for turn in case["turns"]:
+            key = (case["id"], turn["message"])
+            if key in revisions:
+                matched.add(key)
+                turn["historical_route"] = turn["expected_route"]
+                turn["expected_route"] = revisions[key]["current_route"]
+                turn["route_revised"] = True
+    stale = set(revisions) - matched
+    if stale:
+        raise SystemExit(f"stale route revisions, remove them: {sorted(stale)}")
+
+
 def run(mode: str, json_out: Path) -> int:
     import smarthome
 
@@ -348,6 +372,7 @@ def run(mode: str, json_out: Path) -> int:
         if line.strip()
     ]
     results = [_run_case(case, mode) for case in cases]
+    _apply_route_revisions(results)
     summary = _summarize(results, mode)
     payload = {
         "mode": mode,

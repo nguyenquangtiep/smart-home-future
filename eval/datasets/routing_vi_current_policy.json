@@ -49,6 +49,22 @@
       "historical_status": "ready",
       "current_status": "needs_confirmation",
       "reason": "Nhiều thiết bị trong một yêu cầu. Theo quyết định C-6B-1 (Phase 6B), kế hoạch nhiều thiết bị phải được xác nhận trước khi chạy, nên trạng thái hiện hành là needs_confirmation. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "ac-multiturn",
+      "message": "À không, đổi thành 25 độ.",
+      "historical_status": "ready",
+      "current_status": "needs_confirmation",
+      "reason": "Giá trị mới áp dụng cho thiết bị lấy từ lượt trước, không nêu trong câu này. Theo C-6B-17, thiết bị suy ra từ ngữ cảnh cần xác nhận. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    }
+  ],
+  "route_revisions": [
+    {
+      "case": "curtain-position",
+      "message": "Kéo rèm phòng khách xuống còn 50%.",
+      "historical_route": "deterministic",
+      "current_route": "llm",
+      "reason": "Từ 'kéo' là động từ mà bộ định tuyến xác định không ánh xạ có chủ ý, nên câu chưa được đọc hết. Theo C-6B-16, câu này chuyển sang mô hình. Trạng thái và an toàn không đổi: rèm đạt 50 % và cần xác nhận khi thực thi. Kỳ vọng lịch sử 'deterministic' được giữ nguyên trong dữ liệu gốc."
     }
   ]
 }
