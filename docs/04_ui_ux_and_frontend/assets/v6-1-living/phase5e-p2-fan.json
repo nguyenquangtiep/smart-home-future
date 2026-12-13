@@ -1,0 +1,31 @@
+{
+  "runId": "p2",
+  "measuredAt": "2026-12-13T03:38:13.415Z",
+  "windowMs": 4000,
+  "rows": [
+    {
+      "condition": "fan-on-normal-motion",
+      "frames": 4,
+      "windowMs": 4000,
+      "confirmedOn": true
+    },
+    {
+      "condition": "fan-on-reduced-motion",
+      "frames": 3,
+      "windowMs": 4000,
+      "confirmedOn": true
+    },
+    {
+      "condition": "fan-off-normal-motion",
+      "frames": 2,
+      "windowMs": 4000,
+      "confirmedOn": false
+    }
+  ],
+  "postsDuringMeasure": [
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands"
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

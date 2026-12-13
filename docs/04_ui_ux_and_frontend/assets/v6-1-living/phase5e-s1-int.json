@@ -1,0 +1,142 @@
+{
+  "runId": "s1",
+  "measuredAt": "2026-12-13T03:32:03.651Z",
+  "steps": [
+    {
+      "scenario": "A-morning-daylight",
+      "confirmed": [
+        true,
+        true,
+        true
+      ],
+      "image": "phase5e-s1-int-a-morning.png",
+      "counters": {
+        "frames": 29,
+        "drawCalls": 424,
+        "triangles": 404394,
+        "programs": 16,
+        "activeLights": 11
+      }
+    },
+    {
+      "scenario": "B-midday-ac-fan-curtain",
+      "confirmed": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "image": "phase5e-s1-int-b-midday.png",
+      "counters": {
+        "frames": 46,
+        "drawCalls": 382,
+        "triangles": 403890,
+        "programs": 16,
+        "activeLights": 11
+      },
+      "fanIdleFramesOn": 1
+    },
+    {
+      "scenario": "C-evening-lights-tv",
+      "confirmed": [
+        true,
+        true,
+        true
+      ],
+      "image": "phase5e-s1-int-c-evening.png",
+      "counters": {
+        "frames": 66,
+        "drawCalls": 424,
+        "triangles": 404394,
+        "programs": 17,
+        "activeLights": 15
+      }
+    },
+    {
+      "scenario": "D-upper-floor-kept-state",
+      "image": "phase5e-s1-int-d-upper-floor.png",
+      "counters": {
+        "frames": 82,
+        "drawCalls": 174,
+        "triangles": 140702,
+        "programs": 22,
+        "activeLights": 12
+      }
+    },
+    {
+      "scenario": "E-fan-off-idle",
+      "confirmed": [
+        true
+      ],
+      "fanIdleFramesOff": 1
+    },
+    {
+      "scenario": "G-reduced-motion-fan-on",
+      "fanIdleFramesReduced": 5
+    },
+    {
+      "scenario": "H-home-switch-legacy",
+      "image": "phase5e-s1-int-h-legacy-home.png"
+    },
+    {
+      "scenario": "H-home-switch-back-living",
+      "image": "phase5e-s1-int-h-back-living.png",
+      "tvConfirmed": {
+        "value": true,
+        "status": "simulated"
+      }
+    }
+  ],
+  "counters": [
+    {
+      "quality": "low",
+      "counters": {
+        "frames": 22,
+        "drawCalls": 69,
+        "triangles": 47330,
+        "programs": 14,
+        "activeLights": 11
+      },
+      "image": "phase5e-s1-int-f-quality-low.png"
+    },
+    {
+      "quality": "medium",
+      "counters": {
+        "frames": 9,
+        "drawCalls": 183,
+        "triangles": 146468,
+        "programs": 15,
+        "activeLights": 12
+      },
+      "image": "phase5e-s1-int-f-quality-medium.png"
+    },
+    {
+      "quality": "high",
+      "counters": {
+        "frames": 10,
+        "drawCalls": 239,
+        "triangles": 314838,
+        "programs": 15,
+        "activeLights": 12
+      },
+      "image": "phase5e-s1-int-f-quality-high.png"
+    }
+  ],
+  "postsWhileChanging": [
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands",
+    "http://localhost:5173/api/v1/homes/home-living/commands"
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

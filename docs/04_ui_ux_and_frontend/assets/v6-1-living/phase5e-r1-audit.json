@@ -1,0 +1,129 @@
+{
+  "runId": "r1",
+  "measuredAt": "2026-12-13T03:27:14.732Z",
+  "rooms": [
+    {
+      "room": "Sảnh vào",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-foyer-day.png"
+    },
+    {
+      "room": "Phòng khách",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-living-day.png"
+    },
+    {
+      "room": "Bếp",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-kitchen-day.png"
+    },
+    {
+      "room": "Phòng ăn",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-dining-day.png"
+    },
+    {
+      "room": "Phòng ngủ khách",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-guest-day.png"
+    },
+    {
+      "room": "WC tầng trệt",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-wc-ground-day.png"
+    },
+    {
+      "room": "Phòng ngủ chính",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-master-day.png"
+    },
+    {
+      "room": "Phòng ngủ thứ hai",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-bedroom2-day.png"
+    },
+    {
+      "room": "WC tầng lầu",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-wc-upper-day.png"
+    },
+    {
+      "room": "Hành lang",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-hall-day.png"
+    },
+    {
+      "room": "Phòng làm việc",
+      "period": "Trưa",
+      "image": "phase5e-r1-audit-study-day.png"
+    },
+    {
+      "room": "Sảnh vào",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-foyer-night.png"
+    },
+    {
+      "room": "Phòng khách",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-living-night.png"
+    },
+    {
+      "room": "Bếp",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-kitchen-night.png"
+    },
+    {
+      "room": "Phòng ăn",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-dining-night.png"
+    },
+    {
+      "room": "Phòng ngủ khách",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-guest-night.png"
+    },
+    {
+      "room": "WC tầng trệt",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-wc-ground-night.png"
+    },
+    {
+      "room": "Phòng ngủ chính",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-master-night.png"
+    },
+    {
+      "room": "Phòng ngủ thứ hai",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-bedroom2-night.png"
+    },
+    {
+      "room": "WC tầng lầu",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-wc-upper-night.png"
+    },
+    {
+      "room": "Hành lang",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-hall-night.png"
+    },
+    {
+      "room": "Phòng làm việc",
+      "period": "Đêm",
+      "image": "phase5e-r1-audit-study-night.png"
+    }
+  ],
+  "floors": [
+    {
+      "floor": "Tầng trệt",
+      "image": "phase5e-r1-audit-ground-floor.png"
+    },
+    {
+      "floor": "Tầng lầu",
+      "image": "phase5e-r1-audit-upper-floor.png"
+    }
+  ],
+  "postsDuringAudit": [],
+  "pageErrors": [],
+  "blocked": null
+}

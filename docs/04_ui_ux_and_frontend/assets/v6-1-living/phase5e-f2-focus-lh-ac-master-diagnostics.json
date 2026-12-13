@@ -1,0 +1,20 @@
+{
+  "label": "phase5e-f2-focus-lh-ac-master",
+  "takenAt": "2026-12-13T03:24:47.739Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 16,
+  "memory": {
+    "usedMB": 64,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1197,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 30,
+    "drawCalls": 431,
+    "programs": 16
+  }
+}

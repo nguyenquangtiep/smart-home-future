@@ -1,0 +1,24 @@
+{
+  "runId": "f1",
+  "device": "lh-ac-master",
+  "measuredAt": "2026-12-13T03:17:33.585Z",
+  "steps": [
+    {
+      "state": "focus-off",
+      "image": "phase5e-f1-focus-lh-ac-master-1-focus-off.png"
+    },
+    {
+      "state": "focus-on-cooling-confirmed",
+      "confirmed": true,
+      "image": "phase5e-f1-focus-lh-ac-master-2-focus-on-cool.png"
+    },
+    {
+      "state": "focus-after-off-confirmed",
+      "confirmed": true,
+      "image": "phase5e-f1-focus-lh-ac-master-3-focus-off-after.png"
+    }
+  ],
+  "postsDuringCameraMoves": [],
+  "pageErrors": [],
+  "blocked": null
+}

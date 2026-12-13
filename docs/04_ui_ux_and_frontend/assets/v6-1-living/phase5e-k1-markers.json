@@ -1,0 +1,30 @@
+{
+  "runId": "k1",
+  "measuredAt": "2026-12-13T03:20:38.508Z",
+  "steps": [
+    {
+      "state": "overview-smart-default",
+      "image": "phase5e-k1-markers-1-overview-smart.png",
+      "attentionNotice": true
+    },
+    {
+      "state": "upper-all",
+      "image": "phase5e-k1-markers-2-upper-all.png"
+    },
+    {
+      "state": "upper-smart",
+      "image": "phase5e-k1-markers-3-upper-smart.png"
+    },
+    {
+      "state": "upper-hidden",
+      "image": "phase5e-k1-markers-4-upper-hidden.png"
+    },
+    {
+      "state": "living-inspection-smart",
+      "image": "phase5e-k1-markers-5-living-inspection-smart.png"
+    }
+  ],
+  "postsWhileChanging": [],
+  "pageErrors": [],
+  "blocked": null
+}
