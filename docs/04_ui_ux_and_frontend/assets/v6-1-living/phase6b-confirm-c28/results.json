@@ -1,0 +1,101 @@
+{
+  "results": [
+    {
+      "name": "B1 multi-device request creates a pending server plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1 zero device commands before confirmation",
+      "ok": true,
+      "detail": "commands 0 -> 0"
+    },
+    {
+      "name": "B1 plan has the two expected devices",
+      "ok": true,
+      "detail": "steps=dev-living-light,dev-living-ac"
+    },
+    {
+      "name": "B1 card shows the first device name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1 card shows the second device name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1 card shows the run button awaiting approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 cancellation sets the server status to rejected",
+      "ok": true,
+      "detail": "status=rejected"
+    },
+    {
+      "name": "B2 cancellation sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B3 approval runs the displayed plan",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "name": "B3 exactly one command per device step",
+      "ok": true,
+      "detail": "commands +2, steps 2"
+    },
+    {
+      "name": "B4 stored plan exposes its digest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B4 duplicate approval refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "B4 duplicate approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B5 excluded device absent from any runnable plan",
+      "ok": true,
+      "detail": "steps=none"
+    },
+    {
+      "name": "B5 exclusion request sends zero commands",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    {
+      "plan": "124afd9f36aa45ef9e6a66446d79b984",
+      "steps": [
+        {
+          "device_id": "dev-living-light",
+          "device_name": "Đèn trần phòng khách",
+          "capability": "on_off",
+          "value": true,
+          "needs_confirmation": false
+        },
+        {
+          "device_id": "dev-living-ac",
+          "device_name": "Điều hòa phòng khách",
+          "capability": "on_off",
+          "value": true,
+          "needs_confirmation": false
+        }
+      ],
+      "status": "pending_approval"
+    }
+  ]
+}

@@ -549,7 +549,7 @@ Mã cuối cùng: commit sẽ được ghi trong `reports/PROJECT_STATUS.md`. C�
 - Kiểm thử định tuyến không đầy đủ: 7 đạt (`test_router_fallback_6b.py`), gồm hai kiểm thử vị từ trạng thái.
 - Kiểm thử thời gian: 16 đạt (`test_temporal_interpretation_6b.py`).
 - Ruff check và format: đạt.
-- Tài liệu: xem kết quả chạy `tests/unit/test_docs.py` ghi trong mục 16.10.
+- Tài liệu: 255 đạt (`tests/unit/test_docs.py`, chạy ngày 2026-12-13, sau khi cập nhật mục 16).
 
 ### 16.9 Chưa thực hiện và giới hạn
 
@@ -558,3 +558,40 @@ Mã cuối cùng: commit sẽ được ghi trong `reports/PROJECT_STATUS.md`. C�
 - IND-12 chờ quyết định của chủ dự án.
 - PostgreSQL (migration 0011 và giao dịch đồng thời), mô hình thật, và rà soát độc lập bộ dữ liệu vẫn là yêu cầu phát hành.
 - Các tài liệu trung tâm (DECISION_REGISTER, PROJECT_STATUS, PROJECT_SUMMARY, SYSTEM_WALKTHROUGH, LEARNING_GUIDE) được cập nhật trong đợt này ở mức ghi nhận; chi tiết đầy đủ theo mục 16.
+
+## 17. Kiểm thử trình duyệt xác nhận kế hoạch (2026-12-13)
+
+**Tóm tắt:** đã chạy kịch bản trình duyệt thật (Chrome qua `playwright-core`) trên API cục bộ ở chế độ bộ nhớ và Vite, nhà mẫu `home-demo`, người dùng chủ nhà qua định danh phát triển. Kết quả: **15/15 kiểm tra đạt** ở lần chạy `c28`. Đây là kiểm thử đường xác định (router), không phải kiểm thử mô hình. Kịch bản chưa chứng minh được phần hiển thị loại trừ và cảnh báo trong thẻ kế hoạch.
+
+**Mã:** `web/qa/phase6b-confirmation-browser.mjs`. Bằng chứng: `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase6b-confirm-c28/`.
+
+| Kiểm tra | Kết quả | Đọc từ đâu |
+|---|---|---|
+| Yêu cầu nhiều thiết bị tạo một kế hoạch chờ | Đạt | API (`GET plans`) |
+| Số lệnh trước xác nhận bằng 0 | Đạt (0 → 0) | API (`GET commands`) |
+| Kế hoạch có đúng hai thiết bị | Đạt | API (bước của kế hoạch) |
+| Thẻ hiển thị tên cả hai thiết bị và nút "Thực hiện" | Đạt | Giao diện |
+| Hủy kế hoạch: trạng thái `rejected`, 0 lệnh | Đạt | API |
+| Duyệt kế hoạch đang hiển thị: `succeeded`, đúng 2 lệnh | Đạt (+2 cho 2 bước) | API |
+| Duyệt lại cùng kế hoạch: bị từ chối 409, 0 lệnh | Đạt | API, gửi digest đã lưu |
+| Yêu cầu có loại trừ: không có kế hoạch có thiết bị bị loại | Đạt, theo cách từ chối an toàn | API và ảnh chụp `b5-exclusion.png` |
+
+**Phát hiện từ ảnh chụp B5:** với yêu cầu "…, trừ điều hòa phòng khách", trợ lý trả lời "Tôi chưa hiểu hết yêu cầu này nên chưa thể đề xuất an toàn" và không tạo kế hoạch. Đây là hành vi fail-closed đúng yêu cầu. Nó cũng có nghĩa là **chưa có kế hoạch nào có loại trừ được hiển thị trong thẻ**, nên mục "loại trừ và cảnh báo hiển thị" chưa được xác minh trên trình duyệt.
+
+**Lần chạy không hợp lệ (giữ nguyên, có nhãn):**
+- `phase6b-confirm-c26-invalid-run1`: 11/14. Lỗi do script tra trạng thái bằng danh sách lọc (đã sửa), không phải lỗi sản phẩm.
+- `phase6b-confirm-c27-invalid-run2-dirty-api-state`: lỗi vì API còn kế hoạch chờ từ lần 1. API đã khởi động lại với trạng thái sạch trước `c28`.
+
+**Chưa thực hiện trong đợt này:** kiểm tra thay đổi trạng thái giữa chừng, hết hạn, quyền thay đổi trên trình duyệt (các kiểm thử này có trong bộ kiểm thử đơn vị/API), và kiểm tra thẻ với loại trừ thành công.
+
+## 18. Trạng thái còn lại sau đợt này
+
+| Hạng mục | Trạng thái |
+|---|---|
+| CON-09, CON-10, CON-11 (phủ định, loại trừ) | **Chưa sửa.** Cần bộ phân tích loại trừ có cấu trúc. Chưa làm trong đợt này. |
+| CTX-02, CTX-04, CTX-05 (nhiều lượt) | **Chưa sửa.** Cần kiểm tra fixture và thực thi mô phỏng hoặc chuyển trạng thái có ghi tài liệu. |
+| IND-12 ("tối nay") | **Chưa có quyết định của chủ dự án; chú thích không đổi trong đợt này.** Chú thích kỳ vọng xác nhận tức thì, nhưng hệ thống hiện trả lời là lời khuyên vì không đặt lịch. Đây là khoảng cách chính sách, không phải lỗi đã sửa. Xem mục 16.8. |
+| Tám ca định tuyến "ready" → "needs_confirmation" | **Chưa sửa kỳ vọng.** Cần kiểm tra từng ca theo chính sách xác nhận. |
+| Mô hình thật, PostgreSQL 0011, đồng thời PostgreSQL, rà soát độc lập | Mở, là yêu cầu phát hành. |
+
+**Kết luận chấp nhận:** Phase 6B **chưa được chấp nhận**. Các điều kiện còn thiếu: loại trừ (3 ca), nhiều lượt (3 ca), kiểm tra trình duyệt chưa bao phủ loại trừ hiển thị, và tài liệu trung tâm.

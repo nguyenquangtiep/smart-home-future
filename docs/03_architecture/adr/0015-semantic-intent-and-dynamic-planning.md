@@ -540,7 +540,7 @@ Khi mục tiêu là khóa (thiết bị bảo mật) và câu không gọi tên 
 ### 16.5 Phạm vi chưa bao gồm
 
 - Chuyển đổi ngữ cảnh nhiều lượt khi mô hình hỏi lại: `next_context` vẫn lấy từ đầu vào; ghi là giới hạn đã biết.
-- Thời gian tương đối (mục 16.6 sau đây sẽ bổ sung khi triển khai).
+- Thời gian tương đối: xem mục 16.8 (thời gian và vị từ trạng thái).
 
 ### 16.6 Ngoại lệ: phủ định vẫn là `clarify`
 
