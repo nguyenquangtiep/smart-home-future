@@ -218,3 +218,13 @@ Chọn thiết bị trong khung "Kiểm tra chi tiết" → `inspectDevice` đ�
 Quạt, rèm và đồng hồ nhà: `useReducedMotion` theo dõi cài đặt giảm chuyển động trong lúc đang mở trang ([mục 18.27.7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
 
 Hạn chế: góc nhìn tổng quan vẫn để điểm đánh dấu tivi che giữa màn hình (P5E-1). Hành lang chưa đạt (P5E-6).
+
+## Hành lang, ánh sáng ban đêm và điều hướng tầng (Phase 5E, chấp nhận cục bộ, 2026-12-13)
+
+Camera phòng hẹp: `roomInspectionPose` (`livingRoomCamera.ts`) tìm cạnh không có tường của chính phòng bằng `openSides`, đo khoảng nhìn qua cạnh đó bằng `distanceToFirstWall` (dừng ở tường hoặc phần cầu thang ở tầng thấp hơn) và nhắm tới đó nếu đủ 2 m. Không đủ thì giữ tâm phòng ([mục 18.28.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+Chọn tầng: `chooseFloor` (`ModelPage.tsx`) thoát khỏi xem phòng hoặc thiết bị ở tầm mắt và đưa camera về tầng đã chọn ([mục 18.28.5](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+Ánh sáng: không đổi mã chiếu sáng. Bằng chứng và phương pháp đo nằm ở [mục 18.28.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+Trạng thái đối tượng: `applianceStates` chỉ cho nguồn bật hoặc tắt từ `confirmed` và `simulated`. Kiểm thử bao phủ cả sáu giá trị của backend.

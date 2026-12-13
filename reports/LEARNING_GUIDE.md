@@ -493,3 +493,11 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Số đo phải đủ mịn để tách điều kiện.** Trên SwiftShader khung hình chỉ chạy khoảng một khung mỗi giây, nên số khung trong 4 giây không phân biệt được quạt bật, tắt và giảm chuyển động. Ghi kết luận "không đủ bằng chứng" thay vì đọc số như thật.
 - **Đếm lệnh phải bật trước mọi thay đổi.** Bộ đếm POST đầu tiên chỉ bật khi gửi lệnh có chủ đích, nên không chứng minh được gì về thao tác khác. Đợt sau đếm riêng từng thay đổi giao diện và cho 0 lệnh.
 - **Một ca kiểm thử sai nhãn vẫn là bằng chứng.** Lần chụp `f2` ghi nhãn "làm lạnh" trong khi chế độ là hút ẩm. Giữ bản ghi, ghi chú sai nhãn, và chụp lại thành `f3`.
+
+## Bài học V6.1 (Phase 5E, chấp nhận cục bộ)
+
+- **Nút không có tác dụng là lỗi điều hướng, không phải lỗi hình học.** Nút tầng đổi biến nhưng camera vẫn nằm trong phòng, nên người dùng thấy nút hỏng. Trước khi sửa mô hình, hãy kiểm tra trạng thái nào đang ghi đè camera.
+- **Ảnh hỏng vẫn là bằng chứng, nhưng phải ghi nhãn.** Ảnh tầng trong kiểm toán chụp khi camera còn trong phòng. Đã giữ và ghi là không hợp lệ, rồi chụp lại với bản đã sửa.
+- **Quy tắc hình học cho phòng hẹp thay cho tên phòng.** Cạnh hở được suy ra từ tường của chính phòng, và tầm nhìn được kiểm bằng tường và cầu thang. Không ai phải viết ngoại lệ cho hành lang.
+- **Đo ánh sáng cần vùng cố định.** Chọn vùng và công thức trước, rồi đo. Chênh lệch nhỏ (rèm mở và đóng) được ghi là giới hạn, không phải lỗi để sửa.
+- **Đừng biến số liệu xấp xỉ thành kết luận.** Số khung SwiftShader không tách được điều kiện quạt. Hiệu năng thật cần GPU và thiết bị thật.

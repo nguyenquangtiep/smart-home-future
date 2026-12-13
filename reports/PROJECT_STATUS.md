@@ -264,3 +264,18 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Hiệu năng:** đo bằng SwiftShader, số liệu chưa đủ kết luận. Cần đợt đo trên GPU vật lý và thiết bị di động riêng.
 - **Lỗi đã sửa trong đợt:** quạt, rèm và đồng hồ nhà không dừng chuyển động khi người dùng bật giảm chuyển động giữa chừng. Đã dùng hook dùng chung `useReducedMotion`.
 - **Không làm:** không push, merge hay deploy. Không gọi nhà cung cấp LLM bên ngoài.
+
+## V6.1 Phase 5E chấp nhận cục bộ; Phase 6A đề xuất (2026-12-13)
+
+- **Phase 5E: chấp nhận cục bộ** ([mục 18.28](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Thay thế trạng thái "chưa chấp nhận" ở trên.
+- **Hành lang và cầu thang (P5E-6):** quy tắc hình học dùng chung cho phòng hẹp có một cạnh hở. Ảnh trước và sau được lưu. WC tầng trệt giữ nguyên.
+- **Ánh sáng buổi tối và ban đêm (P5E-7):** 26/26 lệnh được backend xác nhận. Đo độ sáng ở vùng cố định: không cháy sáng, không rò sáng sang phòng bên. Giữ nguyên ánh sáng.
+- **Lỗi điều hướng đã sửa:** chọn tầng nay thoát khỏi xem phòng ở tầm mắt.
+- **Kiểm toán 13 không gian:** 11 phòng trong nhà ngày và đêm; vườn và ban công có ảnh đầy đủ kích thước.
+- **Auto:** so sánh Thấp và Tự động ở cảnh đêm, cả hai hiển thị đúng.
+- **Không gửi lệnh:** 14/14 thay đổi giao diện, 0 POST.
+- **Chuyển sang giai đoạn sau:** đo GPU vật lý, mobile, PostgreSQL và LLM thật là yêu cầu phát hành (Phase 6F và 7).
+- **Phase 6A:** đã kiểm kê và đề xuất ([tài liệu](../docs/06_ai_engineering/PHASE_6A_AI_ARCHITECTURE_INVENTORY.md)). Chưa triển khai; chờ duyệt.
+- **Kiểm thử (kết quả thực tế, không gộp):** Vitest 615/615; `tsc` và build đạt; tài liệu 245/245. Backend đầy đủ (lịch sử, mã không đổi): 1929 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. `run_eval.py`: 61/61 hiện hành, 60/61 lịch sử. Hội thoại mô phỏng: 54/57, ba ca đã biết. LLM thật: không chạy.
+- **Commit:** `c3877b3`, `04c8b68`, `289ff99` và các commit trước của Phase 5E.
+- **Không làm:** không đẩy, không hợp nhất, không triển khai, không gọi LLM thật.

@@ -5023,3 +5023,208 @@ Ba loại đánh giá được tách bạch: định tuyến xác định (khôn
 - Không gọi nhà cung cấp LLM bên ngoài.
 - Các tệp của người dùng (chưa theo dõi và đã theo dõi) được giữ nguyên. Các tệp `eval/results/*.json` và `phase4*.png` không được đưa vào commit này.
 - Chỉ dừng tiến trình do phiên này khởi tạo, sau khi kiểm tra PID và dòng lệnh.
+
+## 18.28 Phase 5E: kết thúc, chấp nhận cục bộ
+
+### 18.28.1 Tóm tắt điều hành
+
+Phase 5E hoàn tất ở mức chấp nhận cục bộ. Ba việc còn lại được xử lý như sau.
+
+- **P5E-6 (hành lang và cầu thang):** camera ở hành lang tầng lầu từng nhìn vào khối tường gần, cầu thang không đọc được. Đã sửa bằng quy tắc hình học dùng chung: phòng hẹp có đúng một cạnh hở sẽ nhìn qua cạnh hở đó, dừng ở bức tường đầu tiên hoặc cầu thang phía trước. Phòng không thoả điều kiện giữ góc nhìn cũ. Ảnh trước và sau cùng đường camera đã được lưu.
+- **P5E-7 (ánh sáng buổi tối và ban đêm):** đã chụp các cảnh có trạng thái thiết bị thật (26 lệnh, đều được backend xác nhận). Đo độ sáng ở vùng cố định và không thấy lỗi đáng kể (không cháy sáng, không rò sáng sang phòng bên). **Giữ nguyên ánh sáng**, không chỉnh.
+- **P5E-8 (hiệu năng):** theo quyết định của chủ dự án, đo trên GPU và thiết bị di động được **chuyển sang Phase 6F và Phase 7**. Số liệu SwiftShader hiện có được giữ nguyên và chỉ dùng để so sánh tương đối.
+
+Phase 5E được chấp nhận cục bộ khi các tiêu chí trong mục 18.28.8 đạt. Phase 6A đã được kiểm kê và đề xuất ([tài liệu 6A](../06_ai_engineering/PHASE_6A_AI_ARCHITECTURE_INVENTORY.md)), chưa triển khai.
+
+### 18.28.2 Hành lang và cầu thang (P5E-6)
+
+**Nguyên nhân.** Hành lang tầng lầu (`lh-hall`, 2 m × 3 m) không có tường ở cạnh phía đông; cạnh này mở ra khoảng cầu thang và phòng làm việc. Camera phòng cũ đặt ở góc xa cửa và nhắm vào tâm phòng, cách khoảng 1 m, nên khung hình chủ yếu là các khối tường lân cận.
+
+**Quy tắc dùng chung (`livingRoomCamera.ts`).**
+
+```mermaid
+flowchart TD
+  A[Phòng trong nhà] --> B{Cạnh ngắn ≤ 2,5 m?}
+  B -- không --> Z[Giữ góc nhìn tâm phòng]
+  B -- có --> C{Đúng một cạnh không có tường của chính phòng?}
+  C -- không --> Z
+  C -- có --> D[Đo khoảng nhìn thông thoáng qua cạnh hở, tối đa 2,5 m]
+  D --> E{Khoảng nhìn ≥ 2 m?}
+  E -- không --> Z
+  E -- có --> F[Nhắm qua cạnh hở, dừng trước tường hoặc đoạn cầu thang đầu tiên]
+```
+
+- **Cạnh hở** được suy ra từ chính các đoạn tường của phòng; không có tên phòng nào trong mã.
+- **Cầu thang** chỉ chắn tầm nhìn ở tầng thấp hơn, vì cầu thang đi lên từ đó. Trên tầng cao, phần đầu cầu thang là lối đi thoáng.
+- Hằng số: `NARROW_ROOM_SIDE` 2,5 m; `OPENING_REACH` 2,5 m; `MIN_OPENING_VIEW` 2 m.
+
+**Kết quả.** Hành lang tầng lầu nhìn qua lối vào cầu thang, thấy lan can, bàn làm việc, giường và cây xanh ở phòng bên. Phòng WC tầng trệt, có cạnh hở cùng cầu thang nhưng cầu thang chắn ở tầng này, **giữ nguyên** góc nhìn tâm phòng. Hai ảnh trước và sau:
+
+- Trước: `phase5e-r1-audit-hall-day.png`. Sau: `phase5e-h2-hall-hall-after.png`.
+- WC tầng trệt: trước `phase5e-r1-audit-wc-ground-day.png`, sau `phase5e-h2-hall-wc-ground-after.png` (không đổi).
+- Bằng chứng so sánh: `phase5e-h1-hall.json` (lần đầu, quy tắc chưa có kiểm tra tường; WC tầng trệt hướng vào tường cầu thang, nên đã bị loại bỏ) và `phase5e-h2-hall.json` (bản sửa).
+
+**Kiểm thử.** `livingRoomCamera.test.ts` (15 ca): hành lang nhắm về phía đông, phòng khách giữ tâm phòng, camera nằm trong phòng ở đúng độ cao mắt, WC tầng trệt giữ tâm phòng vì cầu thang chắn.
+
+**Giới hạn còn lại.** Khối tường xám ở tiền cảnh bên phải khung hành lang vẫn lớn. Đó là tường của phòng bên cạnh và chưa được cắt. Ghi nhận như giới hạn, không phải lỗi hình học.
+
+**Góc nhìn khác.** Sau thay đổi, chỉ góc nhìn tập trung thiết bị được chụp lại trên trình duyệt (khung TV ban đêm, `phase5e-l2-light-s3-living-tv-device-focus.png`), và không phát sinh lỗi trang. Các phòng khác không đổi theo kiểm thử đơn vị (mỗi phòng khác phòng hẹp vẫn nhìn vào tâm phòng). Chưa chụp lại toàn bộ kiểm toán sau thay đổi; bảng ở mục 18.28.4 dùng ảnh trước thay đổi cho các phòng này.
+
+### 18.28.3 Ánh sáng buổi tối và ban đêm (P5E-7)
+
+**Phương pháp.** Chạy `web/qa/phase5e-lighting.mjs` (`l2`, bản đã sửa điều hướng tầng). Mỗi cảnh đặt trạng thái thiết bị bằng lệnh thật và chờ backend xác nhận; 26/26 lệnh được xác nhận. Khung hình là ảnh canvas đầy đủ kích thước.
+
+**Vùng đo cố định** (tính trên ảnh gốc, không cắt theo nội dung):
+
+- Toàn khung: toàn bộ canvas.
+- Trung tâm 60%: khung giữa, từ 20% đến 80% chiều cao và chiều rộng.
+- Tỉ lệ điểm sáng bão hòa: điểm ảnh có độ sáng từ 250 trở lên.
+- Tỉ lệ điểm tối: điểm ảnh có độ sáng dưới 40.
+
+| Khung | Cảnh | Trung bình trung tâm | Trung bình toàn khung | P99 | Bão hòa | Điểm tối |
+|---|---|---|---|---|---|---|
+| `s1-living` | Hoàng hôn, đèn phòng khách bật | 172,7 | 174,1 | 222 | 0,01% | 0,8% |
+| `s1-dining` | Hoàng hôn, đèn ăn bật | 175,5 | 177,1 | 233 | 0,01% | 0,7% |
+| `s2-living` | Đêm, đèn phòng khách bật, rèm đóng | 116,0 | 105,0 | 198 | 0,01% | 6,6% |
+| `s2-dining-dark-adjacent` | Đêm, phòng ăn tối, liền kề | 87,4 | 85,1 | 133 | 0,01% | 13,6% |
+| `s3-living-tv-room` | Đêm, chỉ TV bật | 79,0 | 85,1 | 188 | 0,01% | 7,4% |
+| `s3-living-tv-device-focus` | Đêm, góc nhìn TV | 144,4 | 120,8 | 230 | 0,01% | 3,9% |
+| `s4a-master-curtain-open` | Đêm, phòng ngủ chính, rèm mở | 79,4 | 82,1 | 228 | 0,01% | 29,8% |
+| `s4b-master-curtain-closed` | Đêm, phòng ngủ chính, rèm đóng | 77,2 | 81,2 | 228 | 0,01% | 30,0% |
+
+**Đọc kết quả.**
+
+- **Không cháy sáng.** Tỉ lệ điểm bão hòa dưới 0,02% ở mọi khung.
+- **Ánh sáng nội thất đọc được.** Phòng khách lúc đêm có vệt sáng ấm trên sàn và sofa; phòng ăn tối bên cạnh tối hơn rõ rệt (trung bình 87 so với 116) và không nhận ánh sáng từ phòng khách. Điểm sáng ở phòng ăn là cửa sổ và bầu trời.
+- **Hoàng hôn gần ban ngày.** Các khung hoàng hôn sáng gần như ban ngày, nên đèn gần như không đổi độ sáng tổng. Đây phù hợp với giờ mô phỏng.
+- **Rèm và đèn ban đêm.** Khác biệt trung bình giữa rèm mở và rèm đóng chỉ khoảng 2 bậc. Đèn trong phòng chiếm ưu thế và cửa sổ chỉ hiện thành phố về đêm. Chấp nhận, ghi nhận như giới hạn.
+- **TV.** Khung góc nhìn TV cho thấy màn hình sáng và vùng tường quanh TV được chiếu sáng nhẹ. Khung phòng khách với chỉ TV bật (`s3-living-tv-room`) tối, phù hợp với nguồn sáng duy nhất là màn hình.
+
+**Quyết định.** Không đổi ánh sáng. Không khởi động lại vòng hiệu chỉnh ánh sáng ban ngày hay nhân tạo.
+
+**Giới hạn.** Trạng thái đèn được giữ qua các cảnh trong cùng phiên backend, nên một số khung có đèn từ cảnh trước (ví dụ đèn phòng ngủ chính trong ảnh Auto). Đây là cách kiểm soát trạng thái đã ghi, không phải lỗi.
+
+### 18.28.4 Kiểm toán tích hợp 13 không gian
+
+Mô hình Living có 13 không gian: **11 phòng trong nhà** và **2 không gian ngoài trời** (vườn và ban công).
+
+| Không gian | Ngày | Đêm | Nguồn bằng chứng | Ghi chú |
+|---|---|---|---|---|
+| Sảnh vào | Đạt | Đạt | `r1-audit-foyer-*` | Nhận xét từ ảnh thu nhỏ, sơ bộ |
+| Phòng khách | Đạt | Đạt | `r1-audit-living-*`, `l2-light-s2-living` | Đo độ sáng trong mục 18.28.3 |
+| Bếp | Đạt | Đạt | `r1-audit-kitchen-*` | Thưa, phù hợp phong cách tối giản |
+| Phòng ăn | Đạt | Đạt | `r1-audit-dining-*`, `l2-light-s2-dining-dark-adjacent` | Tối đúng khi đèn tắt |
+| Phòng ngủ khách | Đạt | Đạt | `r1-audit-guest-*` | |
+| WC tầng trệt | Đạt | Đạt | `h2-hall-wc-ground-after` | Giữ góc tâm phòng vì cầu thang chắn |
+| Phòng ngủ chính | Đạt | Đạt | `r1-audit-master-*`, `l2-light-s4a/s4b` | Đèn và rèm kiểm tra trong mục 18.28.3 |
+| Phòng ngủ thứ hai | Đạt | Đạt | `r1-audit-bedroom2-*` | |
+| WC tầng lầu | Đạt có ghi chú | Đạt có ghi chú | `r1-audit-wc-upper-*` | Khung gần, hơi tối |
+| Hành lang | Đạt, còn giới hạn | Đạt, còn giới hạn | `h2-hall-hall-after` | Khối tường tiền cảnh (mục 18.28.2) |
+| Phòng làm việc | Đạt | Đạt | `r1-audit-study-*` | |
+| Vườn (ngoài trời) | Đạt | — | `o1-outdoor-ground-floor-garden` | Sân lát đá, bàn ghế và chậu cây hiện rõ |
+| Ban công (ngoài trời) | Đạt | — | `o1-outdoor-upper-floor-balcony` | Sân đá có lan can, hiện rõ trên tầng lầu |
+
+**Ghi chú về bằng chứng không hợp lệ.** Các ảnh `phase5e-r1-audit-ground-floor.png` và `phase5e-r1-audit-upper-floor.png` được chụp khi camera còn nằm trong phòng do lỗi điều hướng (mục 18.28.5). Chúng **không** dùng làm bằng chứng. Được thay bằng `phase5e-o1-outdoor-*`. Các tệp cũ được giữ nguyên và ghi nhãn.
+
+**Ghi chú về ảnh trước thay đổi.** Các ảnh `r1-audit-*` của phòng không thuộc hành lang được chụp trước sửa hành lang. Các phòng này không đổi theo kiểm thử đơn vị.
+
+**Ghi chú về đánh giá.** Các nhận xét "Đạt" của phòng trong nhà dựa trên ảnh thu nhỏ, sơ bộ, như đã ghi trong mục 18.27.5. Đối với ảnh lớn, mục này xác nhận lại các không gian được tham chiếu trong bảng và các khung đầy đủ kích thước.
+
+### 18.28.5 Điều hướng và tính toàn vẹn trạng thái
+
+**Lỗi điều hướng đã sửa (`ModelPage.tsx`, `chooseFloor`).** Khi đang xem trong phòng hoặc thiết bị ở tầm mắt, bấm "Toàn nhà" hoặc "Tầng lầu" chỉ đổi biến tầng. Camera vẫn nằm trong phòng nên người dùng thấy như nút không hoạt động. Sau sửa, chọn tầng sẽ thoát khỏi chế độ xem ở tầm mắt và đưa camera về tầng đã chọn. Bằng chứng: `phase5e-l2-light-s2-overview-after-room-inspection.png` (tổng quan toàn nhà sau khi xem phòng ăn).
+
+**Kiểm tra không gửi lệnh (`phase5e-g1-nocommand.json`).** Đổi tầng, thời gian, chất lượng, chế độ điểm đánh dấu, phòng và thiết bị tập trung: **14/14 thay đổi, 0 POST**.
+
+**Trạng thái không được hiển thị là đã xác nhận.**
+
+- Trạng thái đối tượng chỉ có sáu giá trị từ backend (`confirmed`, `simulated`, `pending`, `stale`, `unknown`, `offline`). Các kết quả lệnh như từ chối, thất bại hay chưa xác minh **không phải** trạng thái đối tượng. Chúng hiện ở lớp điểm đánh dấu và cảnh báo.
+- Kiểm thử mới `livingAppliances.test.ts` duyệt qua cả sáu trạng thái: chỉ `confirmed` và `simulated` cho ra nguồn bật hoặc tắt; `pending` giữ giá trị xác nhận cuối; `stale`, `unknown`, `offline` cho `unknown`. Một ca khác bảo đảm giá trị chờ (`pending_value`) không bao giờ thay thế trạng thái đã xác nhận.
+- Các trạng thái từ chối, thất bại và chưa xác minh ở cấp lệnh được kiểm trong bộ kiểm thử backend (ví dụ `tests/integration/test_living_home_api.py` và `tests/integration/test_command_history_api.py`, nằm trong lần chạy lịch sử ở mục 18.28.7) và trong quy tắc `ATTENTION_STATES`. Chưa có chụp trình duyệt riêng cho các trạng thái này.
+
+**Cách ly nhà.** Chuyển sang nhà mẫu rồi quay lại Living: trạng thái tivi Living được xác nhận lại đúng (`phase5e-s1-int-h-back-living.png`).
+
+**Không thêm endpoint gỡ lỗi.** Không có endpoint gỡ lỗi mới trong đợt này. Lỗi cần mô phỏng được kiểm bằng bộ kiểm thử đơn vị và backend cô lập đã có.
+
+### 18.28.6 Chất lượng tự động (Auto)
+
+`phase5e-a2-auto.json` so sánh Thấp và Tự động ở cùng một cảnh đêm (đèn phòng khách và TV bật):
+
+| Chế độ | Số khung | Lệnh vẽ | Tam giác | Đèn hoạt động | Texture | Chương trình |
+|---|---|---|---|---|---|---|
+| Thấp | 22 | 153 | 136.502 | 5 | 13 | 16 |
+| Tự động | 8 | 427 | 404.682 | 10 | 24 | 17 |
+
+Tự động cho cảnh nặng hơn Thấp, phù hợp với việc chọn mức cao hơn khi phần cứng cho phép. Giao diện không cho biết mức Tự động đã chọn cụ thể; số liệu trên chỉ đo tải tương đối trên SwiftShader. Ảnh `phase5e-a2-auto-auto.png` hiển thị đúng.
+
+Bản chụp đầu tiên `phase5e-a1-auto` bị lỗi vì chưa mở khung kiểm tra chi tiết. Đã giữ làm bằng chứng không hợp lệ.
+
+### 18.28.7 Kết quả kiểm thử (thực tế, không gộp)
+
+| Bộ kiểm thử | Kết quả | Ghi chú |
+|---|---|---|
+| Vitest (web) | **615/615** đạt, 62 tệp | Trước đợt: 609. Thêm 6 ca: 4 phòng hẹp và điều hướng, 2 trạng thái đối tượng |
+| TypeScript (`tsc --noEmit`) | Đạt | |
+| Build (`vite build`) | Đạt | |
+| Tài liệu (`tests/unit/test_docs.py`) | **245/245** đạt | Tăng 2 do thêm tài liệu 6A |
+| Backend đầy đủ (lịch sử, mã backend không đổi) | 1929 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi | Chạy trong phiên Phase 5E, `--basetemp` ghi được. 270 bỏ qua cần PostgreSQL, 1 bỏ qua chỉ có trên POSIX. **Không tính bỏ qua là đạt** |
+| `run_eval.py` (định tuyến xác định, lập kế hoạch) | 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử | Không gọi nhà cung cấp LLM |
+| `run_conversation_eval.py --provider mocked` (LLM giả lập) | 54/57 | Ba ca đã biết: `indirect-02`, `indirect-03`, `multi-01`. Chuyển sang Phase 6 |
+| LLM thật | **Không chạy** | Cần phê duyệt riêng |
+
+**Ghi chú về phạm vi backend.** Mã backend không đổi trong Phase 5E, nên kết quả đầy đủ ở trên được giữ như kết quả lịch sử đã kiểm chứng.
+
+### 18.28.8 Tiêu chí chấp nhận Phase 5E
+
+| Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|
+| Hành lang và cầu thang có thể kiểm tra được | Đạt, còn giới hạn tiền cảnh | Mục 18.28.2 |
+| Ánh sáng buổi tối và ban đêm nhất quán | Đạt | Mục 18.28.3 |
+| Thiết bị được hỗ trợ phản ánh đúng trạng thái đã xác nhận | Đạt | 26/26 lệnh xác nhận; `livingAppliances.test.ts`; mục 18.28.5 |
+| Camera, điều hướng và chất lượng hoạt động | Đạt | Mục 18.28.5 và 18.28.6 |
+| Không có lỗi governance hoặc cách ly nhà đáng kể còn mở | Đạt | `phase5e-g1-nocommand.json` (0 POST); mục 18.28.5 |
+| Kiểm thử liên quan đạt | Đạt | Mục 18.28.7 |
+| Tài liệu tiếng Việt đầy đủ | Đạt | Mục này, sổ quyết định và các báo cáo trung tâm |
+
+**Quyết định.** Phase 5E được **chấp nhận cục bộ**. Các điều kiện còn lại được ghi là yêu cầu xác thực phần cứng, không chặn chấp nhận cục bộ theo quyết định của chủ dự án.
+
+### 18.28.9 Hạn chế còn lại và yêu cầu xác thực hoãn lại
+
+**Hạn chế xấp xỉ.**
+
+- Mô phỏng ánh sáng và bóng đổ là xấp xỉ theo thiết kế, không phải mô phỏng vật lý đầy đủ.
+- Khối tường tiền cảnh ở hành lang chưa được cắt.
+- Trạng thái đèn được giữ qua các cảnh trong cùng phiên backend.
+- Số liệu SwiftShader chỉ so sánh tương đối; không mang ý nghĩa tốc độ thật.
+- Chưa chụp góc nhìn sưởi và chỉ quạt của điều hòa (P5E-9).
+
+**Yêu cầu xác thực phần cứng (bắt buộc, chuyển sang giai đoạn sau).**
+
+| Yêu cầu | Giai đoạn | Ghi chú |
+|---|---|---|
+| Hiệu năng trên GPU vật lý: nhiều thiết bị bật đồng thời, bốn mức chất lượng, độ trễ phản hồi | Phase 6F và Phase 7 | Không đo lại bằng SwiftShader |
+| Thời gian chuyển động thật của quạt và rèm | Phase 6F và Phase 7 | |
+| Đáp ứng trên thiết bị di động | Phase 6F và Phase 7 | |
+| PostgreSQL cho các kiểm thử đang bỏ qua | Phase 7 | |
+| LLM thật (đánh giá chất lượng và chi phí) | Phase 6F | Cần phê duyệt riêng trước khi gọi nhà cung cấp |
+
+Các yêu cầu trên **không** bị bỏ. Chúng là điều kiện phát hành cuối, không phải điều kiện chấp nhận cục bộ Phase 5E.
+
+### 18.28.10 Commit và bằng chứng
+
+| Commit | Nội dung |
+|---|---|
+| `c3877b3` | Hướng nhìn phòng hẹp qua cạnh hở; chọn tầng thoát khỏi xem phòng; kiểm thử trạng thái đối tượng |
+| `04c8b68` | Bằng chứng hành lang (h1, h2), ánh sáng (l1, l2), Auto (a2), ngoài trời (o1) |
+| `289ff99` | Bằng chứng Auto lỗi (a1), giữ nhãn không hợp lệ |
+| `9289aca`, `3039d37`, `73b4f79`, `365989f`, `def2478` | Các commit trước của Phase 5E |
+
+Bằng chứng không hợp lệ được giữ và ghi nhãn: `phase5e-h1-hall-*` (quy tắc chưa có kiểm tra tường), `phase5e-a1-auto-*` (chưa mở khung kiểm tra), `phase5e-g1-nocommand-diagnostics.json` và `-failure.png` (chọn sai phần tử), `phase5e-r1-audit-ground-floor.png` và `phase5e-r1-audit-upper-floor.png` (camera còn trong phòng), `phase5e-f2-*` (nhãn sai).
+
+### 18.28.11 An toàn vận hành
+
+- Không đẩy, không hợp nhất, không triển khai.
+- Không gọi nhà cung cấp LLM bên ngoài.
+- Không thêm endpoint gỡ lỗi.
+- Các tệp của người dùng được giữ nguyên. Các tệp `eval/results/*.json` và `phase4*.png` chưa theo dõi không được đưa vào commit.
+- Máy chủ API và Vite được khởi động lại trong phiên này để chụp ảnh. Đã kiểm tra PID, tiến trình cha và dòng lệnh trước khi dừng.

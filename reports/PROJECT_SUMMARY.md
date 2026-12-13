@@ -113,3 +113,9 @@ Phase 5E chưa được chấp nhận. Đã có một góc nhìn thiết bị d�
 Chưa xong: hành lang bị tường che khung hình, ánh sáng buổi tối chưa rõ, và hiệu năng chưa đo được trên GPU thật. Chi tiết và bằng chứng: [mục 18.27](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
 
 Phase 5D được chấp nhận cục bộ. Phase 6A chưa bắt đầu.
+
+## V6.1 Phase 5E chấp nhận cục bộ — hành lang, ánh sáng, điều hướng (2026-12-13)
+
+Phase 5E được chấp nhận cục bộ ([mục 18.28](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Hành lang tầng lầu nay nhìn qua lối vào cầu thang, dùng một quy tắc hình học chung và không có tên phòng. Ánh sáng buổi tối và ban đêm được đo ở vùng cố định, không có lỗi đáng kể, nên không đổi. Chọn tầng nay thoát khỏi xem phòng. Hiệu năng trên GPU và thiết bị di động được chuyển sang Phase 6F và 7 theo quyết định của chủ dự án.
+
+Phase 6A đã được kiểm kê và đề xuất ([tài liệu](../docs/06_ai_engineering/PHASE_6A_AI_ARCHITECTURE_INVENTORY.md)). Chưa triển khai.
