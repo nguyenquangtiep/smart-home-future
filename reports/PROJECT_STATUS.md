@@ -450,7 +450,7 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 | Định tuyến | 34/34 theo chính sách hiện tại; 26/34 theo kỳ vọng lịch sử | Hai số tách riêng |
 | Hội thoại mô phỏng | 57/57 | Nhà cung cấp mô phỏng, không phải mô hình thật |
 
-**Trình duyệt:** kiểm chứng gần nhất là c51 (29/29, đường mô hình bằng bộ kiểm thử) và c52 (15/15, đường xác định), chạy trước thay đổi `52e9320`. Chưa chạy lại sau thay đổi này.
+**Trình duyệt:** đã chạy lại sau thay đổi `52e9320`: `phase6b-model-path-c53` đạt 29/29 (đường mô hình bằng bộ kiểm thử) và `phase6b-confirm-c53` đạt 15/15 (đường xác định). Bằng chứng cũ c51 và c52 được giữ nguyên. Chưa chạy lại sau thay đổi này.
 
 **Phase 6C:** đã có `docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md` và `PHASE_6C_PROPOSAL.md`. Đề xuất gồm nhãn vòng đời lượt, quy tắc ưu tiên yêu cầu hiện tại, hạn sống cho ngữ cảnh đã ký (30 phút, cần duyệt). Chưa triển khai lõi.
 

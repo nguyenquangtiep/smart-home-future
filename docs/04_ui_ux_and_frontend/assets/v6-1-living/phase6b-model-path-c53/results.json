@@ -1,0 +1,165 @@
+{
+  "results": [
+    {
+      "name": "MP1 request traversed the model boundary (test double)",
+      "ok": true,
+      "detail": "model=scripted-qa-double-v1"
+    },
+    {
+      "name": "MP1 a pending plan was created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 the only runnable step is the light",
+      "ok": true,
+      "detail": "steps=dev-living-light"
+    },
+    {
+      "name": "MP1 zero device commands before confirmation",
+      "ok": true,
+      "detail": "commands 0 -> 0"
+    },
+    {
+      "name": "MP1 card names the light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 card names the excluded air conditioner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 card shows the run button awaiting approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP2 cancellation withdraws the pending plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP2 cancellation sends zero commands",
+      "ok": true,
+      "detail": "commands 0 -> 0"
+    },
+    {
+      "name": "MP2 no pending plan remains before the next request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 the new plan is the only pending plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 no second sensitive dialog for an ordinary inferred plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 exactly one command after the single confirmation",
+      "ok": true,
+      "detail": "+1"
+    },
+    {
+      "name": "MP3 the command targets the displayed light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 no command reached the excluded air conditioner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 excluded air conditioner state is unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 television state is unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP4 duplicate approval refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "MP4 duplicate approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP5 the excluded television is named as refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP5 no approval button is offered for the rejected plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP5 zero commands and no television command",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 the lock plan is pending and names the front lock",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 the dialog appears for the policy-sensitive lock step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 zero commands while the lock dialog is open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 cancelling the lock dialog sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 cancelling the lock dialog keeps the plan pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP6 exactly one command after the lock confirmation",
+      "ok": true,
+      "detail": "+1"
+    },
+    {
+      "name": "MP6 the command targets the front lock only",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    {
+      "plan": "a7e65d7dffbb456297e5f741dfe0d572",
+      "steps": [
+        {
+          "device_id": "dev-living-light",
+          "device_name": "Đèn trần phòng khách",
+          "capability": "on_off",
+          "value": true,
+          "needs_confirmation": true,
+          "policy_confirmation": false
+        }
+      ],
+      "status": "pending_approval"
+    }
+  ]
+}

@@ -812,7 +812,7 @@ Kết quả: kế hoạch suy luận thông thường cần một lần xác nh�
 
 - Nguyên nhân: đã xác minh bằng đọc mã và kết quả trình duyệt (c46 MP3, c47 B3).
 - Sửa: **đã triển khai** ở `96ca39f`, theo mục 19.3.
-- Bằng chứng trình duyệt sau sửa: `phase6b-model-path-c51` (29/29, đường mô hình bằng bộ kiểm thử, gồm MP3 một lần xác nhận cho kế hoạch suy luận và MP6 xác nhận riêng cho khóa cửa); `phase6b-confirm-c52` (15/15, đường xác định). Không có lần chạy trình duyệt nào sau các thay đổi ở mục 20 và 21.
+- Bằng chứng trình duyệt sau sửa: `phase6b-model-path-c51` (29/29, đường mô hình bằng bộ kiểm thử, gồm MP3 một lần xác nhận cho kế hoạch suy luận và MP6 xác nhận riêng cho khóa cửa); `phase6b-confirm-c52` (15/15, đường xác định). Sau các thay đổi ở mục 20 và 21 (commit `52e9320`), đã chạy lại: `phase6b-model-path-c53` (29/29, đường mô hình bằng bộ kiểm thử, gồm MP5 từ chối TV bị loại trừ và MP6 khóa cửa) và `phase6b-confirm-c53` (15/15, đường xác định). Cả hai chạy với API và Vite do phiên này khởi động, đã dừng sau khi kiểm tra dòng lệnh.
 - Giới hạn: kiểm chứng trên trình duyệt dùng bộ kiểm thử, không phải mô hình thật.
 
 ### 19.5 Kiểm chứng
@@ -867,7 +867,7 @@ Giới hạn: đây là sửa điều kiện, chưa phải hệ thống trạng 
 | Migration kế hoạch cũ | Đã triển khai bằng bộ kiểm chứng khi đọc; chưa kiểm chứng trên PostgreSQL |
 | Đề xuất lại một lần | Đã triển khai (`52e9320`), có kiểm thử |
 | Cách diễn đạt kết quả theo trạng thái | Sửa điều kiện "đã đạt"; chưa có hệ thống trạng thái đầy đủ |
-| Trình duyệt sau sửa đề xuất lại và cách diễn đạt | Chưa chạy lại |
+| Trình duyệt sau sửa đề xuất lại và cách diễn đạt | Đã chạy lại: c53, đường mô hình 29/29 và đường xác định 15/15 |
 | Phase 6C | Đã có kiểm kê và đề xuất (`PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, `PHASE_6C_PROPOSAL.md`). Chưa triển khai lõi |
 
 Các yêu cầu phát hành còn mở, không được coi là đã đạt: đánh giá với mô hình thật, đánh giá trên tập giữ lại độc lập, kiểm chứng migration và đồng thời trên PostgreSQL, kiểm chứng GPU và thiết bị di động.
