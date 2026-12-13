@@ -66,6 +66,7 @@ from smarthome.agent.router import (
     PARTIAL_UNDERSTANDING,
     TEMPORAL_ADVISORY,
     Decision,
+    injection_suspected,
     is_handoff_phrase,
     route,
 )
@@ -538,7 +539,9 @@ def plan_request(
                 "",
                 route_name="deterministic",
             )
-    decision = route(message, context, snap) if use_router else None
+    # The injection guard is a shared control: it runs on the model path even when the router is
+    # disabled, so a refusal never depends on which path a request takes (ADR 0015, section 14.6).
+    decision = route(message, context, snap) if use_router or injection_suspected(message) else None
     if decision is not None and decision.kind != "fallback":
         applied.extend(decision.guardrails)
         steps: list[CheckedStep] = []

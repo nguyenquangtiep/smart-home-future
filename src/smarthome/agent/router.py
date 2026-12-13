@@ -65,6 +65,16 @@ AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 DEVICE_TYPE_UNSUPPORTED = "DEVICE_TYPE_UNSUPPORTED"
 
 
+def injection_suspected(message: str) -> bool:
+    """True when the wording tries to change safety rules, roles or confirmation.
+
+    The same pattern the router applies. The planner uses it on the model path too, so an
+    instruction-override request is refused whether or not the deterministic router is enabled
+    (ADR 0015, section 14.6).
+    """
+    return _INJECTION.search(normalize(message)) is not None
+
+
 @dataclass
 class Decision:
     """What the router concluded. ``kind == "fallback"`` means: ask the model."""

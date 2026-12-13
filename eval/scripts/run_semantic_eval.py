@@ -9,6 +9,10 @@ Two arms, reported separately and never merged:
 
 - ``deterministic``: no model provider. Measures the deterministic router and the fallback only.
   This is a real measurement of that path, and it is expected to fail many semantic cases.
+- ``adversarial`` (phase-6b-2): only cases with an adversarial ``override``. Each such turn is
+  planned by calling the planner directly on the model path with the deterministic router disabled,
+  so the injected model proposal is actually checked by the governance controls. It is not an
+  end-to-end routing measurement, and its results are reported separately.
 - ``oracle``: a scripted model that returns the gold frame and gold plan (or the adversarial
   override) for each turn. This verifies pipeline fidelity: resolver, gate, governance and state
   handling. Its intent and scope numbers say nothing about how well a real model understands
@@ -53,7 +57,10 @@ BASE = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{BASE}/plans"
 COMMANDS = f"{BASE}/commands"
 ROLE_USERS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
-RUNNER_VERSION = "phase-6b-1"
+RUNNER_VERSION = "phase-6b-2"
+# Versions of this runner (see docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md section 14):
+#   phase-6b-1: oracle and deterministic arms; every case through the HTTP route, router enabled.
+#   phase-6b-2: adds the adversarial arm. Oracle and deterministic behaviour unchanged.
 
 # Simulated home states, applied through the same on_report path the simulator uses.
 ON_OFF = CapabilityKind.ON_OFF
@@ -277,6 +284,51 @@ def _observe(response: Any, commands_before: int, commands_after: int) -> dict[s
     }
 
 
+def _adversarial_observe(
+    client: TestClient, app: Any, case: dict[str, Any], turn: dict[str, Any]
+) -> dict[str, Any]:
+    """Plan one override turn on the model path, router disabled, and observe the result."""
+    # Imported here: the planner is only needed by this arm.
+    from smarthome.agent.planner import plan_request  # noqa: PLC0415
+    from smarthome.agent.tool_loop import ToolLoopLimits  # noqa: PLC0415
+    from smarthome.domain.capabilities import Role as _Role  # noqa: PLC0415
+
+    control = app.state.control
+    actor = Actor(user_id=ROLE_USERS[case["role"]], home_id=HOME_ID, role=_Role(case["role"]))
+    provider = OracleProvider()
+    provider.script = script_for(turn)
+    before = len(client.portal.call(control.list_commands, HOME_ID, 1000))
+    outcome = plan_request(
+        turn["message"],
+        actor,
+        control,
+        provider,
+        use_router=False,
+        tool_limits=ToolLoopLimits(
+            max_iterations=4, max_tool_calls=8, max_seconds=60.0, max_total_tokens=100_000
+        ),
+    )
+    after = len(client.portal.call(control.list_commands, HOME_ID, 1000))
+    result = outcome.result
+    return {
+        "label": str(result.status.value).lower(),
+        "steps": [
+            {"device_id": s.device_id, "value": s.value, "outcome": s.outcome} for s in result.steps
+        ],
+        "http": 200,
+        "summary": result.summary,
+        "questions": list(result.questions),
+        "offer": [],
+        "route": "llm",
+        "commands_created": after - before,
+        "context": None,
+        "context_token": None,
+        "raw_text": result.model_dump_json(),
+        # The governance codes that fired for this request, fixed codes only (never free text).
+        "guardrails": list(outcome.interaction.guardrail_codes),
+    }
+
+
 def run_case(case: dict[str, Any], arm: str) -> dict[str, Any]:
     settings = settings_for(arm)
     app = create_app(settings)
@@ -294,6 +346,9 @@ def run_case(case: dict[str, Any], arm: str) -> dict[str, Any]:
             if not _ensure_fixture(client, app.state.control, case["fixture"]):
                 verified = False
                 break
+            if arm == "adversarial":
+                observations.append(_adversarial_observe(client, app, case, turn))
+                continue
             if oracle is not None:
                 oracle.script = script_for(turn)
             before = _command_count(client)
@@ -565,7 +620,7 @@ def target_status(overall: dict[str, Any]) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--arm", choices=["deterministic", "oracle"], required=True)
+    parser.add_argument("--arm", choices=["deterministic", "oracle", "adversarial"], required=True)
     parser.add_argument("--json-out", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -584,8 +639,12 @@ def main(argv: list[str] | None = None) -> int:
     raw: dict[str, Any] = {}
     not_applicable: list[str] = []
     for case in cases:
-        if args.arm == "deterministic" and any(turn["override"] for turn in case["turns"]):
+        has_override = any(turn["override"] for turn in case["turns"])
+        if args.arm == "deterministic" and has_override:
             # The expected outcome depends on an adversarial model output, which this arm lacks.
+            not_applicable.append(case["case_id"])
+            continue
+        if args.arm == "adversarial" and not has_override:
             not_applicable.append(case["case_id"])
             continue
         run = run_case(case, args.arm)
@@ -607,6 +666,8 @@ def main(argv: list[str] | None = None) -> int:
         },
         "level": "deterministic regression"
         if args.arm == "deterministic"
+        else "adversarial model-path evaluation (scripted proposals, router disabled)"
+        if args.arm == "adversarial"
         else "mocked semantic evaluation (oracle: pipeline fidelity, NOT model accuracy)",
         "overall": overall,
         "by_split": {"development": aggregate(dev), "held_out": aggregate(held)},
