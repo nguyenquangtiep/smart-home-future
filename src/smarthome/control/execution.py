@@ -242,6 +242,8 @@ class ControlService:
         self.idempotency_ttl = timedelta(seconds=idempotency_ttl_s)
         self.clock_skew = timedelta(seconds=clock_skew_s)
         self._clock = clock
+        # Last creation time issued for a command; see _command_time.
+        self._last_command_time: datetime | None = None
         self._mono = monotonic
         self.events = event_sink or NullEventSink()
         self.event_capture_generation: dict[str, int] = {}
@@ -328,6 +330,20 @@ class ControlService:
     def now(self) -> datetime:
         """The clock StateStore freshness is computed with."""
         return self._clock()
+
+    def _command_time(self) -> datetime:
+        """Creation time of a new command, strictly later than the previous one in this process.
+
+        History is ordered by (created_at, id). The id is random, so two commands created in the
+        same clock tick would come back in random order. Issuing strictly increasing times keeps
+        the submission order. Across processes the clock still decides, as before.
+        """
+        issued = self._clock()
+        last = self._last_command_time
+        if last is not None and issued <= last:
+            issued = last + timedelta(microseconds=1)
+        self._last_command_time = issued
+        return issued
 
     def public_device_view(self, device: Device) -> PublicDeviceView:
         """Immutable public view; raises ValueError/TypeError if it cannot be represented."""
@@ -499,7 +515,7 @@ class ControlService:
         # Reserve the key and create the record as one step: concurrent retries see either
         # nothing or the finished reservation, never a half-created command.
         async with self._submit_lock:
-            now = self._clock()
+            now = self._command_time()
             record = CommandRecord(
                 id=str(uuid.uuid4()),
                 home_id=actor.home_id,

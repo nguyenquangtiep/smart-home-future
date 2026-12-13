@@ -4,6 +4,7 @@ History after a restart is covered by tests/integration/test_command_history_pg.
 """
 
 import time
+from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
 
@@ -103,3 +104,35 @@ def test_guest_cannot_read_command_history_or_a_single_command() -> None:
 def test_history_needs_a_session() -> None:
     with _client() as client:
         assert client.get(HISTORY).status_code == 401
+
+
+def test_commands_created_in_the_same_clock_tick_keep_their_submission_order() -> None:
+    """Regression: equal timestamps used to fall back to a random id, so the order was random.
+
+    The clock is frozen so every command is created in the same tick. The creation times must still
+    strictly increase, and the history must list the newest submission first, also when a page limit
+    cuts the list."""
+    with _client() as client:
+        control = client.app.state.control
+        frozen = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
+        original = control._clock
+        control._clock = lambda: frozen
+        try:
+            ids = [
+                _submit(
+                    client,
+                    "user-owner",
+                    {"device_id": device, "capability": "on_off", "value": True},
+                )
+                for device in ("dev-living-light", "dev-living-tv", "dev-bedroom-light")
+            ]
+        finally:
+            control._clock = original
+        records = client.portal.call(control.list_commands, HOME_ID, 50)
+        by_id = {record.id: record for record in records}
+        times = [by_id[i].created_at for i in ids]
+        assert times[0] < times[1] < times[2]
+        newest_first = [r.id for r in records if r.id in set(ids)]
+        assert newest_first == list(reversed(ids))
+        top_two = [r.id for r in client.portal.call(control.list_commands, HOME_ID, 2)]
+        assert top_two == list(reversed(ids))[:2]
