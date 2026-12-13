@@ -511,3 +511,15 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 **Chưa đạt hoặc còn mở:** mô hình AI thật; bộ dữ liệu chưa được người đánh giá độc lập xem xét; PostgreSQL cho migration 0011, 0012 và 0013; đồng thời PostgreSQL; xóa khi gỡ thành viên trên PostgreSQL; xóa tài khoản và quyền của chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI). Không tuyên bố tuân thủ pháp lý hay quyền riêng tư.
 
 **Chi tiết:** `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`; ADR 0017, mục 8; `DECISION_REGISTER`, C-6D-2 đến C-6D-7.
+
+## Cập nhật 2026-12-13: Phase 6D được chấp nhận cục bộ ở mức tất định và kịch bản
+
+**Trạng thái:** Phase 6D **được chấp nhận cục bộ** ở mức tất định và kịch bản, theo điều kiện chủ dự án đã duyệt. Đây không phải xác nhận với mô hình AI thật, PostgreSQL, hay tuân thủ pháp lý.
+
+**Đối chiếu tiêu chí:** xem `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`, mục 9. Thêm hai kiểm thử để lấp khoảng trống bằng chứng: hạn lưu đã cấu hình và ưu tiên của ngữ cảnh hội thoại. Kiểm thử đơn vị sở thích: 46 đạt, 1 bỏ qua (PostgreSQL).
+
+**Khoảng trống chưa đóng:** kiểm thử động cho phản hồi công cụ; kiểm thử riêng cho lệnh một lần; toàn bộ xác minh PostgreSQL.
+
+**Yêu cầu phát hành vẫn mở:** mô hình AI thật; đánh giá độc lập bộ dữ liệu; PostgreSQL cho migration 0011, 0012, 0013 và đồng thời; kho revision đa tiến trình; xác thực base tương đối qua gateway; thay đổi trạng thái thiết bị bên ngoài trong lúc thực thi; phần cứng GPU và di động; xóa tài khoản và quyền chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI).
+
+**Tiếp theo:** đề xuất Phase 6E (quản trị và đánh giá AI) đã được chuẩn bị để duyệt; chưa triển khai.

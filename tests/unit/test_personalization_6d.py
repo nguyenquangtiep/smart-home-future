@@ -287,6 +287,25 @@ def create_app_for_tests(*, personalization: bool) -> Any:
     return create_app(_settings(ai_personalization_enabled=personalization))
 
 
+def test_the_configured_retention_period_sets_the_stored_expiry() -> None:
+    # Retention is configurable (ADR 0017, D11): a non-default value must reach the saved row.
+    from smarthome.api.main import create_app
+
+    app = create_app(
+        _settings(ai_personalization_enabled=True, ai_personalization_retention_days=30)
+    )
+    with TestClient(app, base_url=ORIGIN) as client:
+        resp = client.put(
+            f"{PREFS}/{COMFORT_KEY}", json={"value": 22.5, "confirmed": True}, headers=OWNER
+        )
+        assert resp.status_code == 200, resp.text
+        row = client.portal.call(
+            client.app.state.preferences.get, HOME_ID, "user-owner", COMFORT_KEY
+        )
+    assert row is not None and row.expires_at is not None
+    assert row.expires_at - row.updated_at == timedelta(days=30)
+
+
 def test_without_a_preference_the_system_default_setpoint_is_used(client: TestClient) -> None:
     snap, context = _cool_goal(client)
     decision = route("Thêm điều hòa phòng ngủ.", context, snap)
@@ -310,6 +329,21 @@ def test_a_temperature_named_in_the_request_overrides_the_preference(client: Tes
     preference = _applied(_pref(value=22.5))
     decision = route("Thêm điều hòa phòng ngủ 24 độ.", context, snap, preference)
     assert set(_comfort_setpoints(decision)) == {24.0}
+    assert decision.applied_preferences == []
+
+
+def test_a_temperature_from_the_conversation_context_overrides_the_preference(
+    client: TestClient,
+) -> None:
+    # ADR 0017, D5: a temperature the previous turn already grounded outranks a stored preference.
+    from smarthome.agent.context import Refinements
+
+    snap, _ = _cool_goal(client)
+    context = ConversationContext(
+        intent="goal", goal="cool", refinements=Refinements(temperature=25.0)
+    )
+    decision = route("Thêm điều hòa phòng ngủ.", context, snap, _applied(_pref(value=22.5)))
+    assert set(_comfort_setpoints(decision)) == {25.0}
     assert decision.applied_preferences == []
 
 

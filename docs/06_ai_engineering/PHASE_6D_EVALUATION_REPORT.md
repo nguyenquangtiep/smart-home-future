@@ -173,3 +173,26 @@ Các kiểm tra của lần chạy 3:
 Lõi sở thích rõ ràng hoạt động đúng trong phạm vi đã kiểm chứng: đặt, áp dụng khi thiếu, ưu tiên yêu cầu hiện tại, tắt, xóa, tạm dừng, kiểm tra lại kế hoạch đang chờ, cô lập người dùng và không rò rỉ sang nhà cung cấp. Các thất bại đã thấy đều được phân loại và xử lý rõ ràng.
 
 Chưa có căn cứ để chấp nhận Phase 6D ở mức đầy đủ. Các mục PostgreSQL, xóa khi gỡ thành viên và đánh giá mô hình thật còn mở. Đề xuất: chủ dự án xác nhận chấp nhận cục bộ ở mức tất định và kịch bản, với các yêu cầu phát hành vẫn mở như trên.
+
+## 9. Đánh giá chấp nhận cục bộ (ngày 2026-12-13)
+
+Chủ dự án chấp nhận có điều kiện ở mức tất định và kịch bản. Mục này đối chiếu từng tiêu chí đã duyệt với bằng chứng hiện có. Không thêm tính năng mới. Các kiểm tra thêm chỉ nhằm lấp khoảng trống bằng chứng.
+
+| Tiêu chí | Bằng chứng | Kết quả |
+|---|---|---|
+| Lưu giữ 365 ngày không hoạt động, cấu hình được | Mặc định `ai_personalization_retention_days = 365` (`core/config.py`); kiểm thử `test_the_configured_retention_period_sets_the_stored_expiry` (thêm trong mục này, đặt 30 ngày và kiểm tra hạn lưu đúng 30 ngày); `test_the_purge_erases_only_lapsed_values` | Đạt |
+| Chỉ thao tác có chủ đích mới gia hạn; đọc nền không gia hạn | `test_reading_never_renews_retention`; `test_disabling_does_not_renew_but_enabling_does`; `test_approval_renews_retention_of_the_preference_used` | Đạt |
+| Yêu cầu rõ ràng ưu tiên hơn sở thích | `test_a_temperature_named_in_the_request_overrides_the_preference`; ca `PREF-OVR-01` (bộ 1.0.1) | Đạt |
+| Ngữ cảnh hội thoại hợp lệ ưu tiên hơn sở thích | `test_a_temperature_from_the_conversation_context_overrides_the_preference` (thêm trong mục này) | Đạt, chỉ với nhiệt độ đã được lượt trước xác nhận |
+| Mặc định hệ thống khi không có sở thích | `test_without_a_preference_the_system_default_setpoint_is_used` (26 °C); ca `PREF-APP-02` | Đạt |
+| Xem, sửa, tắt, bật lại, xóa | `test_a_member_sees_only_their_own_preference`; `test_saving_twice_increments_the_version_and_keeps_one_row`; `test_disable_then_enable_round_trips_without_erasing_the_value`; `test_deleting_removes_the_value_and_reading_does_not_restore_it`; trình duyệt P1 đến P5 | Đạt |
+| Không rò rỉ qua prompt nhà cung cấp | Ca `LEAK-01` (0 rò rỉ); kiểm tra tĩnh: không có mô-đun công cụ hay ngữ cảnh nào tham chiếu sở thích (chỉ `agent/router`, `planner`, `recommend`, `plan`) | Đạt với kịch bản. Chưa có kiểm thử riêng cho phản hồi công cụ. |
+| Không rò rỉ qua phản hồi công cụ | Kiểm tra tĩnh: không có đường dẫn mã nào đưa sở thích vào phản hồi công cụ | Đạt theo kiểm tra tĩnh, chưa có kiểm thử động |
+
+**Khoảng trống còn lại, được ghi nhận và không đóng trong Phase 6D:**
+
+- Chưa có kiểm thử động riêng cho phản hồi công cụ và ngữ cảnh gửi nhà cung cấp. Kiểm chứng hiện dựa vào kiểm tra tĩnh và một ca kịch bản.
+- "Lệnh một lần không sửa sở thích" được bảo đảm về cấu trúc: bộ định tuyến không có đường ghi. Chưa có kiểm thử riêng.
+- Xóa khi gỡ thành viên, và toàn bộ migration 0013, chỉ kiểm chứng trên PostgreSQL. Đây là yêu cầu phát hành mở.
+
+**Kết luận chấp nhận:** Phase 6D được chấp nhận cục bộ ở mức tất định và kịch bản, với các giới hạn trên. Mọi yêu cầu phát hành đã ghi trước đó vẫn mở.
