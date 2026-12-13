@@ -36,6 +36,7 @@ from starlette.concurrency import run_in_threadpool
 
 from smarthome.agent.context import (
     EMPTY_CONTEXT,
+    ContextRevisionStore,
     ContextSigner,
     ContextStatus,
     ConversationContext,
@@ -48,6 +49,7 @@ from smarthome.agent.planner import (
     CONTEXT_EXPIRED,
     CONTEXT_REGROUNDED,
     CONTEXT_REJECTED,
+    CONTEXT_STALE,
     plan_request,
 )
 from smarthome.agent.quota import (
@@ -167,6 +169,10 @@ def _budgeted(
     )
 
 
+def _scope(actor: Actor) -> tuple[str, str]:
+    return (actor.home_id, _binding(actor))
+
+
 def _binding(actor: Actor) -> str:
     """What a context is bound to: the server-side session, or the user without one."""
     return f"session:{actor.session_id}" if actor.session_id else f"user:{actor.user_id}"
@@ -177,6 +183,16 @@ def _signer(request: Request) -> ContextSigner:
     clock = getattr(request.app.state, "context_clock", None) or time.time
     settings = request.app.state.settings
     return ContextSigner(request.app.state.quota.key, ttl_s=settings.ai_context_ttl_s, clock=clock)
+
+
+def _store(request: Request) -> ContextRevisionStore:
+    """The per-process revision metadata (ADR 0016, section 10), created on first use."""
+    store = getattr(request.app.state, "context_store", None)
+    if store is None:
+        clock = getattr(request.app.state, "context_clock", None) or time.time
+        store = ContextRevisionStore(request.app.state.settings.ai_context_ttl_s, clock)
+        request.app.state.context_store = store
+    return store
 
 
 def _limit_key(kind: str, value: str) -> str:
@@ -218,6 +234,19 @@ def _verified_context(
         # A lapsed context is dropped whole: its offer and plan reference are no longer usable.
         return EMPTY_CONTEXT, [CONTEXT_EXPIRED]
     if status is not ContextStatus.VALID:
+        return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+    if body.context.conversation_id is not None:
+        # Single use: this request moves the conversation to the next revision, atomically. A
+        # delayed, replayed or concurrent request that presents the same revision gets STALE.
+        claim = _store(request).consume(
+            _scope(actor), body.context.conversation_id, body.context.revision or 0
+        )
+        if claim is ContextStatus.STALE:
+            return EMPTY_CONTEXT, [CONTEXT_STALE]
+        if claim is not ContextStatus.VALID or body.context.revision is None:
+            return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+    elif body.context.offer:
+        # An offer exists only inside a conversation the server can track.
         return EMPTY_CONTEXT, [CONTEXT_REJECTED]
     devices = control.home_devices(actor.home_id)
     rooms = {room.id for room in control.home(actor.home_id).rooms}
@@ -319,7 +348,15 @@ async def create_plan(
         result = await _withdraw_linked(request, actor, context.plan_id, result)
     # The reply's context is issued now: the person's accepted turn renews the working memory.
     signer = _signer(request)
-    stamped = signer.stamp(result.context)
+    if context.conversation_id is not None:
+        current = _store(request).current(_scope(actor), context.conversation_id)
+        revision, turn = current if current is not None else (1, 1)
+        conversation_id = context.conversation_id
+    else:
+        conversation_id, revision, turn = _store(request).open(_scope(actor))
+    stamped = signer.stamp(result.context).model_copy(
+        update={"conversation_id": conversation_id, "revision": revision, "turn_id": turn}
+    )
     token = signer.sign(stamped, actor.home_id, _binding(actor))
     result = result.model_copy(update={"context": stamped, "context_token": token})
     # Recorded before any plan is stored: if the record cannot be written, nothing is stored.

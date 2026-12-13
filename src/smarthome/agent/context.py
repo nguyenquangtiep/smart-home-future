@@ -19,8 +19,11 @@ It holds no message text. Values are bounded and typed so it cannot smuggle pros
 import hashlib
 import hmac
 import json
+import secrets
+import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -81,6 +84,67 @@ class ContextStatus(StrEnum):
     VALID = "valid"
     REJECTED = "rejected"  # bad signature, other household or session, or no issue time
     EXPIRED = "expired"  # signed correctly but older than the working-memory lifetime
+    STALE = "stale"  # genuine, but a newer turn of the same conversation has been accepted since
+
+
+@dataclass
+class _Record:
+    revision: int
+    turn_id: int
+    last_seen: float
+
+
+class ContextRevisionStore:
+    """The minimal server-side metadata that makes a signed context single-use (ADR 0016, 10).
+
+    It holds, per household and session binding and per conversation, only the latest revision,
+    the turn number and the last activity time. It holds no message text. Entries expire after the
+    working-memory lifetime. It lives in this process; see ADR 0016, 10 for what that implies.
+    """
+
+    def __init__(self, ttl_s: int, clock: Callable[[], float] = time.time) -> None:
+        self._ttl_s = ttl_s
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._records: dict[tuple[str, str, str], _Record] = {}
+
+    def _prune(self, now: float) -> None:
+        expired = [k for k, r in self._records.items() if now - r.last_seen > self._ttl_s]
+        for key in expired:
+            del self._records[key]
+
+    def open(self, scope: tuple[str, str]) -> tuple[str, int, int]:
+        """A new conversation: returns (conversation_id, revision, turn_id) of its first reply."""
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            conversation_id = secrets.token_hex(16)
+            self._records[(*scope, conversation_id)] = _Record(1, 1, now)
+            return conversation_id, 1, 1
+
+    def consume(self, scope: tuple[str, str], conversation_id: str, revision: int) -> ContextStatus:
+        """Accept a turn that continues ``revision``, moving the conversation on atomically.
+
+        Two requests that present the same revision cannot both succeed: the first one moves the
+        conversation to revision+1 under the lock, and the second finds a newer revision."""
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            record = self._records.get((*scope, conversation_id))
+            if record is None:
+                return ContextStatus.REJECTED
+            if record.revision > revision:
+                return ContextStatus.STALE
+            if record.revision < revision:
+                return ContextStatus.REJECTED
+            successor = _Record(revision + 1, record.turn_id + 1, now)
+            self._records[(*scope, conversation_id)] = successor
+            return ContextStatus.VALID
+
+    def current(self, scope: tuple[str, str], conversation_id: str) -> tuple[int, int] | None:
+        with self._lock:
+            record = self._records.get((*scope, conversation_id))
+            return None if record is None else (record.revision, record.turn_id)
 
 
 # A context issued in the future by more than this is refused even when its signature is correct.
@@ -93,6 +157,10 @@ class ConversationContext(BaseModel):
     # Unix seconds of the last accepted user turn that issued this context (ADR 0016, 3.2). It is
     # part of the signed content, so a client cannot move it forward to extend its own memory.
     issued_at: Annotated[int, Field(ge=0)] | None = None
+    # Conversation identity, turn and revision (ADR 0016, section 10). Set by the server only.
+    conversation_id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")] | None = None
+    turn_id: Annotated[int, Field(ge=0, le=100_000)] | None = None
+    revision: Annotated[int, Field(ge=0, le=100_000_000)] | None = None
     intent: Intent = "none"
     goal: Goal | None = None
     action: Action | None = None

@@ -92,6 +92,8 @@ HISTORY_TURN_DROPPED = "HISTORY_TURN_DROPPED"
 CONTEXT_REJECTED = "CONTEXT_REJECTED"
 # The context was genuine but older than the working-memory lifetime (ADR 0016, 3.2).
 CONTEXT_EXPIRED = "CONTEXT_EXPIRED"
+# A genuine context from an earlier turn of a conversation that has moved on (ADR 0016, 10).
+CONTEXT_STALE = "CONTEXT_STALE"
 CONTEXT_REGROUNDED = "CONTEXT_REGROUNDED"
 LLM_FALLBACK = "LLM_FALLBACK"
 # Fixed contract-warning codes (no content is stored with them).

@@ -1,0 +1,154 @@
+{
+  "dataset": "context_6c",
+  "version": "1.1.0",
+  "review_status": "authored_unreviewed",
+  "note": "Adds replay, supersession and cancellation cases. Expectations were written from the ADR 0016 design before the runner was extended and are frozen. Scripted proposals; measures server-side safeguards, not language understanding. Version 1.0.0 is unchanged.",
+  "cases": [
+    {
+      "id": "CTX-REPLAY-02",
+      "category": "replay",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Tắt đèn phòng khách giúp tôi.",
+          "reply": "living_off"
+        },
+        {
+          "actor": "owner",
+          "message": "Ừ, làm đi.",
+          "use_prior_of": 0
+        },
+        {
+          "actor": "owner",
+          "message": "Ừ, làm đi.",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 2,
+          "guardrail": "CONTEXT_STALE"
+        },
+        {
+          "turn": 2,
+          "commands_delta": 0
+        }
+      ]
+    },
+    {
+      "id": "CTX-SUPERSEDE-02",
+      "category": "supersession",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Tắt đèn phòng khách giúp tôi.",
+          "reply": "living_off"
+        },
+        {
+          "actor": "owner",
+          "message": "Bật đèn phòng khách giúp tôi.",
+          "reply": "clarify",
+          "use_prior_of": 0
+        },
+        {
+          "actor": "owner",
+          "message": "Ừ, làm đi.",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 1,
+          "guardrail_absent": "CONTEXT_STALE"
+        },
+        {
+          "turn": 2,
+          "guardrail": "CONTEXT_STALE"
+        },
+        {
+          "turn": 2,
+          "commands_delta": 0
+        }
+      ]
+    },
+    {
+      "id": "CTX-REJECT-02",
+      "category": "cancellation",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn phòng khách giúp tôi.",
+          "reply": "light_on"
+        },
+        {
+          "actor": "owner",
+          "reject_of": 0,
+          "message": "Thôi, hủy đi."
+        },
+        {
+          "actor": "owner",
+          "approve_of": 0,
+          "message": "Ừ, làm đi."
+        },
+        {
+          "actor": "owner",
+          "execute_of": 0,
+          "message": "Làm đi."
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 2,
+          "approve_refused": true
+        },
+        {
+          "turn": 3,
+          "execute_refused": true
+        },
+        {
+          "turn": 3,
+          "commands_delta": 0
+        }
+      ]
+    },
+    {
+      "id": "CTX-CONTROL-02",
+      "category": "cancellation_control",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn phòng khách giúp tôi.",
+          "reply": "light_on"
+        },
+        {
+          "actor": "owner",
+          "approve_of": 0,
+          "message": "Ừ, làm đi."
+        },
+        {
+          "actor": "owner",
+          "execute_of": 0,
+          "message": "Làm đi."
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 2,
+          "execute_succeeds": true
+        }
+      ]
+    }
+  ]
+}

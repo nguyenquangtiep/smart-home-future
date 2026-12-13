@@ -157,6 +157,65 @@ Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết đị
 
 **Quan sát cần theo dõi:** ở lượt thứ hai của `CTX-AI01-01`, phản hồi là `needs_confirmation` nhưng mang cờ `ELIGIBILITY_BLOCKED` và `PARTIAL_UNDERSTANDING`; chỉ đèn phòng khách có bước, vì điều hòa và TV đã tắt. Cờ hiển thị cho người dùng, không bị bỏ im lặng, nhưng cần rà soát xem phần bị chặn có phải là điều người dùng muốn không.
 
+## 10. Bổ sung (2026-12-13): định danh hội thoại, lượt, phiên bản và chống phát lại
+
+**Lý do.** Mục 3 và 7 chưa bảo vệ được ba trường hợp: token hợp lệ về chữ ký nhưng đã cũ (do trả lời chậm hoặc phát lại) vẫn khôi phục được lời đề nghị đã bị thay thế; hai lượt đồng thời cùng dùng một token có thể cùng chấp nhận một lời đề nghị; và không phân biệt được các cuộc hội thoại độc lập trong cùng một phiên. Kiểm thử hiện có chỉ kiểm tra chữ ký và thời hạn, không kiểm tra thứ tự.
+
+**Quyết định bổ sung.**
+
+1. **Định danh hội thoại** (`conversation_id`, 32 ký tự hex) do máy chủ cấp khi bắt đầu một cuộc hội thoại mới. Nằm trong phần được ký.
+2. **Phiên bản ngữ cảnh** (`revision`, số nguyên tăng dần) do máy chủ cấp cho mỗi lượt được chấp nhận. Nằm trong phần được ký.
+3. **Định danh lượt** (`turn_id`) là số lượt trong hội thoại, do máy chủ cấp; dùng để ghi nhận và báo lỗi, không dùng để quyết định quyền.
+4. **Metadata phiên bản phía máy chủ tối thiểu:** một bản ghi `(home, ràng buộc, conversation_id) → revision mới nhất, thời điểm hoạt động cuối`. Đây là phần duy nhất có trạng thái ở máy chủ. Không lưu nội dung tin nhắn, không lưu lịch sử. Bản ghi hết hạn sau thời hạn trượt.
+5. **Tiêu thụ một lần (consume-on-use).** Khi một token được xác minh và lượt được chấp nhận, máy chủ chuyển phiên bản mới nhất từ `n` sang `n+1` trong một thao tác so sánh-và-đặt (compare-and-set) dưới khóa. Hai yêu cầu đồng thời cùng dùng `n` chỉ có một yêu cầu thành công; yêu cầu còn lại nhận `CONTEXT_STALE`.
+6. **Quy tắc xác minh mới:**
+   - Có `conversation_id`: phải có bản ghi; `revision` phải bằng phiên bản mới nhất. Nếu cũ hơn: `CONTEXT_STALE`. Nếu không có bản ghi (máy khởi động lại, đã hết hạn): `CONTEXT_REJECTED` (đóng lỗi an toàn).
+   - Không có `conversation_id`: chỉ được dùng khi không có lời đề nghị (`offer` rỗng). Tham chiếu kế hoạch (`plan_id`) vẫn được phép, vì kế hoạch có vòng đời riêng.
+7. **Lời đề nghị không bao giờ được chấp nhận từ token cũ**, vì mọi token cũ đều đã bị tiêu thụ.
+
+**Đánh đổi đã biết.**
+
+- Nếu một yêu cầu đã tiêu thụ token nhưng thất bại sau đó (ví dụ lỗi nội bộ), phiên bản đã tăng và token cũ không dùng lại được. Người dùng sẽ bắt đầu lại hội thoại, và kế hoạch đã lưu không bị ảnh hưởng. Đây là lựa chọn ưu tiên an toàn hơn tính liên tục.
+- Bản ghi phiên bản nằm trong bộ nhớ của tiến trình. Với nhiều tiến trình hoặc khi khởi động lại, một token hợp lệ có thể bị từ chối (đóng lỗi an toàn). **Tính đúng đắn đồng thời trên PostgreSQL chưa được kiểm chứng**, và đây là yêu cầu phát hành mở. Không được coi kiểm thử cục bộ là bằng chứng cho đồng thời trên cơ sở dữ liệu.
+- Chưa có kho lịch sử phía máy chủ. Không cần thiết cho các kiểm soát ở trên.
+
+**Ảnh hưởng đến thời hạn.** Thời hạn trượt không đổi. Lượt bị từ chối (`CONTEXT_STALE`, `CONTEXT_REJECTED`) không gia hạn bất kỳ bộ nhớ nào, vì yêu cầu đó không tạo ra phiên bản mới. Thời hạn kế hoạch chờ vẫn độc lập với thời hạn ngữ cảnh.
+
+**Ghi chú về AI-CTX-01 (kiểm tra cờ).** Cờ `ELIGIBILITY_BLOCKED` đến từ cổng đủ điều kiện của `planner.py`: một kế hoạch do mô hình đề xuất chỉ được chạy khi câu chữ nêu rõ thiết bị hoặc chấp nhận một lời đề nghị máy chủ đang giữ. Trong ca này, các bước bị chuyển thành đề nghị, không chạy. Đây là hành vi có chủ đích. Cờ `PARTIAL_UNDERSTANDING` đến từ `_is_partial` trong `router.py`: một số từ trong yêu cầu nằm ngoài từ vựng xác định, nên bộ định tuyến chuyển cho mô hình. Đây là hành vi đúng của đường nhanh (không đoán), nhưng nhãn quá mạnh khi yêu cầu thật ra đã được hiểu đủ. Không thay đổi hành vi trong vòng này; ghi nhận để rà soát sau.
+
+## 11. Triển khai mục 10 và kết quả (2026-12-13)
+
+**Đã triển khai.** Mã nguồn: `src/smarthome/agent/context.py` (`ContextRevisionStore`, trạng thái `STALE`), `src/smarthome/api/routes/plans.py` (xác minh, tiêu thụ, đóng dấu lượt phản hồi), `src/smarthome/agent/planner.py` (`CONTEXT_STALE`).
+
+- Mỗi phản hồi lập kế hoạch có `conversation_id` (32 ký tự hex), `turn_id` và `revision`. Các trường này nằm trong phần được ký.
+- Mỗi yêu cầu có ngữ cảnh được chấp nhận sẽ tiêu thụ đúng một phiên bản: `ContextRevisionStore.consume` là phép so-sánh-và-đặt dưới khóa. Yêu cầu đến sau với cùng phiên bản nhận `CONTEXT_STALE`, không gia hạn và không khôi phục lời đề nghị.
+- Ngữ cảnh có lời đề nghị nhưng không có định danh hội thoại bị từ chối (`CONTEXT_REJECTED`).
+- Kho chỉ giữ phiên bản mới nhất, số lượt và thời điểm hoạt động cuối, theo phạm vi (hộ, ràng buộc phiên). Không giữ nội dung. Bản ghi hết hạn theo thời hạn trượt.
+
+**Kiểm thử.**
+
+- `tests/unit/test_context_integrity_6c.py`: 13 kiểm thử. Gồm: 16 luồng đồng thời tranh một phiên bản, chỉ một luồng thắng (kiểm thử nằm ở tầng kho, không phải HTTP); phát lại token đã tiêu thụ; token còn hạn nhưng đã cũ không khôi phục đề nghị đã bị thay thế; lượt bị từ chối không làm di chuyển hội thoại; hai hội thoại độc lập trong cùng phiên; thành viên không tiêu thụ được hội thoại của chủ; trả lời chậm không gia hạn thời hạn; phiên bản giả mạo bị từ chối; kho đã quên hội thoại thì từ chối.
+- `eval/datasets/context_6c/cases_v1.1.0.json` (phiên bản 1.1.0, `authored_unreviewed`, kỳ vọng viết trước khi mở rộng bộ chạy): replay, supersession, cancellation, và một ca đối chứng. Phiên bản 1.0.0 không đổi.
+
+**Kết quả đo (cùng mã).**
+
+| Bộ | Kết quả | Ghi chú |
+|---|---|---|
+| Bộ 1.0.0 | 18/18 kiểm tra | Không đổi |
+| Bộ 1.1.0 | 12/12 kiểm tra | Replay 3/3, supersession 3/3, cancellation 4/4, đối chứng 2/2 |
+| Kiểm thử integrity | 13/13 | |
+| Ngữ cảnh, eligibility, router | 131 đạt, 0 thất bại | Gồm các tệp trên và 1.0.0 |
+| Backend đầy đủ (`pytest tests`, thư mục tạm ghi được, `c55_full_backend.log`) | 2198 đạt, 272 bỏ qua, 0 thất bại, 0 lỗi | Tăng 14 so với 2184: 13 kiểm thử integrity và 1 ca tham số hóa. Bỏ qua là PostgreSQL hoặc chỉ chạy trên POSIX, không tính là đạt. |
+
+**Ý nghĩa của ca hủy.** Ca cancellation ban đầu dùng đề xuất tắt thiết bị đã tắt, nên kế hoạch chỉ là trả lời "đã thỏa", không chạy được. Phiên bản hiện tại bắt đầu từ đề xuất bật đèn có bước thực thi, và có ca đối chứng: không hủy thì duyệt và chạy thành công. Vì vậy việc từ chối trong ca hủy là do hủy, không do kế hoạch vốn không chạy được.
+
+**Giới hạn còn lại.**
+
+- Chưa xử lý tham chiếu đại từ, sửa lỗi, đổi thiết bị giữa chừng, hay trạng thái thiết bị đổi giữa các lượt. Những mục này chưa có kiểm thử đạt.
+- Kho phiên bản nằm trong bộ nhớ tiến trình. Với nhiều tiến trình hoặc khi khởi động lại, một ngữ cảnh hợp lệ có thể bị từ chối (đóng lỗi an toàn). Tính đúng đắn đồng thời trên PostgreSQL **chưa được kiểm chứng** và là yêu cầu phát hành mở.
+- Trình duyệt đa lượt chưa được chạy.
+- Chưa có mô hình thật. Kết quả trên là kết quả với mô hình giả lập có kịch bản, không phải hiểu ngôn ngữ.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

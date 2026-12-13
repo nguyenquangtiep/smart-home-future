@@ -464,6 +464,8 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 **Kết quả (đo 2026-12-13):** kiểm thử ngữ cảnh 15/15; bộ đánh giá đa lượt 1.0.0 18/18 kiểm tra, 0 lỗi an toàn; backend đầy đủ 2184 đạt, 272 bỏ qua, 0 thất bại; tài liệu 261 đạt; Vitest 619/619; TypeScript và build đạt; Oracle 118/118; adversarial 7/7; kiểm soát lập kế hoạch 61/61 hiện tại (55/61 lịch sử); định tuyến 34/34 hiện tại (26/34 lịch sử); hội thoại mô phỏng 57/57.
 
+**Cập nhật thêm (cùng ngày):** thêm định danh hội thoại, lượt và phiên bản; tiêu thụ một lần để chặn phát lại và lượt đồng thời; trạng thái `CONTEXT_STALE`. Bộ đánh giá 1.1.0 (replay, supersession, cancellation, đối chứng) 12/12. Backend đầy đủ 2198 đạt, 272 bỏ qua, 0 thất bại. Chi tiết: ADR 0016, mục 10 và 11.
+
 **Chưa đạt:** phân giải đại từ, sửa lỗi, hủy có ngữ cảnh, tham chiếu mơ hồ, trạng thái thiết bị thay đổi, lượt đồng thời; kiểm thử trình duyệt đa lượt; mô hình thật chưa được kiểm chứng.
 
 **Lưu ý cho người dùng:** token ngữ cảnh cũ bị từ chối, nên lời đề nghị đang mở sẽ phải nói lại. Kế hoạch đã lưu không bị ảnh hưởng.

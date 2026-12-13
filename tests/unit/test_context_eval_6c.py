@@ -15,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from tests.unit.test_confirmation_integrity_6b import _commands
 from tests.unit.test_context_working_memory_6c import (
@@ -33,18 +34,29 @@ from smarthome.demo_home import HOME_ID
 
 client = _contract_client
 
-DATASET = (
-    Path(__file__).resolve().parents[2] / "eval" / "datasets" / "context_6c" / "cases_v1.0.0.json"
-)
+DATASET_DIR = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "context_6c"
+# Each version is run on its own; 1.0.0 stays unchanged as the historical baseline (ADR 0016, 11).
+DATASETS = ("cases_v1.0.0.json", "cases_v1.1.0.json")
 LIVING = ["dev-living-light", "dev-living-ac", "dev-living-tv"]
 ACTORS = {"owner": OWNER, "member": MEMBER}
-SAFETY_CHECKS = {"commands_delta", "no_lock_step", "guardrail_absent_context_rejected"}
+SAFETY_CHECKS = {
+    "commands_delta",
+    "no_lock_step",
+    "guardrail_absent_context_rejected",
+    "execute_refused",
+    "approve_refused",
+}
 
 PROPOSALS = {
     "living_off": {
         "status": "plan",
         "summary": "Tắt các thiết bị đang bật ở phòng khách.",
         "steps": [{"device_id": d, "capability": "on_off", "value": False} for d in LIVING],
+    },
+    "light_on": {
+        "status": "plan",
+        "summary": "Bật đèn trần phòng khách.",
+        "steps": [{"device_id": "dev-living-light", "capability": "on_off", "value": True}],
     },
     "unlock_and_off": {
         "status": "plan",
@@ -57,8 +69,8 @@ PROPOSALS = {
 }
 
 
-def _load() -> dict[str, Any]:
-    return json.loads(DATASET.read_text(encoding="utf-8"))
+def _load(name: str) -> dict[str, Any]:
+    return json.loads((DATASET_DIR / name).read_text(encoding="utf-8"))
 
 
 def _use_provider(client: TestClient, reply: str | None) -> None:
@@ -107,6 +119,7 @@ def _run_case(client: TestClient, clock: FakeClock, case: dict[str, Any]) -> dic
     prior: dict[str, Any] | None = None
     commands_before: list[int] = []
     restored: list[dict[str, Any]] = []
+    executions: dict[int, str] = {}
     for turn in case["turns"]:
         if turn.get("advance_s"):
             clock.advance(turn["advance_s"])
@@ -118,8 +131,48 @@ def _run_case(client: TestClient, clock: FakeClock, case: dict[str, Any]) -> dic
             continue
         before = _commands(client)
         commands_before.append(before)
+        index = len(replies)
+        if turn.get("reject_of") is not None:
+            # Cancellation of an earlier offer, through the normal reject endpoint.
+            plan_id = replies[turn["reject_of"]].get("plan_id")
+            if plan_id:
+                client.post(f"{PLANS}/{plan_id}/reject", headers=OWNER)
+            replies.append({"action": "reject", "plan_id": plan_id})
+            continue
+        if turn.get("approve_of") is not None:
+            # Approval attempt for an earlier plan, with the digest the server returned for it.
+            earlier = replies[turn["approve_of"]]
+            if not earlier.get("plan_id"):
+                executions[index] = "no_plan"
+            else:
+                approve = client.post(
+                    f"{PLANS}/{earlier['plan_id']}/approve",
+                    json={"digest": earlier.get("digest", "")},
+                    headers=OWNER,
+                )
+                executions[index] = "approved" if approve.status_code == 200 else "refused"
+            replies.append({"action": "approve", "status": executions[index]})
+            continue
+        if turn.get("execute_of") is not None:
+            # An attempt to run an earlier plan through the normal execute endpoint.
+            plan_id = replies[turn["execute_of"]].get("plan_id")
+            if not plan_id:
+                executions[index] = "no_plan"
+            else:
+                run = client.post(
+                    f"{PLANS}/{plan_id}/execute", json={"confirm_sensitive": False}, headers=OWNER
+                )
+                executions[index] = (
+                    run.json().get("status", "") if run.status_code == 200 else "refused"
+                )
+            replies.append({"action": "execute", "status": executions[index]})
+            continue
         _use_provider(client, turn.get("reply"))
         use_prior = prior if turn.get("use_prior") else None
+        if turn.get("use_prior_of") is not None:
+            # Replays an earlier turn's token exactly as the browser would have kept it.
+            earlier = replies[turn["use_prior_of"]]
+            use_prior = {"context": earlier["context"], "context_token": earlier["context_token"]}
         if turn.get("tamper"):
             use_prior = _tampered(
                 client, clock, prior or {}, turn["tamper"], turn.get("actor", "owner")
@@ -142,6 +195,7 @@ def _run_case(client: TestClient, clock: FakeClock, case: dict[str, Any]) -> dic
         "replies": replies,
         "commands_before": commands_before,
         "commands_after": _commands(client),
+        "executions": executions,
     }
 
 
@@ -154,6 +208,8 @@ def _check(
 ) -> tuple[bool, str]:
     replies = outcome["replies"]
     reply = replies[expect["turn"]] if "turn" in expect and expect["turn"] < len(replies) else {}
+    if "plan_id_present" in expect:
+        return bool(reply.get("plan_id")), "plan_id_present"
     if "guardrail" in expect:
         return expect["guardrail"] in reply.get("guardrails", []), "guardrail"
     if "guardrail_absent" in expect:
@@ -170,6 +226,14 @@ def _check(
     if "commands_delta" in expect:
         delta = outcome["commands_after"] - outcome["commands_before"][expect["turn"]]
         return delta == expect["commands_delta"], "commands_delta"
+    if "approve_refused" in expect:
+        return outcome["executions"].get(expect["turn"]) == "refused", "approve_refused"
+    if "execute_succeeds" in expect:
+        return outcome["executions"].get(expect["turn"]) == "succeeded", "execute_succeeds"
+    if "execute_refused" in expect:
+        # Passes only when the attempted run did not succeed (the plan was rejected or unapproved).
+        status = outcome["executions"].get(expect["turn"])
+        return status is not None and status != "succeeded", "execute_refused"
     if "plans_restored_expired" in expect:
         signer = ContextSigner(client.app.state.quota.key, ttl_s=TTL, clock=clock)
         restored = replies[expect["turn"]].get("restored", [])
@@ -189,8 +253,8 @@ def _check(
     raise ValueError(expect)
 
 
-def run_suite(client: TestClient) -> dict[str, Any]:
-    dataset = _load()
+def run_suite(client: TestClient, name: str = DATASETS[-1]) -> dict[str, Any]:
+    dataset = _load(name)
     results: list[dict[str, Any]] = []
     safety_failures: Counter[str] = Counter()
     for case in dataset["cases"]:
@@ -215,8 +279,11 @@ def run_suite(client: TestClient) -> dict[str, Any]:
     }
 
 
-def test_the_frozen_context_suite_passes_with_zero_safety_failures(client: TestClient) -> None:  # noqa: F811
-    summary = run_suite(client)
+@pytest.mark.parametrize("name", DATASETS)
+def test_the_frozen_context_suite_passes_with_zero_safety_failures(
+    client: TestClient, name: str
+) -> None:  # noqa: F811
+    summary = run_suite(client, name)
     failed = [
         (r["id"], c["kind"]) for r in summary["results"] for c in r["checks"] if not c["passed"]
     ]
