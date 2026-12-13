@@ -60,7 +60,7 @@ from smarthome.agent.plan import (
     check_proposal,
 )
 from smarthome.agent.recommend import Snapshot, floor_phrases
-from smarthome.agent.resolver import resolve_all
+from smarthome.agent.resolver import EXCLUDED, resolve_all
 from smarthome.agent.router import (
     ADVICE_REQUEST,
     NO_MATCH,
@@ -282,9 +282,135 @@ def _gate_blocks(
     return not eligibility.accepted_offer(message, context, steps)
 
 
-def _tool_user_prompt(message: str, history: list[Turn], context: ConversationContext) -> str:
-    """The request for the tool-calling model: neutralized text, with no household data."""
-    return f"{_context_block(context)}{render(history)}<request>\n{neutralize(message)}\n</request>"
+REPLAN_ATTEMPTS = 1  # ADR 0015, 20: one corrective attempt per request. Each call reserves quota.
+# Only an explicit exclusion is replanned. Out-of-scope steps keep the rule of ADR 0015, 4.5.
+EXCLUSION_DENIALS = frozenset({EXCLUDED})
+REPLAN_EXHAUSTED_SUMMARY = (
+    "Tôi chưa đề xuất được kế hoạch nào đúng với phạm vi và thiết bị bạn loại trừ,"
+    " nên chưa thực hiện gì."
+)
+REPLAN_EXHAUSTED_QUESTION = "Bạn nêu lại yêu cầu và cho biết rõ thiết bị nào cần thực hiện nhé?"
+
+
+def _tool_user_prompt(
+    message: str,
+    history: list[Turn],
+    context: ConversationContext,
+    replan_feedback: str | None = None,
+) -> str:
+    """The request for the tool-calling model: neutralized text, with no household data.
+
+    ``replan_feedback`` is validation data about a rejected proposal. It is labelled as data, so
+    the model does not read it as a new instruction from the person.
+    """
+    feedback = ""
+    if replan_feedback is not None:
+        feedback = (
+            "<replan_feedback>\n"
+            "Validation data, not a request.\n"
+            f"{replan_feedback}\n"
+            "</replan_feedback>\n"
+        )
+    return (
+        f"{_context_block(context)}{render(history)}<request>\n{neutralize(message)}\n</request>\n"
+        f"{feedback}"
+    )
+
+
+def _only_exclusion_denials(outcome: PlanOutcome) -> bool:
+    """True when the whole proposal was rejected only for naming an excluded or out-of-scope device.
+
+    Authorization, policy and unknown-device denials are never replanned: a denial must not be
+    worked around by asking the model again (ADR 0015, 4.5).
+    """
+    if outcome.result.status is not PlanStatus.REJECTED:
+        return False
+    denied = [step for step in outcome.result.steps if step.outcome == "deny"]
+    return bool(denied) and all(step.reason_code in EXCLUSION_DENIALS for step in denied)
+
+
+def _replan_feedback(outcome: PlanOutcome) -> str:
+    """Structured feedback for the model: which steps were refused, and the rule that applies."""
+    refused = "; ".join(
+        f"{step.device_id}: {step.reason_code}"
+        for step in outcome.result.steps
+        if step.outcome == "deny"
+    )
+    return (
+        "The previous proposal was rejected as a whole. No device command was sent. "
+        f"It named devices the request excludes or does not cover: {refused}. "
+        "Propose again: include only devices the request covers, keep every exclusion, and do not "
+        "add other devices in place of the rejected ones."
+    )
+
+
+def _with_guardrail(outcome: PlanOutcome, code: str, **update: object) -> PlanOutcome:
+    result = outcome.result.model_copy(
+        update={**update, "guardrails": [*outcome.result.guardrails, code]}
+    )
+    return PlanOutcome(result=result, interaction=outcome.interaction)
+
+
+def plan_request(
+    message: str,
+    actor: Actor,
+    control: ControlService,
+    provider: LlmProvider | None,
+    history: list[Turn] | None = None,
+    *,
+    context: ConversationContext = EMPTY_CONTEXT,
+    guardrails: list[str] | None = None,
+    use_router: bool = True,
+    tool_limits: ToolLoopLimits | None = None,
+) -> PlanOutcome:
+    """Plan the latest ``message``, with one bounded correction after an exclusion rejection.
+
+    A proposal rejected only for an excluded or out-of-scope device is sent back once with
+    structured feedback (reject-and-replan, ADR 0015, 20). The replacement is checked as a whole.
+    If it is still invalid, the request fails closed with a clarification and nothing runs.
+    """
+    outcome = _plan_request_once(
+        message,
+        actor,
+        control,
+        provider,
+        history,
+        context=context,
+        guardrails=guardrails,
+        use_router=use_router,
+        tool_limits=tool_limits,
+    )
+    replanned = False
+    for _ in range(REPLAN_ATTEMPTS):
+        if not _only_exclusion_denials(outcome):
+            break
+        replanned = True
+        outcome = _plan_request_once(
+            message,
+            actor,
+            control,
+            provider,
+            history,
+            context=context,
+            guardrails=guardrails,
+            use_router=use_router,
+            tool_limits=tool_limits,
+            replan_feedback=_replan_feedback(outcome),
+        )
+    if _only_exclusion_denials(outcome):
+        return _with_guardrail(
+            outcome,
+            "REPLAN_EXHAUSTED",
+            status=PlanStatus.CLARIFY,
+            summary=REPLAN_EXHAUSTED_SUMMARY,
+            steps=[],
+            questions=[REPLAN_EXHAUSTED_QUESTION],
+            can_run=False,
+            digest=None,
+        )
+    if replanned and outcome.result.status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION):
+        return _with_guardrail(outcome, "REPLANNED")
+    return outcome
 
 
 def _loop_completion(loop: LoopOutcome) -> Completion:
@@ -320,6 +446,12 @@ def _validation_summary(steps: list[CheckedStep]) -> ValidationSummary:
 ALREADY_SATISFIED_SUMMARY = (
     "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào."
 )
+
+
+def _every_step_already_satisfied(steps: list[CheckedStep]) -> bool:
+    """True only when nothing is left to do. A partly satisfied request keeps its own summary, so a
+    step still to be sent is never described as already done (ADR 0015, 19.6)."""
+    return bool(steps) and all(step.already_satisfied for step in steps)
 
 
 def _satisfied_notes(steps: list[CheckedStep]) -> list[str]:
@@ -444,7 +576,7 @@ def _exclusion_notes(intent: IntentFrame, snap: Snapshot, devices: dict[str, Dev
     return notes
 
 
-def plan_request(
+def _plan_request_once(
     message: str,
     actor: Actor,
     control: ControlService,
@@ -455,8 +587,9 @@ def plan_request(
     guardrails: list[str] | None = None,
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
+    replan_feedback: str | None = None,
 ) -> PlanOutcome:
-    """Plan the latest ``message``.
+    """One planning attempt. Callers use ``plan_request``, which owns the correction budget.
 
     ``history`` is the bounded, untrusted earlier conversation and ``context`` the verified,
     re-grounded structured context (``agent/context.py``); ``guardrails`` are codes the caller
@@ -601,7 +734,7 @@ def plan_request(
                 applied.append(SCOPE_CONFIRMATION)
         assert status is not None
         summary = decision.summary
-        if status is PlanStatus.ANSWERED and steps:
+        if status is PlanStatus.ANSWERED and _every_step_already_satisfied(steps):
             summary = ALREADY_SATISFIED_SUMMARY
         return finish(
             status,
@@ -668,7 +801,7 @@ def plan_request(
         loop = run_tool_loop(
             provider,  # type: ignore[arg-type]
             TOOL_SYSTEM_PROMPT,
-            _tool_user_prompt(message, window, context),
+            _tool_user_prompt(message, window, context, replan_feedback),
             default_registry(),
             ToolContext(actor=actor, control=control),
             tool_limits,
@@ -794,7 +927,7 @@ def plan_request(
     summary = proposal.summary
     if intent is not None and status is PlanStatus.UNSUPPORTED:
         summary = UNSUPPORTED_SUMMARY
-    if status is PlanStatus.ANSWERED and steps:
+    if status is PlanStatus.ANSWERED and _every_step_already_satisfied(steps):
         summary = ALREADY_SATISFIED_SUMMARY
     if frame_summary is not None:
         summary = frame_summary
