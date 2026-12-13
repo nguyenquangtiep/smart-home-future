@@ -577,3 +577,24 @@ export interface QuotaSummary {
   provider_attempts: number;
   limits: QuotaLimits;
 }
+
+/** Personal preference as the owner sees it (ADR 0017). `unset` covers a deleted preference too. */
+export type PreferenceStatus = "unset" | "active" | "disabled" | "expired";
+
+export interface PreferenceItem {
+  key: string;
+  label: string;
+  unit: string;
+  minimum: number;
+  maximum: number;
+  step: number;
+  status: PreferenceStatus;
+  value: number | null;
+  version: number | null;
+  updated_at: string | null;
+  expires_at: string | null;
+}
+
+export interface SavingSettings {
+  saving_paused: boolean;
+}

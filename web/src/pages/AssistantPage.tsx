@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
+import { PreferencesPanel } from "../components/PreferencesPanel";
 import { useHome } from "../home/HomeProvider";
 import { quotaLine, suggestCommands } from "../home/assistantPlan";
 import { outstandingPlans, useAssistant } from "../home/useAssistant";
@@ -25,6 +26,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
   const [draft, setDraft] = useState("");
   const [atBottom, setAtBottom] = useState(true);
   const [unseen, setUnseen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const suggestions = useMemo(() => suggestCommands(devices), [devices]);
   const pageRef = useRef<HTMLDivElement>(null);
   const threadRef = useRef<HTMLElement>(null);
@@ -120,6 +122,16 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
           <h1 className="page-title">Trợ lý</h1>
           <p className="page-sub">Bạn luôn xác nhận trước khi trợ lý thực hiện.</p>
         </div>
+        {role !== "guest" ? (
+          <button
+            type="button"
+            className="button"
+            aria-expanded={preferencesOpen}
+            onClick={() => setPreferencesOpen((open) => !open)}
+          >
+            <span>Sở thích của tôi</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="button"
@@ -130,6 +142,10 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
           <MessageSquarePlus size={16} aria-hidden="true" /> <span>Cuộc trò chuyện mới</span>
         </button>
       </header>
+
+      {preferencesOpen && role !== "guest" ? (
+        <PreferencesPanel homeId={home.id} role={role} csrfToken={csrfToken} />
+      ) : null}
 
       <div className="assistant">
         <div className="assistant__viewport">

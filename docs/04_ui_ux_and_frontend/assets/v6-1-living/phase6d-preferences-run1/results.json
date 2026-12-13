@@ -1,0 +1,38 @@
+[
+  {
+    "id": "P1-unset",
+    "ok": true
+  },
+  {
+    "id": "P1-save-needs-confirmation",
+    "ok": true
+  },
+  {
+    "id": "P2-saved-server",
+    "ok": true,
+    "detail": "{\"key\":\"climate.comfort_temperature_c\",\"label\":\"Nhiệt độ điều hòa ưa thích\",\"unit\":\"°C\",\"minimum\":16,\"maximum\":30,\"step\":0.5,\"status\":\"active\",\"value\":22.5,\"version\":1,\"updated_at\":\"2026-12-13T14:14:18.801388Z\",\"expires_at\":\"2027-12-13T14:14:18.801388Z\"}"
+  },
+  {
+    "id": "P3-disable-enable",
+    "ok": true,
+    "detail": "Đang tắt → Đang dùng, value kept"
+  },
+  {
+    "id": "P4-pause-disables",
+    "ok": true
+  },
+  {
+    "id": "P4-resume-not-reenabled",
+    "ok": true
+  },
+  {
+    "id": "P5-deleted-server",
+    "ok": true,
+    "detail": "{\"key\":\"climate.comfort_temperature_c\",\"label\":\"Nhiệt độ điều hòa ưa thích\",\"unit\":\"°C\",\"minimum\":16,\"maximum\":30,\"step\":0.5,\"status\":\"unset\",\"value\":null,\"version\":null,\"updated_at\":null,\"expires_at\":null}"
+  },
+  {
+    "id": "P6-guest-no-panel-toggle",
+    "ok": true,
+    "detail": "guest has no assistant tab"
+  }
+]

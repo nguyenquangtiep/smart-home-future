@@ -802,3 +802,67 @@ button, input, select { font: inherit; color: inherit; }
 .timectl__value { font-variant-numeric: tabular-nums; min-width: 4ch; }
 .timectl__note { color: var(--muted, #5b5f63); font-size: 12px; }
 .inspect__room select { font-size: 13px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); max-width: 100%; }
+
+/* Sở thích của tôi (ADR 0017): a compact list inside the assistant page. */
+.preferences {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #d8d4c8);
+  border-radius: 8px;
+}
+.preferences__title {
+  margin: 0;
+  font-size: 1rem;
+}
+.preferences__note {
+  margin: 0;
+  color: var(--muted, #6b6a63);
+  font-size: 0.875rem;
+}
+.preferences__saving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.preferences__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preferences__item {
+  display: grid;
+  gap: 6px;
+}
+.preferences__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.preferences__status {
+  color: var(--muted, #6b6a63);
+}
+.preferences__actions,
+.preferences__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.preferences__confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 42ch;
+  font-size: 0.875rem;
+}
+.preferences__message {
+  min-height: 1.2em;
+  margin: 0;
+  font-size: 0.875rem;
+}
