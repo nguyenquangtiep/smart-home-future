@@ -1,0 +1,25 @@
+{
+  "runId": "ap3",
+  "planner": "deterministic router (no external LLM provider)",
+  "cases": [
+    {
+      "key": "ac-master-temp",
+      "message": "Đặt điều hòa phòng ngủ chính 24 độ",
+      "expected": {
+        "outcome": "plan",
+        "value": 24
+      },
+      "actual": {
+        "valueBefore": 24,
+        "answered": true,
+        "replyText": "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.\n\nĐiều hòa phòng ngủ chính đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "hasPlanCard": false,
+        "valueAfter": 24,
+        "statusAfter": "simulated",
+        "realtimeDelivered": false,
+        "passed": false
+      }
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,230 @@
+{
+  "runId": "ap1",
+  "planner": "deterministic router (no external LLM provider)",
+  "cases": [
+    {
+      "key": "tv-on",
+      "message": "Bật tivi phòng khách",
+      "expected": {
+        "outcome": "plan",
+        "value": true
+      },
+      "actual": {
+        "error": "page.evaluate: TypeError: crypto.randomUUID is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:2:159)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+        "passed": false
+      }
+    },
+    {
+      "key": "tv-off-paraphrase",
+      "message": "Làm ơn tắt cái tivi giúp mình",
+      "expected": {
+        "outcome": "plan",
+        "value": false
+      },
+      "actual": {
+        "error": "page.evaluate: TypeError: crypto.randomUUID is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:2:159)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+        "passed": false
+      }
+    },
+    {
+      "key": "tv-volume-unsupported",
+      "message": "Tăng âm lượng tivi lên 20",
+      "expected": {
+        "outcome": "reject"
+      },
+      "actual": {
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "valueAfter": false,
+        "statusAfter": "simulated",
+        "passed": true
+      }
+    },
+    {
+      "key": "tv-channel-unsupported",
+      "message": "Chuyển tivi sang kênh VTV3",
+      "expected": {
+        "outcome": "reject"
+      },
+      "actual": {
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "valueAfter": false,
+        "statusAfter": "simulated",
+        "passed": true
+      }
+    },
+    {
+      "key": "fan-on",
+      "message": "Bật quạt phòng làm việc",
+      "expected": {
+        "outcome": "plan",
+        "value": true
+      },
+      "actual": {
+        "setupValue": false,
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nBật Quạt trần phòng làm việc.\n\nQuạt trần phòng làm việc\nBật / tắt: Bật\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": true,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "fan-off",
+      "message": "Tắt quạt phòng làm việc",
+      "expected": {
+        "outcome": "plan",
+        "value": false
+      },
+      "actual": {
+        "setupValue": true,
+        "valueBefore": true,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nTắt Quạt trần phòng làm việc.\n\nQuạt trần phòng làm việc\nBật / tắt: Tắt\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": false,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "fan-speed-unsupported",
+      "message": "Đặt quạt phòng làm việc mức 3",
+      "expected": {
+        "outcome": "reject"
+      },
+      "actual": {
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "valueAfter": false,
+        "statusAfter": "simulated",
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-living-on",
+      "message": "Bật điều hòa phòng khách",
+      "expected": {
+        "outcome": "plan",
+        "value": true
+      },
+      "actual": {
+        "setupValue": false,
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nBật Điều hòa phòng khách.\n\nĐiều hòa phòng khách\nBật / tắt: Bật\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": true,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-master-on",
+      "message": "Mở máy lạnh phòng ngủ chính",
+      "expected": {
+        "outcome": "plan",
+        "value": true
+      },
+      "actual": {
+        "setupValue": false,
+        "valueBefore": false,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nMở Điều hòa phòng ngủ chính.\n\nĐiều hòa phòng ngủ chính\nBật / tắt: Bật\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": true,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-master-off",
+      "message": "Tắt điều hòa phòng ngủ chính",
+      "expected": {
+        "outcome": "plan",
+        "value": false
+      },
+      "actual": {
+        "setupValue": true,
+        "valueBefore": true,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nTắt Điều hòa phòng ngủ chính.\n\nĐiều hòa phòng ngủ chính\nBật / tắt: Tắt\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": false,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-master-temp",
+      "message": "Đặt điều hòa phòng ngủ chính 24 độ",
+      "expected": {
+        "outcome": "plan",
+        "value": 24
+      },
+      "actual": {
+        "valueBefore": 26,
+        "answered": true,
+        "replyText": "Sẵn sàng để thực hiện\nHết hạn lúc 10:04\n\nĐiều chỉnh Điều hòa phòng ngủ chính: 24°C.\n\nĐiều hòa phòng ngủ chính\nNhiệt độ đặt: 24°C\nĐược phép\nThực hiện\nHủy kế hoạch",
+        "hasPlanCard": true,
+        "runnable": true,
+        "valueAfter": 24,
+        "statusAfter": "simulated",
+        "realtimeDelivered": true,
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-ambiguous-room",
+      "message": "Bật điều hòa",
+      "expected": {
+        "outcome": "clarify"
+      },
+      "actual": {
+        "valueBefore": null,
+        "answered": true,
+        "replyText": "Bạn muốn bật điều hòa phòng nào? (Phòng khách hay Phòng ngủ chính)",
+        "hasPlanCard": false,
+        "valueAfter": null,
+        "statusAfter": null,
+        "passed": true
+      }
+    },
+    {
+      "key": "ac-heat-mode-unsupported",
+      "message": "Chuyển điều hòa phòng khách sang chế độ sưởi",
+      "expected": {
+        "outcome": "reject"
+      },
+      "actual": {
+        "valueBefore": true,
+        "answered": true,
+        "replyText": "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+        "hasPlanCard": false,
+        "valueAfter": true,
+        "statusAfter": "simulated",
+        "passed": true
+      }
+    }
+  ],
+  "pageErrors": []
+}

@@ -13,6 +13,7 @@ import { prefersReducedMotion } from "./livingCurtainMotion";
 import { fanAngleAfter, furnitureDrawsBody, type AirMode, type ApplianceState, type ApplianceSwitch } from "./livingAppliances";
 import type { HouseConfig, RoomDef } from "./houseModel";
 import { NEUTRAL } from "./livingPalette";
+import { TELEVISION_SCREEN_SIZE, screenTexture } from "./livingScreenContent";
 import type { Vec3 } from "./livingPrimitives";
 
 /** Screen colour per confirmed power state. "unknown" is a dull grey, not the dark of "off". */
@@ -67,14 +68,17 @@ export function LivingAppliances3D({ house, appliances, visibleRooms }: Props) {
   );
 }
 
-/** The screen lies on the room side of the TV body (the body is thin along x), facing west into the room. */
+/** The screen lies on the room side of the TV body (the body is thin along x), facing west into the room. Only a confirmed
+ *  on screen shows the picture (livingScreenContent.ts); off stays dark and unknown stays grey. */
 function Television({ at, power, shown }: { at: Vec3; power: ApplianceSwitch; shown: boolean }) {
   const [x, y, z] = at;
+  const [width, height] = TELEVISION_SCREEN_SIZE;
   return (
     <group visible={shown}>
       <mesh position={[x - 0.03, y, z]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[1.3, 0.7]} />
-        <meshBasicMaterial color={SCREEN_COLOUR[power]} toneMapped={false} />
+        <planeGeometry args={[width, height]} />
+        {/* Keyed by power: switching between a picture and a plain colour needs a fresh material, or the picture is not bound. */}
+        <meshBasicMaterial key={power} color={power === "on" ? "#ffffff" : SCREEN_COLOUR[power]} map={power === "on" ? screenTexture() : null} toneMapped={false} />
       </mesh>
       <pointLight position={[x - 0.3, y, z]} color="#9fc4ff" intensity={power === "on" ? SCREEN_GLOW_CANDELA : 0} distance={2.5} decay={2} />
     </group>

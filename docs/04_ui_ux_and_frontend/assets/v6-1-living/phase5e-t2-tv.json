@@ -1,0 +1,21 @@
+{
+  "runId": "t2",
+  "scenario": "tv",
+  "measuredAt": "2026-12-13T02:46:42.252Z",
+  "steps": [
+    {
+      "state": "tv-on-midday",
+      "image": "phase5e-t2-tv-1-on-midday.png"
+    },
+    {
+      "state": "tv-on-night",
+      "image": "phase5e-t2-tv-2-on-night.png"
+    },
+    {
+      "state": "tv-off-night",
+      "image": "phase5e-t2-tv-3-off-night.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

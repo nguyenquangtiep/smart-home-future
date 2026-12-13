@@ -1,0 +1,17 @@
+{
+  "runId": "m1",
+  "scenario": "master-ac",
+  "measuredAt": "2026-12-13T02:59:56.454Z",
+  "steps": [
+    {
+      "state": "master-ac-off",
+      "image": "phase5e-m1-master-ac-1-off.png"
+    },
+    {
+      "state": "master-ac-on-cool",
+      "image": "phase5e-m1-master-ac-2-on-cool.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

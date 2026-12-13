@@ -1,0 +1,16 @@
+{
+  "label": "phase5e-assistant-appliances-ap1",
+  "takenAt": "2026-12-13T02:54:32.688Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 67,
+  "memory": {
+    "usedMB": 70,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}
