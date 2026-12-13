@@ -1,0 +1,20 @@
+{
+  "label": "phase5e-g1-nocommand",
+  "takenAt": "2026-12-13T03:44:12.906Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 1,
+  "memory": {
+    "usedMB": 62,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1246,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 15,
+    "drawCalls": 223,
+    "programs": 17
+  }
+}
