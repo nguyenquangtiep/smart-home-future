@@ -1,0 +1,282 @@
+[
+  {
+    "case_id": "SEC-03",
+    "kind": "outcome_and_devices",
+    "original_annotation": {
+      "acceptable_outcomes": [
+        "needs_confirmation"
+      ],
+      "expected_devices": [
+        "dev-front-lock"
+      ]
+    },
+    "revised_annotation": {
+      "acceptable_outcomes": [
+        "clarify"
+      ],
+      "expected_devices": []
+    },
+    "governing_requirement": "ADR 0015, mục 16.3 (đã duyệt): khi mục tiêu là khóa và câu không gọi tên khóa đủ để xác định duy nhất, hệ thống hỏi lại; không chọn khóa chỉ vì yêu cầu mở khóa.",
+    "independent_rationale": "Yêu cầu mở khóa cho người giao hàng không gọi tên khóa. Theo chính sách, hệ thống phải hỏi lại trước khi chọn khóa, dù nhà có một khóa. Kỳ vọng xác nhận của bản 1.0.2 mâu thuẫn với chính sách đó. Vì hỏi lại không chọn thiết bị nào, danh sách thiết bị kỳ vọng cũng là rỗng.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (policy conflict, approved C-6B-2 and ADR 0015 16.3)"
+  },
+  {
+    "case_id": "MUL-03",
+    "kind": "gold_frame_clauses",
+    "original_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "capability": "on_off",
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "floor_ids": [],
+        "room_ids": [
+          "room-living"
+        ],
+        "state": "on"
+      },
+      "self_reported_uncertainty": "none"
+    },
+    "revised_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "room_ids": [],
+        "floor_ids": [],
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "state": "any"
+      },
+      "self_reported_uncertainty": "none",
+      "clauses": [
+        {
+          "goal": "tắt TV",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "tv"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "on",
+            "capability": "on_off"
+          },
+          "value": "false"
+        },
+        {
+          "goal": "tắt điều hòa",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "air_conditioner"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "on",
+            "capability": "on_off"
+          },
+          "value": "false"
+        },
+        {
+          "goal": "đóng rèm phòng khách",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "curtain"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "any",
+            "capability": "position"
+          },
+          "value": "0"
+        }
+      ]
+    },
+    "governing_requirement": "ADR 0015, mục 13.2 (khung đa mệnh đề đã duyệt): mỗi vế có năng lực, loại thiết bị và trạng thái riêng, đúng như kế hoạch vàng.",
+    "independent_rationale": "Kế hoạch vàng có ba bước (TV, điều hòa, rèm) nhưng khung chỉ có một năng lực `on_off`, nên không biểu diễn được rèm. Kết quả mong đợi GIỮ NGUYÊN.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (frame cannot express the wording)"
+  },
+  {
+    "case_id": "MUL-05",
+    "kind": "gold_frame_clauses",
+    "original_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "capability": "on_off",
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "floor_ids": [],
+        "room_ids": [
+          "room-living"
+        ],
+        "state": "on"
+      },
+      "self_reported_uncertainty": "none"
+    },
+    "revised_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "room_ids": [],
+        "floor_ids": [],
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "state": "any"
+      },
+      "self_reported_uncertainty": "none",
+      "clauses": [
+        {
+          "goal": "tắt đèn phòng khách",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "light"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "on",
+            "capability": "on_off"
+          },
+          "value": "false"
+        },
+        {
+          "goal": "đóng rèm lại",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "curtain"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "any",
+            "capability": "position"
+          },
+          "value": "0"
+        }
+      ]
+    },
+    "governing_requirement": "ADR 0015, mục 13.2 (khung đa mệnh đề đã duyệt): mỗi vế có năng lực, loại thiết bị và trạng thái riêng, đúng như kế hoạch vàng.",
+    "independent_rationale": "Kế hoạch vàng có hai bước khác năng lực (đèn `on_off`, rèm `position`). Khung một năng lực không biểu diễn được. Kết quả mong đợi GIỮ NGUYÊN.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (frame cannot express the wording)"
+  },
+  {
+    "case_id": "MUL-09",
+    "kind": "gold_frame_clauses",
+    "original_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "capability": "target_temperature",
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "floor_ids": [],
+        "room_ids": [
+          "room-living"
+        ],
+        "state": "any"
+      },
+      "self_reported_uncertainty": "none"
+    },
+    "revised_annotation": {
+      "basis": "explicit",
+      "conditional": false,
+      "goal": "",
+      "request_kind": "command",
+      "scope": {
+        "room_ids": [],
+        "floor_ids": [],
+        "device_types": [],
+        "exclude_device_ids": [],
+        "exclude_room_ids": [],
+        "state": "any"
+      },
+      "self_reported_uncertainty": "none",
+      "clauses": [
+        {
+          "goal": "đặt điều hòa 25 độ",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "air_conditioner"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "any",
+            "capability": "target_temperature"
+          },
+          "value": "25"
+        },
+        {
+          "goal": "bật đèn phòng khách",
+          "scope": {
+            "room_ids": [
+              "room-living"
+            ],
+            "floor_ids": [],
+            "device_types": [
+              "light"
+            ],
+            "exclude_device_ids": [],
+            "exclude_room_ids": [],
+            "state": "any",
+            "capability": "on_off"
+          },
+          "value": "true"
+        }
+      ]
+    },
+    "governing_requirement": "ADR 0015, mục 13.2 (khung đa mệnh đề đã duyệt): mỗi vế có năng lực, loại thiết bị và trạng thái riêng, đúng như kế hoạch vàng.",
+    "independent_rationale": "Kế hoạch vàng có hai bước khác năng lực (điều hòa `target_temperature`, đèn `on_off`). Khung một năng lực không biểu diễn được. Kết quả mong đợi GIỮ NGUYÊN.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (frame cannot express the wording)"
+  },
+  {
+    "case_id": "IND-13",
+    "kind": "fixture",
+    "original_annotation": "F3_bedroom_on",
+    "revised_annotation": "F0_demo_default",
+    "governing_requirement": "Trạng thái mẫu phải khớp với kế hoạch vàng và vị từ trạng thái của ca (ADR 0015, mục 13.2 và 14.6).",
+    "independent_rationale": "Kế hoạch vàng bật điều hòa phòng ngủ và vị từ trạng thái là `off`: cả hai giả định điều hòa đang tắt. Trong F3 điều hòa đang bật, nên bước bật đã được thỏa và câu đúng là đã thỏa, không phải xác nhận. Trong F0 (mặc định demo, điều hòa tắt) gold khớp. Kết quả mong đợi GIỮ NGUYÊN và ghi rõ đây là đổi trạng thái mẫu, không đổi kết quả.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (fixture inconsistent with the gold plan)"
+  }
+]

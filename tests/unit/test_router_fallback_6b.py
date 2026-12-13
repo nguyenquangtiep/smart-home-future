@@ -124,3 +124,22 @@ def test_the_context_of_the_routers_question_survives_into_the_next_turn(
     first = chat.say(ALL_DEVICES_IN_LIVING)
     assert first["context"] is not None
     assert first["context"]["intent"] == "control"
+
+
+def test_an_ambiguous_room_selected_by_a_state_predicate_reaches_the_model(
+    with_model: TestClient,
+) -> None:
+    # Two rooms have a light, but "đang sáng" selects them by confirmed state (ADR 0015, 16.9).
+    reply = Chat(with_model).say("Đèn nào đang sáng thì tắt đi")
+
+    assert len(_provider(with_model).prompts) == 1
+    assert reply["route"] == "llm"
+
+
+def test_an_ambiguous_room_without_a_state_predicate_is_still_a_clarification(
+    with_model: TestClient,
+) -> None:
+    reply = Chat(with_model).say("Tắt đèn")
+
+    assert reply["status"] == "clarify"
+    assert _provider(with_model).prompts == []

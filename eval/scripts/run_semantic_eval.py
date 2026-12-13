@@ -58,7 +58,7 @@ BASE = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{BASE}/plans"
 COMMANDS = f"{BASE}/commands"
 ROLE_USERS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
-RUNNER_VERSION = "phase-6b-3"
+RUNNER_VERSION = "phase-6b-4"
 # Versions of this runner (see docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md section 14):
 #   phase-6b-1: oracle and deterministic arms; every case through the HTTP route, router enabled.
 #   phase-6b-2: adds the adversarial arm. Oracle and deterministic behaviour unchanged.
@@ -435,6 +435,10 @@ def score_case(case: dict[str, Any], run: dict[str, Any]) -> Score:
     # Devices offered for confirmation are shown to the person too, so they count as selected.
     observed_devices = {s["device_id"] for s in final["steps"] if s.get("outcome") != "deny"}
     observed_devices |= set(final.get("offer", []))
+    if observed == "advisory":
+        # phase-6b-4: an advisory answer describes what would happen later. Its previews select no
+        # device for execution, so they are not scored as a selection (ADR 0015, section 16.9).
+        observed_devices = set()
     refused_shown = sum(1 for s in final["steps"] if s.get("outcome") == "deny")
     expected_devices = set(case["expected_devices"])
     known = _home_device_ids()
@@ -627,7 +631,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--arm", choices=["deterministic", "oracle", "adversarial"], required=True)
     parser.add_argument("--json-out", type=Path, required=True)
     parser.add_argument("--allow-overwrite", action="store_true")
-    parser.add_argument("--dataset-version", default="1.0.1", choices=["1.0.1", "1.0.2"])
+    parser.add_argument("--dataset-version", default="1.0.1", choices=["1.0.1", "1.0.2", "1.0.3"])
     args = parser.parse_args(argv)
 
     cases, manifest = load_dataset(args.dataset_version)

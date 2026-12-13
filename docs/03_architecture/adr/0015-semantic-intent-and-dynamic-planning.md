@@ -550,3 +550,28 @@ Khi mục tiêu là khóa (thiết bị bảo mật) và câu không gọi tên 
 
 - Đã triển khai: mục 16.2 (điểm 1, 3, 4) cho `MISSING_TARGET`; mục 16.3 (SEC-03) cần kiểm tra lại sau khi sửa 1.0.3.
 - Chưa triển khai: loại trừ có cấu trúc (CON-09/10/11); chuyển ngữ cảnh nhiều lượt khi mô hình hỏi lại; thời gian (mục 16.8).
+
+### 16.8 Quyết định: thời gian và điều kiện trạng thái (2026-12-13)
+
+**Vấn đề:** bộ phân tích thời gian xử lý sai hai dạng không phải lịch hẹn.
+
+- "một lát" (khoảng thời gian: "trong một lúc") bị coi là thời điểm tương lai, vì mẫu `_LATER` chứa "một lát". Trong khi đó "lát nữa" (sắp tới) mới là thời điểm tương lai.
+- "nếu" luôn là điều kiện tương lai (`_CONDITIONAL`). "nếu đang bật" là điều kiện trên trạng thái hiện tại, không phải lịch chạy.
+
+**Quyết định:**
+
+1. "một lát" không đứng một mình là thời điểm. Chỉ "lát nữa", "chút nữa", "lúc khác", "ít phút nữa" (có "nữa" hoặc tương đương) mới là tương lai. Khoảng thời gian không tạo lịch.
+2. "nếu" đứng trước một vị từ trạng thái hiện tại ("nếu đang bật", "nếu còn sáng") là điều kiện trạng thái: không phải thời điểm, và yêu cầu chạy ngay với trạng thái đã kiểm tra (đã đúng thì không gửi lệnh).
+3. Thời điểm tường minh trong ngày ("tối nay", "7 giờ") **không đổi**: hệ thống không có khả năng hẹn giờ, nên mọi thời điểm tường minh là nâng cao (advisory). IND-12 ("tối nay") có kỳ vọng xác nhận tức thì, mâu thuẫn với quy tắc này. Ca được ghi là **xung đột chú thích cần chủ dự án quyết định**, không được đổi kỳ vọng để khớp kết quả.
+4. Điều kiện trên thời gian thật ("khi trời tối", "mỗi tối") vẫn là tương lai.
+5. Không thêm mẫu cho từng câu. Các quy tắc dựa trên cấu trúc: có "nữa" hay không, và có vị từ trạng thái sau "nếu" hay không.
+
+**Kiểm soát:** không có lệnh nào được tạo khi thời điểm không chắc. Thời gian không giải được thì hỏi lại. Kiểm thử hồi quy gồm các biến thể ngoài bộ dữ liệu (xem `tests/unit/test_temporal_interpretation_6b.py`).
+
+### 16.9 Quyết định: vị từ trạng thái giải quyết sự mơ hồ về phòng (2026-12-13)
+
+**Vấn đề:** "Đèn nào đang sáng thì tắt đi" có loại thiết bị (đèn) ở hai phòng. Router hỏi phòng, trong khi vị từ "đang sáng" đã đủ để lọc thiết bị. Đây là sự mơ hồ giả: câu trả lời có trong trạng thái đã xác nhận.
+
+**Quyết định:** khi router gặp `AMBIGUOUS_TARGET` **và** câu có vị từ trạng thái hiện tại (đang/còn/vẫn + vị từ như bật, sáng, mở, chạy), kết quả là `fallback`. Đường có cấu trúc lọc theo trạng thái bằng bộ phân giải (không đoán). Không có nhà cung cấp, câu hỏi của router vẫn được trả nguyên. Sự mơ hồ không có vị từ trạng thái vẫn là `clarify` (ví dụ "Tắt đèn").
+
+**Kiểm soát:** mọi thiết bị được chọn đi qua bộ phân giải theo trạng thái đã xác nhận; trạng thái không xác định không được coi là đúng; không có lệnh khi chưa xác nhận.

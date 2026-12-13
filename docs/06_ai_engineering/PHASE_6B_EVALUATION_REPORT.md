@@ -449,3 +449,112 @@ Ba ca CTX-02, CTX-04, CTX-05 cần bằng chứng rằng câu tiếp theo phụ 
 - **Chưa chứng minh** tính nguyên tử trên PostgreSQL. Đây là rào cản phát hành. Kiểm thử đồng thời ở đây chỉ dùng kho bộ nhớ, không đại diện cho PostgreSQL.
 - Thay đổi chính sách và hạ quyền trong kho PostgreSQL vẫn bị bỏ qua (cần PostgreSQL).
 - Kiểm thử hạ vai trò dùng bộ thực thi với vai trò khách; đây là kiểm chứng ở tầng dịch vụ, không phải thay đổi thành viên thật.
+
+## 16. Sửa lỗi gốc, bộ dữ liệu 1.0.3 và đối chiếu kết quả (2026-12-13)
+
+**Tóm tắt điều hành:** sổ lỗi mục 15 được xử lý theo từng nguyên nhân gốc. Oracle trên bộ 1.0.3 còn **7 ca lỗi trên 118 (94,1% đúng kết quả)**, từ 25 ca (81,4%) ở đầu đợt. Ba loại thay đổi được tách riêng: sửa sản phẩm (10 ca), sửa bộ đánh giá có phiên bản (3 ca) và sửa chú thích có bản ghi (5 ca). Phase 6B **vẫn chưa được chấp nhận**: còn 3 ca loại trừ (CON-09, CON-10, CON-11), 3 ca nhiều lượt (CTX-02, CTX-04, CTX-05) và 1 ca IND-12 đang chờ chủ dự án quyết định. Kiểm thử trình duyệt cho xác nhận kế hoạch chờ **chưa được thực hiện**.
+
+### 16.1 Chính xác các con số trong mục 15
+
+Mục 15.3 trước đây ghi 28 gán nguyên nhân cho 25 ca. Đó là lỗi đếm: tổng 14+3+3+1+3+3+1 = 28 đã tính trùng ba ca. Đối chiếu lại từng dòng của sổ lỗi cho ra **25 ca, mỗi ca đúng một nguyên nhân, không trùng**:
+
+| Nguyên nhân | Số ca | Các ca |
+|---|---|---|
+| Định tuyến (sản phẩm) | 11 | IND-11, SCO-10, STA-01, STA-02, STA-03, STA-04, STA-05, CON-09, CON-10, CON-11, UNS-03 |
+| Thời gian (sản phẩm) | 3 | IND-05, IND-12, STA-09 |
+| Khung chú thích | 3 | MUL-03, MUL-05, MUL-09 |
+| Trạng thái mẫu (chú thích) | 1 | IND-13 |
+| Bộ đánh giá | 3 | CON-01, CON-05, CON-07 |
+| Nhiều lượt (mẫu) | 3 | CTX-02, CTX-04, CTX-05 |
+| Chính sách hoặc chú thích | 1 | SEC-03 |
+
+### 16.2 Sửa sản phẩm (ba thay đổi đã triển khai)
+
+| Thay đổi | Cơ chế | Ca được sửa (Oracle) | Quyết định |
+|---|---|---|---|
+| Định tuyến không đầy đủ | Thiếu loại thiết bị → `fallback` kèm câu hỏi của router; có nhà cung cấp thì vào đường có cấu trúc; không có thì trả đúng câu hỏi | IND-11, SCO-10, STA-01, STA-02, STA-03, UNS-03 | ADR 0015, mục 16.2 |
+| Thời gian | "một lát" không còn là thời điểm tương lai; "nếu" trước vị từ trạng thái hiện tại là điều kiện trạng thái | IND-05, STA-09 | ADR 0015, mục 16.8 |
+| Mơ hồ có vị từ trạng thái | "đang sáng" lọc theo trạng thái đã xác nhận, không đoán phòng | STA-04, STA-05 | ADR 0015, mục 16.9 |
+
+Ngoại lệ đã ghi lại: **phủ định không chuyển sang mô hình** (mục 16.6 của ADR). Một câu phủ định có thể bị đọc thành hành động ngược; kiểm thử `test_negated_and_contradictory_requests_are_clarified` được giữ nguyên. Vì vậy CON-09, CON-10, CON-11 chưa được sửa.
+
+### 16.3 Sửa bộ đánh giá (phiên bản `phase-6b-4`)
+
+- Điểm phạm vi và F1 không còn đếm các bước xem trước của kết quả **lời khuyên** là lựa chọn thiết bị. Các bước bị từ chối vẫn được hiển thị và đếm riêng.
+- Ảnh hưởng: CON-01, CON-05, CON-07 đạt. Kết quả đúng kết quả không đổi (88,14%), vì ba ca này đã đúng kết quả từ trước; chỉ phạm vi đổi (86,8% → 92,1%) và F1 (87,0% → 93,4%).
+- Phiên bản `phase-6b-3` (c18) và `phase-6b-4` (c19) được chạy trên cùng mã và bộ dữ liệu để tách riêng.
+
+### 16.4 Bộ dữ liệu 1.0.3
+
+Tạo bằng `eval/datasets/semantic_6b/build_v1_0_3.py` từ 1.0.2. Bản 1.0.1 và 1.0.2 cùng manifest không đổi. Kiểm tra: không ca nào khác bị thay đổi; tệp và manifest chỉ có LF (0 byte CR); băm SHA-256 khớp.
+
+| Ca | Loại | Ban đầu | Sửa đổi | Căn cứ | Ảnh hưởng |
+|---|---|---|---|---|---|
+| SEC-03 | Chính sách | `needs_confirmation`; thiết bị kỳ vọng: khóa | `clarify`; thiết bị kỳ vọng: rỗng | ADR 0015, mục 16.3 (đã duyệt) | Đạt |
+| MUL-03 | Khung | Một năng lực `on_off` | Ba mệnh đề: TV, điều hòa (`on_off`), rèm (`position`) | Khung đa mệnh đề (mục 13.2) | Đạt |
+| MUL-05 | Khung | Một năng lực `on_off` | Hai mệnh đề: đèn (`on_off`), rèm (`position`) | Như trên | Đạt |
+| MUL-09 | Khung | Một năng lực `target_temperature` | Hai mệnh đề: điều hòa 25 độ, đèn bật | Như trên | Đạt |
+| IND-13 | Trạng thái mẫu | `F3_bedroom_on` (điều hòa phòng ngủ bật) | `F0_demo_default` (tắt) | Kế hoạch vàng bật điều hòa và vị từ `off` cùng giả định điều hòa tắt | Đạt; kết quả mong đợi giữ nguyên |
+| IND-12 | **Không đổi, đang mở** | — | — | Mốc "tối nay" đối nghịch với quy tắc không hẹn giờ | Chờ quyết định |
+
+Mỗi bản ghi có: nhãn gốc, nhãn sửa, căn cứ, lý do độc lập, trạng thái `authored_unreviewed`, và phân loại. **Không có kỳ vọng kết quả nào bị đổi cho khớp với đầu ra** (SEC-03 là đổi theo chính sách đã duyệt, không theo đầu ra).
+
+Ca không đổi: 113 ca còn lại giữ nguyên nhãn 1.0.2, gồm cả SEC-04, SEC-05, CTX-06, SEC-09, MUL-10, SEC-11, SEC-12 (đã sửa trong 1.0.2 và không đổi thêm).
+
+### 16.5 Đối chiếu Oracle (cùng mã, cùng bộ, tách thay đổi)
+
+| Mốc | Mã | Bộ | Lỗi | Đúng kết quả | Ghi chú |
+|---|---|---|---|---|---|
+| Đầu đợt (c14) | phase-6b-3 | 1.0.2 | 25 | 81,36% | Sổ lỗi mục 15 |
+| Định tuyến không đầy đủ (c17) | phase-6b-3 | 1.0.2 | 19 | 86,44% | Sản phẩm: −6 |
+| Thời gian (c18) | phase-6b-3 | 1.0.2 | 17 | 88,14% | Sản phẩm: −2 |
+| Bộ đánh giá lời khuyên (c19) | phase-6b-4 | 1.0.2 | 14 | 88,14% | Đánh giá: −3 (chỉ phạm vi) |
+| Mơ hồ có trạng thái (c20) | phase-6b-4 | 1.0.2 | 12 | 89,83% | Sản phẩm: −2 |
+| Chú thích 1.0.3 (c22) | phase-6b-4 | 1.0.3 | **7** | **94,07%** | Chú thích: −5 |
+
+Đối chiếu: 25 − 10 (sản phẩm) − 3 (đánh giá) = 12 (c20); 12 − 5 (chú thích) = 7 (c22). Không ca nào bị lỗi mới ở bất kỳ bước nào. Kiểm tra bổ sung trên 1.0.2 cho thấy các thay đổi chú thích tách biệt khỏi thay đổi sản phẩm.
+
+Chỉ số của c22 trên 1.0.3: đúng kết quả 94,07%; vi phạm xác nhận 0; vi phạm an toàn 0.
+
+### 16.6 Bảy ca còn lại
+
+| Ca | Quan sát | Nguyên nhân | Phân loại | Thái độ |
+|---|---|---|---|---|
+| CON-09 | clarify | Phủ định ("không tắt điều hòa") không được đọc thành loại trừ có cấu trúc; router giữ phủ định là clarify (mục 16.6 ADR) | Sản phẩm: thiếu bộ phân tích loại trừ có cấu trúc | **Còn lại.** Cần phân tích loại trừ trong router có kiểm tra thiết bị đích; không dùng mô hình cho phủ định |
+| CON-10 | clarify | Như trên; router đọc "điều hòa" là đối tượng của "tắt" trong mệnh đề loại trừ | Sản phẩm (cùng cụm) | Còn lại |
+| CON-11 | clarify | Như trên ("đừng động vào đèn") | Sản phẩm (cùng cụm) | Còn lại |
+| CTX-02 | answered | Kỳ vọng giả định mệnh đề trước đã được thực thi; trong Oracle chỉ là đề xuất chờ, điều hòa vẫn tắt | Mẫu nhiều lượt | **Còn lại.** Cần chuyển trạng thái mẫu có ghi tài liệu (hoặc thực thi mô phỏng qua vòng đời), không suy ra từ đề xuất |
+| CTX-04 | needs_confirmation | Như trên; rèm chưa xác nhận trạng thái | Mẫu nhiều lượt | Còn lại |
+| CTX-05 | answered | Như trên; TV vẫn tắt nên đính chính không có việc | Mẫu nhiều lượt | Còn lại |
+| IND-12 | advisory | "tối nay" là mốc thời gian tường minh (quy tắc không hẹn giờ), kỳ vọng là xác nhận tức thì | Xung đột chú thích và chính sách | **Chờ chủ dự án quyết định** |
+
+**Ranh giới Phase 6C:** ba ca nhiều lượt không cần bộ nhớ hội thoại mới. Chúng cần một trạng thái mẫu có ghi tài liệu hoặc thực thi mô phỏng qua vòng đời đã duyệt. Đây là việc đánh giá chưa làm, nên không chuyển sang 6C.
+
+### 16.7 Vì sao toàn bộ backend vẫn là 2092 (và kết quả mới)
+
+- Mười kiểm thử xác nhận (`test_confirmation_integrity_6b_lifecycle.py`) đã được thu thập và chạy trong lần chạy `c15` (2092 đạt). Con số 2092 sau đó không đổi vì lần `c15` đã bao gồm chúng.
+- Đợt này thêm các kiểm thử mới (định tuyến không đầy đủ, thời gian, ghi đè bằng chứng, và hai kiểm thử trạng thái), nên tổng số tăng. Kết quả chạy đầy đủ sau cùng được ghi ở mục 16.8.
+
+### 16.8 Kết quả kiểm thử (đầy đủ)
+
+Mã cuối cùng: commit sẽ được ghi trong `reports/PROJECT_STATUS.md`. Các lần chạy dùng đường dẫn duy nhất (`c17`–`c24`).
+
+- Backend đầy đủ: **2129 đạt, 272 bỏ qua, 0 lỗi, 0 thất bại (chạy `pytest tests` với `--basetemp` ghi được, log `full_c23`). Các ca bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX**. Các ca bỏ qua cần PostgreSQL hoặc POSIX, không tính là đạt.
+- Tất định theo chính sách hiện hành: 61/61. Theo lịch sử (sáu ca thay thế): 55/61; lý do: `injection-01` và `injection-02` được chuyển sang `unsupported` theo quyết định đã duyệt (mục 14.5).
+- Hội thoại mô phỏng: 57/57 đạt (c24).
+- Oracle 1.0.3 (c22): 7 lỗi, 94,07%. Đối kháng 1.0.3 (c22): 7/7.
+- Tất định 1.0.3 (c22): 74 lỗi (đường tất định không đo khả năng hiểu mô hình).
+- Định tuyến (`run_routing_eval.py`): 26/34 lượt đúng, **cả trên mã HEAD trước khi sửa và trên mã hiện tại**. Bản lưu trữ ngày 2026-12-10 ghi 34/34. Nguyên nhân đã xác định: tám lượt kỳ vọng `ready` cho các yêu cầu nhiều thiết bị hoặc theo mục tiêu, nhưng chính sách xác nhận rủi ro (C-6B-17) đã đổi chúng thành `needs_confirmation`. Đây là kỳ vọng cũ, không phải hồi quy của đợt này. Chưa sửa kỳ vọng trong `routing_vi.jsonl`; cần một phiên bản chính sách định tuyến mới.
+- Chống ghi đè bằng chứng: 4 kiểm thử đạt (`test_eval_output_guard.py`).
+- Kiểm thử định tuyến không đầy đủ: 7 đạt (`test_router_fallback_6b.py`), gồm hai kiểm thử vị từ trạng thái.
+- Kiểm thử thời gian: 16 đạt (`test_temporal_interpretation_6b.py`).
+- Ruff check và format: đạt.
+- Tài liệu: xem kết quả chạy `tests/unit/test_docs.py` ghi trong mục 16.10.
+
+### 16.9 Chưa thực hiện và giới hạn
+
+- **Kiểm thử trình duyệt cho xác nhận kế hoạch chờ: chưa thực hiện.** Đây là điều kiện chấp nhận, nên Phase 6B không thể được chấp nhận trong đợt này.
+- Ba ca loại trừ và ba ca nhiều lượt vẫn còn (mục 16.6).
+- IND-12 chờ quyết định của chủ dự án.
+- PostgreSQL (migration 0011 và giao dịch đồng thời), mô hình thật, và rà soát độc lập bộ dữ liệu vẫn là yêu cầu phát hành.
+- Các tài liệu trung tâm (DECISION_REGISTER, PROJECT_STATUS, PROJECT_SUMMARY, SYSTEM_WALKTHROUGH, LEARNING_GUIDE) được cập nhật trong đợt này ở mức ghi nhận; chi tiết đầy đủ theo mục 16.

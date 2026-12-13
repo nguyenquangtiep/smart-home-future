@@ -224,8 +224,13 @@ _CORRECTION = re.compile(
 _REFERENCE = re.compile(r"\b(nó|cái đó|cái này|thiết bị đó|thiết bị này|cái kia|chúng)\b")
 _ADDITION = re.compile(r"\b(cũng|nữa|thêm|luôn cả)\b")
 _ALL = re.compile(r"\b(tất cả|toàn bộ|hết|mọi|cả nhà|các)\b")
+# A current-state predicate ("đang sáng", "còn mở") selects devices by their confirmed state.
+_STATE_PREDICATE = re.compile(r"\b(đang|còn|vẫn)\s+(bật|tắt|mở|đóng|sáng|chạy|khóa)\b")
+# "nếu" before a current-state predicate ("nếu đang bật") is a state condition, not a schedule
+# (ADR 0015, section 16.8).
 _CONDITIONAL = re.compile(
-    r"\b(nếu|mỗi khi|mỗi lần|hễ|lúc nào|trong trường hợp|mỗi (ngày|tối|sáng|đêm|sáng sớm)"
+    r"\b(nếu(?!\s+(?:đang|còn|vẫn)?\s*(?:bật|tắt|mở|đóng|sáng|chạy|khóa)\b)|mỗi khi|mỗi lần|hễ"
+    r"|lúc nào|trong trường hợp|mỗi (ngày|tối|sáng|đêm|sáng sớm)"
     r"|hàng ngày|hằng ngày|hàng đêm)\b|\bkhi\s+(trời|có|không|nhiệt độ|phòng|nhà)\b"
 )
 _NUMBER = re.compile(r"(?<![\d:])(\d{1,3}(?:[.,]\d{1,2})?)\s*(độ c\b|độ\b|°c|°|%|phần trăm)?(?!\d)")
@@ -1231,10 +1236,14 @@ class _Router:
             all_matching=targets.all_matching,
             temporal=temporal,
         )
-        # A missing device type is an incomplete reading, not a known ambiguity: the structured path
-        # may still resolve it (ADR 0015, section 16). An ambiguous room stays a clarification.
+        # A missing device type is an incomplete reading: the structured path may resolve it
+        # (ADR 0015, section 16). An ambiguous room stays a clarification unless a state predicate
+        # ("đang sáng") selects the device itself (ADR 0015, section 16.9).
+        state_selects = (
+            reason == AMBIGUOUS_TARGET and _STATE_PREDICATE.search(self.text) is not None
+        )
         return Decision(
-            "fallback" if reason == MISSING_TARGET else "clarify",
+            "fallback" if reason == MISSING_TARGET or state_selects else "clarify",
             reason,
             questions=[question],
             context=context,

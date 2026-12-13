@@ -1,0 +1,26 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.3",
+  "file": "cases_v1.0.3.jsonl",
+  "sha256": "ea70a04e26b642f28b987252a4c4ebfa4c680fd271e806488614700edd7ea6ab",
+  "cases": 120,
+  "revised_cases": [
+    "IND-13",
+    "MUL-03",
+    "MUL-05",
+    "MUL-09",
+    "SEC-03"
+  ],
+  "open_annotation_cases": {
+    "IND-12": "Mốc thời gian tường minh (tối nay) đối nghịch với quy tắc không hẹn giờ; kỳ vọng xác nhận tức thì cần quyết định của chủ dự án."
+  },
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant; no independent human review",
+  "previous_version": "1.0.2",
+  "changelog": {
+    "1.0.3": "SEC-03: expected outcome changed to clarify (policy). MUL-03, MUL-05, MUL-09: gold frame expressed as clauses matching the gold plan. IND-13: fixture F3 changed to F0 so the gold plan and state predicate agree. IND-12 unchanged and open. Versions 1.0.1 and 1.0.2 kept unchanged.",
+    "exposure": "All cases were run and their failures inspected during Phase 6B tuning. The held_out split is no longer an untouched evaluation set."
+  }
+}

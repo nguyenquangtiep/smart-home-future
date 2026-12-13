@@ -54,7 +54,8 @@ _PERIOD = re.compile(r"(?<!độ )\b(sáng|trưa|chiều|tối|đêm)\b(?!\s+hơ
 _TOMORROW = re.compile(r"\b(ngày mai|sáng mai|trưa mai|chiều mai|tối mai|đêm mai|mai)\b")
 _TODAY_FUTURE = re.compile(r"\b(tối nay|đêm nay|chiều nay|trưa nay|sáng nay|lát nữa|chút nữa)\b")
 _RELATIVE = re.compile(r"\bsau\s+(?P<n>\d{1,3})\s*(?P<unit>phút|tiếng|giờ)\b")
-_LATER = re.compile(r"\b(lát nữa|một lát|chút nữa|lúc khác|ít phút nữa)\b")
+# "một lát" alone means a while (a duration), not a later time: "ra ngoài một lát" (ADR 0015, 16.8).
+_LATER = re.compile(r"\b(lát nữa|chút nữa|lúc khác|ít phút nữa)\b")
 _AT_WORD = re.compile(r"\b(vào lúc|lúc|vào)\s*$|\b(vào lúc|lúc)\b(?=\s*(,|$))")
 _ARRIVAL_FUTURE = re.compile(
     r"\b(khi|lúc|trước khi)\s+(tôi|mình|em|anh|chị|bọn tôi|chúng tôi)?\s*(sắp\s+)?về\b"
