@@ -1,0 +1,20 @@
+{
+  "label": "phase5e-a1-auto",
+  "takenAt": "2026-12-13T04:08:12.979Z",
+  "url": "http://localhost:5173/?stats=1",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 66,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1092,
+    "viewport": 900
+  },
+  "renderer": {
+    "frames": 28,
+    "drawCalls": 436,
+    "programs": 17
+  }
+}

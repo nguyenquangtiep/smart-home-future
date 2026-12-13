@@ -1,0 +1,7 @@
+{
+  "runId": "a1",
+  "measuredAt": "2026-12-13T04:07:14.199Z",
+  "rows": [],
+  "pageErrors": [],
+  "blocked": "locator.selectOption: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('label.inspect__room').filter({ hasText: 'Chất lượng' }).locator('select')\u001b[22m\n\u001b[2m    - locator resolved to <select>…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to "
+}
