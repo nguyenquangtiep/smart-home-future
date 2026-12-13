@@ -496,7 +496,7 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 ## Cập nhật 2026-12-13: Phase 6D, triển khai lõi sở thích cá nhân
 
-**Trạng thái:** lõi sở thích rõ ràng đã triển khai và commit cục bộ (`dc4a914`, `37a56c5`). Phase 6D **chưa chấp nhận cục bộ ở mức đầy đủ** và cần chủ dự án quyết định. Lõi chỉ gồm sở thích nhiệt độ điều hòa do người dùng tự đặt. Không có học hành vi, sở thích suy luận, hay sở thích hộ gia đình.
+**Trạng thái:** lõi sở thích rõ ràng đã triển khai và commit cục bộ (`dc4a914`, `125ab7d`). Phase 6D **chưa chấp nhận cục bộ ở mức đầy đủ** và cần chủ dự án quyết định. Lõi chỉ gồm sở thích nhiệt độ điều hòa do người dùng tự đặt. Không có học hành vi, sở thích suy luận, hay sở thích hộ gia đình.
 
 **Đã làm:** kho sở thích có phiên bản và tách biệt theo người dùng và nhà; áp dụng tất định khi thiếu nhiệt độ; ghi nguồn và phiên bản vào kế hoạch; kiểm tra lại khi duyệt và thực thi; công tắc tạm dừng lưu; nhật ký không ghi giá trị; lưu giữ 365 ngày không hoạt động; xóa khi gỡ thành viên; bảng "Sở thích của tôi" trên trang Trợ lý.
 

@@ -107,7 +107,7 @@ Việc sửa kỳ vọng sau khi thấy kết quả là rủi ro về đánh gi�
 
 ## 4.6 Kiểm thử hồi quy backend
 
-Lệnh: `python -m pytest tests` với thư mục tạm ghi được, trên cây làm việc cuối (sau commit `dc4a914` và `37a56c5`).
+Lệnh: `python -m pytest tests` với thư mục tạm ghi được, trên cây làm việc cuối (sau commit `dc4a914` và `125ab7d`).
 
 | Kết quả | Số lượng |
 |---|---|
