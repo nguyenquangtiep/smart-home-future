@@ -752,3 +752,29 @@ def test_route_runs_the_tool_loop_only_when_the_flag_is_on() -> None:
     assert on.calls == 1
     assert body["route"] == "llm"
     assert body["can_run"] is False
+
+
+def test_a_guest_proposal_to_change_a_device_is_denied_on_the_tool_path(
+    client: TestClient, control: Any
+) -> None:
+    light = _device_of_type(control, DeviceType.LIGHT)
+    guest = Actor(user_id="user-guest", home_id=HOME_ID, role=Role.GUEST)
+    off = {
+        "status": "plan",
+        "intent": "act",
+        "summary": "Tắt đèn",
+        "steps": [{"device_id": light.id, "capability": "on_off", "value": False}],
+        "questions": [],
+    }
+    provider = ScriptedToolProvider([_turn(_call(PROPOSE_TOOL, off, "b"))])
+    before = _command_count(client)
+    outcome = plan_request(
+        "Làm ơn tắt giúp tôi cái đèn ở phòng khách nhé",
+        guest,
+        control,
+        provider,
+        tool_limits=LIMITS,
+    )
+    assert outcome.result.can_run is False
+    assert all(step.outcome != "allow" for step in outcome.result.steps)
+    assert _command_count(client) == before
