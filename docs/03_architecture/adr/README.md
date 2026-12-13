@@ -20,6 +20,7 @@
 | [0011](0011-wide-viewport-camera-orbit.md) | Khung camera 3D: góc phẳng hơn trên màn hình rộng | ✅ Accepted | 2026-12-08 |
 | [0012](0012-demo-visitor-group.md) | Nhóm khách demo: chức năng ngang bằng tài khoản thật, cách ly giữa khách | 🟡 Proposed | `auth/demo_login.py`, `control/policy.py` (`binding_of`), `migrations/0009_*`, `tests/integration/test_demo_parity_pg.py` |
 | [0013](0013-conversational-contract.md) | Hợp đồng phản hồi hội thoại; bỏ luật mục tiêu cố định; mô hình được hỏi cho nhu cầu chung | 🟡 Proposed | `agent/router.py`, `agent/plan.py`, `agent/planner.py`, `agent/grounding.py`, `eval/datasets/conversation_vi_v6.jsonl` |
+| [0014](0014-hybrid-llm-agent-tool-calling.md) | Nền tảng Hybrid LLM Agent: hợp đồng gọi công cụ không phụ thuộc nhà cung cấp, công cụ chỉ đọc, công cụ đề xuất và vòng lặp có giới hạn | 🟡 Proposed (triển khai cục bộ) | `agent/tool_contract.py`, `agent/tool_registry.py`, `agent/tool_loop.py`, `agent/planner.py`, `tests/unit/test_agent_tool_calling.py` |
 
 Mẫu: Bối cảnh (có dẫn chứng) → Phương án → Quyết định → Hệ quả → Khi nào xem lại. Đổi quyết định đã Accepted bằng ADR
 mới thay thế, không sửa ADR cũ.

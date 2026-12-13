@@ -2,7 +2,7 @@
 
 > **Tóm tắt điều hành.** Tài liệu này kiểm kê các thành phần AI hiện có trong `src/smarthome/agent/`, xác định phần tái sử dụng được và khoảng trống cần lấp để đạt **Hybrid LLM Agent**: hiểu ngữ nghĩa, gọi công cụ và lập kế hoạch động. Kết luận: phần **kiểm soát** (kiểm tra kế hoạch, chính sách, xác nhận, thực thi, kiểm toán, hạn ngạch, đánh giá) đã đủ tốt để tái sử dụng nguyên vẹn. Khoảng trống nằm ở **lớp hiểu câu nói**: bộ định tuyến xác định phụ thuộc khoảng 226 chuỗi tiếng Việt viết tay, và nhà cung cấp LLM hiện chỉ trả về văn bản, chưa có vòng gọi công cụ.
 >
-> **Trạng thái:** đây là **đề xuất**, chưa triển khai. Theo yêu cầu, không thay đổi kiến trúc AI lõi trước khi đề xuất được chấp nhận. Phase 6B đến 6F chưa bắt đầu.
+> **Trạng thái (cập nhật 2026-12-13):** đề xuất đã được chấp thuận. Nền tảng 6A đã triển khai **cục bộ**: hợp đồng gọi công cụ, bộ công cụ chỉ đọc và một công cụ đề xuất, vòng lặp có giới hạn, tích hợp với đường kiểm tra hiện có. Quyết định kiến trúc được ghi tại [ADR 0014](../03_architecture/adr/0014-hybrid-llm-agent-tool-calling.md). Phần kiểm kê ở các mục 1 đến 8 giữ nguyên như ảnh chụp trước triển khai; trạng thái hiện tại nằm ở mục 9. Phase 6B đến 6F chưa bắt đầu, và chưa có kiểm chứng với nhà cung cấp LLM thật.
 
 ## 1. Phạm vi và nguồn
 
@@ -111,8 +111,51 @@ Phần này chỉ mô tả trình tự. Chỉ 6A được đề xuất trong tà
 - `run_conversation_eval.py --provider mocked`: 54/57, ba ca đã biết.
 - LLM thật: chưa chạy.
 
+## 9. Trạng thái triển khai Phase 6A (2026-12-13)
+
+### 9.1 Đã triển khai (cục bộ, có kiểm thử tự động)
+
+| Hạng mục | Mã | Kiểm thử |
+|---|---|---|
+| Hợp đồng gọi công cụ trung lập (`ToolSpec`, `ToolCall`, `ToolResult`, `ModelTurn`) | `agent/tool_contract.py` | Đăng ký và phát hiện năng lực; nhà cung cấp không khai báo thì không dùng vòng lặp |
+| Chuyển đổi định dạng Anthropic và Gemini (yêu cầu và phân tích phản hồi, không gọi mạng) | `agent/llm.py` | Phản hồi thiếu nội dung, khối suy luận bị bỏ, lỗi HTTP không lộ khóa |
+| Bộ công cụ: `list_rooms`, `list_devices`, `get_device_state`, `get_environment` (chỉ đọc) | `agent/tool_registry.py` | Chỉ nhà của người dùng; nhà khác trả về `not_found` |
+| Công cụ `propose_plan` (đề xuất, không chạy) | `agent/tool_registry.py`, `agent/tool_loop.py` | Đối số sai bị từ chối; kế hoạch vẫn qua `check_proposal` |
+| Vòng lặp có giới hạn: lượt, số lần gọi, thời gian, token, lặp lại | `agent/tool_loop.py` | Từng giới hạn, lỗi hết thời gian chờ, phản hồi sai, nội dung rỗng |
+| Tích hợp đường lập kế hoạch (cờ mặc định tắt) | `agent/planner.py`, `api/routes/plans.py` | Đường văn bản không đổi khi cờ tắt; đường xác định không gọi mô hình |
+| Quota đặt chỗ theo lượt; lỗi quota không bị nuốt | `agent/quota.py` | Từ chối vượt ngân sách lượt; lỗi quota đi lên route |
+| Cấu hình giới hạn và cờ | `core/config.py`, `.env.example` | Mặc định tắt |
+| Bộ kiểm thử Phase 6A | `tests/unit/test_agent_tool_calling.py` | 47 ca, đều đạt |
+
+### 9.2 Bảng khoảng trống sau triển khai
+
+| Mã | Khoảng trống (mục 4) | Trạng thái sau 6A |
+|---|---|---|
+| G-1 | Không có gọi công cụ | **Đã giải quyết cục bộ** bằng hợp đồng và vòng lặp. Chưa có nhà cung cấp thật xác nhận |
+| G-2 | Bộ định tuyến phụ thuộc cụm từ | **Chưa giải quyết** (giữ có chủ đích làm đường nhanh và đường dự phòng). Chuyển 6B |
+| G-3 | Thông báo chưa hỗ trợ không nêu lý do | **Chưa giải quyết**. Công cụ `explain_capability` chuyển 6B |
+| G-4 | LangGraph chỉ là mẫu | **Không đổi**. Vòng lặp tự viết theo ADR 0014 (phương án C bị loại) |
+| G-5 | Thiếu bộ đánh giá paraphrase | **Chưa giải quyết**. Chỉ có ca kiểm thử đơn vị với cách diễn đạt mới. Chuyển 6E |
+| G-6 | Ba ca hội thoại thất bại | **Không đổi**: `indirect-02`, `indirect-03`, `multi-01` vẫn thất bại; không sửa để đạt điểm |
+| G-7 | Chưa có đánh giá nhà cung cấp thật | **Chưa xác minh**. Không có khóa được cấu hình trong phiên này |
+
+### 9.3 Kiểm chứng đã chạy
+
+- Kiểm thử đơn vị 6A: 47 đạt, 0 thất bại (`tests/unit/test_agent_tool_calling.py`).
+- Toàn bộ backend (lần chạy cuối, có thư mục tạm ghi được): 1980 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. Bỏ qua gồm ca PostgreSQL và ca chỉ trên POSIX; không tính là đạt. So với mốc lịch sử 1929, tăng 51: 47 ca mới và 4 ca chưa truy vết.
+- `run_eval.py` (xác định): 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử. Không đổi.
+- `run_conversation_eval.py --provider mocked`: 54/57; ba ca đã biết vẫn thất bại. Bằng chứng: `eval/results/phase6a_mocked_conversation_2026-12-13.json`. Đây là nhà cung cấp giả lập có kịch bản, không phải mô hình thật.
+- Kiểm thử tài liệu: 247 đạt.
+- Lint (`ruff check`) và định dạng (`ruff format --check`) cho `src/smarthome` và tệp kiểm thử mới: đạt.
+- Vitest, TypeScript và build giao diện: **không chạy lại** trong lượt này vì không có thay đổi mã giao diện. Mốc gần nhất là 615/615 (Phase 5E).
+- LLM thật: **chưa xác minh**. Mọi kiểm thử dùng nhà cung cấp giả lập có kịch bản; mục 11 của yêu cầu Phase 6A yêu cầu khóa được ủy quyền, và phiên này không có khóa.
+
+### 9.4 Ca AI-CTX-01 trong backlog
+
+AI-CTX-01 là lỗi quan sát trên bản demo công khai, chưa tái hiện trên nhánh này. Lỗi liên quan đến khóa cửa, nên có độ nghiêm trọng bảo mật. Phase 6A thêm một kiểm thử hồi quy theo lớp lỗi đó: yêu cầu về phòng khách, đề xuất mở khóa cửa chính, kết quả không được chạy và không có lệnh nào được gửi. Ca gốc vẫn ở trạng thái **chưa xác nhận**, chuyển đánh giá ngữ nghĩa sang Phase 6E. Không sửa bằng cụm từ.
+
 ## 8. Việc tiếp theo
 
-1. Duyệt tài liệu kiểm kê và đề xuất 6A.
-2. Nếu được chấp nhận: ghi quyết định kiến trúc (ADR) cho vòng công cụ và cờ cấu hình, rồi mới triển khai 6A.
-3. Không thêm cụm từ tiếng Việt mới vào `router.py` trong lúc chờ.
+1. Xác minh với nhà cung cấp LLM thật khi có khóa được ủy quyền: một cuộc gọi công cụ đơn giản và một kế hoạch ứng viên trên thiết bị mô phỏng (G-7).
+2. Phase 6B: công cụ `explain_capability`, nhiều thiết bị trong một kế hoạch, và xem lại cổng ý định cho các cách diễn đạt hợp lệ (G-2, G-3).
+3. Không thêm cụm từ tiếng Việt mới vào `router.py`.
