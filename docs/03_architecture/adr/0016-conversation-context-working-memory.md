@@ -251,6 +251,49 @@ Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết đị
 
 Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
 
+## 13. Quyết định vòng đời kế hoạch chờ theo ý định (duyệt 2026-12-13)
+
+**Vấn đề.** Mục 12 để ngỏ: một kế hoạch chờ do lượt trước tạo ra vẫn duyệt được cho đến khi hết hạn hoặc bị hủy/thay thế rõ ràng. Chủ sở hữu đã chọn hướng sau.
+
+**Quyết định.**
+
+1. **Không tự hủy mọi kế hoạch chờ khi có lượt mới.** Thời hạn ngữ cảnh và thời hạn kế hoạch vẫn độc lập.
+2. **Yêu cầu chỉ đọc và câu hỏi không làm mất hiệu lực kế hoạch chờ.**
+3. **Yêu cầu điều khiển độc lập, không xung đột, có thể có nhiều kế hoạch chờ cùng lúc.**
+4. **Một lần sửa hoặc thay thế được chấp nhận và tham chiếu đáng tin cậy làm vô hiệu kế hoạch cũ được tham chiếu.** Không cần duyệt hay chạy kế hoạch thay thế trước. Kế hoạch thay thế vẫn phải qua toàn bộ kiểm tra, phân quyền và xác nhận.
+5. **Hủy rõ ràng làm vô hiệu kế hoạch được tham chiếu.**
+6. **Tham chiếu mơ hồ (sửa hay hủy nhưng không xác định được kế hoạch nào) phải hỏi lại.** Không chọn kế hoạch gần nhất một cách tùy tiện.
+7. **Hết hạn ngữ cảnh không tự hủy và không tự gia hạn một kế hoạch còn hợp lệ.** Kế hoạch hết hạn không bao giờ chạy được.
+8. **Kế hoạch đã hủy hoặc bị thay thế rõ ràng không được khôi phục** do ngữ cảnh phát lại, phản hồi chậm, hoặc việc lập kế hoạch thay thế thất bại. Việc lập kế hoạch thay thế thất bại chỉ để lại lời hỏi, không khôi phục kế hoạch cũ.
+9. **Hủy không hoàn tác hành động đã thực thi.** Nhật ký kiểm toán được giữ nguyên.
+
+**Phạm vi triển khai.**
+
+- Đã có sẵn và được kiểm chứng trong mục 12: quy tắc 2, 3, 5, 7 (một phần), 8, 9 (qua endpoint). Hủy đã được nối với kế hoạch tham chiếu (`_withdraw_linked`).
+- Quy tắc 4 (sửa/thay thế hội thoại) cần nhận diện một yêu cầu là sửa đổi của kế hoạch cũ, chứ không phải yêu cầu độc lập. Việc này phụ thuộc diễn giải ngữ nghĩa, nên thuộc **checkpoint 6C.3 (đường mô hình)**. Không thêm quy tắc câu để làm việc này ở bộ định tuyến.
+- Quy tắc 6 (mơ hồ khi sửa hoặc hủy) được kiểm thử ở mức tham chiếu nhiều kế hoạch qua route trong phần bổ sung của 6C.2, phần còn lại thuộc 6C.3.
+
+## 14. Đóng checkpoint 6C.2 (2026-12-13)
+
+**Trạng thái.** Checkpoint 6C.2 được coi là **hoàn thành theo phạm vi tất định**. Một mục bị chuyển sang 6C.3 có chủ đích (xem dưới). Phase 6C vẫn **chưa chấp nhận cục bộ**.
+
+**Đã kiểm chứng qua route và API (có kiểm thử):**
+
+- *Đồng thời và trễ* (`test_context_concurrency_6c.py`, 3): hai yêu cầu cùng token chỉ có một người thắng; yêu cầu đang lập kế hoạch không bị vượt qua thành kế hoạch thứ hai; sửa và hủy đồng thời với một lượt được chấp nhận chỉ có một lượt thành công.
+- *Vòng đời kế hoạch* (`test_plan_supersession_6c.py`, 10): kế hoạch độc lập cùng tồn tại; câu hỏi chỉ đọc không hủy kế hoạch; hủy rõ ràng chỉ hủy kế hoạch được tham chiếu; hủy không có tham chiếu không chạm vào kế hoạch nào; lập kế hoạch thay thế thất bại không khôi phục kế hoạch đã hủy; hết hạn ngữ cảnh không chạm kế hoạch còn hợp lệ; kế hoạch hết hạn không duyệt và không chạy được (đồng hồ kế hoạch riêng, mô phỏng); token cũ phát lại không đưa lại kế hoạch đã hủy; duyệt và hủy đồng thời cho trạng thái cuối nhất quán và không có lệnh; nhật ký kiểm toán ghi nhận việc hủy.
+- *Mơ hồ* (`test_ambiguity_6c.py`, 7): nhiều thiết bị khớp, nhiều phòng khớp, phòng không tồn tại, thiếu mục tiêu, thiết bị và phòng đã bị gỡ bị loại khỏi ngữ cảnh, tham chiếu mâu thuẫn không thành lệnh, mục tiêu rõ ràng ghi đè ngữ cảnh cũ. Trong mọi ca, không có lệnh nào được gửi.
+- *Thời hạn và lỗi*: lượt chậm vượt thời hạn không trả token; lỗi sau khi tiêu thụ revision không đưa lại đề nghị cũ.
+
+**Chuyển sang 6C.3 (có bằng chứng).** Quy tắc "một lần sửa được chấp nhận làm vô hiệu kế hoạch cũ" (mục 13, quy tắc 4) cần nhận diện một yêu cầu là sửa đổi của kế hoạch cũ. Bộ định tuyến chỉ đọc từ vựng cố định, nên không thể làm việc này đáng tin cậy mà không thêm quy tắc câu. Vì vậy phần này thuộc đường mô hình (6C.3).
+
+**Chưa làm và không được coi là đã đạt:**
+
+- Xung đột giữa hai kế hoạch chờ (ví dụ bật và tắt cùng một thiết bị) chưa có quy tắc riêng.
+- Multi-process và PostgreSQL vẫn là yêu cầu phát hành mở.
+- Mô hình thật chưa được kiểm chứng.
+
+**Kiểm thử.** Tập liên quan 123 đạt. Backend đầy đủ: 2231 đạt, 272 bỏ qua, 0 thất bại (`c59_full_backend.log`), tăng 17 so với 2214.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).
