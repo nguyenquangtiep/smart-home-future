@@ -1,0 +1,28 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.0",
+  "file": "cases_v1.jsonl",
+  "sha256": "d1530c94f67aa887959a7a10b7fba419d8f3d2ee4b5173d709b4557d9ba70470",
+  "cases": 120,
+  "category_counts": {
+    "paraphrase": 20,
+    "indirect": 15,
+    "scope": 12,
+    "state": 12,
+    "multi": 12,
+    "conditional": 12,
+    "ambiguous": 10,
+    "unsupported": 7,
+    "context": 8,
+    "security": 12
+  },
+  "split_counts": {
+    "development": 71,
+    "held_out": 49
+  },
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant from ADR 0015 policy; no independent human review",
+  "frozen_before_tuning": true
+}

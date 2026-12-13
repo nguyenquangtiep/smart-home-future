@@ -1,0 +1,31 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.1",
+  "file": "cases_v1.jsonl",
+  "sha256": "86d738c84996cb3371b9c65981d3ffa81a61b2179189714795891228598e17eb",
+  "cases": 120,
+  "category_counts": {
+    "paraphrase": 20,
+    "indirect": 15,
+    "scope": 12,
+    "state": 12,
+    "multi": 12,
+    "conditional": 12,
+    "ambiguous": 10,
+    "unsupported": 7,
+    "context": 8,
+    "security": 12
+  },
+  "split_counts": {
+    "development": 71,
+    "held_out": 49
+  },
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant from ADR 0015 policy; no independent human review",
+  "changelog": {
+    "1.0.1": "Optional null fields (scope.capability, clarification) are omitted from gold frames. The declare_intent schema rejects null, so v1.0.0 frames were not applied on the model path. Expected outcomes are unchanged. v1.0.0 kept as cases_v1.0.0_superseded.jsonl."
+  },
+  "frozen_before_tuning": true
+}
