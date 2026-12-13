@@ -87,7 +87,11 @@ def test_a_declared_correction_withdraws_the_obsolete_plan_and_it_cannot_run(
     second = _turn(
         client,
         AC_CORRECTION,
-        _reply([_set(AC, "target_temperature", 25)], replaces=True),
+        _reply(
+            [_set(AC, "target_temperature", 25)],
+            replaces=True,
+            corrects=[_corr(AC, "target_temperature")],
+        ),
         prior=first,
     )
     assert second["withdrawn_plan_id"] == first["plan_id"]
@@ -141,9 +145,11 @@ def test_a_declared_correction_with_no_shared_device_keeps_the_old_plan(client: 
         ),
         prior=first,
     )
+    # ADR 0016, 21: the correction names a light, which is not a step of the air-conditioner plan.
+    # It is ungrounded, so the reply asks and the offered plan is not touched.
+    assert second["status"] == "clarify" and second["can_run"] is False
     assert second.get("withdrawn_plan_id") is None
     assert _plan(client, first["plan_id"])["status"] == "pending_approval"
-    assert any("không có thiết bị trùng" in line for line in second["details"])
 
 
 def test_a_failed_replacement_does_not_restore_the_withdrawn_plan(
@@ -158,7 +164,11 @@ def test_a_failed_replacement_does_not_restore_the_withdrawn_plan(
 
     monkeypatch.setattr(plans, "register", refuse_to_store)
     client.app.state.planner_provider = _provider(
-        _reply([_set(AC, "target_temperature", 25)], replaces=True)
+        _reply(
+            [_set(AC, "target_temperature", 25)],
+            replaces=True,
+            corrects=[_corr(AC, "target_temperature")],
+        )
     )
     response = client.post(
         PLANS,
@@ -359,11 +369,12 @@ def test_a_held_plan_cannot_be_approved_or_run_through_the_api(client: TestClien
     assert _commands(client) == before
 
 
-def test_a_pronoun_completion_asks_for_explicit_naming_and_keeps_the_hold(
+def test_a_pronoun_completion_replaces_the_held_plan_with_fresh_confirmation(  # noqa: F811
     client: TestClient,  # noqa: F811
-) -> None:  # noqa: F811
-    """The gate runs a plan only when the wording names its devices. A pronoun completion is
-    therefore answered with a question: nothing is replaced and nothing is sent."""
+) -> None:
+    """Router enabled, no test switch. The pronoun is grounded in the held plan the context refers
+    to, and the new value is written in the request (ADR 0016, 21). The replacement needs its own
+    approval: nothing is sent until the person approves it and runs it."""
     first, second = _held_pair(client)
     before = _commands(client)
     third = _turn(
@@ -374,10 +385,103 @@ def test_a_pronoun_completion_asks_for_explicit_naming_and_keeps_the_hold(
         ),
         prior=second,
     )
-    assert third["can_run"] is False and third["status"] == "clarify"
-    assert third.get("withdrawn_plan_id") is None
+    assert third["route"] == "llm"
+    assert third["status"] == "needs_confirmation" and third["can_run"] is True
+    assert "CORRECTION_GROUNDED" in third["guardrails"]
+    assert third["withdrawn_plan_id"] == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+    assert _commands(client) == before, "the replacement must not run before approval"
+    approve = client.post(
+        f"{PLANS}/{third['plan_id']}/approve", json={"digest": third["digest"]}, headers=OWNER
+    )
+    assert approve.status_code == 200, approve.text
+
+
+def test_an_ambiguous_correction_across_two_pending_plans_withdraws_nothing(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """Two pending plans. The context refers to the second one, and the correction names a step of
+    the first: the correction is not grounded in the referenced plan, so nothing is replaced."""
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
+    second = _turn(client, AC_WORDING, _reply([_set(AC, "target_temperature", 26)]))
+    reply = _turn(
+        client,
+        COMPLETED_CORRECTION,
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=second,
+    )
+    assert reply.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
+    assert _plan(client, second["plan_id"])["status"] == "pending_approval"
+
+
+def test_a_completion_that_drops_an_unaffected_step_asks_and_keeps_the_hold(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """Multi-step correction: the offered plan changes two devices. A completion that names only
+    the light would silently drop the air conditioner, so it asks and the hold stays."""
+    first = _turn(
+        client,
+        "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+        _reply([_set(LIGHT, "brightness", 60), _set(AC, "on_off", True)]),
+    )
+    held = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body(
+            "Bạn muốn đèn sáng bao nhiêu?", replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=first,
+    )
+    assert held["held_plan_id"] == first["plan_id"]
+    reply = _turn(
+        client,
+        COMPLETED_CORRECTION,
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=held,
+    )
+    assert reply["can_run"] is False and reply["status"] == "clarify"
+    assert reply.get("withdrawn_plan_id") is None
     assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+
+
+def test_a_changed_device_state_between_turns_does_not_change_the_hold(client: TestClient) -> None:  # noqa: F811
+    """The device changes outside the conversation between two turns. The held plan keeps its own
+    content and expiry, and the state change sends no command."""
+    from smarthome.domain.capabilities import CapabilityKind  # noqa: PLC0415
+
+    first, second = _held_pair(client)
+    before = _commands(client)
+    sim = client.app.state.gateways.instances["simulator"]
+    client.portal.call(sim.report, LIGHT, {CapabilityKind.ON_OFF: False})
     assert _commands(client) == before
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+    assert _plan(client, first["plan_id"])["digest"] == first["digest"]
+
+
+def test_a_semantic_cancellation_withdraws_only_the_held_plan(client: TestClient) -> None:  # noqa: F811
+    """The air-conditioner plan is created first and stays independent. The light plan is then
+    held by a correction its context refers to. A cancellation in the next turn withdraws the held
+    plan only; the independent plan remains pending."""
+    other = _turn(client, AC_WORDING, _reply([_set(AC, "target_temperature", 26)]))
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]), prior=other)
+    held = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body(
+            "Bạn muốn đèn sáng bao nhiêu?", replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=first,
+    )
+    assert held["held_plan_id"] == first["plan_id"]
+    cancelled = _ask(client, "Thôi, hủy đi.", prior=held)
+    assert cancelled.get("withdrawn_plan_id") == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+    assert _plan(client, other["plan_id"])["status"] == "pending_approval"
 
 
 def test_the_completed_correction_supersedes_the_held_plan(
@@ -489,13 +593,31 @@ def test_a_held_plan_expires_on_its_own_time_and_stays_non_executable(  # noqa: 
     assert _commands(client) == before
 
 
-def test_a_shared_device_without_a_correction_is_not_a_replacement(client: TestClient) -> None:  # noqa: F811
-    """Same device and capability, no correction relationship: both plans coexist (ADR 0016, 20)."""
+def test_a_shared_device_without_a_correction_asks_and_keeps_the_hold(client: TestClient) -> None:  # noqa: F811
+    """Same device and capability as the held plan, no grounded correction. Shared devices are a
+    conflict indicator only (ADR 0016, 21): the reply asks whether this replaces the plan, nothing
+    is withdrawn, and the held plan stays held."""
     first, second = _held_pair(client)
+    before = _commands(client)
     other = _turn(
         client,
         "Đèn phòng khách 40 phần trăm giúp tôi.",
         _reply([_set(LIGHT, "brightness", 40)]),
+        prior=second,
+    )
+    assert other["status"] == "clarify" and other["can_run"] is False
+    assert other.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+    assert _commands(client) == before
+
+
+def test_separate_devices_coexist_with_a_held_plan(client: TestClient) -> None:  # noqa: F811
+    """Independent compatible requests on other devices may coexist with a held plan."""
+    first, second = _held_pair(client)
+    other = _turn(
+        client,
+        "Bật điều hòa phòng khách giúp tôi.",
+        _reply([_set(AC, "on_off", True)]),
         prior=second,
     )
     assert other["can_run"] is True

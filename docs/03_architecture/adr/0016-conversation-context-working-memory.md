@@ -487,6 +487,35 @@ Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng
 
 **Chưa làm trong phần này.** Nhiều thiết bị trong nhiều lượt, nhiều kế hoạch đang chờ mơ hồ, thay đổi trạng thái thiết bị giữa các lượt, chuyển mục tiêu và hủy có ngữ nghĩa qua mô hình, sửa nhiều bước. Chưa cập nhật sổ quyết định và bốn báo cáo trung tâm. Giai đoạn 6C.4 và 6C.5 chưa bắt đầu.
 
+## 21. Checkpoint 6C.3, phần 7: sửa có căn cứ không cần gọi tên thiết bị (2026-12-13)
+
+**Quyết định đã được phê duyệt.** Hoàn tất một lời sửa theo ngữ cảnh không cần người dùng gọi tên thiết bị, với điều kiện máy chủ đối chiếu được tham chiếu với hội thoại và kế hoạch đã xác thực. Lời sửa đã căn cứ tạo ra một kế hoạch thay thế, kế hoạch này cần xác nhận mới. Mọi kiểm soát quyền, chính sách và thực thi giữ nguyên.
+
+**Cơ chế.**
+
+- Tham chiếu căn cứ: phiên đã ký chỉ tới kế hoạch đang chờ hoặc đang giữ của chính người dùng trong hộ gia đình này. Các bước của kế hoạch đó được máy chủ đọc từ kho, không lấy từ lời mô hình.
+- Quan hệ sửa `corrects` là cơ sở duy nhất. Mọi bước được sửa phải là một bước của kế hoạch tham chiếu. Mọi bước mới phải nằm trong tập bước được sửa.
+- Giá trị phải được viết trong chính yêu cầu. Số không có trong lời người dùng bị coi là bịa và không được chấp nhận. Bước tương đối, bước bị từ chối, câu phủ định và khai báo loại trừ không đi đường căn cứ này; chúng giữ cổng thông thường.
+- Kết quả căn cứ là kế hoạch ở trạng thái `needs_confirmation`, không bao giờ `ready`. Lệnh chỉ được gửi sau khi người dùng duyệt đúng kế hoạch đó.
+- Thay thế kế hoạch đang chờ hoặc đang giữ xảy ra trước khi kế hoạch mới được lưu. Nếu lưu thất bại, kế hoạch cũ vẫn không chạy được.
+
+**Chia sẻ thiết bị không phải là bằng chứng thay thế.** Cùng thiết bị và khả năng nhưng không có `corrects` hợp lệ: đối với kế hoạch đang giữ, máy chủ hỏi lại và giữ nguyên trạng thái giữ; đối với kế hoạch đang chờ, cùng thiết bị khác giá trị thì hỏi xung đột. Thiết bị khác nhau cùng tồn tại.
+
+**Bước không liên quan.** Kế hoạch thay thế phải giữ hoặc sửa mọi bước của kế hoạch cũ. Nếu một bước bị bỏ, máy chủ hỏi người dùng. Kế hoạch cũ không đổi.
+
+**Định tuyến.** Kế hoạch đang giữ được lưu kèm các thiết bị của nó trong ngữ cảnh. Nhờ vậy bộ định tuyến tất định nhận ra một tham chiếu có đại từ và chuyển cho mô hình, thay vì hỏi "phòng nào?". Đây là quy tắc chung dựa trên thiết bị trong ngữ cảnh, không dựa trên từ ngữ của câu.
+
+**Giới hạn còn lại (không che giấu).**
+
+- Quy tắc căn cứ hiện chỉ áp dụng khi mô hình khai báo `corrects` đúng. Mô hình thật chưa được kiểm chứng về việc khai báo đúng; mọi kết quả ở đây là từ nhà cung cấp kịch bản.
+- Thay thế đa thiết bị chỉ đúng khi mọi bước được sửa đều nằm trong `corrects`. Chưa có kiểm thử cho lời sửa đồng thời hai thiết bị bằng đại từ.
+- Kiểm thử đua (`test_context_concurrency_6c`, một kiểm thử ba yêu cầu đồng thời) đã thất bại khi chạy lại: 1 lần trên 3 lần trong cây hiện tại, và 3 lần trên 6 lần trong cây cam kết trước đó (kiểm chứng trong worktree tạm, đã xác minh đường dẫn mã nguồn). Lỗi tồn tại từ trước, không do thay đổi này. Kiểm thử cần sửa giả định "yêu cầu đến trước được chấp nhận" và cần xem xét lại việc đếm từ chối đồng thời; chưa sửa trong vòng này.
+- Mọi kịch bản ở đây dùng nhà cung cấp kịch bản. Không kết luận gì về khả năng hiểu tiếng Việt của mô hình thật.
+
+**Kiểm thử đã chạy.** `test_reference_interpretation_6c.py`: 30/30 đạt, gồm: hoàn tất bằng đại từ qua mô hình với bộ định tuyến bật, cần duyệt riêng, kế hoạch cũ bị rút; hai kế hoạch đang chờ mơ hồ không rút gì; bước không liên quan bị hỏi lại; thiết bị bị đổi trạng thái ngoài cuộc trò chuyện không gửi lệnh và không đổi kế hoạch giữ; hủy ngữ nghĩa chỉ rút kế hoạch đang giữ; sửa điều hòa qua cổng và không đưa giá trị bịa. Toàn bộ backend: 2290 đạt, 272 bỏ qua, 1 thất bại (kiểm thử đua đã nêu trên).
+
+**Chưa hoàn thành trong 6C.3.** Lời sửa đa thiết bị bằng đại từ có nhiều kế hoạch, và lời sửa nhiều bước đồng thời (positive). Chưa cập nhật sổ quyết định và bốn báo cáo trung tâm. Chưa bắt đầu 6C.4 (trình duyệt) và 6C.5 (đánh giá có chỉ số).
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

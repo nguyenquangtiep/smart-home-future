@@ -282,8 +282,8 @@ CONFLICT_QUESTION = (
     "Bạn muốn thay thế kế hoạch trước, hay giữ cả hai?"
 )
 REPLACED_NOTE = "Kế hoạch trước đã được thay thế và sẽ không được duyệt hay chạy."
-HELD_UNCLEAR_QUESTION = (
-    "Bạn muốn thay thế kế hoạch đang chờ bổ sung không? Hãy nói rõ thiết bị và giá trị mới."
+CORRECTION_UNCLEAR_QUESTION = (
+    "Bạn muốn thay thế kế hoạch đang chờ không? Hãy nói rõ thiết bị và giá trị mới."
 )
 UNAFFECTED_QUESTION = (
     "Kế hoạch đang chờ bổ sung còn bước khác chưa được nhắc tới. Bạn muốn giữ bước đó trong kế "
@@ -339,17 +339,13 @@ async def _settle_pending(
             and old.status is StoredPlanStatus.PENDING_APPROVAL
             and _grounded(old, outcome)
         ):
-            return await _hold(request, actor, old.id, result)
+            return await _hold(request, actor, old, result)
         return result
     if old.status not in LIVE_PLAN_STATUSES:
         return result
-    new_values = {(step.device_id, step.capability): step.value for step in result.steps}
-    shared = [step for step in old.steps if (step.device_id, step.capability) in new_values]
-    if not shared:
-        if outcome.replaces_context_plan:
-            return result.model_copy(update={"details": [*result.details, NO_SHARED_DEVICE_NOTE]})
-        return result
     if outcome.replaces_context_plan:
+        if not _grounded(old, outcome):
+            return _clarify(result, CORRECTION_UNCLEAR_QUESTION)
         try:
             await plans.reject(actor, old.id)
         except PlanError as exc:
@@ -357,28 +353,47 @@ async def _settle_pending(
         return result.model_copy(
             update={"withdrawn_plan_id": old.id, "details": [*result.details, REPLACED_NOTE]}
         )
+    new_values = {(step.device_id, step.capability): step.value for step in result.steps}
+    shared = [step for step in old.steps if (step.device_id, step.capability) in new_values]
     if any(new_values[(s.device_id, s.capability)] != s.value for s in shared):
         return _clarify(result, CONFLICT_QUESTION)
     return result
 
 
-async def _hold(request: Request, actor: Actor, plan_id: str, result: PlanResult) -> PlanResult:
+async def _hold(request: Request, actor: Actor, old: StoredPlan, result: PlanResult) -> PlanResult:
     """Put the referenced pending plan on hold. The reply keeps the reference, so the next turn can
     complete the correction. If the hold cannot be recorded the plan stays as it was, and the
     reply says so instead of pretending it was held."""
     try:
-        await request.app.state.plans.hold(actor, plan_id)
+        await request.app.state.plans.hold(actor, old.id)
     except PlanError as exc:
         return _clarify(result, f"Chưa giữ được kế hoạch đang sửa: {exc}")
-    return _with_held_reference(result, plan_id)
+    return _with_held_reference(result, old)
 
 
 def _grounded(old: StoredPlan, outcome: PlanOutcome) -> bool:
-    """A correction counts only when it names a step of the referenced plan (ADR 0016, 20). The
-    model cannot point at a device outside that plan, and a declaration alone is not enough."""
-    return any(
-        (step.device_id, str(step.capability)) in outcome.correction_targets for step in old.steps
-    )
+    """A correction counts only when every corrected step is a step of the referenced plan (ADR
+    0016, 20, 21). The model cannot point at a device outside that plan, and a declaration alone
+    is not enough. Shared devices never count."""
+    keys = {(step.device_id, str(step.capability)) for step in old.steps}
+    targets = outcome.correction_targets
+    return bool(targets) and targets <= keys
+
+
+async def _reference_keys(
+    request: Request, actor: Actor, plan_ref: str | None
+) -> frozenset[tuple[str, str]]:
+    """The steps of the referenced plan, when it can still be corrected (ADR 0016, 21). Nothing is
+    grounded from a plan that has started, was rejected or expired."""
+    if plan_ref is None:
+        return frozenset()
+    try:
+        old = await request.app.state.plans.get(actor, plan_ref)
+    except PlanError:
+        return frozenset()
+    if old.status not in (StoredPlanStatus.PENDING_APPROVAL, StoredPlanStatus.AWAITING_REPLACEMENT):
+        return frozenset()
+    return frozenset((step.device_id, str(step.capability)) for step in old.steps)
 
 
 async def _settle_held(
@@ -389,18 +404,21 @@ async def _settle_held(
     kept or deliberately corrected. Shared devices alone never supersede. Everything else keeps the
     plan held, so it is never restored to pending and no earlier approval is reused."""
     result = outcome.result
-    if not result.can_run:
-        return _with_held_reference(result, plan_id)
-    if not outcome.replaces_context_plan:
-        # An independent runnable request: it may coexist. The held plan stays held, unreferenced.
-        return result
     old = await request.app.state.plans.get(actor, plan_id)
+    if not result.can_run:
+        return _with_held_reference(result, old)
+    if not outcome.replaces_context_plan:
+        if _shares_step(old, result):
+            # Same device and capability, no grounded correction: replacement or separate request?
+            return _with_held_reference(_clarify(result, CORRECTION_UNCLEAR_QUESTION), old)
+        # An independent request on other devices may coexist; the held plan stays held.
+        return result
     if not _grounded(old, outcome):
-        return _with_held_reference(_clarify(result, HELD_UNCLEAR_QUESTION), plan_id)
+        return _with_held_reference(_clarify(result, CORRECTION_UNCLEAR_QUESTION), old)
     covered = {(s.device_id, str(s.capability)) for s in result.steps}
     covered |= outcome.correction_targets
     if any((s.device_id, str(s.capability)) not in covered for s in old.steps):
-        return _with_held_reference(_clarify(result, UNAFFECTED_QUESTION), plan_id)
+        return _with_held_reference(_clarify(result, UNAFFECTED_QUESTION), old)
     try:
         await request.app.state.plans.reject(actor, plan_id)
     except PlanError as exc:
@@ -410,11 +428,21 @@ async def _settle_held(
     )
 
 
-def _with_held_reference(result: PlanResult, plan_id: str) -> PlanResult:
-    """The held plan stays referenced in the next context, and only in it. The reference does not
-    make the plan runnable; a later turn can still only withdraw it or supersede it."""
-    context = ConversationContext(plan_id=plan_id, intent="control", missing=["value"])
-    return result.model_copy(update={"held_plan_id": plan_id, "context": context})
+def _shares_step(old: StoredPlan, result: PlanResult) -> bool:
+    """True when a new plan touches a device and capability the referenced plan also touches."""
+    new_keys = {(step.device_id, str(step.capability)) for step in result.steps}
+    return any((step.device_id, str(step.capability)) in new_keys for step in old.steps)
+
+
+def _with_held_reference(result: PlanResult, old: StoredPlan) -> PlanResult:
+    """The held plan stays referenced in the next context, with its devices (ADR 0016, 21). The
+    devices let the router recognise a contextual reference ("cái đèn đó") and hand it to the model
+    instead of asking which room. The reference does not make the plan runnable."""
+    device_ids = list(dict.fromkeys(step.device_id for step in old.steps))[:8]
+    context = ConversationContext(
+        plan_id=old.id, intent="control", device_ids=device_ids, missing=["value"]
+    )
+    return result.model_copy(update={"held_plan_id": old.id, "context": context})
 
 
 async def _withdraw_linked(
@@ -468,6 +496,8 @@ async def create_plan(
     context, guardrails = _verified_context(body, actor, control, request)
     provider = request.app.state.planner_provider
     settings = request.app.state.settings
+    # The steps of the plan the verified context refers to: the only grounds for a correction.
+    reference = await _reference_keys(request, actor, context.plan_id)
     tool_limits = (
         ToolLoopLimits.from_settings(settings) if settings.ai_tool_calling_enabled else None
     )
@@ -488,6 +518,7 @@ async def create_plan(
                 guardrails=guardrails,
                 use_router=settings.ai_intent_router_enabled,
                 tool_limits=tool_limits,
+                reference_keys=reference,
             )
         )
     except QuotaExceededError as denied:

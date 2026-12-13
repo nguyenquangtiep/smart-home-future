@@ -281,6 +281,45 @@ def _loop_intent(loop: LoopOutcome) -> IntentFrame | None:
         return None
 
 
+# A grounded correction, now awaiting its own confirmation.
+CORRECTION_GROUNDED = "CORRECTION_GROUNDED"
+
+
+def _number_in_message(value: object, message: str) -> bool:
+    """True when a numeric value is written in the person's own words. A value the model added
+    on its own is not in the message, so it is not grounded (ADR 0016, 21)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    text = str(int(value)) if float(value).is_integer() else str(value)
+    return re.search(rf"(?<![\d.,]){re.escape(text)}(?![\d])", message) is not None
+
+
+def _grounded_correction(
+    proposal: Proposal,
+    steps: list[CheckedStep],
+    message: str,
+    reference_keys: frozenset[tuple[str, str]],
+) -> bool:
+    """A declared correction that the backend can ground (ADR 0016, 21): every corrected step is a
+    step of the referenced plan, every new step is one of the corrected steps, every value is
+    written in the request, and the steps are plain absolute values. Relative steps, denied steps,
+    negations and exclusions are not grounded here; they keep the ordinary gate."""
+    if not (proposal.replaces_pending and proposal.corrects and steps and reference_keys):
+        return False
+    if has_negation(message):
+        return False
+    corrects = {(ref.device_id, str(ref.capability)) for ref in proposal.corrects}
+    if not corrects <= reference_keys:
+        return False
+    for step in steps:
+        key = (step.device_id, str(step.capability))
+        if key not in corrects or step.outcome == "deny" or step.relative_operation is not None:
+            return False
+        if not _number_in_message(step.value, message):
+            return False
+    return True
+
+
 def _gate_blocks(
     intent: IntentFrame | None,
     message: str,
@@ -401,8 +440,11 @@ def plan_request(
     guardrails: list[str] | None = None,
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
+    reference_keys: frozenset[tuple[str, str]] = frozenset(),
 ) -> PlanOutcome:
-    """Plan the latest ``message``, with one bounded correction after an exclusion rejection.
+    """Plan the latest ``message``. ``reference_keys`` are the (device, capability) steps of the
+    pending or held plan that the verified context refers to; they ground a correction (ADR 0016,
+    21). An empty set grounds nothing., with one bounded correction after an exclusion rejection.
 
     A proposal rejected only for an excluded or out-of-scope device is sent back once with
     structured feedback (reject-and-replan, ADR 0015, 20). The replacement is checked as a whole.
@@ -418,6 +460,7 @@ def plan_request(
         guardrails=guardrails,
         use_router=use_router,
         tool_limits=tool_limits,
+        reference_keys=reference_keys,
     )
     replanned = False
     for _ in range(REPLAN_ATTEMPTS):
@@ -435,6 +478,7 @@ def plan_request(
             use_router=use_router,
             tool_limits=tool_limits,
             replan_feedback=_replan_feedback(outcome),
+            reference_keys=reference_keys,
         )
     if _only_exclusion_denials(outcome):
         return _with_guardrail(
@@ -643,6 +687,7 @@ def _plan_request_once(
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
     replan_feedback: str | None = None,
+    reference_keys: frozenset[tuple[str, str]] = frozenset(),
 ) -> PlanOutcome:
     """One planning attempt. Callers use ``plan_request``, which owns the correction budget.
 
@@ -998,8 +1043,20 @@ def _plan_request_once(
         applied.append(TEMPORAL_ADVISORY)
         status = PlanStatus.ADVISORY
         summary = f"Gợi ý cho {temporal_label(temporal, snap.now)}: {summary}"[:300]
+    skip_gate = False
     if (
-        proposal.replaces_pending
+        status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
+        and not (intent is not None and declares_exclusion(intent))
+        and _grounded_correction(proposal, steps, message, reference_keys)
+    ):
+        # ADR 0016, 21: the correction is grounded in the referenced plan and the person's own
+        # words. It becomes a replacement that needs its own confirmation: never ready to run.
+        applied.append(CORRECTION_GROUNDED)
+        status = PlanStatus.NEEDS_CONFIRMATION
+        skip_gate = True
+    if (
+        not skip_gate
+        and proposal.replaces_pending
         and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
         and _gate_blocks(intent, message, snap, context, steps, intent_required=intent_required)
     ):
@@ -1021,8 +1078,10 @@ def _plan_request_once(
             ),
             proposal,
         )
-    if status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION) and _gate_blocks(
-        intent, message, snap, context, steps, intent_required=intent_required
+    if (
+        not skip_gate
+        and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
+        and _gate_blocks(intent, message, snap, context, steps, intent_required=intent_required)
     ):
         # Independent gate. The model's declared intent is not evidence: a plan runs only when the
         # wording explicitly asks for these devices, or accepts an offer the server holds. Otherwise
