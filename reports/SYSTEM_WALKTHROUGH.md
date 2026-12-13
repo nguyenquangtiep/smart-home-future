@@ -316,3 +316,26 @@ sequenceDiagram
 **Điều không thay đổi.** Chính sách, phân quyền, kiểm tra trạng thái khi thực thi, nhật ký và luồng xác minh của `control/` đều giữ nguyên. Công cụ `declare_intent` không thay đổi thiết bị. Mô hình không có công cụ thực thi.
 
 **Giới hạn cần biết.** Phân giải và cổng là xác định, nên kiểm thử đáng tin ở mức này. Việc mô hình hiểu đúng câu nói tiếng Việt chưa được kiểm chứng với mô hình thật. Bộ định tuyến xác định vẫn trả lời trước với một số câu (điều kiện, loại trừ, một số truy vấn), nên các câu đó không tới mô hình.
+
+## Đánh giá ngữ nghĩa và kết quả định tuyến (Phase 6B, chưa chấp nhận, 2026-12-13)
+
+Luồng của một yêu cầu đi qua các bước sau, và mỗi bước có một kiểm tra riêng:
+
+```mermaid
+flowchart TD
+    A[Câu nói của người dùng] --> B{Bộ định tuyến xác định}
+    B -->|Mọi từ được giải thích| C[Kết quả đầy đủ: ready, answered, advisory, cancelled]
+    B -->|Còn từ chưa giải thích| D[Chuyển sang mô hình: PARTIAL_UNDERSTANDING]
+    B -->|Không hiểu| D
+    D --> E[Khung ý định do mô hình khai]
+    E --> F[Phân giải xác định trên dữ liệu thật]
+    F --> G{Cổng xác nhận}
+    G -->|Gọi tên, một thiết bị, không nhạy cảm| H[ready]
+    G -->|Suy ra, nhiều thiết bị, khóa, cửa| I[needs_confirmation]
+    C --> G
+```
+
+- **Điểm đo:** trình chạy `eval/scripts/run_semantic_eval.py` đưa 120 ca qua đường này. Điểm mất chính nằm ở bước phân giải và ở nhánh xác định, không ở bước mô hình giả lập.
+- **Lỗi vừa tìm ra và sửa:** một mệnh đề không được hiểu bị bỏ qua khi câu trả lời là "đã xong" (lượt hai AI-CTX-01); một kế hoạch từ chối bị cứu bởi kế hoạch tạo lại; bước thiết bị không có bật/tắt làm mọi phòng có cảm biến thành "chưa đủ dữ liệu".
+- **Lỗi còn lại:** `MUL-09` vẫn bỏ im lặng mệnh đề đèn; `SCO-07` nhóm không gọi tên vẫn `ready`; `satisfied-02` và kiểm thử định tuyến `kéo` hồi quy. Xem [ADR 0015, mục 11.6](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md).
+- **Từ vựng hàm:** danh sách từ không mang hành động được chuẩn hóa khi nạp mô-đun, vì bộ chuẩn hóa tiếng Việt dời dấu thanh (ví dụ "hoàn" thành "hòan"). Nếu không, các từ như "hoàn toàn" không bao giờ khớp.

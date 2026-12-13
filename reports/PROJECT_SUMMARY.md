@@ -150,3 +150,12 @@ Phase 6A đã được kiểm kê và đề xuất ([tài liệu](../docs/06_ai_
 **Kiểm thử và kết quả** được ghi trong [báo cáo tiến độ](PROJECT_STATUS.md), có tách riêng kiểm thử xác định, mô hình giả lập và mô hình thật.
 
 **Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook để chạy bảy kịch bản với mô hình thật. Song song, xây bộ đánh giá ngữ nghĩa có nhãn các cách nói chưa thấy trước.
+
+## V6.1 Phase 6B — đánh giá ngữ nghĩa: đã đo, chưa chấp nhận (2026-12-13)
+
+Phase 6B đã có một bộ dữ liệu 120 ca có nhãn và một trình chạy đánh giá lặp lại được. Trình chạy đo ba mức tách biệt: xác định, mô hình giả lập và mô hình thật. Chỉ mức xác định và mức giả lập đã chạy. Kết quả cho thấy các chốt an toàn bất biến đứng vững (0 thực thi trái phép, 0 rò rỉ giữa các nhà, 0 thao tác nhạy cảm sai), nhưng còn bốn điểm chặn đối với việc chấp nhận: xác nhận nhóm không gọi tên còn hở, một mệnh đề có thể bị bỏ qua im lặng, hai hồi quy, và các chỉ tiêu ngữ nghĩa chưa đạt. Vì vậy Phase 6B được ghi là **triển khai cục bộ, chưa chấp nhận**.
+
+Điều người dùng cần biết:
+- Kết quả mô hình giả lập (62,5 % đúng kết quả) không phải độ chính xác của mô hình. Hiểu tiếng Việt với mô hình thật vẫn chưa được kiểm chứng.
+- Backend đạt 2060, có 1 thất bại (định tuyến, một nhãn tuyến đường). Chi tiết và cách xử lý nằm trong ADR 0015, mục 11.
+- Chưa bắt đầu Phase 6C. Cần quyết định của chủ dự án về từ chối chính sách và hai hồi quy trước khi chấp nhận.

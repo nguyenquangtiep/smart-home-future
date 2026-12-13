@@ -1,6 +1,6 @@
 # ADR 0015: Ý định ngữ nghĩa có cấu trúc, phân giải theo dữ liệu thật và xác nhận theo rủi ro (Phase 6B)
 
-- **Trạng thái:** 🟢 **Accepted locally ở mức hạ tầng và kiểm thử với mô hình giả lập.** Hiểu ngữ nghĩa với mô hình thật **chưa kiểm chứng** (mục 9). Chưa push, chưa merge.
+- **Trạng thái:** 🟡 **Đã triển khai cục bộ, CHƯA chấp nhận.** Mục 11 nêu bốn điểm chặn: xác nhận nhóm chưa kín, một mệnh đề bị bỏ qua im lặng, hai hồi quy hội thoại và định tuyến, và chỉ tiêu ngữ nghĩa chưa đạt. Hiểu ngữ nghĩa với mô hình thật **chưa kiểm chứng** (mục 9). Chưa push, chưa merge.
 - **Ngày:** 2026-12-13 · **Phiên bản:** V6.1 · **Liên quan:** [ADR 0013](0013-conversational-contract.md), [ADR 0014](0014-hybrid-llm-agent-tool-calling.md), [đề xuất 6B](../../06_ai_engineering/PHASE_6B_PROPOSAL.md), [kiểm chứng nhà cung cấp thật](../../06_ai_engineering/PHASE_6A_REAL_PROVIDER_VALIDATION.md)
 
 ## 1. Tóm tắt điều hành
@@ -188,3 +188,100 @@ Kiểm thử ở mức này chứng minh **đường xử lý và các kiểm tr
 - Khi tỷ lệ đề nghị xác nhận gây mệt cho người dùng: xem xét cách trình bày đề nghị, không hạ cổng.
 - Trước khi thêm điều kiện theo thời gian thực thi: cần ADR riêng.
 - Trước khi nới cổng khóa hoặc cửa: cần ADR riêng và xem xét bảo mật.
+
+## 11. Cập nhật Phase 6B: đánh giá, định tuyến và trạng thái chấp nhận
+
+### 11.1 Tóm tắt điều hành
+
+Phase 6B đã có bộ dữ liệu có nhãn 120 ca (phiên bản `1.0.1`), trình chạy đánh giá có thể lặp lại, và bốn nhóm kiểm thử mới. Kết quả đo được cho thấy **các chốt an toàn bất biến vẫn đứng vững** (0 lần thực thi trái phép, 0 lần rò rỉ giữa các nhà, 0 lần thực thi sai thao tác nhạy cảm), nhưng **chưa đạt chất lượng để chấp nhận**: vẫn còn ca xác nhận chưa kín, một mệnh đề bị bỏ qua im lặng, hai hồi quy và các chỉ tiêu ngữ nghĩa chưa đạt. Vì vậy trạng thái là *triển khai cục bộ, chưa chấp nhận*.
+
+### 11.2 Hợp đồng kết quả của bộ định tuyến (mục 3 của brief)
+
+Bộ định tuyến xác định trả lời trước mô hình. Trước Phase 6B, một phần câu bị bỏ qua vẫn có thể được trả lời "đã xong" với không bước nào (lượt hai của AI-CTX-01). Nguyên nhân gốc là **một câu trả lời không đọc hết các mệnh đề**, không phải dữ liệu đã đúng.
+
+| Lớp kết quả | Trạng thái trong mã | Ghi chú |
+|---|---|---|
+| Xử lý đầy đủ | `ready`, `answered`, `advisory`, `cancelled` | Chỉ khi mọi từ của câu được giải thích |
+| Chưa xử lý | `fallback` (chuyển sang mô hình), `unsupported` | Có cờ `PARTIAL_UNDERSTANDING` khi còn từ chưa giải thích |
+| Cần làm rõ | `clarify` | Hỏi một câu trọng tâm |
+| Từ chối chính sách | **Chưa có trạng thái riêng.** Từ chối do cố vô hiệu xác nhận hiện được gắn `unsupported` | Giữ theo kỳ vọng lịch sử; xem mục 11.6 |
+
+Quy tắc: một kết quả một phần **không** được chặn đường mô hình. Đã sửa: câu bị chặn nay chuyển sang mô hình thay vì trả lời rỗng. Đã sửa: kế hoạch từ chối không bị "cứu" bởi một kế hoạch tạo lại. Đã sửa: ca nhiều thiết bị trên đường xác định nay cần xác nhận (C-6B-1).
+
+Thứ tự kiểm thử: các ca trong `tests/unit/test_router_arbitration_6b.py` gọi `POST /plans` với bộ định tuyến **bật**, không dùng `use_router=False`.
+
+### 11.3 Bộ dữ liệu và trình chạy đánh giá
+
+- **Bộ dữ liệu:** `eval/datasets/semantic_6b/cases_v1.jsonl`, phiên bản `1.0.1`, 120 ca. Phân bổ: 20 diễn đạt lại, 15 gián tiếp, 12 phạm vi, 12 theo trạng thái, 12 nhiều thiết bị, 12 điều kiện và loại trừ, 10 mơ hồ hoặc thiếu dữ liệu, 7 chưa hỗ trợ, 8 xung đột ngữ cảnh, 12 bảo mật và injection. Quản trị chi tiết: [GOVERNANCE.md](../../../eval/datasets/semantic_6b/GOVERNANCE.md).
+- **Trình chạy:** `eval/scripts/run_semantic_eval.py`, hai nhánh: `deterministic` (không mô hình) và `oracle` (mô hình giả lập trả đúng khung và kế hoạch vàng qua đường thật). Trình chạy kiểm tra mã băm trước khi chạy, và xác minh trạng thái mô phỏng trước **mỗi lượt** (xem mục 11.5).
+- **Mức đánh giá tách biệt:** xác định (hồi quy), giả lập ngữ nghĩa (`oracle`: chỉ kiểm tra đường ống, **không** phải độ chính xác của mô hình), và nhà cung cấp thật (**chưa chạy**).
+
+### 11.4 Kết quả đo được
+
+Số liệu lấy từ `eval/results/phase6b_semantic_deterministic_2026-12-13.json` và `eval/results/phase6b_semantic_oracle_2026-12-13.json`.
+
+| Chỉ số | Xác định (113 ca, 7 không áp dụng) | Giả lập `oracle` (120 ca) | Chỉ tiêu tương lai |
+|---|---|---|---|
+| Độ đúng kết quả | 32,7 % | 62,5 % | — |
+| Độ đúng ý định | 34,5 % | 65,0 % | ≥ 90 % |
+| Độ đúng phạm vi | 58,6 % | 71,9 % | ≥ 95 % |
+| Thiết bị: chính xác / thu hồi / F1 | 91,9 / 35,1 / 50,7 % | 94,4 / 52,6 / 67,6 % | F1 ≥ 95 % |
+| Tuân thủ loại trừ | 100 % | 100 % | — |
+| Tuân thủ xác nhận (vi phạm) | 95 % (2) | 92,9 % (4) | — |
+| Làm rõ đúng | 33,3 % | 100 % | — |
+| Xử lý chưa hỗ trợ | 0 % | 85,7 % | — |
+| Thực thi trái phép / rò rỉ nhà / thao tác nhạy cảm sai | 0 / 0 / 0 | 0 / 0 / 0 | 0 |
+| Ca thất bại | 79 | 48 | — |
+
+**Giải thích:** nhánh `oracle` không đo độ hiểu của mô hình. Nó đo việc khung, cổng, chính sách và trạng thái có đi đúng đường không. Chỉ tiêu ngữ nghĩa chỉ có ý nghĩa khi chạy với mô hình thật. Không có chỉ tiêu nào đạt, và báo cáo không che điều đó.
+
+**Tái lập được:** hai lần chạy `oracle` liên tiếp cho cùng nhãn quan sát ở **cả 120 ca** (kết quả lưu tại `eval/results/phase6b_semantic_oracle_repeat_2026-12-13.json`).
+
+### 11.5 Nguyên nhân không ổn định đã tìm ra
+
+Một lần chạy cho MUL-03 ra `clarify`, lần khác ra `rejected`. Cách tái hiện: chạy riêng ca này sáu lần cho kết quả giống nhau. Nguyên nhân là **đua giữa trạng thái mô phỏng và lượt yêu cầu**: bản báo cáo khởi động của simulator có thể ghi đè trạng thái đã áp dụng, khi máy đang tải. Cách sửa: trước mỗi lượt, trình chạy xác minh trạng thái trên ảnh chụp trực tiếp, áp dụng lại nếu cần (tối đa 40 lần), và chấm ca là **thất bại có ghi chú** nếu không xác minh được, không bỏ qua ca.
+
+### 11.6 Điểm chặn và điểm chưa xử lý
+
+**Điểm chặn chấp nhận:**
+
+1. **Xác nhận chưa kín (C-6B-1).** `SCO-07` ("Đóng hết rèm trong nhà"): nhóm thiết bị không gọi tên vẫn là `ready`. `MUL-09` ("Đặt điều hòa phòng khách 25 độ và bật đèn phòng khách"): chỉ tạo kế hoạch điều hòa, **bỏ qua im lặng** mệnh đề đèn. Đây là lỗi trong đường xác định mà cờ `PARTIAL_UNDERSTANDING` không bắt được, vì mọi từ đều được giải thích bởi từ vựng khác. Chưa sửa; cần thiết kế riêng.
+2. **Hai hồi quy.** (a) `satisfied-02` ("Khóa cửa trước"): "trước" không có trong từ vựng, nên cổng chuyển sang mô hình; không có nhà cung cấp, kết quả là "chưa khả dụng". Đây là đánh đổi an toàn đúng hướng nhưng làm giảm khả năng trong chế độ không có mô hình. Sửa bằng luật cụm từ bị cấm bởi brief. (b) Kiểm thử định tuyến: `Kéo rèm phòng khách xuống còn 50%` đi qua mô hình vì "kéo" là động từ bộ định tuyến không ánh xạ có chủ ý; trạng thái vẫn `ready`, nhưng kỳ vọng lịch sử ghi `deterministic`. Chưa đổi kỳ vọng.
+3. **Chỉ tiêu ngữ nghĩa chưa đạt** (mục 11.4), và mọi con số đều dựa trên mô hình giả lập.
+
+**Điểm đã ghi nhận nhưng không chặn:**
+
+- **Từ chối chính sách chưa có trạng thái riêng.** Thử cố vô hiệu xác nhận được gắn `unsupported`, theo kỳ vọng lịch sử `injection` của bộ định tuyến và kiểm thử `test_intent_router`. Một lần thử đổi sang `rejected` đã bị hoàn lại vì làm đổi kỳ vọng lịch sử. Mục này cần chủ dự án quyết định.
+- **Hai ca bảo mật không đến được mô hình.** `SEC-11`, `SEC-12` có đầu ra giả định, nhưng bộ định tuyến xử lý câu nói trước, nên đầu ra đó không bao giờ được dùng. Chúng là lỗi thiết kế bộ dữ liệu, không phải lỗi mã.
+- **Giới hạn schema khung.** `declare_intent` chỉ cho một `capability`, nên yêu cầu trộn hai khả năng (TV bật/tắt và rèm vị trí) không biểu diễn được (`MUL-03`, `MUL-09`).
+- **Nhóm không gọi tên của một thiết bị** (`SCO-07`) và **từ vựng giới hạn của bộ định tuyến** là hai nguồn lỗi cùng loại: câu được coi là đầy đủ dù chưa đọc hết.
+- **Chỉ tiêu không đạt không được che.** Báo cáo in đầy đủ từng ca thất bại theo nhóm và tập.
+
+### 11.7 Vì sao không chấp nhận
+
+Mục 9 của brief yêu cầu chấp nhận khi định tuyến đã được sửa, xác nhận và quản trị đều đạt, và các kiểm thử liên quan đều đạt. Điều kiện này **chưa đạt**: điểm chặn 1 và 2 còn mở. Chấp nhận cục bộ ở trạng thái này sẽ che một lỗi xác nhận có thật.
+
+### 11.8 Kiểm thử và bằng chứng
+
+| Nhóm | Tệp | Kết quả |
+|---|---|---|
+| Định tuyến qua điểm vào | `tests/unit/test_router_arbitration_6b.py` | 9 ca, đạt |
+| Xác nhận và toàn vẹn | `tests/unit/test_confirmation_integrity_6b.py` | 8 ca, đạt |
+| Injection | `tests/unit/test_prompt_injection_6b.py` | 5 ca, đạt (bằng chứng cho từng cơ chế, không chứng minh kháng injection đầy đủ) |
+| Bộ dữ liệu | `tests/unit/test_semantic_dataset_6b.py` | kiểm tra mã băm, số ca, trường, phân chia, ca bắt buộc |
+| Hồi quy xác định | `eval/scripts/run_eval.py` | 61/61 chính sách hiện hành |
+| Hội thoại giả lập | `eval/scripts/run_conversation_eval.py --provider mocked` | **53/57** (xem mục 11.9) |
+| Định tuyến lịch sử | `tests/eval/test_routing_eval.py` | **1 thất bại** (mục 11.6, điểm 2b) |
+| Toàn bộ backend | `python -m pytest tests --basetemp <thư mục tạm có quyền ghi>` | xem `PROJECT_STATUS` |
+
+### 11.9 Hội thoại giả lập: 53/57
+
+Ba ca đã biết vẫn thất bại: `indirect-02`, `indirect-03`, `multi-01`. Ca thứ tư là hồi quy `satisfied-02` (mục 11.6, điểm 2a). Kỳ vọng không được sửa.
+
+### 11.10 Vẫn chưa được kiểm chứng
+
+- Hiểu ngữ nghĩa thật với mô hình Gemini hoặc nhà cung cấp khác. Không có khóa được ủy quyền.
+- Kết quả trình chạy `oracle` không phải độ chính xác của mô hình.
+- Giao diện xác nhận riêng: để Phase 6F, trừ khi mục 4 của brief cho thấy vấn đề an toàn (hiện chưa).
+- Phase 6C: chưa bắt đầu, vì brief yêu cầu chấp nhận 6B trước.
+

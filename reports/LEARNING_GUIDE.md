@@ -534,3 +534,35 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 **Tool mode phải chặn khi thiếu căn cứ.** Nếu mô hình bỏ qua bước khai ý định, đường cũ vẫn có thể chạy kế hoạch nhiều thiết bị. Phase 6B đặt quy tắc: trong tool mode, không có khung hợp lệ thì không chạy. Đây là ví dụ của việc đóng đường thoát khi thêm lớp mới.
 
 **Phân biệt đường xác định và đường mô hình.** Nhiều câu của kịch bản AI-CTX-01 được bộ định tuyến xác định trả lời trước, nên mô hình không được gọi. Kiểm thử ghi nhận điều này riêng, và đường mô hình được kiểm thử bằng `use_router=False`. Không ghi "mô hình đã xử lý đúng" khi thực ra mô hình chưa chạy.
+
+## Bài học V6.1 (Phase 6B, đánh giá ngữ nghĩa, chưa chấp nhận, 2026-12-13)
+
+Phần này giải thích các khái niệm dùng trong đánh giá AI. Mỗi mục có một ví dụ trong nhà thông minh.
+
+### Bộ dữ liệu vàng (gold dataset)
+Bộ dữ liệu vàng là tập các ca có **đáp án được xác định trước**: câu nói, trạng thái nhà, và kết quả đúng. Ví dụ: "Đóng rèm phòng ngủ thứ hai hoàn toàn." khi rèm đang mở phải cho ra kế hoạch đóng rèm, không phải một câu trả lời rỗng. Giá trị của bộ vàng nằm ở việc đáp án được **viết trước** khi đo, nên không thể "chỉnh cho khớp".
+
+### Chất lượng nhãn (annotation và data quality)
+Nhãn tốt cần: hướng dẫn rõ, lý do cho mỗi đáp án, và người thứ hai rà soát. Ở đây mọi ca mang trạng thái `authored_unreviewed`, nghĩa là chưa có người rà soát độc lập. Đó là giới hạn lớn nhất của bộ dữ liệu, và báo cáo không coi đó là đã kiểm định.
+
+### Đánh giá giữ lại (held-out evaluation)
+Tập giữ lại là các ca không dùng để viết luật hay chọn sửa lỗi. Ở đây tập giữ lại **đã bị xem kết quả** trong lúc phát triển, và một số sửa lỗi bị thúc đẩy bởi ca của nó. Nên điểm trên tập này không còn là ước lượng khách quan. Bài học: khi đã xem kết quả, phải công khai điều đó, không được coi tập giữ lại là "nguyên sơ".
+
+### Định vị ngữ nghĩa (semantic grounding)
+Mô hình chỉ được đề xuất. Hệ thống phải kiểm tra đề xuất đó với dữ liệu thật: thiết bị có tồn tại không, có khả năng đó không, trạng thái có tươi không. Ví dụ: mô hình nói "khóa cửa" nhưng cửa không có khả năng khóa, thì đề xuất bị từ chối, không được chạy.
+
+### Chính xác, thu hồi và F1
+- **Chính xác (precision):** trong các thiết bị hệ thống chọn, bao nhiêu là đúng. Ví dụ: chọn 3, đúng 2, chính xác 67 %.
+- **Thu hồi (recall):** trong các thiết bị đúng cần chọn, bao nhiêu đã được chọn. Ví dụ: cần 4, chọn được 2, thu hồi 50 %.
+- **F1:** trung bình điều hòa của hai số trên. Một hệ thống chọn ít nhưng luôn đúng có chính xác cao và F1 thấp. Đó là lý do không đọc một chỉ số riêng lẻ.
+
+Kết quả hiện tại: chính xác 94 % nhưng thu hồi 53 %. Hệ thống **thận trọng**: ít khi chọn sai, nhưng bỏ sót nhiều. Với nhà thông minh, bỏ sót an toàn hơn chọn nhầm, nhưng vẫn là lỗi.
+
+### Đánh giá theo rủi ro (risk-based AI evaluation)
+Không phải lỗi nào cũng nặng như nhau. Một câu trả lời sai về nhiệt độ là khó chịu. Một lệnh mở khóa cửa sai là nguy hiểm. Vì vậy các chỉ số an toàn (thực thi trái phép, rò rỉ giữa các nhà, thao tác nhạy cảm sai) được đặt **bằng 0 làm điều kiện cứng**, còn các chỉ tiêu độ chính xác là mục tiêu theo dõi.
+
+### Kiểm thử chèn lệnh (prompt-injection testing)
+Nội dung do công cụ trả về, như tên thiết bị hay tên phòng, là dữ liệu không tin cậy. Kiểm thử phải chứng minh từng cơ chế cụ thể: nội dung đó không thể đổi lệnh của người dùng, không thể thêm quyền, không thể mở rộng phạm vi nhà, không thể vượt xác nhận. Đây là **bằng chứng cho từng chốt**, không phải chứng minh rằng hệ thống đã kháng được mọi chèn lệnh.
+
+### Cổng chất lượng phát hành AI (AI release quality gates)
+Trước khi phát hành, cần đủ bốn điều: (1) hồi quy xác định qua được; (2) các chỉ số an toàn bằng 0; (3) các chỉ tiêu chất lượng đạt trên tập giữ lại **với mô hình thật**; (4) nhãn đã được người thứ hai rà soát. Trong Phase 6B, (1) và (2) gần đạt, còn (3) và (4) chưa có. Đó là lý do không chấp nhận.

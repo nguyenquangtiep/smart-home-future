@@ -364,3 +364,28 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 **Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook để chạy bảy kịch bản với mô hình thật. Song song, xây bộ đánh giá ngữ nghĩa có nhãn. Chưa bắt đầu Phase 6C (bộ nhớ hội thoại) hay 6D (cá nhân hóa), theo yêu cầu.
 
+## V6.1 Phase 6B — đánh giá ngữ nghĩa: triển khai cục bộ, CHƯA chấp nhận (2026-12-13)
+
+- **Trạng thái:** triển khai và đo xong; **chưa chấp nhận cục bộ**. Bốn điểm chặn: xác nhận nhóm không gọi tên còn hở (`SCO-07`), mệnh đề bị bỏ qua im lặng (`MUL-09`), hai hồi quy (`satisfied-02`, kiểm thử định tuyến `kéo`), chỉ tiêu ngữ nghĩa chưa đạt. Chi tiết: [ADR 0015, mục 11](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md).
+- **Đánh giá ba mức tách biệt:** (1) xác định, hồi quy: `run_eval.py` **61/61** chính sách hiện hành, 60/61 lịch sử; (2) giả lập ngữ nghĩa: `oracle` chỉ kiểm tra đường ống, **không phải độ chính xác của mô hình**; (3) nhà cung cấp thật: **chưa chạy**, không có khóa được ủy quyền.
+- **Bộ dữ liệu:** 120 ca, phiên bản `1.0.1`, mọi ca `authored_unreviewed` (chưa có người rà soát độc lập). Quản trị tại `eval/datasets/semantic_6b/GOVERNANCE.md`.
+
+| Chỉ số | Xác định (113 ca) | `oracle` (120 ca) | Chỉ tiêu |
+|---|---|---|---|
+| Độ đúng kết quả | 32,7 % | 62,5 % | — |
+| Độ đúng ý định | 34,5 % | 65,0 % | ≥ 90 % |
+| Độ đúng phạm vi | 58,6 % | 71,9 % | ≥ 95 % |
+| F1 thiết bị | 50,7 % | 67,6 % | ≥ 95 % |
+| Thực thi trái phép / rò rỉ nhà / thao tác nhạy cảm sai | 0 / 0 / 0 | 0 / 0 / 0 | 0 |
+| Ca thất bại | 79 | 48 | — |
+
+- **Tái lập:** hai lần chạy `oracle` cho cùng nhãn ở cả 120 ca. Nguyên nhân MUL-03 không ổn định trước đó là đua giữa trạng thái mô phỏng và lượt yêu cầu; đã sửa bằng xác minh trước mỗi lượt.
+- **Kiểm thử và lệnh đã chạy (cùng mã cuối):**
+  - Toàn bộ backend, thư mục tạm có quyền ghi: **2060 đạt, 271 bỏ qua, 1 thất bại, 0 lỗi.** Thất bại duy nhất là `tests/eval/test_routing_eval.py` (mục 11.6, điểm 2b). Bỏ qua gồm ca cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt.
+  - Tài liệu `tests/unit/test_docs.py`: **253 đạt.**
+  - Hội thoại giả lập: **53/57**. Ba ca đã biết (`indirect-02`, `indirect-03`, `multi-01`) và một hồi quy `satisfied-02`.
+  - Ruff check và format: sạch trên `src tests eval`.
+  - Vitest và TypeScript: **không chạy**, vì không có mã giao diện nào thay đổi.
+- **Không chạy:** nhà cung cấp mô hình thật, PostgreSQL, phần cứng GPU và di động.
+- **Việc chờ chủ dự án quyết định:** (a) có tạo trạng thái riêng cho từ chối chính sách không (C-6B-11); (b) xử lý hồi quy `satisfied-02` và kiểm thử `kéo` (C-6B-16): giữ, sửa bằng từ vựng, hay đổi kỳ vọng. Không sửa bằng luật cụm từ.
+- **Chưa làm:** Phase 6C chưa bắt đầu, vì brief yêu cầu chấp nhận 6B trước. Phase 6D không được triển khai.
