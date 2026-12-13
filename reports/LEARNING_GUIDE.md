@@ -622,3 +622,11 @@ Mỗi lần chạy đánh giá dùng đường dẫn có mã (`_c40`, `_c41`, `_
 ### Điều chưa được chứng minh
 
 Mô hình thật, rà soát độc lập bộ dữ liệu, PostgreSQL migration 0011 và tính đồng thời PostgreSQL vẫn là yêu cầu phát hành mở.
+
+## Bài học bổ sung: vì sao tách hai loại xác nhận
+
+- **Một cờ, hai nghĩa.** Trước đây `needs_confirmation` vừa là cổng duyệt của chủ sở hữu, vừa mở hộp thoại thứ hai. Khi sửa lỗi bằng cách bỏ cờ, ta làm yếu quản trị. Cách đúng là tách thành hai trường, mỗi trường trả lời một câu hỏi.
+- **Di chuyển dữ liệu cũ.** Không đặt mặc định `false` cho kế hoạch đã lưu, vì điều đó có thể nới lỏng xác nhận. Suy ra từ lý do thật khi đọc lại: nếu kế hoạch không cần duyệt, giá trị `false` là đúng; nếu có cần, giữ `true`.
+- **Đừng để câu chữ nói quá.** "Đã ở đúng trạng thái" là một khẳng định mạnh. Chỉ dùng khi điều kiện có cấu trúc được thỏa mãn (mọi bước đã xong).
+- **Thử lại có giới hạn.** Khi mô hình đề xuất sai, cho nó một cơ hội sửa với phản hồi có cấu trúc, nhưng chỉ với lỗi loại trừ. Từ chối về quyền hoặc chính sách thì không bao giờ được thử lại, để không tạo đường vòng.
+- **Kiểm kê trước khi thiết kế.** Phase 6C bắt đầu bằng kiểm kê hiện trạng (`PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`) rồi mới đề xuất (`PHASE_6C_PROPOSAL.md`), để tránh xây bộ nhớ song song với hợp đồng ngữ cảnh đã có.

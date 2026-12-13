@@ -404,3 +404,31 @@ flowchart TD
 - **Thiết bị bị loại:** dòng "Đã loại trừ, sẽ không thay đổi" hiện trong thẻ. Nếu mô hình đề xuất thiết bị bị loại, toàn bộ kế hoạch bị từ chối và không ai có thể xác nhận. Đây là lựa chọn đóng kín, còn chờ quyết định của chủ sở hữu.
 - **Hai lần xác nhận:** kế hoạch đường mô hình có hộp thoại xác nhận lần hai vì bước có `require_confirmation`. Kế hoạch đường xác định trong kiểm thử c47 chỉ cần một lần bấm. Quy tắc này còn chờ duyệt.
 - **Giới hạn:** kịch bản trình duyệt dùng mô hình thử nghiệm cố định. Không có kết quả nào trong mục này là xác thực LLM thật.
+
+## Cập nhật 2026-12-13: luồng xác nhận và đề xuất lại
+
+Luồng xác nhận sau khi tách hai cổng:
+
+```mermaid
+flowchart TD
+    P[Kế hoạch được kiểm tra] --> Q{Có bước cần<br/>xác nhận chính sách?}
+    Q -->|không| O[needs_confirmation:<br/>chủ sở hữu duyệt một lần]
+    Q -->|có: khóa, cửa| O2[needs_confirmation +<br/>policy_confirmation: hai lần xác nhận]
+    O --> X[Thực thi chạy lại chính sách]
+    O2 --> X
+```
+
+Luồng đề xuất lại khi bị loại trừ:
+
+```mermaid
+flowchart TD
+    A[Mô hình đề xuất] --> V{Có thiết bị bị loại trừ?}
+    V -->|không| K[Kiểm tra bình thường]
+    V -->|có| R[Từ chối toàn bộ, không lệnh nào]
+    R --> F{Đã sửa lần nào chưa?}
+    F -->|chưa| S[Gửi phản hồi có cấu trúc, đề xuất lại]
+    S --> A
+    F -->|rồi| C[Câu hỏi làm rõ, mã REPLAN_EXHAUSTED]
+```
+
+Lưu ý: luồng đề xuất lại chỉ áp dụng cho lỗi loại trừ. Lỗi phạm vi, chính sách, quyền và thiết bị không tồn tại không được đề xuất lại.

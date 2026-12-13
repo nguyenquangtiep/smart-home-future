@@ -783,17 +783,91 @@ Trong `src/smarthome/agent/planner.py`, khi dựng kế hoạch chờ xác nhậ
 
 Cờ `needs_confirmation` làm hai việc: (a) buộc owner duyệt, vì `approve` từ chối thành viên khi có bước nhạy cảm (`control/plans.py`), và (b) mở hộp thoại thứ hai. Bỏ cờ này sẽ cho thành viên tự duyệt kế hoạch suy luận, tức là **làm yếu quản trị**. Yêu cầu của chủ sở hữu cấm việc này. Hơn nữa, hộp thoại còn bảo vệ các bước khóa và cửa thật, mà chính sách yêu cầu xác nhận, nên không được bỏ.
 
-### 19.3 Hướng sửa được đề xuất (chưa triển khai)
+### 19.3 Hướng sửa đã duyệt và đã triển khai
 
 Tách hai ngữ nghĩa thành hai trường trong hợp đồng kế hoạch lưu trữ và API:
 
 - `needs_confirmation` (giữ nguyên): cổng duyệt của owner, đặt cho mọi kế hoạch có bước cần xác nhận, kể cả bước suy luận.
 - `policy_confirmation` (mới): đúng khi chính sách thiết bị yêu cầu xác nhận cho bước đó (ví dụ khóa, cửa). Chỉ trường này mở hộp thoại thứ hai.
 
-Thay đổi này đụng vào `PlanStep` (lưu trữ), `routes/plans.py` (ánh xạ), `planner.py` (giữ lý do chính sách khi gán lại nhãn), `assistantPlan.ts` và `PlanCard.tsx`, và cần migration hoặc giá trị mặc định cho các kế hoạch đã lưu. Vì đây là thay đổi hợp đồng, chưa triển khai trong vòng này.
+Thay đổi này đã được chủ sở hữu duyệt và triển khai ở commit `96ca39f`. Nó đụng vào `PlanStep` (lưu trữ), `routes/plans.py` (ánh xạ), `planner.py` (giữ lý do chính sách khi gán lại nhãn), `assistantPlan.ts`, `PlanCard.tsx` và `useAssistant.ts`.
+
+**Hành vi migration (19.5).** Kế hoạch đã lưu không có trường `policy_confirmation` được suy ra từ `needs_confirmation` khi đọc lại, không đặt mặc định `false` một cách mù quáng:
+
+- Nếu `needs_confirmation` là `false`, kế hoạch được chính sách cho phép hoàn toàn, nên `policy_confirmation` là `false`. Đây là giá trị đúng.
+- Nếu `needs_confirmation` là `true`, kế hoạch có thể chỉ bị suy luận, nên `policy_confirmation` giữ `true`. Đây là giữ bảo thủ.
+
+Bộ kiểm chứng này nằm trong `PlanStep` (`_legacy_policy_provenance`). Dữ liệu lưu dưới dạng JSONB, nên không cần migration SQL. Digest của kế hoạch **không** đổi, vì đổi digest sẽ làm mất hiệu lực mọi kế hoạch đang chờ. Việc thực thi bước khóa vẫn được chặn bằng chính sách chạy lại lúc thực thi và cờ `confirm_sensitive`.
+
+**Ngữ nghĩa xác nhận sau thay đổi (19.6).**
+
+| Lớp | Trường | Ai đặt | Ý nghĩa |
+|---|---|---|---|
+| Cổng duyệt | `needs_confirmation` | Máy chủ | Chủ sở hữu phải duyệt kế hoạch. Thành viên không duyệt được kế hoạch suy luận |
+| Xác nhận chính sách | `policy_confirmation` | Máy chủ | Chính sách thiết bị yêu cầu xác nhận riêng cho bước này (khóa, cửa) |
+
+Kết quả: kế hoạch suy luận thông thường cần một lần xác nhận; kế hoạch có bước khóa hoặc cửa cần thêm một lần xác nhận theo chính sách. Frontend không phải là kiểm soát bảo mật duy nhất: kiểm tra chủ sở hữu và digest nằm ở máy chủ, và `execute` vẫn chạy lại chính sách.
 
 ### 19.4 Trạng thái
 
 - Nguyên nhân: đã xác minh bằng đọc mã và kết quả trình duyệt (c46 MP3, c47 B3).
-- Sửa: **chưa triển khai**, chờ chủ sở hữu duyệt thay đổi hợp đồng ở mục 19.3.
-- Trình duyệt hai đường: đường xác định (c47) đã có; đường mô hình cần cập nhật kịch bản MP3 sau khi sửa.
+- Sửa: **đã triển khai** ở `96ca39f`, theo mục 19.3.
+- Bằng chứng trình duyệt sau sửa: `phase6b-model-path-c51` (29/29, đường mô hình bằng bộ kiểm thử, gồm MP3 một lần xác nhận cho kế hoạch suy luận và MP6 xác nhận riêng cho khóa cửa); `phase6b-confirm-c52` (15/15, đường xác định). Không có lần chạy trình duyệt nào sau các thay đổi ở mục 20 và 21.
+- Giới hạn: kiểm chứng trên trình duyệt dùng bộ kiểm thử, không phải mô hình thật.
+
+### 19.5 Kiểm chứng
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| `tests/unit/test_confirmation_contract_split.py` | 6 kiểm thử đạt |
+| `web/src/home/confirmationContract.test.ts` | 4 kiểm thử đạt |
+| Toàn bộ `tests/unit/test_confirmation_integrity_6b.py` (chạy lại cùng các thay đổi sau) | đạt |
+| Trình duyệt c51, c52 | đạt (xem 19.4) |
+
+Chưa kiểm chứng: migration trên PostgreSQL (yêu cầu bắt buộc cho phát hành).
+
+### 19.6 Trình bày kết quả theo trạng thái
+
+Chuỗi "các thiết bị đã ở đúng trạng thái yêu cầu" chỉ được dùng khi **mọi** bước đều đã thỏa mãn (hàm `_every_step_already_satisfied` trong `planner.py`). Trước đây câu này xuất hiện khi kế hoạch trả lời có bất kỳ bước nào, nên có thể nói "đã xong" trong khi vẫn còn bước chờ thực hiện. Phần còn lại dùng tóm tắt có cấu trúc của kế hoạch. Kiểm thử: `tests/unit/test_outcome_wording_6b.py` (3 kiểm thử đạt).
+
+Giới hạn: đây là sửa điều kiện, chưa phải hệ thống trạng thái đầy đủ. Các trạng thái "đã thực thi một phần", "chưa xác minh" và "đang chờ" đã được mô tả trong `PHASE_6C_PROPOSAL.md` như một phần của vòng đời lượt, và chưa được triển khai đầy đủ ở đây.
+
+### 20. Đề xuất lại một lần sau khi bị từ chối vì loại trừ
+
+**Vấn đề.** Mô hình có thể đề xuất một thiết bị mà người dùng đã loại trừ. Trước đây, kế hoạch bị từ chối và người dùng phải nhập lại yêu cầu.
+
+**Cơ chế đã triển khai** (`planner.py`, `plan_request`):
+
+1. Nếu đề xuất bị từ chối **chỉ** vì có bước nêu thiết bị bị loại trừ (`excluded_by_request`), hệ thống gửi lại một lần cho mô hình, kèm phản hồi có cấu trúc (thiết bị nào bị từ chối và lý do), được đóng khung là dữ liệu kiểm tra, không phải chỉ dẫn mới.
+2. Toàn bộ đề xuất thay thế được kiểm tra như một kế hoạch mới. Không có bước nào của đề xuất cũ được chạy.
+3. Nếu đề xuất thay thế cũng không hợp lệ, yêu cầu kết thúc bằng câu hỏi làm rõ, không có bước nào, `can_run` là `false`, và có mã `REPLAN_EXHAUSTED`.
+4. Mọi lần gọi mô hình đều đi qua hạn mức đã đặt trước, nên việc đề xuất lại không vượt ngân sách.
+
+**Những gì không được đề xuất lại** (giữ nguyên ADR 0015, 4.5): thiết bị ngoài phạm vi (`outside_resolved_scope`), từ chối chính sách, từ chối quyền, thiết bị không tồn tại. Các từ chối này không được vòng lặp nào "thử lại" để vượt qua kiểm soát.
+
+**Kiểm thử** (`tests/unit/test_reject_and_replan_6b.py`, 3 kiểm thử đạt):
+
+| Trường hợp | Kết quả kiểm chứng |
+|---|---|
+| Sửa đúng ở lần thứ hai | Chỉ thiết bị được phép có trong kế hoạch; có mã `REPLANNED`; đúng 4 lần gọi mô hình; không lệnh nào được gửi |
+| Đề xuất thứ hai vẫn sai | Câu hỏi làm rõ, `can_run` là `false`, không bước nào, mã `REPLAN_EXHAUSTED`, không có lần thứ ba, không lệnh nào |
+| Thiết bị không tồn tại | Không đề xuất lại; đúng 2 lần gọi; không lệnh nào |
+
+**Giới hạn đã biết:**
+
+- Chỉ có một lần sửa. Ngân sách này được chọn để giữ chi phí và độ trễ có giới hạn; chưa có số liệu đo trên mô hình thật.
+- Kiểm thử dùng nhà cung cấp giả lập có kịch bản. Chúng chứng minh cơ chế kiểm tra và giới hạn, không chứng minh mô hình thật sửa đúng.
+- Một kế hoạch chứa thiết bị bị loại trừ bị từ chối **toàn bộ**; phần hợp lệ còn lại không được đề xuất riêng. Đây là quyết định an toàn đã được duyệt, nhưng làm trải nghiệm kém hơn.
+
+### 21. Hiện trạng và các mục còn mở
+
+| Mục | Trạng thái |
+|---|---|
+| Tách `needs_confirmation` và `policy_confirmation` | Đã triển khai (`96ca39f`), có kiểm thử |
+| Migration kế hoạch cũ | Đã triển khai bằng bộ kiểm chứng khi đọc; chưa kiểm chứng trên PostgreSQL |
+| Đề xuất lại một lần | Đã triển khai (`52e9320`), có kiểm thử |
+| Cách diễn đạt kết quả theo trạng thái | Sửa điều kiện "đã đạt"; chưa có hệ thống trạng thái đầy đủ |
+| Trình duyệt sau sửa đề xuất lại và cách diễn đạt | Chưa chạy lại |
+| Phase 6C | Đã có kiểm kê và đề xuất (`PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, `PHASE_6C_PROPOSAL.md`). Chưa triển khai lõi |
+
+Các yêu cầu phát hành còn mở, không được coi là đã đạt: đánh giá với mô hình thật, đánh giá trên tập giữ lại độc lập, kiểm chứng migration và đồng thời trên PostgreSQL, kiểm chứng GPU và thiết bị di động.

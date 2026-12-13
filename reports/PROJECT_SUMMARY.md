@@ -181,3 +181,12 @@ Phase 6B đã hoàn thành ở mức kiến trúc và mô phỏng. Hệ thống 
 - **Bằng chứng:** trình duyệt đường xác định 15/15; trình duyệt đường mô hình thử nghiệm 25/25 (không phải mô hình thật).
 - **Giới hạn chính:** chưa đánh giá bằng mô hình ngôn ngữ thật; bộ dữ liệu chưa được người khác rà soát; PostgreSQL chưa được kiểm chứng.
 - **Tiếp theo:** duyệt hai quyết định mở về hộp thoại xác nhận lần hai và về việc từ chối toàn bộ kế hoạch khi có thiết bị bị loại. Phase 6C chỉ bắt đầu sau khi đề xuất được duyệt.
+
+## Cập nhật 2026-12-13: xác nhận và chuẩn bị Phase 6C
+
+- Xác nhận được tách thành hai lớp: cổng duyệt của chủ sở hữu và xác nhận chính sách cho khóa, cửa. Ý nghĩa người dùng: kế hoạch thông thường cần một lần xác nhận; kế hoạch có khóa hoặc cửa cần thêm một lần. Chi tiết ở ADR 0015, mục 19.
+- Khi kế hoạch chứa thiết bị bị loại trừ, hệ thống gửi lại đề xuất một lần kèm phản hồi có cấu trúc. Nếu vẫn sai, hệ thống hỏi lại và không chạy gì. ADR 0015, mục 20.
+- Câu "đã ở đúng trạng thái" không còn xuất hiện khi còn bước chưa thực hiện.
+- Phase 6C đã có kiểm kê và đề xuất (`docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, `PHASE_6C_PROPOSAL.md`) để chủ sở hữu duyệt. Chưa triển khai.
+- Hệ thống vẫn không lưu nội dung hội thoại trên máy chủ, và bản ghi kiểm toán không chứa nội dung tin nhắn.
+- Chưa kiểm chứng với mô hình thật: năng lực hiểu ngôn ngữ của mô hình thật vẫn chưa được đo.

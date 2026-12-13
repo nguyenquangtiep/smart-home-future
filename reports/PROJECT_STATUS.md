@@ -424,3 +424,34 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Không chạy trong vòng này:** Vitest, TypeScript và build production (không đổi mã `web/src`).
 - **Giới hạn:** xem ADR 0015 mục 18.8 và báo cáo đánh giá mục 20.9.
 - **Phase 6C:** chưa bắt đầu; cần đề xuất kiến trúc được duyệt trước.
+
+## Cập nhật 2026-12-13: xác nhận, đề xuất lại và chuẩn bị Phase 6C
+
+**Trạng thái:** Phase 6B vẫn được chấp nhận cục bộ ở mức kiến trúc và mô phỏng. Phase 6C **chưa triển khai**; mới có kiểm kê và đề xuất chờ duyệt. Chưa push, merge hoặc deploy.
+
+**Thay đổi trong vòng này (commit cục bộ):**
+
+- `96ca39f`: tách `needs_confirmation` (cổng duyệt của chủ sở hữu) và `policy_confirmation` (xác nhận chính sách cho khóa, cửa). Kế hoạch cũ được suy ra khi đọc, không đặt `false` mù quáng. ADR 0015, mục 19.
+- `52e9320`: đề xuất lại một lần khi bị từ chối vì thiết bị bị loại trừ; kết quả "đã ở đúng trạng thái" chỉ dùng khi mọi bước đã thỏa mãn. ADR 0015, mục 19.6 và 20.
+
+**Kết quả kiểm chứng trên mã `52e9320` (đo ngày 2026-12-13):**
+
+| Kiểm chứng | Kết quả | Ghi chú |
+|---|---|---|
+| Backend đầy đủ (`pytest tests`, thư mục tạm ghi được) | 2161 đạt, 272 bỏ qua, 0 lỗi, 0 thất bại | Các mục bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt |
+| Tài liệu (`tests/unit/test_docs.py`) | 259 đạt | |
+| Vitest | 619/619 | |
+| TypeScript | không có lỗi | |
+| Build production | thành công | |
+| Oracle, bộ dữ liệu 1.0.5 | 118 ca áp dụng: outcome 100%, intent 100%, scope 100%, F1 thiết bị 100%, 0 vi phạm an toàn | Là kiểm tra đường xử lý, không phải độ chính xác của mô hình |
+| Adversarial | 7/7, 0 vi phạm an toàn | Kiểm tra đường mô hình với đề xuất có kịch bản |
+| Đối chứng xác định | 113 ca, outcome 35,4%, F1 thiết bị 52,7% | Đối chứng, không phải độ chính xác mô hình |
+| Đánh giá kiểm soát lập kế hoạch | 61/61 theo chính sách hiện tại; 55/61 theo kỳ vọng lịch sử | |
+| Định tuyến | 34/34 theo chính sách hiện tại; 26/34 theo kỳ vọng lịch sử | Hai số tách riêng |
+| Hội thoại mô phỏng | 57/57 | Nhà cung cấp mô phỏng, không phải mô hình thật |
+
+**Trình duyệt:** kiểm chứng gần nhất là c51 (29/29, đường mô hình bằng bộ kiểm thử) và c52 (15/15, đường xác định), chạy trước thay đổi `52e9320`. Chưa chạy lại sau thay đổi này.
+
+**Phase 6C:** đã có `docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md` và `PHASE_6C_PROPOSAL.md`. Đề xuất gồm nhãn vòng đời lượt, quy tắc ưu tiên yêu cầu hiện tại, hạn sống cho ngữ cảnh đã ký (30 phút, cần duyệt). Chưa triển khai lõi.
+
+**Vẫn mở, không được coi là đã đạt:** đánh giá với mô hình thật (chưa có khóa được cấp quyền); rà soát độc lập bộ dữ liệu; migration 0011 và tính đồng thời trên PostgreSQL; kiểm chứng GPU và thiết bị di động.
