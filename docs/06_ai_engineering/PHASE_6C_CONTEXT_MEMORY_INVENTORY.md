@@ -1,6 +1,6 @@
 # Phase 6C — Kiểm kê ngữ cảnh hội thoại và bộ nhớ
 
-**Trạng thái:** kiểm kê hiện trạng. Tài liệu này chỉ mô tả mã nguồn đang có trên nhánh `feat/v6-1-living-digital-twin`, không đề xuất thay đổi. Đề xuất nằm ở `PHASE_6C_PROPOSAL.md`.
+**Trạng thái:** kiểm kê hiện trạng tại mốc `52e9320`. Các khoảng trống G-1 đến G-7 được xử lý một phần theo ADR 0016; xem mục 4 của ADR để biết phần nào đã đóng.
 **Mốc đối chiếu:** commit `52e9320` (sau khi hoàn tất reject-and-replan và tinh chỉnh cách diễn đạt kết quả).
 
 ## Tóm tắt điều hành

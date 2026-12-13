@@ -455,3 +455,15 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 **Phase 6C:** đã có `docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md` và `PHASE_6C_PROPOSAL.md`. Đề xuất gồm nhãn vòng đời lượt, quy tắc ưu tiên yêu cầu hiện tại, hạn sống cho ngữ cảnh đã ký (30 phút, cần duyệt). Chưa triển khai lõi.
 
 **Vẫn mở, không được coi là đã đạt:** đánh giá với mô hình thật (chưa có khóa được cấp quyền); rà soát độc lập bộ dữ liệu; migration 0011 và tính đồng thời trên PostgreSQL; kiểm chứng GPU và thiết bị di động.
+
+## Cập nhật 2026-12-13: Phase 6C (bộ nhớ ngắn hạn), triển khai một phần
+
+**Trạng thái:** Phase 6C **chưa chấp nhận cục bộ**. Phần thời hạn, cô lập và AI-CTX-01 đã có bằng chứng; phần phân giải tham chiếu rộng, lượt đồng thời và kiểm thử trình duyệt đa lượt chưa làm. Phase 6B vẫn được chấp nhận cục bộ. Chưa push, merge hay deploy.
+
+**Đã làm:** ADR 0016 (`docs/03_architecture/adr/0016-conversation-context-working-memory.md`); ngữ cảnh đã ký có thời gian phát hành, thời hạn trượt 30 phút (`ai_context_ttl_s`); đồng hồ tiêm được; offer hết hạn không được chấp nhận; tải lại kế hoạch chờ không làm mới bộ nhớ; cô lập người dùng và hộ; AI-CTX-01 qua route.
+
+**Kết quả (đo 2026-12-13):** kiểm thử ngữ cảnh 15/15; bộ đánh giá đa lượt 1.0.0 18/18 kiểm tra, 0 lỗi an toàn; backend đầy đủ 2184 đạt, 272 bỏ qua, 0 thất bại; tài liệu 261 đạt; Vitest 619/619; TypeScript và build đạt; Oracle 118/118; adversarial 7/7; kiểm soát lập kế hoạch 61/61 hiện tại (55/61 lịch sử); định tuyến 34/34 hiện tại (26/34 lịch sử); hội thoại mô phỏng 57/57.
+
+**Chưa đạt:** phân giải đại từ, sửa lỗi, hủy có ngữ cảnh, tham chiếu mơ hồ, trạng thái thiết bị thay đổi, lượt đồng thời; kiểm thử trình duyệt đa lượt; mô hình thật chưa được kiểm chứng.
+
+**Lưu ý cho người dùng:** token ngữ cảnh cũ bị từ chối, nên lời đề nghị đang mở sẽ phải nói lại. Kế hoạch đã lưu không bị ảnh hưởng.

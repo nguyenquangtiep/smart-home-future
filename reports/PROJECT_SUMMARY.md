@@ -190,3 +190,12 @@ Phase 6B đã hoàn thành ở mức kiến trúc và mô phỏng. Hệ thống 
 - Phase 6C đã có kiểm kê và đề xuất (`docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, `PHASE_6C_PROPOSAL.md`) để chủ sở hữu duyệt. Chưa triển khai.
 - Hệ thống vẫn không lưu nội dung hội thoại trên máy chủ, và bản ghi kiểm toán không chứa nội dung tin nhắn.
 - Chưa kiểm chứng với mô hình thật: năng lực hiểu ngôn ngữ của mô hình thật vẫn chưa được đo.
+
+## Cập nhật 2026-12-13: bộ nhớ ngắn hạn của trợ lý (Phase 6C)
+
+- Trợ lý nhớ ngữ cảnh hội thoại trong 30 phút kể từ lượt bạn gửi gần nhất. Mỗi lượt được chấp nhận làm mới thời hạn; tải lại danh sách kế hoạch thì không.
+- Sau 30 phút, ngữ cảnh cũ không còn được dùng để chấp nhận một đề xuất. Hệ thống báo rõ là ngữ cảnh đã hết hạn.
+- Ngữ cảnh không bao giờ là bằng chứng để thực hiện hành động. Trạng thái thiết bị luôn được đọc lại từ hệ thống. Một đề xuất không được coi là đã thực hiện.
+- Ngữ cảnh của người này không dùng được cho người khác, hay cho hộ khác.
+- Hệ thống chưa hiểu tốt các cách nói như "cái đó", "sửa lại", "thôi hủy", hoặc khi có nhiều thiết bị cùng tên. Những trường hợp đó vẫn chưa được kiểm thử.
+- Hành vi với mô hình AI thật khi có lịch sử nhiều lượt chưa được đo.

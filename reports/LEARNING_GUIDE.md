@@ -630,3 +630,11 @@ Mô hình thật, rà soát độc lập bộ dữ liệu, PostgreSQL migration 
 - **Đừng để câu chữ nói quá.** "Đã ở đúng trạng thái" là một khẳng định mạnh. Chỉ dùng khi điều kiện có cấu trúc được thỏa mãn (mọi bước đã xong).
 - **Thử lại có giới hạn.** Khi mô hình đề xuất sai, cho nó một cơ hội sửa với phản hồi có cấu trúc, nhưng chỉ với lỗi loại trừ. Từ chối về quyền hoặc chính sách thì không bao giờ được thử lại, để không tạo đường vòng.
 - **Kiểm kê trước khi thiết kế.** Phase 6C bắt đầu bằng kiểm kê hiện trạng (`PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`) rồi mới đề xuất (`PHASE_6C_PROPOSAL.md`), để tránh xây bộ nhớ song song với hợp đồng ngữ cảnh đã có.
+
+## Bài học bổ sung: thời hạn cho bộ nhớ hội thoại
+
+- **Thời hạn phải nằm trong phần được ký.** Nếu thời gian chỉ để ở trình duyệt, người dùng hoặc mã độc có thể tự kéo dài bộ nhớ. Đưa thời gian vào dữ liệu được ký biến việc gian lận thành chữ ký sai.
+- **Không phải mọi thao tác đều làm mới.** Tải lại danh sách, thăm dò nền và truy vấn lịch sử không phải là lượt người dùng. Chỉ lượt được chấp nhận mới được gia hạn, nếu không bộ nhớ sẽ không bao giờ hết hạn.
+- **Đồng hồ phải tiêm được.** Kiểm thử hết hạn bằng cách chờ 30 phút là không thực tế. Một đồng hồ giả giúp kiểm thử đúng ngưỡng và lặp lại được.
+- **Mục đã hết hạn phải bỏ trọn.** Một lời đề nghị cũ không được chấp nhận chỉ vì phần khác còn hiệu lực.
+- **Đừng khẳng định quá mức.** Một bộ đánh giá đạt 18/18 không chứng minh hệ thống hiểu mọi cách nói. Báo cáo phải ghi rõ những gì chưa được kiểm thử.

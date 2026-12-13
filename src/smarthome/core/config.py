@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     ai_tool_max_calls: int = Field(default=6, ge=0, le=16)
     ai_tool_timeout_s: float = Field(default=20.0, gt=0, le=60)
     ai_tool_max_total_tokens: int = Field(default=20_000, ge=1_000, le=200_000)
+    # Working-memory lifetime of a conversation context (ADR 0016, 3.2). It slides: each accepted
+    # planning reply renews it; background and restore paths do not.
+    ai_context_ttl_s: int = Field(default=1800, ge=60, le=86_400)
     # AI provider quota (V5.0.2, agent/quota.py). Application budgets sit below the provider
     # limits the owner confirmed for the Google project (free tier, shared by every application
     # of that project, may change): 15 requests/minute, 250,000 tokens/minute, 500 requests/day.

@@ -8,6 +8,7 @@ replies do not contain. Nothing here calls a provider; each reply is a fixed str
 """
 
 import json
+import time
 from typing import Any
 
 import pytest
@@ -333,7 +334,8 @@ def test_an_offer_on_a_device_that_no_longer_exists_is_dropped_whole() -> None:
 def test_the_signature_covers_the_offer(client: TestClient) -> None:
     signer = ContextSigner(b"test-key")
     original = ConversationContext(
-        offer=[OfferStep(device_id="dev-living-ac", capability="on_off", value=True)]
+        issued_at=int(time.time()),
+        offer=[OfferStep(device_id="dev-living-ac", capability="on_off", value=True)],
     )
     forged = original.model_copy(
         update={"offer": [OfferStep(device_id="dev-living-ac", capability="on_off", value=False)]}

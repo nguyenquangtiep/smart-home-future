@@ -90,6 +90,8 @@ HOUSEHOLD_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 PROMPT_TURNS = 4
 HISTORY_TURN_DROPPED = "HISTORY_TURN_DROPPED"
 CONTEXT_REJECTED = "CONTEXT_REJECTED"
+# The context was genuine but older than the working-memory lifetime (ADR 0016, 3.2).
+CONTEXT_EXPIRED = "CONTEXT_EXPIRED"
 CONTEXT_REGROUNDED = "CONTEXT_REGROUNDED"
 LLM_FALLBACK = "LLM_FALLBACK"
 # Fixed contract-warning codes (no content is stored with them).

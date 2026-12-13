@@ -432,3 +432,23 @@ flowchart TD
 ```
 
 Lưu ý: luồng đề xuất lại chỉ áp dụng cho lỗi loại trừ. Lỗi phạm vi, chính sách, quyền và thiết bị không tồn tại không được đề xuất lại.
+
+## Cập nhật 2026-12-13: luồng ngữ cảnh hội thoại (Phase 6C)
+
+```mermaid
+flowchart TD
+    T[Lượt người dùng] --> V{Xác minh ngữ cảnh đã ký}
+    V -->|sai chữ ký, sai hộ, sai phiên, thiếu thời gian| R[CONTEXT_REJECTED: bỏ ngữ cảnh]
+    V -->|quá 30 phút| E[CONTEXT_EXPIRED: bỏ ngữ cảnh, kể cả lời đề nghị]
+    V -->|hợp lệ| G[Kiểm tra lại với dữ liệu hiện tại]
+    G --> P[Lập kế hoạch: yêu cầu mới thắng ngữ cảnh]
+    R --> P
+    E --> P
+    P --> A{Lượt được chấp nhận?}
+    A -->|có| S[Gia hạn: issued_at = bây giờ, ký lại]
+    A -->|không: giới hạn tốc độ, hạn mức| N[Không gia hạn]
+```
+
+Tải lại danh sách kế hoạch chờ không đi qua luồng này. Token khôi phục mang thời điểm tạo kế hoạch, nên không gia hạn bộ nhớ.
+
+Chi tiết và giới hạn: `docs/03_architecture/adr/0016-conversation-context-working-memory.md`.

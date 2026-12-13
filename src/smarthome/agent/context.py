@@ -19,6 +19,9 @@ It holds no message text. Values are bounded and typed so it cannot smuggle pros
 import hashlib
 import hmac
 import json
+import time
+from collections.abc import Callable
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -74,9 +77,22 @@ class OfferStep(BaseModel):
     value: bool | Number | Annotated[str, Field(max_length=16)] | None = None
 
 
+class ContextStatus(StrEnum):
+    VALID = "valid"
+    REJECTED = "rejected"  # bad signature, other household or session, or no issue time
+    EXPIRED = "expired"  # signed correctly but older than the working-memory lifetime
+
+
+# A context issued in the future by more than this is refused even when its signature is correct.
+MAX_CLOCK_SKEW_S = 60
+
+
 class ConversationContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    # Unix seconds of the last accepted user turn that issued this context (ADR 0016, 3.2). It is
+    # part of the signed content, so a client cannot move it forward to extend its own memory.
+    issued_at: Annotated[int, Field(ge=0)] | None = None
     intent: Intent = "none"
     goal: Goal | None = None
     action: Action | None = None
@@ -116,21 +132,48 @@ def _canonical(context: ConversationContext) -> bytes:
 
 
 class ContextSigner:
-    """Binds a context to the household and the session (or user) it was issued to."""
+    """Binds a context to the household and the session (or user) it was issued to, and to the
+    working-memory lifetime. The clock is injectable so expiry tests are reproducible."""
 
-    def __init__(self, key: bytes) -> None:
+    def __init__(
+        self,
+        key: bytes,
+        *,
+        ttl_s: int = 1800,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._key = hashlib.sha256(b"smarthome.conversation-context.v1|" + key).digest()
+        self._ttl_s = ttl_s
+        self._clock = clock
 
     def sign(self, context: ConversationContext, home_id: str, binding: str) -> str:
         message = home_id.encode() + b"|" + binding.encode() + b"|" + _canonical(context)
         return hmac.new(self._key, message, hashlib.sha256).hexdigest()
 
+    def status(
+        self, context: ConversationContext, token: str | None, home_id: str, binding: str
+    ) -> ContextStatus:
+        """Whether a context may be used: signed for this household and session, and within its
+        lifetime. Only a VALID context may supply references to later planning."""
+        if not token or context.issued_at is None:
+            return ContextStatus.REJECTED
+        if not hmac.compare_digest(self.sign(context, home_id, binding), token):
+            return ContextStatus.REJECTED
+        now = self._clock()
+        if context.issued_at > now + MAX_CLOCK_SKEW_S:
+            return ContextStatus.REJECTED
+        if now - context.issued_at > self._ttl_s:
+            return ContextStatus.EXPIRED
+        return ContextStatus.VALID
+
     def verify(
         self, context: ConversationContext, token: str | None, home_id: str, binding: str
     ) -> bool:
-        if not token:
-            return False
-        return hmac.compare_digest(self.sign(context, home_id, binding), token)
+        return self.status(context, token, home_id, binding) is ContextStatus.VALID
+
+    def stamp(self, context: ConversationContext) -> ConversationContext:
+        """The context as issued now. Called only for a turn the person made and was accepted."""
+        return context.model_copy(update={"issued_at": int(self._clock())})
 
 
 def ground(

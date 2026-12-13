@@ -9,6 +9,7 @@ re-grounded on every request. The provider is a counting double: no key, no netw
 
 import json
 import logging
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -367,7 +368,9 @@ def test_context_replayed_by_another_user_is_discarded(client: TestClient) -> No
 
 def test_context_signature_is_bound_to_household_and_session() -> None:
     signer = ContextSigner(b"k" * 32)
-    context = ConversationContext(intent="control", device_ids=["dev-living-ac"])
+    context = ConversationContext(
+        issued_at=int(time.time()), intent="control", device_ids=["dev-living-ac"]
+    )
     token = signer.sign(context, "home-demo", "session:a")
     assert signer.verify(context, token, "home-demo", "session:a")
     assert not signer.verify(context, token, "home-other", "session:a")

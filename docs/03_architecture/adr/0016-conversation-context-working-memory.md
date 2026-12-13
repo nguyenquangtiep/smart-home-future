@@ -1,0 +1,182 @@
+# ADR 0016 — Bộ nhớ ngắn hạn của hội thoại (Phase 6C)
+
+- **Trạng thái:** Triển khai một phần, **chưa chấp nhận cục bộ**. Phần thời hạn, cô lập, tách trạng thái và AI-CTX-01 đã có kiểm thử. Phần phân giải tham chiếu rộng (đại từ, sửa lỗi, hủy, tham chiếu mơ hồ, trạng thái thiết bị đổi, lượt đồng thời) chưa được triển khai và chưa được kiểm thử.
+- **Ngày:** 2026-12-13
+- **Phạm vi:** ngữ cảnh hội thoại nhiều lượt cho lập kế hoạch: thời hạn, ưu tiên ý định, tách trạng thái, liên kết kế hoạch chờ, cô lập và kiểm thử.
+- **Căn cứ:** `docs/06_ai_engineering/PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, `docs/06_ai_engineering/PHASE_6C_PROPOSAL.md`, ADR 0013 (hội thoại có hợp đồng), ADR 0014 (vòng công cụ), ADR 0015 (ý định và kế hoạch động).
+
+## 1. Tóm tắt điều hành
+
+Hệ thống đã có ngữ cảnh có cấu trúc, được ký HMAC và ràng buộc với hộ gia đình và phiên. Điều còn thiếu là **thời hạn**: một ngữ cảnh cũ có thể được dùng lại vô hạn, và một lời đề nghị từ lâu vẫn có thể bị chấp nhận. ADR này quyết định bổ sung thời hạn trượt, giữ kiến trúc không trạng thái ở máy chủ, và làm rõ thứ tự ưu tiên giữa yêu cầu mới và ngữ cảnh cũ.
+
+Quyết định chính:
+
+1. **Không tạo kho bộ nhớ phía máy chủ.** Bộ nhớ ngắn hạn vẫn là ngữ cảnh đã ký do trình duyệt giữ. Thêm trường `issued_at` vào phần được ký, nên không thể sửa thời điểm mà không làm mất chữ ký.
+2. **Thời hạn trượt 30 phút** tính từ lượt tương tác được chấp nhận gần nhất. Chỉ phản hồi lập kế hoạch do người dùng tạo mới làm mới thời hạn. Truy vấn lịch sử, tải lại kế hoạch chờ và việc tự động thăm dò không làm mới.
+3. **Đồng hồ có thể tiêm vào** để kiểm thử hết hạn lặp lại được.
+4. **Yêu cầu hiện tại luôn thắng.** Ngữ cảnh chỉ bổ sung giá trị còn thiếu; không ghi đè phạm vi, loại trừ hay ràng buộc mới.
+5. **Ngữ cảnh không cấp quyền.** Mọi bước vẫn đi qua kiểm tra đề xuất, chính sách và xác nhận.
+
+## 2. Bối cảnh và vấn đề
+
+Theo kiểm kê (`PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`), trước ADR này:
+
+| Vấn đề | Bằng chứng |
+|---|---|
+| Ngữ cảnh không có thời hạn | `ConversationContext` không có trường thời gian; `ContextSigner.verify` chỉ kiểm tra chữ ký và ràng buộc |
+| Tải lại kế hoạch chờ tạo token mới | `plans.py`, `outstanding` ký một ngữ cảnh chỉ có `plan_id` |
+| Lịch sử gửi lên không có nhãn độ mới | `conversation.py`, `render()` chỉ có vai trò |
+| Không có kiểm thử hết hạn, cô lập theo phiên ở mức lượt | Chưa có kiểm thử trong kiểm kê |
+
+## 3. Kiến trúc
+
+### 3.1 Hợp đồng ngữ cảnh
+
+`ConversationContext` thêm trường `issued_at: int | None` (giây Unix, UTC). Trường này nằm trong phần được ký vì `_canonical` bao gồm toàn bộ mô hình.
+
+- Ngữ cảnh do phản hồi lập kế hoạch tạo ra có `issued_at` là thời điểm của phản hồi đó.
+- Ngữ cảnh không có `issued_at` (token cũ, trước ADR này) bị **từ chối**, không được coi là hợp lệ vô thời hạn. Đây là thay đổi tương thích có chủ đích: token cũ có thời hạn ngắn và chỉ làm mất ngữ cảnh, không làm mất kế hoạch đã lưu.
+
+### 3.2 Thời hạn trượt
+
+- Cấu hình: `ai_context_ttl_s`, mặc định 1800 giây, giới hạn 60 đến 86400 (thiết lập `SMARTHOME_AI_CONTEXT_TTL_S`).
+- Khi xác minh: nếu `now - issued_at > ttl`, ngữ cảnh bị bỏ hoàn toàn (kể cả `offer`, `plan_id`, `refinements`) và phản hồi mang mã `CONTEXT_EXPIRED`.
+- Khi `issued_at` nằm ở tương lai quá 60 giây (đồng hồ lệch hoặc giả mạo, dù chữ ký đã đúng), ngữ cảnh bị từ chối. Đây là kiểm tra phòng thủ.
+- Đồng hồ: `ContextClock` là một callable trả về thời gian Unix, lấy từ `app.state.context_clock` (mặc định `time.time`). Kiểm thử đặt đồng hồ giả.
+
+### 3.3 Điều gì làm mới thời hạn
+
+| Sự kiện | Làm mới? | Lý do |
+|---|---|---|
+| Phản hồi lập kế hoạch do người dùng gửi, được chấp nhận và trả lời | Có | Đây là tương tác người dùng được chấp nhận |
+| Phản hồi bị từ chối vì giới hạn tốc độ hoặc hạn ngạch | Không | Không có lượt được chấp nhận |
+| Tải lại danh sách kế hoạch chờ (`outstanding`) | Không | Đây là khôi phục tham chiếu, không phải hội thoại. `issued_at` lấy từ thời điểm kế hoạch được tạo, nên không kéo dài bộ nhớ |
+| Lịch sử, tự động thăm dò, sự kiện nền, công cụ | Không | Yêu cầu của Phase 6C |
+
+### 3.4 Thứ tự ưu tiên
+
+Thứ tự từ cao xuống thấp khi các nguồn mâu thuẫn:
+
+1. Yêu cầu hiện tại đã được phân tích (ý định, phạm vi, loại trừ, ràng buộc).
+2. Lời đề nghị đang chờ (`offer`), chỉ khi yêu cầu hiện tại là câu chấp nhận ngắn và không có ý định mới.
+3. Tham chiếu kế hoạch (`plan_id`), chỉ cho hỏi thăm hoặc hủy có chủ đích.
+4. Lịch sử và ngữ cảnh cũ, chỉ để bổ sung giá trị còn thiếu.
+
+Quy tắc: lịch sử không được ghi đè phạm vi, loại trừ hoặc ràng buộc của yêu cầu mới. Một thiết bị được nhắc gần đây không tự động trở thành tham chiếu đã giải quyết; nếu tham chiếu còn mơ hồ, hệ thống hỏi lại.
+
+### 3.5 Tách trạng thái
+
+| Lớp | Nguồn sự thật | Có được dùng để hành động không? |
+|---|---|---|
+| Yêu cầu của người dùng | Lượt hiện tại | Chỉ là ý định, cần kiểm tra |
+| Đề xuất của AI | Kế hoạch lưu trên máy chủ | Không; chưa phải hành động đã thực hiện |
+| Xác nhận | Bản ghi xác nhận của chủ sở hữu | Chỉ cho đúng digest |
+| Đã thực thi | Bản ghi lệnh | Chỉ khi có bản ghi thành công |
+| Đã xác minh | Đọc lại trạng thái thiết bị | Đây là trạng thái thật |
+| Trạng thái thiết bị | Backend, đọc tại thời điểm lập kế hoạch | Luôn đọc lại; ngữ cảnh không mang trạng thái |
+
+Lời trả lời trước của trợ lý không phải bằng chứng trạng thái hiện tại.
+
+### 3.6 Kế hoạch chờ và hết hạn
+
+- Chấp nhận theo lời đề nghị chỉ chạy đúng các bước đã được duyệt trong `offer`, và `offer` chỉ tồn tại trong ngữ cảnh còn hạn.
+- Thời hạn kế hoạch chờ (`expires_at` của kế hoạch) là độc lập và vẫn được kiểm tra khi duyệt và thực thi.
+- Yêu cầu mới có ý định khác không xác nhận ngầm kế hoạch cũ (kiểm tra trong `planner.py` và kiểm thử sẵn có).
+
+### 3.7 Cô lập và quyền riêng tư
+
+- Ràng buộc: `home_id` và `session:<id>` hoặc `user:<id>` đã có trong `ContextSigner`. Ngữ cảnh của hộ hoặc phiên khác bị từ chối.
+- Thời hạn nằm trong phần được ký, nên trình duyệt không thể kéo dài nó.
+- Không lưu nội dung tin nhắn trên máy chủ; bản ghi kiểm toán không đổi.
+- Mô hình không được tin danh tính hay phạm vi do nó cung cấp; phạm vi lấy từ ngữ cảnh đã xác minh và kiểm tra lại với dữ liệu hiện tại.
+
+### 3.8 Đóng khung dữ liệu không đáng tin
+
+Lịch sử và ngữ cảnh được đưa vào mô hình dưới dạng khối dữ liệu có nhãn (`<conversation>`, `<turn>`), với thẻ phân tách bị vô hiệu hóa. Kiểm thử hiện có xác nhận điều này. ADR này không thêm kiểm soát mới cho lịch sử; mọi đầu ra của mô hình vẫn đi qua kiểm tra đề xuất.
+
+## 4. Tương tác với các phần khác
+
+| Thành phần | Thay đổi |
+|---|---|
+| `agent/context.py` | Thêm `issued_at`; `ContextSigner` nhận đồng hồ; hàm kiểm tra thời hạn |
+| `api/routes/plans.py` | Ký ngữ cảnh với `issued_at` của phản hồi; `_verified_context` kiểm tra thời hạn; `outstanding` lấy `issued_at` từ kế hoạch |
+| `core/config.py` | `ai_context_ttl_s` |
+| `agent/planner.py` | Mã `CONTEXT_EXPIRED`; phản hồi không bổ sung ngữ cảnh cũ khi đã hết hạn |
+| Frontend | Không đổi hợp đồng hiển thị; token được gửi lại như hiện nay |
+
+## 5. Kiểm thử và đánh giá
+
+- Kiểm thử đơn vị: hết hạn đúng ngưỡng, làm mới sau tương tác được chấp nhận, không làm mới khi tải lại kế hoạch chờ, từ chối `issued_at` tương lai và token thiếu thời gian, đồng hồ được tiêm.
+- Kiểm thử cô lập qua route: người dùng khác, hộ khác, phiên khác, quyền thay đổi.
+- Kiểm thử ưu tiên và phạm vi: AI-CTX-01 qua route có định tuyến bật, với nhà cung cấp mô phỏng.
+- Bộ đánh giá đa lượt có phiên bản (`eval/datasets/context_6c/`), đóng băng kỳ vọng trước khi tinh chỉnh.
+
+Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết định; không dùng để mô tả năng lực của mô hình thật.
+
+## 6. Rủi ro và kiểm soát
+
+| Rủi ro | Kiểm soát |
+|---|---|
+| Kéo dài bộ nhớ bằng truy vấn nền | Chỉ phản hồi lập kế hoạch do người dùng tạo mới làm mới |
+| Sửa thời gian trong token | Thời gian nằm trong phần được ký |
+| Token cũ không có thời gian | Bị từ chối |
+| Lịch sử cũ ghi đè yêu cầu mới | Thứ tự ưu tiên; kiểm thử AI-CTX-01 |
+| Đề xuất bị coi là đã thực hiện | Tách trạng thái; chỉ bản ghi thực thi thành công mới tính |
+| Kế hoạch cũ được chấp nhận ngầm | Yêu cầu mới có ý định khác không xác nhận kế hoạch cũ |
+| Mô hình bịa trạng thái | Trạng thái luôn đọc lại từ backend |
+
+## 7. Chưa làm (giới hạn đã biết)
+
+- Không có tóm tắt hội thoại. Phase 6C không thêm bước tóm tắt; nếu thêm sau này, bản tóm tắt phải được coi là dữ liệu suy diễn và không được tạo quyền hay trạng thái.
+- Không có số liệu thời gian sống đã được chủ sở hữu duyệt ngoài giá trị 30 phút mặc định.
+- Tương tranh và tin nhắn đến trễ được kiểm chứng ở mức ngữ cảnh đã ký, không ở mức cơ sở dữ liệu. Không có kho trạng thái hội thoại trên máy chủ để khóa.
+- Không có kiểm chứng với mô hình thật.
+- Không có cá nhân hóa dài hạn (Phase 6D).
+
+## 8. Trạng thái triển khai
+
+| Thành phần | Trạng thái | Bằng chứng |
+|---|---|---|
+| Trường `issued_at` trong ngữ cảnh đã ký | Đã triển khai | `agent/context.py`; kiểm thử trong `test_context_working_memory_6c.py` |
+| Thời hạn trượt, đồng hồ tiêm được, `CONTEXT_EXPIRED` | Đã triển khai | 15 kiểm thử đạt, gồm hết hạn đúng ngưỡng và làm mới sau lượt được chấp nhận |
+| Tải lại kế hoạch chờ không làm mới | Đã triển khai | `test_reloading_pending_plans_does_not_renew_the_lifetime` |
+| Từ chối token không có thời gian, thời gian tương lai, thời gian bị sửa | Đã triển khai | Các kiểm thử đơn vị trong cùng tệp |
+| Cô lập người dùng, hộ | Đã kiểm thử qua route | `test_a_context_signed_for_another_user_is_rejected`, `..._another_home_...` |
+| Offer đã hết hạn không được chấp nhận | Đã kiểm thử qua route | `test_a_lapsed_offer_is_never_accepted`; không lệnh nào được gửi |
+| AI-CTX-01 qua route với định tuyến bật | Đã kiểm thử, nhà cung cấp mô phỏng | `test_ai_ctx_01_*` |
+| Bộ đánh giá đa lượt phiên bản 1.0.0 | Đã chạy, 18/18 kiểm tra | `eval/datasets/context_6c/cases_v1.0.0.json`, `tests/unit/test_context_eval_6c.py` |
+| Phân giải đại từ, sửa lỗi, hủy có ngữ cảnh, tham chiếu mơ hồ | **Chưa triển khai** | Không có kiểm thử |
+| Lượt đồng thời và lượt đến trễ | **Chưa kiểm thử** | Không có kiểm thử |
+| Tóm tắt hội thoại | Không đưa vào phạm vi | — |
+
+**Lưu ý về mã ngữ cảnh hội thoại:** chưa thêm mã định danh hội thoại riêng. Phạm vi hội thoại hiện được xác định bởi ràng buộc với phiên hoặc người dùng và hộ. Đây là hạn chế, không phải quyết định đã chốt.
+
+**Lưu ý về thay đổi tương thích:** token ký trước thay đổi này không có thời gian phát hành và bị từ chối (`CONTEXT_REJECTED`). Hệ quả: người dùng đang giữ một lời đề nghị cũ sẽ phải nói lại yêu cầu. Kế hoạch đã lưu không bị ảnh hưởng, vì tham chiếu kế hoạch được cấp lại khi tải.
+
+**Lưu ý về bộ đánh giá:** bộ 1.0.0 đo số kiểm tra đạt theo từng danh mục. Nó chưa đo các chỉ số đã nêu trong yêu cầu (độ chính xác phân giải tham chiếu, đúng khi chuyển ý định, độ chính xác khi hỏi lại). Các ca `CTX-AI01-02` và các ca "không có bước khóa" đạt bằng cách kế hoạch bị từ chối, nên không có bước nào; kết quả này được ghi là đạt nhờ cơ chế từ chối, không phải nhờ hiểu đúng yêu cầu.
+
+**Quan sát cần theo dõi:** ở lượt thứ hai của `CTX-AI01-01`, phản hồi là `needs_confirmation` nhưng mang cờ `ELIGIBILITY_BLOCKED` và `PARTIAL_UNDERSTANDING`; chỉ đèn phòng khách có bước, vì điều hòa và TV đã tắt. Cờ hiển thị cho người dùng, không bị bỏ im lặng, nhưng cần rà soát xem phần bị chặn có phải là điều người dùng muốn không.
+
+## 9. Kết quả
+
+Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| Kiểm thử ngữ cảnh đa lượt (`test_context_working_memory_6c.py`) | 15/15 đạt |
+| Bộ đánh giá đa lượt 1.0.0 (`test_context_eval_6c.py`) | 18/18 kiểm tra đạt, 0 lỗi an toàn |
+| Backend đầy đủ (`pytest tests`, thư mục tạm ghi được) | 2184 đạt, 272 bỏ qua, 0 thất bại, 0 lỗi |
+| Tài liệu | 261 đạt |
+| Ruff check, format | sạch |
+| Vitest, TypeScript, build | 619/619, không lỗi, thành công |
+| Đánh giá semantic Oracle 1.0.5 | 118/118 |
+| Đánh giá adversarial | 7/7 |
+| Kiểm soát lập kế hoạch | 61/61 theo chính sách hiện tại; 55/61 theo kỳ vọng lịch sử |
+| Định tuyến | 34/34 theo chính sách hiện tại; 26/34 theo kỳ vọng lịch sử |
+| Hội thoại mô phỏng | 57/57 |
+
+Số liệu backend tăng 18 so với 2166: 15 kiểm thử ngữ cảnh, 1 kiểm thử bộ đánh giá, và 2 kiểm thử chưa truy được nguồn.
+
+Các số liệu Oracle, adversarial, định tuyến và hội thoại không thay đổi so với mốc trước, nên không có hồi quy đo được. Đây là kiểm tra đường xử lý, không phải độ chính xác của mô hình thật.
+
+**Không chạy:** kiểm thử trình duyệt đa lượt. Đây là yêu cầu chưa hoàn thành.

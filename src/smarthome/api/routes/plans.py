@@ -26,6 +26,7 @@ membership, simulator behaviour or passwords (``refuse_demo_session``).
 """
 
 import hashlib
+import time
 from typing import Annotated
 
 from anyio import from_thread
@@ -33,11 +34,22 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from smarthome.agent.context import EMPTY_CONTEXT, ContextSigner, ConversationContext, ground
+from smarthome.agent.context import (
+    EMPTY_CONTEXT,
+    ContextSigner,
+    ContextStatus,
+    ConversationContext,
+    ground,
+)
 from smarthome.agent.conversation import MAX_TURNS, Turn, check_history
 from smarthome.agent.llm import Completion, LlmProvider
 from smarthome.agent.plan import CheckedStep, PlanResult, PlanStatus
-from smarthome.agent.planner import CONTEXT_REGROUNDED, CONTEXT_REJECTED, plan_request
+from smarthome.agent.planner import (
+    CONTEXT_EXPIRED,
+    CONTEXT_REGROUNDED,
+    CONTEXT_REJECTED,
+    plan_request,
+)
 from smarthome.agent.quota import (
     Attempt,
     BudgetedProvider,
@@ -161,7 +173,10 @@ def _binding(actor: Actor) -> str:
 
 
 def _signer(request: Request) -> ContextSigner:
-    return ContextSigner(request.app.state.quota.key)
+    # The clock is injectable (app.state.context_clock) so expiry can be tested without sleeping.
+    clock = getattr(request.app.state, "context_clock", None) or time.time
+    settings = request.app.state.settings
+    return ContextSigner(request.app.state.quota.key, ttl_s=settings.ai_context_ttl_s, clock=clock)
 
 
 def _limit_key(kind: str, value: str) -> str:
@@ -196,9 +211,13 @@ def _verified_context(
     """The client's context if it was issued to this household and session, re-grounded."""
     if body.context is None:
         return EMPTY_CONTEXT, []
-    if not _signer(request).verify(
+    status = _signer(request).status(
         body.context, body.context_token, actor.home_id, _binding(actor)
-    ):
+    )
+    if status is ContextStatus.EXPIRED:
+        # A lapsed context is dropped whole: its offer and plan reference are no longer usable.
+        return EMPTY_CONTEXT, [CONTEXT_EXPIRED]
+    if status is not ContextStatus.VALID:
         return EMPTY_CONTEXT, [CONTEXT_REJECTED]
     devices = control.home_devices(actor.home_id)
     rooms = {room.id for room in control.home(actor.home_id).rooms}
@@ -298,8 +317,11 @@ async def create_plan(
         # ``context.plan_id`` is set only when the context token verified for this household and
         # session (see _verified_context); otherwise it is None.
         result = await _withdraw_linked(request, actor, context.plan_id, result)
-    token = _signer(request).sign(result.context, actor.home_id, _binding(actor))
-    result = result.model_copy(update={"context_token": token})
+    # The reply's context is issued now: the person's accepted turn renews the working memory.
+    signer = _signer(request)
+    stamped = signer.stamp(result.context)
+    token = signer.sign(stamped, actor.home_id, _binding(actor))
+    result = result.model_copy(update={"context": stamped, "context_token": token})
     # Recorded before any plan is stored: if the record cannot be written, nothing is stored.
     await request.app.state.ai_interactions.record(outcome.interaction)
     if not result.can_run:
@@ -327,7 +349,9 @@ async def list_outstanding_plans(actor: ActorDep, request: Request) -> list[Outs
     signer = _signer(request)
     outstanding = []
     for plan in plans:
-        context = ConversationContext(plan_id=plan.id)
+        # Restoring cards is not a conversation turn. The issue time is the plan's own creation
+        # time, so reloading the page cannot extend the working memory (ADR 0016, 3.3).
+        context = ConversationContext(plan_id=plan.id, issued_at=int(plan.created_at.timestamp()))
         token = signer.sign(context, actor.home_id, _binding(actor))
         outstanding.append(OutstandingPlan(plan=plan, context=context, context_token=token))
     return outstanding

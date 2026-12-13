@@ -1,6 +1,6 @@
 # Phase 6C — Đề xuất ngữ cảnh hội thoại và bộ nhớ ngắn hạn
 
-**Trạng thái:** **đề xuất, chưa triển khai.** Chưa có thay đổi lõi nào cho Phase 6C. Đề xuất cần được duyệt trước khi bắt đầu.
+**Trạng thái:** đã được duyệt và triển khai **một phần** theo ADR 0016. Phần đã có: thời hạn trượt, cô lập, offer hết hạn, AI-CTX-01 qua route. Phần chưa có: phân giải tham chiếu rộng, lượt đồng thời, kiểm thử trình duyệt đa lượt.
 **Căn cứ:** `PHASE_6C_CONTEXT_MEMORY_INVENTORY.md`, ADR 0014 (vòng công cụ), ADR 0015 (ý định và lập kế hoạch động).
 
 ## Tóm tắt điều hành
