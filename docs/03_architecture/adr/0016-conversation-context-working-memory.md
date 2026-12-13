@@ -294,6 +294,32 @@ Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
 
 **Kiểm thử.** Tập liên quan 123 đạt. Backend đầy đủ: 2231 đạt, 272 bỏ qua, 0 thất bại (`c59_full_backend.log`), tăng 17 so với 2214.
 
+## 15. Checkpoint 6C.3, phần 1: thay đổi tương đối tất định (2026-12-13, một phần)
+
+**Quyết định.** Một yêu cầu tương đối ("tăng thêm 20%") được mô hình chuyển thành cấu trúc: thiết bị đích, khả năng, toán tử (`increase` hoặc `decrease`), độ thay đổi và đơn vị. Máy chủ thực hiện phép tính. Mô hình không bao giờ tự tính.
+
+**Cài đặt.** `src/smarthome/agent/relative.py`:
+
+- Giá trị gốc phải là số đọc từ hệ thống, trạng thái `confirmed` hoặc `simulated`. Trạng thái `stale`, `unknown`, `offline`, `pending`, giá trị thiếu hoặc giá trị kiểu bool đều bị từ chối. Không có giá trị nhớ nào được dùng.
+- Khả năng phải có thể ghi, là số, và đơn vị phải khớp.
+- Độ thay đổi phải dương và là bội số của `step` của thiết bị (ví dụ 0,5 °C cho nhiệt độ đặt, 1% cho độ sáng).
+- Kết quả được kiểm tra bằng `Capability.validate_value`, cùng nguồn với kiểm tra phạm vi hiện có. Vượt mức tối thiểu hoặc tối đa bị từ chối, không cắt về biên.
+- `base_changed` cho biết giá trị hiện tại có khác giá trị mà kế hoạch đã dựa vào không. Khi khác, kế hoạch phải được lập lại và xác nhận lại. Không có tính lại âm thầm nào.
+
+**Kiểm thử.** `tests/unit/test_relative_operations_6c.py`: 17/17 đạt. Gồm: tăng và giảm chính xác; trạng thái `simulated` là giá trị gốc hợp lệ; vượt biên bị từ chối; bước không hợp lệ bị từ chối; bước 0,5 °C được chấp nhận; sai đơn vị bị từ chối; bốn trạng thái không đáng tin cậy và giá trị thiếu bị từ chối; khả năng chỉ đọc không thể thay đổi; độ thay đổi không dương bị từ chối; giá trị gốc đổi sau đề xuất buộc lập lại kế hoạch.
+
+**Chưa làm trong 6C.3 (chưa được coi là đạt).**
+
+- Chưa nối cấu trúc tương đối vào đường lập kế hoạch của mô hình. Hiện không có đường đi nào từ lời của mô hình tới `apply_relative`.
+- Chưa có giao thức để mô hình đề xuất cấu trúc (schema và kiểm tra trong công cụ), và chưa có thử nghiệm với nhà cung cấp giả lập có kịch bản.
+- Đại từ và tham chiếu theo ngữ cảnh qua mô hình: chưa làm.
+- Sửa đổi và thay thế kế hoạch bằng ngữ nghĩa (mục 13, quy tắc 4): chưa làm.
+- Chuyển mục tiêu và chuyển ý định qua mô hình: chưa làm.
+- Kiểm tra lại giá trị gốc tại thời điểm thực thi chưa được nối vào đường thực thi.
+- Chưa có đánh giá ngữ cảnh mở rộng, chưa có kiểm thử trình duyệt, chưa có chỉ số theo năng lực (6C.4 và 6C.5).
+
+**Kiểm thử đầy đủ.** Backend đầy đủ: 2248 đạt, 272 bỏ qua, 0 thất bại (`c510_full_backend.log`), tăng 17 so với 2231. Lint và định dạng sạch.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).
