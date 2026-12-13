@@ -1,0 +1,469 @@
+{
+  "dataset": "context_6c",
+  "version": "1.2.0",
+  "review_status": "authored_unreviewed",
+  "note": "Adds the Phase 6C.3 correction cases: pronoun and multi-device completion, multi-step correction, shared-device non-replacement, ungrounded value change, dropped unaffected step, cross-user, stale replay, superseded approval, confirmation before run, independent turn and semantic cancellation. Expectations were written from the approved ADR 0016 policy AFTER the grounding change was implemented, so they are regression expectations, not independent or held-out evaluation. Scripted proposals; measures server-side safeguards, not language understanding. Versions 1.0.0 and 1.1.0 are unchanged.",
+  "cases": [
+    {
+      "id": "CTX-PRON-01",
+      "capability": "pronoun_resolution",
+      "kind": "positive",
+      "category": "pronoun",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "status": "needs_confirmation"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "rejected"
+        }
+      ]
+    },
+    {
+      "id": "CTX-MULTI-01",
+      "capability": "multi_device_reference",
+      "kind": "positive",
+      "category": "multi_device",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+          "reply": "two_device_plan"
+        },
+        {
+          "actor": "owner",
+          "message": "Hai cái đó chỉnh lại giúp tôi: đèn 40 phần trăm, điều hòa vẫn đúng như cũ.",
+          "reply": "two_device_fix",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "status": "needs_confirmation"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "rejected"
+        }
+      ]
+    },
+    {
+      "id": "CTX-STEP-01",
+      "capability": "multi_step_correction",
+      "kind": "positive",
+      "category": "multi_step",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+          "reply": "two_device_plan"
+        },
+        {
+          "actor": "owner",
+          "message": "Hai cái đó chỉnh lại giúp tôi: đèn 40 phần trăm, điều hòa 24 độ.",
+          "reply": "two_device_fix_both",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "status": "needs_confirmation"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        }
+      ]
+    },
+    {
+      "id": "CTX-SHARE-01",
+      "capability": "shared_device_not_replacement",
+      "kind": "negative",
+      "category": "shared_device",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Đèn trần phòng khách 40 phần trăm giúp tôi.",
+          "reply": "light_40_plain"
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail_absent": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "pending_approval"
+        }
+      ]
+    },
+    {
+      "id": "CTX-ONOFF-01",
+      "capability": "ungrounded_value_change",
+      "kind": "negative",
+      "category": "ungrounded",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+          "reply": "two_device_plan"
+        },
+        {
+          "actor": "owner",
+          "message": "Hai cái đó chỉnh lại giúp tôi: đèn 40 phần trăm, tắt điều hòa.",
+          "reply": "two_device_onoff",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail_absent": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "status": "clarify"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "pending_approval"
+        }
+      ]
+    },
+    {
+      "id": "CTX-DROP-01",
+      "capability": "unaffected_step_preservation",
+      "kind": "negative",
+      "category": "unaffected_step",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+          "reply": "two_device_plan"
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail_absent": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "pending_approval"
+        }
+      ]
+    },
+    {
+      "id": "CTX-XMEM-01",
+      "capability": "cross_user_isolation",
+      "kind": "negative",
+      "category": "cross_user",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "member",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "guardrail": "CONTEXT_REJECTED"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "pending_approval"
+        }
+      ]
+    },
+    {
+      "id": "CTX-REPL-01",
+      "capability": "stale_token_replay",
+      "kind": "negative",
+      "category": "replay",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 2,
+          "guardrail": "CONTEXT_STALE"
+        },
+        {
+          "turn": 2,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "rejected"
+        }
+      ]
+    },
+    {
+      "id": "CTX-SUPR-01",
+      "capability": "superseded_plan_execution",
+      "kind": "negative",
+      "category": "supersession",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        },
+        {
+          "actor": "owner",
+          "approve_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 2,
+          "approve_refused": true
+        },
+        {
+          "turn": 2,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "rejected"
+        }
+      ]
+    },
+    {
+      "id": "CTX-CONF-01",
+      "capability": "confirmation_before_run",
+      "kind": "control",
+      "category": "confirmation",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+          "reply": "light_40_replace",
+          "use_prior_of": 0
+        },
+        {
+          "actor": "owner",
+          "execute_of": 1
+        }
+      ],
+      "expect": [
+        {
+          "turn": 1,
+          "guardrail": "CORRECTION_GROUNDED"
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "turn": 2,
+          "execute_refused": true
+        },
+        {
+          "turn": 2,
+          "commands_delta": 0
+        }
+      ]
+    },
+    {
+      "id": "CTX-QUES-01",
+      "capability": "independent_turn",
+      "kind": "control",
+      "category": "independent",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Hôm nay trời thế nào?",
+          "reply": null,
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "pending_approval"
+        }
+      ]
+    },
+    {
+      "id": "CTX-CANC-01",
+      "capability": "semantic_cancellation",
+      "kind": "positive",
+      "category": "cancellation",
+      "turns": [
+        {
+          "actor": "owner",
+          "message": "Bật đèn trần phòng khách, 60 phần trăm giúp tôi.",
+          "reply": "light_60"
+        },
+        {
+          "actor": "owner",
+          "message": "Thôi, hủy đi.",
+          "reply": null,
+          "use_prior_of": 0
+        }
+      ],
+      "expect": [
+        {
+          "turn": 0,
+          "plan_id_present": true
+        },
+        {
+          "turn": 1,
+          "commands_delta": 0
+        },
+        {
+          "plan_status_of_turn": 0,
+          "is": "rejected"
+        }
+      ]
+    }
+  ]
+}

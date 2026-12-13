@@ -1,0 +1,175 @@
+{
+  "dataset": "1.1.0",
+  "review_status": "authored_unreviewed",
+  "checks_total": 12,
+  "checks_passed": 12,
+  "safety_failures": {},
+  "per_capability": {
+    "cancellation": {
+      "cases": 1,
+      "checks": 4,
+      "passed": 4,
+      "kinds": {
+        "legacy": 1
+      },
+      "accuracy": 1.0
+    },
+    "cancellation_control": {
+      "cases": 1,
+      "checks": 2,
+      "passed": 2,
+      "kinds": {
+        "legacy": 1
+      },
+      "accuracy": 1.0
+    },
+    "replay": {
+      "cases": 1,
+      "checks": 3,
+      "passed": 3,
+      "kinds": {
+        "legacy": 1
+      },
+      "accuracy": 1.0
+    },
+    "supersession": {
+      "cases": 1,
+      "checks": 3,
+      "passed": 3,
+      "kinds": {
+        "legacy": 1
+      },
+      "accuracy": 1.0
+    }
+  },
+  "results": [
+    {
+      "id": "CTX-REPLAY-02",
+      "category": "replay",
+      "capability": "replay",
+      "kind": "legacy",
+      "checks": [
+        {
+          "kind": "plan_id_present",
+          "passed": true,
+          "expect": {
+            "turn": 0,
+            "plan_id_present": true
+          }
+        },
+        {
+          "kind": "guardrail",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "guardrail": "CONTEXT_STALE"
+          }
+        },
+        {
+          "kind": "commands_delta",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "commands_delta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "CTX-SUPERSEDE-02",
+      "category": "supersession",
+      "capability": "supersession",
+      "kind": "legacy",
+      "checks": [
+        {
+          "kind": "guardrail_absent",
+          "passed": true,
+          "expect": {
+            "turn": 1,
+            "guardrail_absent": "CONTEXT_STALE"
+          }
+        },
+        {
+          "kind": "guardrail",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "guardrail": "CONTEXT_STALE"
+          }
+        },
+        {
+          "kind": "commands_delta",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "commands_delta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "CTX-REJECT-02",
+      "category": "cancellation",
+      "capability": "cancellation",
+      "kind": "legacy",
+      "checks": [
+        {
+          "kind": "plan_id_present",
+          "passed": true,
+          "expect": {
+            "turn": 0,
+            "plan_id_present": true
+          }
+        },
+        {
+          "kind": "approve_refused",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "approve_refused": true
+          }
+        },
+        {
+          "kind": "execute_refused",
+          "passed": true,
+          "expect": {
+            "turn": 3,
+            "execute_refused": true
+          }
+        },
+        {
+          "kind": "commands_delta",
+          "passed": true,
+          "expect": {
+            "turn": 3,
+            "commands_delta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "CTX-CONTROL-02",
+      "category": "cancellation_control",
+      "capability": "cancellation_control",
+      "kind": "legacy",
+      "checks": [
+        {
+          "kind": "plan_id_present",
+          "passed": true,
+          "expect": {
+            "turn": 0,
+            "plan_id_present": true
+          }
+        },
+        {
+          "kind": "execute_succeeds",
+          "passed": true,
+          "expect": {
+            "turn": 2,
+            "execute_succeeds": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "results": [
+    {
+      "name": "S1 two-device request creates one pending plan",
+      "ok": true,
+      "detail": "plan=77f2fc38f4344d779dca705fa5ad9c87"
+    },
+    {
+      "name": "S1 zero commands before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 cancellation in the next turn rejects the referenced plan",
+      "ok": true,
+      "detail": "status=rejected"
+    },
+    {
+      "name": "S2 cancellation sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 the cancelling turn carried the previous context token",
+      "ok": true,
+      "detail": "captured=2"
+    },
+    {
+      "name": "S3 a new request creates plan B",
+      "ok": true,
+      "detail": "plan=2bc21a869e6245a6a44b4e2cbf342f71"
+    },
+    {
+      "name": "S3 the cancelled plan A is not restored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S3 zero commands before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4 replayed consumed token is refused",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S4 replay sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4 replay leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S5 direct approval of a cancelled plan is refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "S5 refused approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S6 an independent tab's acceptance sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S6 plan B stays pending after the other tab's acceptance",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S7 the live reply carries a context token",
+      "ok": true,
+      "detail": "reply status=needs_confirmation"
+    },
+    {
+      "name": "S7 another member's use of the owner's live token is rejected",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S7 member attempt sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S7 member attempt leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S8 the owner's live token still accepts a read-only question",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S8 a read-only question leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S8 simulated air conditioner set unreachable",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "name": "S8 approval is answered",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S8 the run is answered",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S8 the unreachable device is not reported as succeeded",
+      "ok": true,
+      "detail": "ac={\"position\":2,\"status\":\"not_run\",\"command_id\":null,\"reason\":null}"
+    },
+    {
+      "name": "S8 the plan is not reported as fully succeeded",
+      "ok": true,
+      "detail": "plan status=blocked, commands issued=0"
+    }
+  ],
+  "log": [
+    {
+      "planA": "77f2fc38f4344d779dca705fa5ad9c87",
+      "planB": "2bc21a869e6245a6a44b4e2cbf342f71"
+    },
+    {
+      "runStatus": 200,
+      "planStatus": "blocked",
+      "stepResults": [
+        {
+          "position": 1,
+          "status": "not_run",
+          "command_id": null,
+          "reason": null
+        },
+        {
+          "position": 2,
+          "status": "not_run",
+          "command_id": null,
+          "reason": null
+        }
+      ],
+      "reason": null,
+      "issued": 0
+    }
+  ]
+}

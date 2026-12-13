@@ -1,0 +1,141 @@
+{
+  "results": [
+    {
+      "name": "S1 two-device request creates one pending plan",
+      "ok": true,
+      "detail": "plan=b8e5a651a4a64eeb9493b658baf78406"
+    },
+    {
+      "name": "S1 zero commands before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 cancellation in the next turn rejects the referenced plan",
+      "ok": true,
+      "detail": "status=rejected"
+    },
+    {
+      "name": "S2 cancellation sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 the cancelling turn carried the previous context token",
+      "ok": true,
+      "detail": "captured=2"
+    },
+    {
+      "name": "S3 a new request creates plan B",
+      "ok": true,
+      "detail": "plan=36715290044b4911bfe05f547cf53b88"
+    },
+    {
+      "name": "S3 the cancelled plan A is not restored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S3 zero commands before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4 replayed consumed token is refused",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S4 replay sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4 replay leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S5 direct approval of a cancelled plan is refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "S5 refused approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S6 an independent tab's acceptance sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S6 plan B stays pending after the other tab's acceptance",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S7 the live reply carries a context token",
+      "ok": true,
+      "detail": "reply status=needs_confirmation"
+    },
+    {
+      "name": "S7 another member's use of the owner's live token is rejected",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S7 member attempt sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S7 member attempt leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S8 the owner's live token still accepts a read-only question",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S8 a read-only question leaves plan B pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S8 simulated air conditioner set unreachable",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "name": "S8 the approval is answered, not ignored",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "S8 the unreachable device does not report a successful step",
+      "ok": true,
+      "detail": "plan status=approved, commands issued=0"
+    }
+  ],
+  "log": [
+    {
+      "planA": "b8e5a651a4a64eeb9493b658baf78406",
+      "planB": "36715290044b4911bfe05f547cf53b88"
+    },
+    {
+      "approveB": 200,
+      "body": "{\"id\":\"36715290044b4911bfe05f547cf53b88\",\"home_id\":\"home-demo\",\"status\":\"approved\",\"created_by\":\"user-owner\",\"created_at\":\"2026-12-13T12:53:17.629941Z\",\"expires_at\":\"2026-12-13T13:03:17.629941Z\",\"steps\":[{\"device_id\":\"dev-living-light\",\"device_name\":\"Đèn trần phòng khách\",\"capability\":\"on_off\",\"value\":true,\"needs_confirmation\":false,\"policy_confirmation\":false,\"relative_base\":null,\"relative_operation\":null,\"relative_delta\":null,\"relative_unit\":null},{\"device_id\":\"dev-living-ac\",\"device_name\":\"Điều hòa phòng khách\",\"capability\":\"on_off\",\"value\":true,\"needs_confirmation\":false,\"policy_confirmati"
+    },
+    {
+      "finalB": {
+        "status": "approved",
+        "steps": 2
+      },
+      "issued": 0
+    }
+  ]
+}

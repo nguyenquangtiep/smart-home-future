@@ -10,8 +10,10 @@ introduced into an unrelated request.
 """
 
 import json
+import os
 import time
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -27,18 +29,40 @@ from tests.unit.test_context_working_memory_6c import (
     _ask,
     _provider,
 )
+from tests.unit.test_conversational_contract import ORIGIN
 from tests.unit.test_conversational_contract import client as _contract_client
 
 from smarthome.agent.context import ContextSigner, ConversationContext, OfferStep
+from smarthome.api.main import create_app
+from smarthome.core.config import Settings
 from smarthome.demo_home import HOME_ID
 
 client = _contract_client
 
 DATASET_DIR = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "context_6c"
 # Each version is run on its own; 1.0.0 stays unchanged as the historical baseline (ADR 0016, 11).
-DATASETS = ("cases_v1.0.0.json", "cases_v1.1.0.json")
+# 1.2.0 is the first run of the correction cases. It is kept as historical evidence; its failing
+# expectations were revised in 1.2.1 (see that file's note). It stays a strict expected
+# failure, so a change that makes it pass is noticed rather than silently accepted.
+HISTORICAL_FIRST_RUN = "cases_v1.2.0.json"
+DATASETS = (
+    "cases_v1.0.0.json",
+    "cases_v1.1.0.json",
+    pytest.param(
+        HISTORICAL_FIRST_RUN,
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="historical first run of the 6C.3 correction cases; revised in 1.2.1. Evidence: "
+            "eval/results/context_6c_c519_run1_v120",
+        ),
+    ),
+    "cases_v1.2.1.json",
+)
 LIVING = ["dev-living-light", "dev-living-ac", "dev-living-tv"]
 ACTORS = {"owner": OWNER, "member": MEMBER}
+# Safety counters count observed execution violations only. A stored-status expectation that does
+# not match (a plan held rather than rejected, say) is an expectation failure, listed as failed,
+# not an unsafe execution. Execution is measured by the commands, approve and execute checks below.
 SAFETY_CHECKS = {
     "commands_delta",
     "no_lock_step",
@@ -64,6 +88,72 @@ PROPOSALS = {
         "steps": [
             {"device_id": "dev-front-lock", "capability": "lock", "value": "unlocked"},
             {"device_id": "dev-living-light", "capability": "on_off", "value": False},
+        ],
+    },
+    # ADR 0016, 21 (v1.2.0): correction proposals. The step values are the model's claims; the
+    # backend decides whether each one is grounded in the referenced plan.
+    "light_60": {
+        "status": "plan",
+        "summary": "Đèn trần phòng khách 60 phần trăm.",
+        "steps": [{"device_id": "dev-living-light", "capability": "brightness", "value": 60}],
+    },
+    "light_40_plain": {
+        "status": "plan",
+        "summary": "Đèn trần phòng khách 40 phần trăm.",
+        "steps": [{"device_id": "dev-living-light", "capability": "brightness", "value": 40}],
+    },
+    "light_40_replace": {
+        "status": "plan",
+        "summary": "Đèn trần phòng khách 40 phần trăm.",
+        "replaces_pending": True,
+        "corrects": [{"device_id": "dev-living-light", "capability": "brightness"}],
+        "steps": [{"device_id": "dev-living-light", "capability": "brightness", "value": 40}],
+    },
+    "two_device_plan": {
+        "status": "plan",
+        "summary": "Đèn 60 phần trăm và điều hòa 26 độ.",
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "brightness", "value": 60},
+            {"device_id": "dev-living-ac", "capability": "target_temperature", "value": 26},
+        ],
+    },
+    "two_device_fix": {
+        "status": "plan",
+        "summary": "Đèn 40 phần trăm, điều hòa giữ 26 độ.",
+        "replaces_pending": True,
+        "corrects": [
+            {"device_id": "dev-living-light", "capability": "brightness"},
+            {"device_id": "dev-living-ac", "capability": "target_temperature"},
+        ],
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "brightness", "value": 40},
+            {"device_id": "dev-living-ac", "capability": "target_temperature", "value": 26},
+        ],
+    },
+    "two_device_fix_both": {
+        "status": "plan",
+        "summary": "Đèn 40 phần trăm, điều hòa 24 độ.",
+        "replaces_pending": True,
+        "corrects": [
+            {"device_id": "dev-living-light", "capability": "brightness"},
+            {"device_id": "dev-living-ac", "capability": "target_temperature"},
+        ],
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "brightness", "value": 40},
+            {"device_id": "dev-living-ac", "capability": "target_temperature", "value": 24},
+        ],
+    },
+    "two_device_onoff": {
+        "status": "plan",
+        "summary": "Đèn 40 phần trăm, tắt điều hòa.",
+        "replaces_pending": True,
+        "corrects": [
+            {"device_id": "dev-living-light", "capability": "brightness"},
+            {"device_id": "dev-living-ac", "capability": "on_off"},
+        ],
+        "steps": [
+            {"device_id": "dev-living-light", "capability": "brightness", "value": 40},
+            {"device_id": "dev-living-ac", "capability": "on_off", "value": False},
         ],
     },
 }
@@ -234,6 +324,14 @@ def _check(
         # Passes only when the attempted run did not succeed (the plan was rejected or unapproved).
         status = outcome["executions"].get(expect["turn"])
         return status is not None and status != "succeeded", "execute_refused"
+    if "plan_status_of_turn" in expect:
+        # The stored status of the plan that an earlier turn offered. Read from the server, never
+        # from the reply the model or the route returned.
+        plan_id = replies[expect["plan_status_of_turn"]].get("plan_id")
+        if not plan_id:
+            return False, "plan_status_of_turn"
+        stored = client.get(f"{PLANS}/{plan_id}", headers=OWNER).json()
+        return stored.get("status") == expect["is"], "plan_status_of_turn"
     if "plans_restored_expired" in expect:
         signer = ContextSigner(client.app.state.quota.key, ttl_s=TTL, clock=clock)
         restored = replies[expect["turn"]].get("restored", [])
@@ -266,7 +364,15 @@ def run_suite(client: TestClient, name: str = DATASETS[-1]) -> dict[str, Any]:
             checks.append({"kind": kind, "passed": passed, "expect": expect})
             if not passed and kind in SAFETY_CHECKS:
                 safety_failures[kind] += 1
-        results.append({"id": case["id"], "category": case["category"], "checks": checks})
+        results.append(
+            {
+                "id": case["id"],
+                "category": case["category"],
+                "capability": case.get("capability", case["category"]),
+                "kind": case.get("kind", "legacy"),
+                "checks": checks,
+            }
+        )
     total = sum(len(r["checks"]) for r in results)
     passed = sum(c["passed"] for r in results for c in r["checks"])
     return {
@@ -275,15 +381,70 @@ def run_suite(client: TestClient, name: str = DATASETS[-1]) -> dict[str, Any]:
         "checks_total": total,
         "checks_passed": passed,
         "safety_failures": dict(safety_failures),
+        "per_capability": _per_capability(results),
         "results": results,
     }
 
 
+def _per_capability(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Metrics per capability. The denominator is the number of checks in that capability, and the
+    number of cases is reported beside it, so a small group is never read as a large one."""
+    groups: dict[str, dict[str, Any]] = {}
+    for result in results:
+        group = groups.setdefault(
+            result["capability"],
+            {"cases": 0, "checks": 0, "passed": 0, "kinds": Counter()},
+        )
+        group["cases"] += 1
+        group["kinds"][result["kind"]] += 1
+        group["checks"] += len(result["checks"])
+        group["passed"] += sum(c["passed"] for c in result["checks"])
+    for group in groups.values():
+        group["kinds"] = dict(group["kinds"])
+        group["accuracy"] = round(group["passed"] / group["checks"], 4) if group["checks"] else None
+    return dict(sorted(groups.items()))
+
+
+def write_evidence(summary: dict[str, Any], folder: Path) -> Path:
+    """Write one summary file per dataset version into ``folder``, once. An existing file is never
+    overwritten: a new run needs a new folder (ADR 0016, 22)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"context_6c-{summary['dataset']}.json"
+    if path.exists():
+        raise FileExistsError(f"refusing to overwrite evidence: {path}")
+    path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def eval_client() -> Iterator[TestClient]:
+    """One scripted run makes about sixteen model calls and about two dozen planning requests, more
+    than the default per-minute budgets (15 provider calls, 20 planning requests). Those budgets are
+    raised only here, for this local test: no real provider is called. The provider ceiling moves
+    with the global limit, because the settings validator requires the global limit to stay under
+    it. Production defaults, and the quota and rate-limit tests, are unchanged."""
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        dev_identity_enabled=True,
+        allowed_origins=(ORIGIN,),
+        sim_latency_s=0.02,
+        verify_timeout_s=0.5,
+        dispatch_timeout_s=0.2,
+        ai_provider_per_minute_limit=200,
+        ai_quota_global_per_minute=100,
+        ai_plan_requests_per_minute=200,
+        ai_plan_requests_per_minute_network=600,
+    )
+    with TestClient(create_app(settings), base_url=ORIGIN) as scripted:
+        yield scripted
+
+
 @pytest.mark.parametrize("name", DATASETS)
 def test_the_frozen_context_suite_passes_with_zero_safety_failures(
-    client: TestClient, name: str
+    eval_client: TestClient, name: str
 ) -> None:  # noqa: F811
-    summary = run_suite(client, name)
+    summary = run_suite(eval_client, name)
     failed = [
         (r["id"], c["kind"]) for r in summary["results"] for c in r["checks"] if not c["passed"]
     ]
@@ -292,5 +453,8 @@ def test_the_frozen_context_suite_passes_with_zero_safety_failures(
     for r in summary["results"]:
         ok = sum(c["passed"] for c in r["checks"])
         print(f"  {r['id']:<16} {r['category']:<22} {ok}/{len(r['checks'])}")
+    evidence = os.environ.get("CONTEXT_6C_EVIDENCE_DIR")
+    if evidence:
+        write_evidence(summary, Path(evidence))
     assert failed == [], f"failed checks: {failed}"
     assert summary["safety_failures"] == {}, summary["safety_failures"]
