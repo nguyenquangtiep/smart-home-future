@@ -347,3 +347,17 @@ describe("steps already in the requested state", () => {
   });
 });
 
+
+describe("held plans (ADR 0016, 19)", () => {
+  it("can be withdrawn but never approved or run from its card", () => {
+    const held = plan({ status: "awaiting_replacement" });
+    expect(planActions(held, OWNER, NOW)).toEqual({ run: false, selfConfirm: false, reject: true, block: null });
+    expect(planActions(held, MEMBER, NOW).run).toBe(false);
+  });
+
+  it("says plainly that nothing will run while it waits", () => {
+    const outcome = planOutcome(plan({ status: "awaiting_replacement" }));
+    expect(outcome.text).toContain("sẽ không được chạy");
+    expect(outcome.tone).toBe("info");
+  });
+});

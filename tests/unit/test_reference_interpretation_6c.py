@@ -7,8 +7,10 @@ Vietnamese wording; the wording is only what the scripted reply is paired with.
 """
 
 import json
+from datetime import timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from tests.unit.test_confirmation_integrity_6b import _commands
 from tests.unit.test_context_working_memory_6c import OWNER, _ask, _provider
@@ -277,4 +279,156 @@ def test_a_member_unlock_stays_owner_gated_and_sends_nothing(client: TestClient)
         f"{PLANS}/{reply['plan_id']}/approve", json={"digest": reply["digest"]}, headers=MEMBER
     )
     assert approve.status_code == 403
+    assert _commands(client) == before
+
+
+VAGUE_CORRECTION = "Đèn phòng khách hơi chói, sửa lại giúp tôi."
+COMPLETED_CORRECTION = "Đèn phòng khách chỉnh 40 phần trăm giúp tôi."
+
+
+def _clarify_body(question: str, *, replaces: bool) -> str:
+    return json.dumps(
+        {
+            "status": "clarify",
+            "intent": "act",
+            "summary": "",
+            "steps": [],
+            "questions": [question],
+            "replaces_pending": replaces,
+        }
+    )
+
+
+def _held_pair(client: TestClient) -> tuple[dict, dict]:  # noqa: F811
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
+    second = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body("Bạn muốn đèn phòng khách sáng bao nhiêu phần trăm?", replaces=True),
+        prior=first,
+    )
+    return first, second
+
+
+def test_a_vague_correction_holds_the_offered_plan_and_sends_nothing(client: TestClient) -> None:  # noqa: F811
+    before = _commands(client)
+    first, second = _held_pair(client)
+    assert second["route"] == "llm"
+    assert second["status"] == "clarify" and second["can_run"] is False
+    assert second["held_plan_id"] == first["plan_id"]
+    assert second["questions"], "the reply must ask a targeted question"
+    held = _plan(client, first["plan_id"])
+    assert held["status"] == "awaiting_replacement"
+    assert held["steps"] == first["steps"] or held["digest"] == first["digest"]
+    assert held["expires_at"] == first["expires_at"]
+    assert _commands(client) == before
+
+
+def test_a_held_plan_cannot_be_approved_or_run_through_the_api(client: TestClient) -> None:  # noqa: F811
+    first, _second = _held_pair(client)
+    before = _commands(client)
+    approve = client.post(
+        f"{PLANS}/{first['plan_id']}/approve", json={"digest": first["digest"]}, headers=OWNER
+    )
+    assert approve.status_code == 409
+    assert approve.json()["detail"]["code"] == "PLAN_AWAITING_REPLACEMENT"
+    run = client.post(f"{PLANS}/{first['plan_id']}/execute", json={}, headers=OWNER)
+    assert run.status_code in {409, 422}
+    assert _commands(client) == before
+
+
+def test_the_completed_correction_supersedes_the_held_plan(client: TestClient) -> None:  # noqa: F811
+    first, second = _held_pair(client)
+    before = _commands(client)
+    third = _turn(
+        client,
+        COMPLETED_CORRECTION,
+        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        prior=second,
+    )
+    assert third["withdrawn_plan_id"] == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+    # The replacement has its own plan and its own confirmation; nothing ran yet.
+    assert third["plan_id"] != first["plan_id"] and third["can_run"] is True
+    assert _commands(client) == before
+
+
+def test_a_failed_replacement_keeps_the_held_plan_non_executable(
+    client: TestClient,  # noqa: F811
+    monkeypatch,  # noqa: F811
+) -> None:
+    first, second = _held_pair(client)
+    plans = client.app.state.plans
+
+    async def refuse_to_store(*args, **kwargs):
+        raise PlanError("PLAN_STORE_FAILED", "lưu thất bại", 503)
+
+    monkeypatch.setattr(plans, "register", refuse_to_store)
+    response = _turn_raw(
+        client,
+        COMPLETED_CORRECTION,
+        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        prior=second,
+    )
+    assert response.status_code == 503
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+    approve = client.post(
+        f"{PLANS}/{first['plan_id']}/approve", json={"digest": first["digest"]}, headers=OWNER
+    )
+    assert approve.status_code == 409
+
+
+def test_cancelling_a_held_plan_withdraws_it(client: TestClient) -> None:  # noqa: F811
+    first, _second = _held_pair(client)
+    response = client.post(f"{PLANS}/{first['plan_id']}/reject", json={}, headers=OWNER)
+    assert response.status_code == 200, response.text
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+
+
+def test_an_unrelated_runnable_turn_leaves_the_held_plan_held(client: TestClient) -> None:  # noqa: F811
+    first, second = _held_pair(client)
+    other = _turn(
+        client,
+        "Bật điều hòa phòng khách giúp tôi.",
+        _reply([_set("dev-living-ac", "on_off", True)]),
+        prior=second,
+    )
+    assert other["can_run"] is True
+    assert other.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+
+
+def test_a_correction_without_a_plan_to_refer_to_holds_nothing(client: TestClient) -> None:  # noqa: F811
+    reply = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body("Bạn muốn sửa thiết bị nào?", replaces=True),
+    )
+    assert reply["held_plan_id"] is None
+    assert reply["status"] == "clarify"
+
+
+def _turn_raw(client: TestClient, message: str, body: str, prior: dict | None = None):  # noqa: F811
+    """Like _turn, but returns the HTTP response, for a turn that is refused."""
+    client.app.state.planner_provider = _provider(body)
+    body: dict = {"message": message, "history": []}
+    if prior is not None:
+        body["context"] = prior["context"]
+        body["context_token"] = prior["context_token"]
+    return client.post(PLANS, json=body, headers=OWNER)
+
+
+def test_a_held_plan_expires_on_its_own_time_and_stays_non_executable(  # noqa: F811
+    client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    first, _second = _held_pair(client)
+    real_now = client.app.state.control.now
+    monkeypatch.setattr(client.app.state.control, "now", lambda: real_now() + timedelta(minutes=11))
+    before = _commands(client)
+    approve = client.post(
+        f"{PLANS}/{first['plan_id']}/approve", json={"digest": first["digest"]}, headers=OWNER
+    )
+    assert approve.status_code >= 400
+    assert _plan(client, first["plan_id"])["status"] == "expired"
     assert _commands(client) == before

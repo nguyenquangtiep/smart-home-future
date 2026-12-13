@@ -197,6 +197,10 @@ class PlanOutcome:
     result: PlanResult
     interaction: AiInteraction
     replaces_context_plan: bool = False
+    # ADR 0016, 19: the model declared a correction to the offered plan but gave no runnable
+    # replacement. The route holds the referenced plan (awaiting_replacement) if the request
+    # carries one. Never sent to a client.
+    holds_context_plan: bool = False
 
 
 def snapshot(actor: Actor, control: ControlService) -> Snapshot:
@@ -363,6 +367,7 @@ def _with_guardrail(outcome: PlanOutcome, code: str, **update: object) -> PlanOu
         result=result,
         interaction=outcome.interaction,
         replaces_context_plan=outcome.replaces_context_plan,
+        holds_context_plan=outcome.holds_context_plan,
     )
 
 
@@ -1065,4 +1070,7 @@ def _plan_request_once(
         result=outcome.result,
         interaction=outcome.interaction,
         replaces_context_plan=proposal.replaces_pending and outcome.result.can_run,
+        holds_context_plan=(
+            proposal.replaces_pending and outcome.result.status is PlanStatus.CLARIFY
+        ),
     )

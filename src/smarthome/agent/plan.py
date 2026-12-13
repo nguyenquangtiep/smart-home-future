@@ -180,6 +180,9 @@ class PlanResult(BaseModel):
     # Set only when the server withdrew a stored plan in this turn, after it confirmed the
     # withdrawal. The client shows a plan as withdrawn only when this is set (or on reload).
     withdrawn_plan_id: str | None = None
+    # ADR 0016, 19. Set only when the server put the referenced pending plan on hold
+    # (awaiting_replacement) in this turn. The plan is unchanged and cannot run.
+    held_plan_id: str | None = None
     # V5.0.3. How the request was handled: by the deterministic router (no model call) or the model.
     route: Literal["deterministic", "llm"] | None = None
     # Extra lines: device status answers, notes about skipped devices, advisory explanations.

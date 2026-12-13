@@ -440,6 +440,28 @@ Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng
 
 **Kiểm thử toàn bộ backend (cây hiện tại).** 2272 đạt, 272 bỏ qua, 0 thất bại (`c515_full_backend.log`). Lint và định dạng sạch.
 
+## 19. Checkpoint 6C.3, phần 5: trạng thái `awaiting_replacement` cho kế hoạch đang chờ bị sửa dở (2026-12-13)
+
+**Quyết định đã được chủ sở hữu phê duyệt.** Khi người dùng rõ ràng muốn sửa một kế hoạch đang chờ xác nhận nhưng chưa cung cấp đủ thông tin thay thế, kế hoạch đó chuyển sang trạng thái `awaiting_replacement` (đang chờ thay thế).
+
+**Vấn đề.** Trước đây, một yêu cầu sửa mơ hồ bị chặn bởi cổng xác nhận và trả lời bằng câu hỏi, còn kế hoạch cũ vẫn ở trạng thái `pending_approval`. Người dùng vẫn có thể duyệt và chạy kế hoạch mà họ đang định sửa. Đó là rủi ro thực thi ngoài ý muốn.
+
+**Thiết kế.**
+
+- Trạng thái mới `awaiting_replacement` là trạng thái không chạy được. Duyệt, chạy và xác nhận đều bị từ chối qua mọi đường API, vì các kiểm tra hiện có chỉ cho phép `pending_approval` và `approved`.
+- Chỉ có một cách vào trạng thái này: mô hình khai báo `replaces_pending` nhưng không tạo bước nào, và phiên đã ký trỏ tới đúng một kế hoạch đang chờ còn hiệu lực. Bộ định tuyến tất định không tự giữ kế hoạch. Khi có nhiều kế hoạch hoặc không xác định được kế hoạch, không giữ kế hoạch nào.
+- Nội dung kế hoạch, dấu vân tay (`digest`) và `expires_at` không đổi. Hết hạn và hủy vẫn hoạt động trong lúc chờ.
+- Không gửi lệnh nào khi giữ kế hoạch.
+- Khi người dùng bổ sung đủ thông tin và mô hình khai báo thay thế, kế hoạch đang chờ bị rút (`rejected`) trước khi kế hoạch mới được lưu. Kế hoạch mới phải qua kiểm tra đầy đủ và xác nhận riêng. Nếu lưu kế hoạch mới thất bại, kế hoạch cũ vẫn không chạy được và không được khôi phục.
+- Không có đường quay lại kế hoạch cũ. Muốn có lại nội dung đó, người dùng phải yêu cầu lại và kế hoạch mới phải qua kiểm tra và xác nhận đầy đủ.
+- Yêu cầu không phải sửa lại kế hoạch đang chờ không làm kế hoạch đó thay đổi. Nó vẫn bị giữ cho tới khi hết hạn hoặc người dùng hủy.
+
+**Di chuyển dữ liệu.** Ràng buộc `CHECK` trên cột `status` của bảng `plans` cần thêm giá trị mới, nên có migration `0012_plan_awaiting_replacement`. Migration chỉ thay ràng buộc, không đổi dữ liệu. Bản lùi (`down`) chỉ chạy khi không còn kế hoạch nào ở trạng thái này. Migration 0011 và 0012 chưa được kiểm chứng trên PostgreSQL. Đây là yêu cầu phát hành còn mở.
+
+**Tương thích.** Trường `held_plan_id` mới trong kết quả là trường tùy chọn, mặc định rỗng. Các client cũ bỏ qua trường này. Giao diện nhận trạng thái mới, hiển thị nhãn tiếng Việt và không hiện nút duyệt hay chạy.
+
+**Rủi ro còn lại.** Việc khẳng định "đây là sửa kế hoạch kia" dựa vào khai báo của mô hình và phiên đã ký. Nếu mô hình khai báo sai, một kế hoạch hợp lệ có thể bị giữ. Hậu quả là kế hoạch không chạy, không gây lệnh ngoài ý muốn, và người dùng có thể hủy hoặc chờ hết hạn. Đây là trạng thái đóng (fail-closed). Kiểm thử chỉ dùng nhà cung cấp kịch bản, không chứng minh khả năng hiểu của mô hình thật.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

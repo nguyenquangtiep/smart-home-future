@@ -67,6 +67,7 @@ from smarthome.api.quota_messages import quota_exceeded, quota_unavailable, requ
 from smarthome.api.security import client_ip
 from smarthome.control.execution import ControlService
 from smarthome.control.plans import LIVE_PLAN_STATUSES, PlanError, PlanStep, StoredPlan
+from smarthome.control.plans import PlanStatus as StoredPlanStatus
 from smarthome.control.policy import Actor
 from smarthome.domain.capabilities import Role, role_at_least
 
@@ -281,6 +282,10 @@ CONFLICT_QUESTION = (
     "Bạn muốn thay thế kế hoạch trước, hay giữ cả hai?"
 )
 REPLACED_NOTE = "Kế hoạch trước đã được thay thế và sẽ không được duyệt hay chạy."
+HELD_SUPERSEDED_NOTE = (
+    "Kế hoạch đang chờ bổ sung đã được thay thế bằng yêu cầu có cùng thiết bị và khả năng. "
+    "Kế hoạch đó không bao giờ được chạy."
+)
 NO_SHARED_DEVICE_NOTE = "Không thay thế kế hoạch trước: không có thiết bị trùng với yêu cầu này."
 CANCEL_WITHDRAWN = "Đã hủy kế hoạch đang chờ. Kế hoạch này sẽ không được duyệt hay chạy."
 CANCEL_NO_TARGET = (
@@ -306,22 +311,28 @@ def _clarify(result: PlanResult, question: str) -> PlanResult:
 async def _settle_pending(
     request: Request, actor: Actor, plan_ref: str | None, outcome: PlanOutcome
 ) -> PlanResult:
-    """What a new runnable plan does to the pending plan the person was offered (ADR 0016, 16).
+    """What a new reply does to the pending plan the person was offered (ADR 0016, 16 and 19).
 
-    - Nothing shared (no live reference, or no common device and capability): nothing to decide.
-    - Common device and capability, same values: compatible, both may stay pending.
-    - Common device and capability, different values, declared correction: the referenced plan is
-      withdrawn here, before the new plan is stored, so a failure afterwards cannot restore it.
-    - Different values, no declared correction: the intent is uncertain. Ask; store and withdraw
-      nothing.
+    Held (awaiting_replacement, ADR 0016, 19): a declared replacement withdraws it before the new
+    plan is stored; otherwise it stays held and the reply keeps the reference.
+    Live, correction declared but incomplete: the plan is put on hold and the question is kept.
+    Live, nothing shared: nothing to decide. Live, same values: both may stay pending. Live,
+    different values, declared correction: withdrawn before the new plan is stored. Different
+    values, no declaration: the intent is uncertain; ask, and store and withdraw nothing.
     """
     result = outcome.result
-    if not result.can_run or plan_ref is None:
+    if plan_ref is None:
         return result
     plans = request.app.state.plans
     try:
         old = await plans.get(actor, plan_ref)
     except PlanError:
+        return result
+    if old.status is StoredPlanStatus.AWAITING_REPLACEMENT:
+        return await _settle_held(request, actor, old.id, outcome)
+    if not result.can_run:
+        if outcome.holds_context_plan and old.status is StoredPlanStatus.PENDING_APPROVAL:
+            return await _hold(request, actor, old.id, result)
         return result
     if old.status not in LIVE_PLAN_STATUSES:
         return result
@@ -342,6 +353,50 @@ async def _settle_pending(
     if any(new_values[(s.device_id, s.capability)] != s.value for s in shared):
         return _clarify(result, CONFLICT_QUESTION)
     return result
+
+
+async def _hold(request: Request, actor: Actor, plan_id: str, result: PlanResult) -> PlanResult:
+    """Put the referenced pending plan on hold. The reply keeps the reference, so the next turn can
+    complete the correction. If the hold cannot be recorded the plan stays as it was, and the
+    reply says so instead of pretending it was held."""
+    try:
+        await request.app.state.plans.hold(actor, plan_id)
+    except PlanError as exc:
+        return _clarify(result, f"Chưa giữ được kế hoạch đang sửa: {exc}")
+    return _with_held_reference(result, plan_id)
+
+
+async def _settle_held(
+    request: Request, actor: Actor, plan_id: str, outcome: PlanOutcome
+) -> PlanResult:
+    """The reply while a plan is held (ADR 0016, 19). A runnable replacement supersedes it before
+    the replacement is stored, when the model declared a correction or when the replacement shares
+    a device and capability with the held plan. The held plan can never run, so withdrawing it is
+    the safe direction. Anything else keeps it held: it is never restored to pending, and no earlier
+    approval is reused."""
+    result = outcome.result
+    if not result.can_run:
+        return _with_held_reference(result, plan_id)
+    old = await request.app.state.plans.get(actor, plan_id)
+    new_keys = {(step.device_id, step.capability) for step in result.steps}
+    shares_device = any((step.device_id, step.capability) in new_keys for step in old.steps)
+    if not (outcome.replaces_context_plan or shares_device):
+        return result
+    try:
+        await request.app.state.plans.reject(actor, plan_id)
+    except PlanError as exc:
+        return _clarify(result, f"Chưa thay thế được kế hoạch đang chờ bổ sung: {exc}")
+    note = REPLACED_NOTE if outcome.replaces_context_plan else HELD_SUPERSEDED_NOTE
+    return result.model_copy(
+        update={"withdrawn_plan_id": plan_id, "details": [*result.details, note]}
+    )
+
+
+def _with_held_reference(result: PlanResult, plan_id: str) -> PlanResult:
+    """The held plan stays referenced in the next context, and only in it. The reference does not
+    make the plan runnable; a later turn can still only withdraw it or supersede it."""
+    context = ConversationContext(plan_id=plan_id, intent="control", missing=["value"])
+    return result.model_copy(update={"held_plan_id": plan_id, "context": context})
 
 
 async def _withdraw_linked(

@@ -65,6 +65,7 @@ export function formatProviderRate(rate: number | null, attempts: number): strin
 
 export const STORED_PLAN_LABEL: Record<StoredPlanStatus, string> = {
   pending_approval: "Chờ duyệt",
+  awaiting_replacement: "Chờ bổ sung thông tin",
   approved: "Đã duyệt, chưa chạy",
   executing: "Đang thực thi",
   succeeded: "Đã thực thi thành công",

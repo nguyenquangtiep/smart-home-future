@@ -84,7 +84,10 @@ export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onRej
   };
   const actions = planActions(view, { role }, now);
   const [replyLabel, replyTone] = replyHeadline(result, failure, role);
-  const live = view.status === "pending_approval" || view.status === "approved";
+  const live =
+    view.status === "pending_approval" ||
+    view.status === "approved" ||
+    view.status === "awaiting_replacement";
   const progress = stored ? planProgress(stored, liveById) : null;
   const storedHeadline = stored !== null && progress !== null ? planHeadline(stored, progress) : null;
   const headline = storedHeadline?.label ?? replyLabel;

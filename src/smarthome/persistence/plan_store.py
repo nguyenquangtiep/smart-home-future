@@ -66,7 +66,7 @@ class MemoryPlanStore:
         return True
 
     async def list_live(self, home_id: str) -> list[StoredPlan]:
-        live = (PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED)
+        live = (PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED, PlanStatus.AWAITING_REPLACEMENT)
         plans = [p for p in self._plans.values() if p.home_id == home_id and p.status in live]
         return [p.model_copy(deep=True) for p in sorted(plans, key=lambda p: p.created_at)]
 
@@ -204,7 +204,8 @@ _COLUMNS = (
 _SELECT_SQL = f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s AND id = %s"
 _LIVE_SQL = (
     f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s "
-    "AND status IN ('pending_approval', 'approved') ORDER BY created_at"
+    "AND status IN ('pending_approval', 'approved', 'awaiting_replacement') "
+    "ORDER BY created_at"
 )
 _INSERT_SQL = """
 INSERT INTO plans (id, home_id, status, created_by, created_at, expires_at, steps, digest, results,

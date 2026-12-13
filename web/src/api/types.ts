@@ -280,6 +280,8 @@ export interface PlanResult {
   cancelled?: boolean;
   /** Set only when the server withdrew this plan in this turn, after it confirmed the withdrawal. */
   withdrawn_plan_id?: string | null;
+  /** The pending plan put on hold while a correction is completed (ADR 0016, 19). */
+  held_plan_id?: string | null;
   /** V5.0.3: "deterministic" = handled by rules without an AI call; "llm" = the model was asked. */
   route?: "deterministic" | "llm" | null;
   /** Extra lines: device status answers, skipped devices, advisory notes. */
@@ -326,7 +328,8 @@ export type StoredPlanStatus =
   | "blocked"
   | "rejected"
   | "expired"
-  | "interrupted";
+  | "interrupted"
+  | "awaiting_replacement";
 export type PlanStepState =
   | "pending"
   | "succeeded"

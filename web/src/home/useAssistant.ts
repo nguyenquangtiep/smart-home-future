@@ -119,7 +119,11 @@ export function planFailure(payload: unknown): ReplyFailure {
   };
 }
 
-const LIVE_STATUSES: ReadonlySet<string> = new Set(["pending_approval", "approved"]);
+const LIVE_STATUSES: ReadonlySet<string> = new Set([
+  "pending_approval",
+  "approved",
+  "awaiting_replacement",
+]);
 
 /** A plan of the conversation that the server still holds as live (waiting or approved, not run). */
 export function isLive(entry: AssistantEntry): entry is ReplyEntry {

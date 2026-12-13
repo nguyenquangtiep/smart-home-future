@@ -91,6 +91,7 @@ export const STEP_OUTCOME_LABEL: Record<StepOutcome, string> = {
 
 export const PLAN_STATUS_LABEL: Record<StoredPlanStatus, string> = {
   pending_approval: "Chờ bạn xác nhận",
+  awaiting_replacement: "Chờ bổ sung thông tin",
   approved: "Đã xác nhận, chưa thực hiện",
   executing: "Đang chạy",
   succeeded: "Đã chạy xong",
@@ -296,6 +297,11 @@ export function planOutcome(plan: StoredPlan): { tone: Tone; text: string } {
   switch (plan.status) {
     case "pending_approval":
       return { tone: "info", text: "Chờ bạn xác nhận. Chưa chạy lệnh nào." };
+    case "awaiting_replacement":
+      return {
+        tone: "info",
+        text: "Đang chờ bạn bổ sung thông tin để sửa kế hoạch này. Kế hoạch này sẽ không được chạy.",
+      };
     case "approved":
       return { tone: "info", text: "Đã xác nhận nhưng chưa thực hiện. Bấm “Thực hiện” để chạy." };
     case "executing":
@@ -371,6 +377,8 @@ export function planActions(
   nowMs: number,
 ): PlanActions {
   if (ctx.role === "guest" || isExpired(plan.expires_at, nowMs)) return NO_ACTIONS;
+  // A held plan can only be withdrawn: it is never approved or run from its card (ADR 0016, 19).
+  if (plan.status === "awaiting_replacement") return { ...NO_ACTIONS, reject: true };
   if (plan.status !== "pending_approval" && plan.status !== "approved") return NO_ACTIONS;
   const sensitive = needsOwnerApproval(plan.steps);
   const reject = plan.status === "pending_approval";

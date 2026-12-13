@@ -92,6 +92,14 @@ def not_pending() -> PlanError:
     return PlanError("PLAN_NOT_PENDING", "kế hoạch không ở trạng thái chờ duyệt", 409)
 
 
+def awaiting_replacement() -> PlanError:
+    return PlanError(
+        "PLAN_AWAITING_REPLACEMENT",
+        "kế hoạch đang chờ bổ sung thông tin để thay thế; không được duyệt hay chạy",
+        409,
+    )
+
+
 def not_approved() -> PlanError:
     return PlanError("PLAN_NOT_APPROVED", "kế hoạch chưa được duyệt", 409)
 
@@ -122,6 +130,10 @@ class PlanStatus(StrEnum):
     REJECTED = "rejected"
     EXPIRED = "expired"
     INTERRUPTED = "interrupted"  # backend restarted mid-run; the in-flight step is unknown
+    # ADR 0016, 19: the person asked to change this pending plan but the correction is incomplete.
+    # Kept unchanged and non-executable until a replacement supersedes it, it is cancelled or it
+    # expires. Its content, digest and expiry are not modified.
+    AWAITING_REPLACEMENT = "awaiting_replacement"
 
 
 class StepState(StrEnum):
@@ -335,6 +347,9 @@ class PlanStore(Protocol):
 
 # Plans that have not started and can still be withdrawn or approved.
 LIVE_PLAN_STATUSES = frozenset({PlanStatus.PENDING_APPROVAL, PlanStatus.APPROVED})
+# Plans a person can still withdraw or that expire on time: the live plans plus a held plan.
+# Holding never extends or shortens a plan's life (ADR 0016, 19).
+CLOSABLE_PLAN_STATUSES = LIVE_PLAN_STATUSES | {PlanStatus.AWAITING_REPLACEMENT}
 
 
 def _settled(status: CommandStatus) -> bool:
@@ -405,6 +420,8 @@ class PlanService:
         nothing."""
         plan = await self._load_for_creator(actor, plan_id)
         plan = await self._expire_if_due(plan)
+        if plan.status is PlanStatus.AWAITING_REPLACEMENT:
+            raise awaiting_replacement()
         if plan.status is not PlanStatus.PENDING_APPROVAL:
             raise not_pending()
         if digest != plan.digest:
@@ -458,9 +475,24 @@ class PlanService:
             if plan.created_by != actor.user_id or not _visible_to(actor, plan):
                 continue
             plan = await self._close_if_due(plan)
-            if plan.status in LIVE_PLAN_STATUSES:
+            if plan.status in CLOSABLE_PLAN_STATUSES:
                 visible.append(plan)
         return visible
+
+    async def hold(self, actor: Actor, plan_id: str) -> StoredPlan:
+        """Move a pending plan to awaiting_replacement (ADR 0016, 19). Compare-and-set on
+        pending_approval, so a concurrent approval or run wins or loses once. Nothing is sent."""
+        plan = await self._load_for_creator(actor, plan_id)
+        plan = await self._expire_if_due(plan)
+        if plan.status is PlanStatus.AWAITING_REPLACEMENT:
+            return plan
+        if plan.status is not PlanStatus.PENDING_APPROVAL:
+            raise not_pending()
+        held = plan.model_copy(update={"status": PlanStatus.AWAITING_REPLACEMENT})
+        if not await self._store.save_if(held, PlanStatus.PENDING_APPROVAL):
+            raise await self._conflict(actor, plan.id, running=False)
+        await self._audit(actor, "plan.held", plan_id=plan.id)
+        return held
 
     async def reject(self, actor: Actor, plan_id: str) -> StoredPlan:
         """Withdraw a plan that has not started: pending approval, or approved but not yet run.
@@ -473,7 +505,7 @@ class PlanService:
         plan = await self._expire_if_due(plan)
         if plan.status is PlanStatus.EXECUTING:
             raise in_progress()
-        if plan.status not in LIVE_PLAN_STATUSES:
+        if plan.status not in CLOSABLE_PLAN_STATUSES:
             raise not_pending()
         rejected = plan.model_copy(
             update={"status": PlanStatus.REJECTED, "rejected_at": self._control.now()}
@@ -698,7 +730,7 @@ class PlanService:
     async def _close_if_due(self, plan: StoredPlan) -> StoredPlan:
         """Records expiry of a live plan whose time has passed. Returns the plan itself when it is
         not due, so callers can tell whether anything was closed."""
-        if plan.status not in LIVE_PLAN_STATUSES or self._control.now() < plan.expires_at:
+        if plan.status not in CLOSABLE_PLAN_STATUSES or self._control.now() < plan.expires_at:
             return plan
         expired_plan = plan.model_copy(update={"status": PlanStatus.EXPIRED})
         await self._store.save_if(expired_plan, plan.status)
