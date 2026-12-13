@@ -208,3 +208,13 @@ Màn hình tivi: trạng thái đã xác nhận → `LivingAppliances3D` → khi
 ## Thiết bị hiển thị trong cảnh Living (Phase 5D, 2026-12-13)
 
 Luồng: trạng thái đã xác nhận của thiết bị → `applianceStates` (thuần, không ghi) → `LivingAppliances3D` (màn hình, cánh quạt, đèn trạng thái). Trạng thái không xác định không bao giờ được vẽ như tắt. Điểm gắn của tầng lầu được cộng độ cao tầng ở cảnh mới ([mục 18.24.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+## Góc nhìn thiết bị và chế độ điểm đánh dấu (Phase 5E, 2026-12-13)
+
+Chọn thiết bị trong khung "Kiểm tra chi tiết" → `inspectDevice` đặt phòng, tầng và mục tiêu → `deviceFocusPose` (`livingRoomCamera.ts`) tìm tường gần nhất có thiết bị, lùi camera vào trong phòng, bỏ qua vị trí vướng nội thất, rồi đặt camera ở độ cao mắt hướng về thiết bị. Cắt tường (`livingCutaway.ts`) giữ tường mang điểm nhìn, nên khóa cửa hay thân điều hòa gắn trên tường vẫn hiện.
+
+Điểm đánh dấu: `markerIsVisible` (`livingMarkers.ts`) quyết định điểm nào hiện theo chế độ Tất cả, Thông minh hoặc Ẩn. Cảnh 3D và bản đồ 2D dùng cùng hàm. Số thiết bị cần chú ý được hiện bằng chữ ở mọi chế độ. Đổi chế độ hoặc góc nhìn không gửi lệnh ([mục 18.27.2 và 18.27.4](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+Quạt, rèm và đồng hồ nhà: `useReducedMotion` theo dõi cài đặt giảm chuyển động trong lúc đang mở trang ([mục 18.27.7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+Hạn chế: góc nhìn tổng quan vẫn để điểm đánh dấu tivi che giữa màn hình (P5E-1). Hành lang chưa đạt (P5E-6).

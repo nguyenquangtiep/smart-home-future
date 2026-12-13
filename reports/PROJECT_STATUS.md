@@ -254,3 +254,13 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 - Phase 5C được chấp nhận cục bộ sau năm kiểm chứng vòng đời còn lại ([mục 18.23](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
 - Phase 5D: tivi, quạt trần và hai điều hòa được vẽ theo trạng thái đã xác nhận. Đã kiểm chứng trên trình duyệt (SwiftShader), vitest 587/587, build đạt. Chưa kiểm chứng: thân điều hòa phòng ngủ chính trên hình ảnh, lệnh tự nhiên cho ba thiết bị này ([mục 18.24](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+## V6.1 Phase 5D được chấp nhận cục bộ; Phase 5E chưa chấp nhận (2026-12-13)
+
+- **Phase 5D:** chấp nhận cục bộ. C-5D-6 đã đóng: thân điều hòa phòng ngủ chính được kiểm chứng ở ba trạng thái (tắt, làm lạnh, hút ẩm) qua góc nhìn thiết bị dùng chung ([mục 18.27.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Chưa chụp sưởi và chỉ quạt.
+- **Phase 5E:** chưa chấp nhận. Đã có: góc nhìn thiết bị, ba chế độ điểm đánh dấu (Thông minh mặc định), cảnh cần chú ý luôn hiện bằng chữ, kiểm toán 11 phòng trong nhà ngày và đêm, kịch bản nhiều thiết bị, và đổi góc nhìn, tầng, thời gian, chất lượng, chế độ điểm đánh dấu không gửi lệnh (0 POST trong 14 thay đổi). Còn mở: hành lang bị che ([P5E-6](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)), ánh sáng buổi tối chưa đạt rõ ([P5E-7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)), hiệu năng chưa đo được trên GPU vật lý ([P5E-8](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+- **Phase 6A:** chưa bắt đầu, vì chờ Phase 5E được chấp nhận.
+- **Kiểm thử (kết quả thực tế, không gộp):** Vitest 609/609; `tsc` và build đạt; tài liệu 243/243; pytest đầy đủ với thư mục tạm ghi được: **1929 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi** (270 bỏ qua cần PostgreSQL, 1 bỏ qua chỉ có trên POSIX). `run_eval.py` (định tuyến xác định): 61/61 theo chính sách hiện tại, 60/61 theo kỳ vọng lịch sử. Hội thoại LLM giả lập: 54/57, ba ca đã biết (`indirect-02`, `indirect-03`, `multi-01`). LLM thật: **không chạy**.
+- **Hiệu năng:** đo bằng SwiftShader, số liệu chưa đủ kết luận. Cần đợt đo trên GPU vật lý và thiết bị di động riêng.
+- **Lỗi đã sửa trong đợt:** quạt, rèm và đồng hồ nhà không dừng chuyển động khi người dùng bật giảm chuyển động giữa chừng. Đã dùng hook dùng chung `useReducedMotion`.
+- **Không làm:** không push, merge hay deploy. Không gọi nhà cung cấp LLM bên ngoài.

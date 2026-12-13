@@ -484,3 +484,12 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Kiểm tra vật thể trước khi thêm vật thể mới.** Thân điều hòa mới được đặt trong thân có sẵn, nên đèn trạng thái bị che và không thấy trên ảnh. Ảnh đo pixel cho thấy điều này; ảnh nhìn bằng mắt thì không. Cách sửa: dùng thân có sẵn làm chuẩn.
 - **Màu đo được là bằng chứng, không phải cảm nhận.** So sánh giá trị RGB với màu thiết kế (ví dụ `#38bdf8`) giúp biết chắc trạng thái đúng.
 - **Bộ đếm khung hình thô không chứng minh chuyển động.** Quạt quay trên SwiftShader chỉ tạo một khung trong ba giây, nên chuyển động được chứng minh bằng so sánh pixel của cùng một vùng.
+
+## Bài học V6.1 (Phase 5E, phần tích hợp)
+
+- **Một quy tắc hiển thị, dùng ở hai nơi.** Điểm đánh dấu trong cảnh 3D và trên bản đồ 2D đi qua cùng một hàm `markerIsVisible`. Nếu tách ra, hai nơi sẽ lệch nhau mà không ai biết.
+- **Ẩn hiển thị không được ẩn cảnh báo.** Chế độ Ẩn chỉ bỏ các điểm. Số thiết bị cần chú ý vẫn hiện bằng chữ. Người dùng không bao giờ mất tín hiệu quan trọng vì đã chọn chế độ gọn.
+- **Cài đặt hệ thống phải theo dõi trực tiếp.** Đọc `prefers-reduced-motion` một lần khi tải trang có vẻ đúng cho đến khi người dùng đổi cài đặt giữa chừng. Khi đó chuyển động vẫn chạy. Hook dùng chung lắng nghe thay đổi.
+- **Số đo phải đủ mịn để tách điều kiện.** Trên SwiftShader khung hình chỉ chạy khoảng một khung mỗi giây, nên số khung trong 4 giây không phân biệt được quạt bật, tắt và giảm chuyển động. Ghi kết luận "không đủ bằng chứng" thay vì đọc số như thật.
+- **Đếm lệnh phải bật trước mọi thay đổi.** Bộ đếm POST đầu tiên chỉ bật khi gửi lệnh có chủ đích, nên không chứng minh được gì về thao tác khác. Đợt sau đếm riêng từng thay đổi giao diện và cho 0 lệnh.
+- **Một ca kiểm thử sai nhãn vẫn là bằng chứng.** Lần chụp `f2` ghi nhãn "làm lạnh" trong khi chế độ là hút ẩm. Giữ bản ghi, ghi chú sai nhãn, và chụp lại thành `f3`.

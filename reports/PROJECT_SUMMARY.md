@@ -105,3 +105,11 @@ Rèm đổi đích đúng giữa chuyển động, giữ đúng sau chuyển 2D/
 ## V6.1 Phase 5D — tivi, quạt và điều hòa (2026-12-13)
 
 Ba nhóm thiết bị được thêm vào cảnh Living: màn hình tivi sáng khi bật, quạt quay khi bật và dừng khi tắt, đèn trạng thái điều hòa theo chế độ. Hiển thị chỉ đọc trạng thái đã xác nhận. Xem [mục 18.24](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+## V6.1 Phase 5E — camera thiết bị, điểm đánh dấu và kiểm toán tích hợp (2026-12-13)
+
+Phase 5E chưa được chấp nhận. Đã có một góc nhìn thiết bị dùng chung, dựng từ hình học phòng và thiết bị chuẩn. Nhờ đó điều hòa phòng ngủ chính được nhìn thấy ở ba trạng thái (tắt, làm lạnh, hút ẩm), và C-5D-6 được đóng. Điểm đánh dấu có ba chế độ: Thông minh là mặc định, hiện điểm cần chú ý, thiết bị đang chọn và phòng đang chọn. Cảnh báo bằng chữ luôn hiện, kể cả khi ẩn điểm đánh dấu. Đổi góc nhìn, tầng, thời gian, chất lượng và chế độ điểm đánh dấu không gửi lệnh nào, đã kiểm chứng trên trình duyệt.
+
+Chưa xong: hành lang bị tường che khung hình, ánh sáng buổi tối chưa rõ, và hiệu năng chưa đo được trên GPU thật. Chi tiết và bằng chứng: [mục 18.27](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
+Phase 5D được chấp nhận cục bộ. Phase 6A chưa bắt đầu.

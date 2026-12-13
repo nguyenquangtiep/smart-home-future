@@ -4811,3 +4811,215 @@ Kiểm thử trong mục 18.25.6 áp dụng cho cả Phase 5E. Thêm vào đó: 
 - Đã đóng: sửa điểm đánh dấu tầng lầu (`9a9b4af`); nội dung màn hình tivi (`c1298c0`).
 - Đang mở: P5E-1 đến P5E-5 (mục 18.26.4), điều kiện C-5D-6, và phần kiểm toán còn lại (chất lượng, ánh sáng phòng ngủ, ánh sáng và rèm theo thời gian, cảnh nhiều thiết bị).
 - Phase 5E **chưa hoàn tất**.
+
+## 18.27 Phase 5E: góc nhìn thiết bị, chế độ điểm đánh dấu và kiểm toán tích hợp
+
+### 18.27.1 Tóm tắt điều hành
+
+Đợt này hoàn thành ba việc. Thứ nhất, thêm **góc nhìn tập trung vào thiết bị** dùng chung, dựng từ hình học phòng và thiết bị chuẩn, và đóng điều kiện **C-5D-6** bằng ảnh điều hòa phòng ngủ chính ở ba trạng thái đã xác nhận: tắt, làm lạnh và hút ẩm. Thứ hai, thêm ba **chế độ hiển thị điểm đánh dấu** (Tất cả, Thông minh mặc định, Ẩn), dùng chung cho cảnh 3D và bản đồ 2D. Thứ ba, kiểm toán tích hợp: chụp 11 phòng trong nhà ban ngày và ban đêm, chạy các kịch bản nhiều thiết bị, và đo số lệnh gửi đi khi đổi góc nhìn, tầng, thời gian, chất lượng và chế độ điểm đánh dấu. Kết quả: **Phase 5D được chấp nhận cục bộ**. **Phase 5E chưa được chấp nhận**, vì còn sáu vấn đề chưa xử lý (mục 18.27.9) và phần đo hiệu năng trên trình duyệt chưa đủ để kết luận.
+
+### 18.27.2 Kiến trúc góc nhìn
+
+Góc nhìn được chọn theo một luồng thống nhất, không có góc nhìn riêng cho từng thiết bị:
+
+```mermaid
+flowchart TD
+  A[Người dùng chọn tầng, phòng hoặc thiết bị] --> B{Thiết bị được chọn?}
+  B -- Có --> C[deviceFocusPose: tìm tường gần nhất có thiết bị]
+  C --> D[Lùi camera theo FOCUS_DISTANCES, cách tường trong phòng]
+  D --> E{Vị trí có vướng đồ nội thất?}
+  E -- Có --> D
+  E -- Không --> F[Camera ở độ cao mắt, hướng về thiết bị]
+  B -- Không --> G[roomInspectionPose hoặc roomWindowPose, như trước]
+  F --> H[Cắt tường: giữ tường mang điểm nhìn]
+  G --> H
+```
+
+| Chế độ | Nguồn mục tiêu | Trạng thái |
+|---|---|---|
+| Toàn nhà | Preset tổng quan có sẵn | Đã dùng, không đổi |
+| Tầng | Preset theo tầng có sẵn (`livingCamera.ts`) | Đã dùng, không đổi |
+| Phòng ở tầm mắt | `roomInspectionPose` và `roomWindowPose` | Đã dùng, không đổi |
+| Thiết bị tập trung | `deviceFocusPose` (mới) | Đã triển khai và kiểm thử |
+
+`deviceFocusPose` nằm trong `livingRoomCamera.ts`. Hàm trả về `null` nếu thiết bị không nằm trong phòng trong nhà, và khi đó giao diện quay về góc nhìn phòng. Ba kiểm thử trong `livingDeviceFocus.test.ts` kiểm tra điểm nhìn của điều hòa phòng ngủ chính nằm trong phòng ở tầm mắt trên tầng lầu, mọi thiết bị trong hợp đồng có điểm nhìn trong phòng của nó, và điểm ngoài nhà trả về `null`.
+
+**Cắt tường (`livingCutaway.ts`).** Quy tắc cũ ẩn mọi tường của phòng nhỏ nằm trong góc nhìn và gần camera. Quy tắc mới giữ lại tường mang điểm nhìn (khoảng cách tới điểm nhìn không quá 0,35 m), ví dụ ổ khóa cửa hoặc thân điều hòa gắn trên tường. Kiểm thử cho thấy tường đó không bị ẩn và tường ngăn giữa camera và mục tiêu vẫn bị ẩn. Quy tắc chỉ là thiết lập hiển thị: tường vẫn nằm trong mô hình nhà, và bản đồ 2D không đổi.
+
+### 18.27.3 Điều hòa phòng ngủ chính và C-5D-6
+
+Phiên đầu của Phase 5E đã cho thấy camera phòng không thấy thân điều hòa trên tường đông. Đợt này dùng góc nhìn thiết bị (`phase5e-f1`, `phase5e-f3`). Bằng chứng:
+
+| Trạng thái đã xác nhận | Ảnh | Dải trạng thái | Lệnh gửi trong lúc di chuyển camera |
+|---|---|---|---|
+| Tắt (trước) | `f3-…-1-focus-off.png` | Chưa đo màu dải | 0 |
+| Làm lạnh | `f1-…-2-focus-on-cool.png` | Xanh da trời (#38bdf8) | 0 |
+| Hút ẩm | `f3-…-2-focus-on-dry.png` | Cam (đã đối chiếu) | 0 |
+| Tắt (sau) | `f3-…-3-focus-off-after.png` | Xanh navy tối | 0 |
+
+Hai lệnh `hvac_mode` và `on_off` được gửi qua endpoint lệnh thật, và mỗi trạng thái được xác nhận qua REST trước khi chụp. Hình cho thấy thân điều hòa rõ ràng; một khối nội thất che một phần thân dưới. Đây là giới hạn đã ghi, không phải lỗi hiển thị.
+
+**Chưa kiểm chứng:** chế độ sưởi và chế độ chỉ quạt, vì chưa chụp trong đợt này. Không có số liệu nhiệt độ hay độ ẩm nào được ghi nhận.
+
+**Kết luận:** C-5D-6 **đã đóng** cho ba trạng thái trên. Phase 5D được chấp nhận cục bộ (mục 18.27.10).
+
+Ghi chú: `phase5e-f2-…` là lần chạy có tên ảnh sai (ghi "on-cool" trong khi chế độ là hút ẩm). Bằng chứng được giữ nguyên và ghi nhãn sai. Lần chạy `f3` là bản đúng.
+
+### 18.27.4 Chế độ hiển thị điểm đánh dấu
+
+Có ba chế độ, quyết định bởi một hàm thuần `markerIsVisible` trong `livingMarkers.ts`. Cảnh 3D và bản đồ 2D dùng cùng hàm này:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Thong_minh
+  Thong_minh: Thông minh (mặc định)
+  Thong_minh --> Tat_ca: chọn Hiện tất cả
+  Thong_minh --> An: chọn Ẩn điểm đánh dấu
+  Tat_ca --> Thong_minh
+  An --> Thong_minh
+```
+
+| Chế độ | Điểm được hiện |
+|---|---|
+| Tất cả | Mọi điểm đánh dấu |
+| Thông minh (mặc định) | Điểm cần chú ý (chờ, cần duyệt, từ chối, hủy, hết hạn, lỗi, chưa xác minh, ngoại tuyến, cũ, không rõ), thiết bị đang chọn, và các điểm trong phòng đang chọn. Khi đang kiểm tra một phòng ở tầm mắt, điểm đã xác nhận của phòng đó được ẩn để không che thiết bị |
+| Ẩn | Không có điểm nào, nhưng cảnh báo bằng chữ vẫn hiện |
+
+**Cảnh báo không bị ẩn.** Khi có thiết bị cần chú ý, trang hiện một dòng chữ: số thiết bị cần chú ý và lời nhắc rằng cảnh báo vẫn hiện kể cả khi ẩn điểm đánh dấu. Dòng này không phụ thuộc chế độ hiển thị.
+
+**Không có luật riêng cho tivi.** Quy tắc áp dụng cho mọi thiết bị theo trạng thái và phòng, không có ngoại lệ dành riêng cho màn hình tivi.
+
+**Bằng chứng (`phase5e-k1-markers`).** Tầng lầu ở chế độ Tất cả hiện các điểm xanh. Chế độ Thông minh và Ẩn không còn điểm nào khi không chọn thiết bị. Phòng khách ở chế độ Thông minh không hiện điểm đã xác nhận. Trình duyệt ghi nhận **0 lệnh** và không có lỗi trang. Chưa kiểm tra riêng điểm đánh dấu tivi trong chế độ Thông minh ở góc nhìn tổng quan, nên vấn đề P5E-1 vẫn mở ở mức đó.
+
+### 18.27.5 Kiểm toán 13 không gian
+
+Đề bài ghi 13 không gian. Mô hình Living có 13 phòng, trong đó **11 phòng trong nhà** và **2 không gian ngoài trời** (vườn và ban công). Kiểm toán như sau:
+
+- **11 phòng trong nhà** được chụp từ góc nhìn phòng ở tầm mắt, ban ngày (trưa) và ban đêm, tổng 22 khung (`phase5e-r1-audit-*`, bản ghi `phase5e-r1-audit.json`). Các nhận xét trong bảng dưới đây là **đánh giá sơ bộ từ ảnh ghép thu nhỏ**, chưa đối chiếu từng khung ở độ phân giải đầy đủ.
+- **Vườn và ban công** không có góc nhìn ở tầm mắt. Được kiểm tra qua góc nhìn tầng trệt và tầng lầu (`r1-audit-ground-floor.png`, `r1-audit-upper-floor.png`).
+
+Không có lệnh nào được gửi trong lúc kiểm toán (0 POST), và không có lỗi trang.
+
+| Phòng | Ban ngày | Ban đêm | Nhận xét |
+|---|---|---|---|
+| Sảnh vào | Đạt | Đạt | Đồ nội thất rõ, tường vừa khung |
+| Phòng khách | Đạt | Đạt | Sofa, bàn, cầu thang đọc được |
+| Bếp | Đạt | Đạt | Thưa, nhưng đúng phong cách tối giản |
+| Phòng ăn | Đạt | Đạt | Bố cục bàn ghế rõ |
+| Phòng ngủ khách | Đạt | Đạt | Giường và đèn đầu giường đúng vị trí |
+| WC tầng trệt | Đạt | Đạt | Tường gần, không che thiết bị |
+| Phòng ngủ chính | Đạt | Đạt | Cửa kính và rèm hiện rõ |
+| Phòng ngủ thứ hai | Đạt | Đạt | Cửa kính và rèm hiện rõ |
+| WC tầng lầu | Đạt có ghi chú | Đạt có ghi chú | Khung nhìn gần, hơi tối |
+| Hành lang | **Chưa đạt** | **Chưa đạt** | Tường gần lấp đầy khung, cầu thang khó đọc (P5E-6) |
+| Phòng làm việc | Đạt | Đạt | Bàn và ghế đọc được |
+
+**Ban đêm.** Các khung ban đêm trong đợt này chụp khi **toàn bộ đèn đang tắt**, nên chỉ thể hiện trạng thái đèn tắt, chưa phải buổi tối có đèn bật. Ánh sáng buổi tối được kiểm tra riêng trong kịch bản C (mục 18.27.6).
+
+**Ánh sáng ban ngày và tán xạ.** Không thấy thiếu sáng đáng kể trong khung ban ngày của phòng ngủ chính và phòng ngủ thứ hai. Theo tiêu chí của Phase 5E, không có lý do đủ để thay đổi thuật toán ánh sáng. **Không thay đổi** ánh sáng ban ngày; đánh dấu đây là quyết định (mục 18.27.10).
+
+**Vật liệu và phong cách.** Các phòng giữ phong cách Soft Monochrome Minimalism: nền xám trung tính, tường trắng ngà, không có màu nhấn ngoài điểm xanh của điểm đánh dấu và ánh xanh của bầu trời tivi.
+
+### 18.27.6 Kịch bản tích hợp nhiều thiết bị
+
+Kịch bản (`phase5e-s1-int`) dùng lệnh xác thực thật, và mỗi bước chỉ tính là đạt khi trạng thái REST được xác nhận:
+
+| Kịch bản | Thiết bị | Kết quả xác nhận | Ảnh |
+|---|---|---|---|
+| A. Buổi sáng | Rèm phòng khách mở, tivi tắt, đèn trần tắt | 3/3 xác nhận | `a-morning` |
+| B. Trưa | Điều hòa phòng khách làm lạnh và bật, quạt phòng làm việc bật, rèm 50% | 4/4 xác nhận | `b-midday` |
+| C. Tối | Đèn trần phòng khách và đèn đầu giường phòng ngủ chính bật, tivi bật | 3/3 xác nhận | `c-evening` |
+| D. Đổi tầng | Giữ trạng thái buổi tối, chuyển sang tầng lầu | Không gửi lệnh | `d-upper-floor` |
+| E. Quạt tắt | Tắt quạt phòng làm việc | 1/1 xác nhận | — |
+| F. Chất lượng | Thấp, trung bình, cao | Không gửi lệnh | `f-quality-*` |
+| G. Giảm chuyển động | Bật quạt, rồi bật chế độ giảm chuyển động | 1/1 xác nhận | — |
+| H. Đổi nhà | Sang nhà mẫu, rồi về Living | Trạng thái tivi xác nhận sau khi về | `h-*` |
+
+**Lưu ý về đếm lệnh.** Trong `s1`, 13 POST được gửi đúng bằng số lệnh có chủ đích của kịch bản. Bộ đếm chỉ bật trong lúc gửi lệnh, nên `s1` **không** chứng minh được việc đổi tầng, chất lượng hay thời gian không gửi lệnh. Việc này được chứng minh riêng ở mục 18.27.7.
+
+**Hạn chế của kịch bản.** Ảnh buổi tối ở góc tổng quan chỉ có ánh sáng ấm yếu trong khu phòng khách. Chưa đủ để kết luận ánh sáng nhân tạo buổi tối đạt. Đây là P5E-7.
+
+### 18.27.7 Quản trị và tính toàn vẹn trạng thái
+
+| Kiểm tra | Bằng chứng | Kết quả |
+|---|---|---|
+| Đổi góc nhìn, tầng, thời gian, chất lượng, chế độ điểm đánh dấu và chọn thiết bị không gửi lệnh | `phase5e-g1-nocommand.json`: 14 thay đổi | **0 POST** |
+| Di chuyển camera tới thiết bị không gửi lệnh | `phase5e-f1`, `phase5e-f3` | 0 POST |
+| Đổi chế độ điểm đánh dấu không gửi lệnh | `phase5e-k1-markers` | 0 POST |
+| Lệnh đi qua luồng xác nhận thật, và trạng thái chỉ hiện khi REST xác nhận | `f1`, `f3`, `s1` | Đạt |
+| Pending, failed, denied và unverified không được hiện là đã xác nhận | Các trạng thái này nằm trong `ATTENTION_STATES`, nên luôn có điểm cảnh báo và được đếm trong dòng chữ | Một phần: `livingMarkerDisplay.test.ts` kiểm tra `failed`. Chưa có kiểm thử riêng cho `pending`, `denied` và `unverified`; chưa chụp trình duyệt cho các trạng thái này |
+| Cách ly nhà | Chuyển sang nhà mẫu và quay lại Living; trạng thái tivi Living không bị lẫn | `s1` (H) |
+| Trạng thái không rõ, cũ và ngoại tuyến tách biệt | Đã kiểm tra ở Phase 5D (mục 18.25.5); không thay đổi trong đợt này | Không kiểm tra lại |
+
+**Quạt và reduced motion.** Phiên trước có lỗi: quạt, rèm và đồng hồ nhà đọc cài đặt giảm chuyển động một lần khi tải trang. Nếu người dùng bật cài đặt khi đang mở trang, các thành phần này vẫn chuyển động. Đã sửa bằng hook dùng chung `useReducedMotion` trong `livingCurtainMotion.ts`, theo dõi thay đổi của media query. Đã áp dụng cho quạt (`LivingAppliances3D.tsx`), rèm (`LivingFurniture3D.tsx`) và đồng hồ nhà (`LivingHouse3D.tsx`). Kiểm chứng: TypeScript và Vitest đạt; trình duyệt chỉ xác nhận một phần (mục 18.27.8).
+
+### 18.27.8 Hiệu năng
+
+Đo bằng SwiftShader, không phải GPU vật lý. Bộ đếm `?stats=1` ghi số khung, số lệnh vẽ và số tam giác.
+
+| Chất lượng | Số khung | Lệnh vẽ | Tam giác | Ghi chú |
+|---|---|---|---|---|
+| Thấp | 22 | 69 | 47.330 | Đo trong kịch bản F |
+| Trung bình | 9 | 183 | 146.468 | Đo trong kịch bản F |
+| Cao | 10 | 239 | 314.838 | Đo trong kịch bản F |
+| Tự động | Chưa đo | — | — | Đặt sau khi đo, chưa có số liệu |
+
+**Quạt.** Đo trên tầng lầu, nơi quạt phòng làm việc được vẽ (`phase5e-p1`, `phase5e-p2`, cửa sổ 4 giây):
+
+| Điều kiện | Số khung (p1, trước sửa) | Số khung (p2, sau sửa) |
+|---|---|---|
+| Quạt bật, chuyển động bình thường | 6 | 4 |
+| Quạt bật, giảm chuyển động | 5 | 3 |
+| Quạt tắt | 3 | 2 |
+
+Số khung quá thấp để tách các điều kiện trên SwiftShader, vì khung hình chỉ chạy khoảng một khung mỗi giây. Vì vậy **không** kết luận được quạt tiêu tốn thêm khung khi tắt. Mã nguồn cho thấy vòng cập nhật quạt chỉ chạy khi quạt đã xác nhận bật, đang hiển thị và không ở chế độ giảm chuyển động. Đây là bằng chứng mã, chưa phải bằng chứng đo.
+
+**Giới hạn.** Kết quả đo trên SwiftShader không thể thay thế kết quả trên GPU vật lý hoặc thiết bị di động. Cần một đợt đo riêng trên phần cứng thật, với các điều kiện: cùng nhiều thiết bị bật, bốn mức chất lượng, và đo đồng thời độ trễ phản hồi. Đợt này ghi nhận đó là yêu cầu xác thực phần cứng, không phải kết quả đã đạt.
+
+### 18.27.9 Vấn đề còn mở
+
+| Mã | Vấn đề | Bằng chứng | Hướng xử lý |
+|---|---|---|---|
+| P5E-1 | Điểm đánh dấu tivi vẫn che giữa màn hình ở góc tổng quan | `t4` (đợt trước) | Cần quy tắc hiển thị theo vị trí màn hình, dùng chung, không hard-code |
+| P5E-2 | Thân điều hòa phòng ngủ chính đã đạt ở góc thiết bị. Chưa đo ở góc tổng quan | `f1`, `f3` | Không cần thêm trừ khi có yêu cầu |
+| P5E-3 | Thông báo chung khi lệnh không hỗ trợ không nói lý do | `ap2` (đợt trước) | Chuyển sang Phase 6 |
+| P5E-4 | Trang QA mất realtime nếu thiếu `SMARTHOME_ALLOWED_ORIGINS` | Đã ghi nhận | Chỉ là cấu hình khi chạy |
+| P5E-5 | Lệnh tivi đầu tiên trong `ap2` không có luồng realtime trong 5 giây. Trạng thái REST đúng | `ap2` | Chưa xác minh nguyên nhân. Có thể liên quan giới hạn bắt tay WebSocket theo IP (C-5C-10) |
+| P5E-6 | Hành lang: tường gần lấp đầy khung, cầu thang khó đọc | `r1-audit-hall-*` | Cần chỉnh khung hành lang. Chưa làm trong đợt này |
+| P5E-7 | Ánh sáng nhân tạo buổi tối chưa đạt rõ, và chưa có khung ban đêm với đèn bật ở mọi phòng | `s1-int-c-evening` | Cần chụp lại với đèn bật, rồi đánh giá |
+| P5E-8 | Hiệu năng chưa đo được trên GPU vật lý; số liệu SwiftShader chưa đủ tách điều kiện quạt | Mục 18.27.8 | Đợt đo phần cứng riêng |
+| P5E-9 | Chế độ điều hòa sưởi và chỉ quạt chưa chụp | — | Chụp trong đợt sau nếu thiết bị hỗ trợ |
+
+Phần đề bài yêu cầu nhưng chưa làm trong đợt này: đo tự động, đo tiêu chí độ trễ phản hồi khi nhiều thiết bị bật, và xem lại ánh sáng phòng ngủ theo tiêu chí "đã có bằng chứng" (đã xem, không có thiếu sót đáng kể nên không sửa).
+
+### 18.27.10 Kiểm thử, bằng chứng và quyết định
+
+**Kiểm thử đã chạy (kết quả thực tế).**
+
+| Bộ kiểm thử | Kết quả | Ghi chú |
+|---|---|---|
+| Vitest (web) | 609/609 đạt, 62 file | Trước đợt: 598. Thêm 11 kiểm thử: 3 góc thiết bị, 6 chế độ điểm đánh dấu, 2 cắt tường |
+| TypeScript (`tsc --noEmit`) | Đạt | |
+| Build (`vite build`) | Đạt | |
+| Tài liệu (`tests/unit/test_docs.py`) | 243/243 đạt | |
+| Backend đầy đủ (`pytest`, `--basetemp` vào thư mục tạm ghi được) | **1929 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi** | Bỏ qua: 270 kiểm thử cần `SMARTHOME_TEST_DATABASE_URL` (PostgreSQL), 1 kiểm thử tín hiệu chỉ có trên POSIX |
+| Đánh giá lập kế hoạch (`run_eval.py`, **định tuyến xác định**) | 61/61 theo chính sách V6 hiện tại; 60/61 theo kỳ vọng lịch sử | Không gọi nhà cung cấp LLM |
+| Đánh giá hội thoại (`run_conversation_eval.py --provider mocked`, **LLM giả lập**) | 54/57 đạt | Ba ca lỗi đã biết: `indirect-02`, `indirect-03`, `multi-01`. Chuyển sang Phase 6 |
+| Đánh giá LLM thật | **Không chạy** | Cần phê duyệt riêng |
+
+Ba loại đánh giá được tách bạch: định tuyến xác định (không có LLM), LLM giả lập (kịch bản cố định), và LLM thật (chưa chạy). Không ca nào được sửa riêng để tăng điểm.
+
+**Bằng chứng.** Tất cả ở `docs/04_ui_ux_and_frontend/assets/v6-1-living/` với tiền tố `phase5e-`, bao gồm cả lần chạy lỗi (`f2`, `p1`, và `t1` đến `t3`, `ap1`). Không xóa bằng chứng lịch sử.
+
+**Quyết định.**
+
+- **Phase 5D: chấp nhận cục bộ.** Điều kiện C-5D-6 đã đóng theo mục 18.27.3.
+- **Phase 5E: chưa chấp nhận.** Lý do: P5E-6 (hành lang) và P5E-7 (ánh sáng buổi tối) là lỗi hiển thị đáng kể chưa xử lý; P5E-8 (hiệu năng) chưa có bằng chứng đủ. Tiêu chí chấp nhận yêu cầu toàn bộ Digital Twin nhất quán và đã kiểm chứng, nên Phase 5E còn mở.
+- **Phase 6A: chưa bắt đầu.** Theo yêu cầu, chỉ chuẩn bị kiểm kê kiến trúc AI sau khi Phase 5E được chấp nhận. Chưa thực hiện.
+
+### 18.27.11 An toàn vận hành
+
+- Không đẩy, không hợp nhất, không triển khai.
+- Không gọi nhà cung cấp LLM bên ngoài.
+- Các tệp của người dùng (chưa theo dõi và đã theo dõi) được giữ nguyên. Các tệp `eval/results/*.json` và `phase4*.png` không được đưa vào commit này.
+- Chỉ dừng tiến trình do phiên này khởi tạo, sau khi kiểm tra PID và dòng lệnh.
