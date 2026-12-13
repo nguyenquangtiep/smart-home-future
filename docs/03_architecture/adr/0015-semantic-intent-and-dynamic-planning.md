@@ -767,3 +767,33 @@ Kết luận: 118/118 trên 1.0.5 không chứng minh cải thiện ngôn ngữ.
 
 - **Chấp nhận cục bộ Phase 6B:** đạt các điều kiện đã duyệt ở mức kiến trúc và mô phỏng (mục 18.6), với các giới hạn ở mục 18.8.
 - **Phase 6C:** chưa triển khai. Phase 6D: chưa bắt đầu.
+
+## 19. Xác nhận kép cho kế hoạch đường mô hình: nguyên nhân và quyết định chờ (2026-12-13)
+
+### 19.1 Nguyên nhân
+
+Có hai lớp xác nhận, và cả hai đều hiện ra với kế hoạch suy luận có bước `require_confirmation`:
+
+1. **Nút chạy trên thẻ kế hoạch** (nhãn "Xác nhận và thực hiện" khi chờ duyệt). Nút này gọi `approve` với digest đúng kế hoạch, rồi `execute`.
+2. **Hộp thoại "Xác nhận thao tác nhạy cảm?"** (`PlanCard.tsx`, `selfConfirm`). Hộp thoại mở khi `needsOwnerApproval(steps)` trả về đúng, tức là có bước `needs_confirmation`, và khi xác nhận nó gọi `execute` với `confirm_sensitive: true`.
+
+Trong `src/smarthome/agent/planner.py`, khi dựng kế hoạch chờ xác nhận, mọi bước `allow` được gán lại thành `require_confirmation`. Vì vậy mọi kế hoạch suy luận đều mang cờ nhạy cảm, và owner phải xác nhận hai lần cho cùng một kế hoạch. Kế hoạch đường xác định có bước `allow` nên chỉ cần một lần bấm (c47).
+
+### 19.2 Vì sao không bỏ hộp thoại ngay
+
+Cờ `needs_confirmation` làm hai việc: (a) buộc owner duyệt, vì `approve` từ chối thành viên khi có bước nhạy cảm (`control/plans.py`), và (b) mở hộp thoại thứ hai. Bỏ cờ này sẽ cho thành viên tự duyệt kế hoạch suy luận, tức là **làm yếu quản trị**. Yêu cầu của chủ sở hữu cấm việc này. Hơn nữa, hộp thoại còn bảo vệ các bước khóa và cửa thật, mà chính sách yêu cầu xác nhận, nên không được bỏ.
+
+### 19.3 Hướng sửa được đề xuất (chưa triển khai)
+
+Tách hai ngữ nghĩa thành hai trường trong hợp đồng kế hoạch lưu trữ và API:
+
+- `needs_confirmation` (giữ nguyên): cổng duyệt của owner, đặt cho mọi kế hoạch có bước cần xác nhận, kể cả bước suy luận.
+- `policy_confirmation` (mới): đúng khi chính sách thiết bị yêu cầu xác nhận cho bước đó (ví dụ khóa, cửa). Chỉ trường này mở hộp thoại thứ hai.
+
+Thay đổi này đụng vào `PlanStep` (lưu trữ), `routes/plans.py` (ánh xạ), `planner.py` (giữ lý do chính sách khi gán lại nhãn), `assistantPlan.ts` và `PlanCard.tsx`, và cần migration hoặc giá trị mặc định cho các kế hoạch đã lưu. Vì đây là thay đổi hợp đồng, chưa triển khai trong vòng này.
+
+### 19.4 Trạng thái
+
+- Nguyên nhân: đã xác minh bằng đọc mã và kết quả trình duyệt (c46 MP3, c47 B3).
+- Sửa: **chưa triển khai**, chờ chủ sở hữu duyệt thay đổi hợp đồng ở mục 19.3.
+- Trình duyệt hai đường: đường xác định (c47) đã có; đường mô hình cần cập nhật kịch bản MP3 sau khi sửa.
