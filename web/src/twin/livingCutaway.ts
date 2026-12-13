@@ -27,6 +27,8 @@ export interface RoomCutawayView {
 export const SMALL_ROOM_SIDE = 3.5;
 /** Half the horizontal angle, in degrees, that the walls of the inspected room may fall in and still be hidden. */
 const VIEW_CONE_HALF_ANGLE = 35;
+/** A wall this close to the look-at point is the wall the point sits on, so it is never hidden. */
+export const TARGET_WALL_KEEP = 0.35;
 /** Walls farther than this from the camera are not hidden by the view cone. Larger rooms keep their walls. */
 const VIEW_CONE_MAX_DISTANCE = 3;
 
@@ -36,6 +38,8 @@ const VIEW_CONE_MAX_DISTANCE = 3;
  */
 export function blocksRoomView(piece: Pick<WallPiece, "along" | "line" | "from" | "to"> & { roomId: string | null }, view: RoomCutawayView): boolean {
   if (piece.roomId !== view.roomId) return false;
+  // The wall that carries the look-at point (a device mounted on it, such as a lock or an air conditioner) stays visible.
+  if (distanceToWall(piece, view.target) <= TARGET_WALL_KEEP) return false;
   const heading = Math.atan2(view.target.x - view.camera.x, view.target.z - view.camera.z);
   const samples: PlanPoint[] = [piece.from, (piece.from + piece.to) / 2, piece.to].map((t) =>
     piece.along === "x" ? { x: t, z: piece.line } : { x: piece.line, z: t },

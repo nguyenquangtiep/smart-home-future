@@ -67,3 +67,18 @@ describe("blocksRoomView", () => {
     expect(blocksRoomView(distant, view)).toBe(false);
   });
 });
+
+describe("wall carrying the look-at point", () => {
+  it("keeps the wall that a device focus looks at, even when it is in the view cone", () => {
+    // Camera 2 m west of an east wall at x = 6, looking at a device on that wall (z = 3.8).
+    const view = { roomId: "lh-test", camera: { x: 4, z: 3.8 }, target: { x: 5.95, z: 3.8 } };
+    const wall = { along: "z" as const, line: 6, from: 2.95, to: 5, roomId: "lh-test" };
+    expect(blocksRoomView(wall, view)).toBe(false);
+  });
+
+  it("still hides a wall that lies between the camera and the target", () => {
+    const view = { roomId: "lh-test", camera: { x: 1, z: 3.8 }, target: { x: 5.95, z: 3.8 } };
+    const partition = { along: "z" as const, line: 3, from: 3, to: 5, roomId: "lh-test" };
+    expect(blocksRoomView(partition, view)).toBe(true);
+  });
+});

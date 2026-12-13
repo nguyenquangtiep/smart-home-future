@@ -9,7 +9,7 @@
 import { useEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import type { Group } from "three";
-import { prefersReducedMotion } from "./livingCurtainMotion";
+import { useReducedMotion } from "./livingCurtainMotion";
 import { fanAngleAfter, furnitureDrawsBody, type AirMode, type ApplianceState, type ApplianceSwitch } from "./livingAppliances";
 import type { HouseConfig, RoomDef } from "./houseModel";
 import { NEUTRAL } from "./livingPalette";
@@ -92,12 +92,12 @@ function CeilingFan({ at, power, shown }: { at: Vec3; power: ApplianceSwitch; sh
   const groupRef = useRef<Group>(null);
   const invalidate = useThree((state) => state.invalidate);
   const angle = useRef(0);
-  const reducedMotion = useRef(prefersReducedMotion());
+  const reducedMotion = useReducedMotion();
 
-  // Spins only while confirmed on and shown. The pump stops when the fan is off, hidden or unmounted, so an idle fan
-  // adds no frames.
+  // Spins only while confirmed on, shown and not reduced-motion. The pump stops when any of these change, so an idle
+  // or reduced-motion fan adds no frames.
   useEffect(() => {
-    if (power !== "on" || !shown || reducedMotion.current) return;
+    if (power !== "on" || !shown || reducedMotion) return;
     let frameId = 0;
     let last = performance.now();
     const pump = () => {
@@ -110,7 +110,7 @@ function CeilingFan({ at, power, shown }: { at: Vec3; power: ApplianceSwitch; sh
     };
     frameId = window.requestAnimationFrame(pump);
     return () => window.cancelAnimationFrame(frameId);
-  }, [power, shown, invalidate]);
+  }, [power, shown, reducedMotion, invalidate]);
 
   const [x, y, z] = at;
   return (

@@ -16,9 +16,9 @@ import { LIVING_HOME_ID, livingBindings, sceneMarkers } from "../twin/livingDevi
 import { lightingPlan } from "../twin/livingLights";
 import { applianceStates } from "../twin/livingAppliances";
 import { useConfirmedCurtainClosures } from "../twin/useConfirmedCurtains";
-import { MARKER_COLOUR, MARKER_LABEL, MARKER_STATES } from "../twin/livingMarkers";
+import { MARKER_COLOUR, MARKER_DISPLAY_DEFAULT, MARKER_DISPLAY_LABEL, MARKER_LABEL, MARKER_STATES, attentionCount, markerIsVisible, markerScenePosition, type MarkerDisplay } from "../twin/livingMarkers";
 import { HOUSE_FURNITURE } from "../twin/livingFurnishing";
-import { roomInspectionPose, roomWindowPose } from "../twin/livingRoomCamera";
+import { deviceFocusPose, roomInspectionPose, roomWindowPose } from "../twin/livingRoomCamera";
 import { DEFAULT_SIMULATED_HOUR, ENVIRONMENT_PRESETS, formatSimulatedHour, presetForHour } from "../twin/environment";
 import { isQualitySetting, QUALITY_LEVELS, readQualitySetting, resolveQuality, writeQualitySetting, type DeviceSignals, type QualitySetting } from "../twin/livingQuality";
 
@@ -87,6 +87,10 @@ export function ModelPage({
   const [inspectRoomId, setInspectRoomId] = useState<string | null>(null);
   /** When set, the room inspection looks at its window instead of a room corner. */
   const [inspectWindow, setInspectWindow] = useState(false);
+  /** How device markers are drawn (livingMarkers.ts). Presentation only: it never changes a device or sends a command. */
+  const [markerDisplay, setMarkerDisplay] = useState<MarkerDisplay>(MARKER_DISPLAY_DEFAULT);
+  /** Living device the eye-level view looks at (a device focus). Null means the room view. */
+  const [focusDeviceId, setFocusDeviceId] = useState<string | null>(null);
   // Simulated clock for the lighting only. It never sends a command or changes a confirmed device state.
   const [simulatedHour, setSimulatedHour] = useState<number>(DEFAULT_SIMULATED_HOUR);
   // Rendering quality chosen by the user (saved in this browser). Automatic resolves to a level from the device.
@@ -122,6 +126,19 @@ export function ModelPage({
   const appliances = useMemo(() => (liveHome ? applianceStates(devices, LIVING_BINDINGS.bindings) : []), [liveHome, devices]);
   // Curtain panels follow the confirmed backend position. Held values are cleared when Living Home is not active.
   const curtainClosures = useConfirmedCurtainClosures(LIVING_BINDINGS.bindings, devices, liveHome);
+  // Markers drawn in the scene and on the plan. Attention states stay visible in every mode except hidden; see markerIsVisible.
+  const visibleMarkers = useMemo(
+    () =>
+      markers.filter((marker) =>
+        markerIsVisible(marker, markerDisplay, {
+          roomId: roomId,
+          deviceId: focusDeviceId ?? selectedId,
+          inspectingRoomId: inspectRoomId,
+        }),
+      ),
+    [markers, markerDisplay, roomId, focusDeviceId, selectedId, inspectRoomId],
+  );
+  const attentionMarkers = useMemo(() => attentionCount(markers), [markers]);
   const room = !living ? (home.rooms.find((r) => r.id === roomId) ?? null) : null;
   const livingRoom = living ? (LIVING_HOME.rooms.find((r) => r.id === roomId) ?? null) : null;
   const roomName = (id: string) => home.rooms.find((r) => r.id === id)?.name ?? "Chưa gán phòng";
@@ -129,6 +146,7 @@ export function ModelPage({
   const moveCamera = (next: CameraView) => {
     setPreset(null);
     setInspectRoomId(null);
+    setFocusDeviceId(null);
     setView(next);
     setViewToken((t) => t + 1);
   };
@@ -172,9 +190,15 @@ export function ModelPage({
 
   const roomPose = useMemo(() => {
     if (inspectRoomId === null) return null;
+    if (focusDeviceId !== null) {
+      // Device focus: the shared pose from the device's canonical scene position. Falls back to the room view when no clear pose exists.
+      const binding = LIVING_BINDINGS.bindings.find((b) => b.id === focusDeviceId);
+      const devicePose = binding === undefined ? null : deviceFocusPose(LIVING_HOME, binding.roomId, markerScenePosition(LIVING_HOME, binding), HOUSE_FURNITURE);
+      if (devicePose !== null) return devicePose;
+    }
     const windowPose = inspectWindow ? roomWindowPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE) : null;
     return windowPose ?? roomInspectionPose(LIVING_HOME, inspectRoomId, HOUSE_FURNITURE);
-  }, [inspectRoomId, inspectWindow]);
+  }, [inspectRoomId, inspectWindow, focusDeviceId]);
 
   /** Eye-level view of one interior room. The room's floor is shown, as plan selection does. */
   const inspectRoom = (id: string | null) => {
@@ -189,7 +213,28 @@ export function ModelPage({
       setFloorView(floorLevel === 0 ? "ground" : "upper");
     }
     setPreset(null);
+    setFocusDeviceId(null);
     setInspectRoomId(target.id);
+    setViewToken((t) => t + 1);
+  };
+
+  /** Eye-level view of one living device. Its room and floor are shown, as room selection does. Null clears the focus. */
+  const inspectDevice = (id: string | null) => {
+    const binding = id === null ? undefined : LIVING_BINDINGS.bindings.find((b) => b.id === id);
+    if (binding === undefined) {
+      setFocusDeviceId(null);
+      return;
+    }
+    const target = LIVING_HOME.rooms.find((r) => r.id === binding.roomId);
+    if (target === undefined) return;
+    setRoomId(target.id);
+    if (!roomVisibleInView(LIVING_HOME, target.id, floorView)) {
+      const floorLevel = LIVING_HOME.floors.find((floor) => floor.id === target.floorId)?.level;
+      setFloorView(floorLevel === 0 ? "ground" : "upper");
+    }
+    setPreset(null);
+    setInspectRoomId(target.id);
+    setFocusDeviceId(binding.id);
     setViewToken((t) => t + 1);
   };
 
@@ -327,6 +372,27 @@ export function ModelPage({
                       </select>
                     </label>
                     <label className="inspect__room">
+                      <span>Điểm đánh dấu</span>
+                      <select value={markerDisplay} onChange={(event) => setMarkerDisplay(event.target.value as MarkerDisplay)}>
+                        {(Object.keys(MARKER_DISPLAY_LABEL) as MarkerDisplay[]).map((mode) => (
+                          <option key={mode} value={mode}>
+                            {MARKER_DISPLAY_LABEL[mode]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="inspect__room">
+                      <span>Thiết bị</span>
+                      <select value={focusDeviceId ?? ""} onChange={(event) => inspectDevice(event.target.value === "" ? null : event.target.value)}>
+                        <option value="">Không chọn thiết bị</option>
+                        {LIVING_BINDINGS.bindings.map((binding) => (
+                          <option key={binding.id} value={binding.id}>
+                            {binding.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="inspect__room">
                       <span>Chất lượng</span>
                       <select value={qualitySetting} onChange={(event) => chooseQuality(event.target.value)}>
                         <option value="auto">Tự động (đang dùng: {QUALITY_LABEL[quality]})</option>
@@ -420,6 +486,11 @@ export function ModelPage({
             hiển thị trạng thái và không thể điều khiển thiết bị.
           </p>
         )}
+        {liveHome && attentionMarkers > 0 && (
+          <p className="notice" role="status">
+            {attentionMarkers} thiết bị cần chú ý (chờ xác minh, lỗi, từ chối, không rõ hoặc mất kết nối). Cảnh báo này luôn hiện, kể cả khi ẩn điểm đánh dấu.
+          </p>
+        )}
         {liveHome && (
           <p className="notice" role="note">
             Thiết bị nhà Living là thiết bị mô phỏng do máy chủ quản lý. Điểm màu hiển thị trạng thái máy chủ đã xác nhận;
@@ -466,7 +537,7 @@ export function ModelPage({
                 inspectedRoomId={inspectRoomId}
                 quality={quality}
                 cutaway={cutaway}
-                markers={markers}
+                markers={visibleMarkers}
                 onSelectMarker={liveHome ? selectDevice : undefined}
                 curtainClosures={curtainClosures}
                 simulatedHour={simulatedHour}
@@ -498,7 +569,7 @@ export function ModelPage({
               floorView={floorView}
               selectedRoomId={roomId}
               onSelectRoom={focusLivingRoom}
-              markers={markers}
+              markers={visibleMarkers}
               onSelectMarker={liveHome ? selectDevice : undefined}
             />
           </div>

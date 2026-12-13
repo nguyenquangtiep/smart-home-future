@@ -40,7 +40,7 @@ export interface SceneMarker {
  * Where a marker is drawn in the scene. The contract stores its height relative to the floor of its room, so the
  * floor elevation of that room is added here. The 2D plan uses only the horizontal position and does not call this.
  */
-export function markerScenePosition(house: HouseConfig, marker: SceneMarker): Vec3 {
+export function markerScenePosition(house: HouseConfig, marker: { readonly at: Vec3; readonly roomId: string }): Vec3 {
   const [x, y, z] = marker.at;
   return [x, y + floorElevationOfRoom(house, marker.roomId), z];
 }
@@ -91,3 +91,57 @@ export const MARKER_COLOUR: Readonly<Record<MarkerState, string>> = {
   unknown: "#9aa0a6",
   unregistered: "#d0d3d4",
 };
+
+/**
+ * How device markers are shown. "all" draws every marker; "smart" (the default) draws only what needs attention, the
+ * selected device and room, and hides confirmed markers in the room being inspected; "hidden" draws none. The mode
+ * changes presentation only: it never sends a command, and attention states are reported in text whatever the mode.
+ */
+export type MarkerDisplay = "all" | "smart" | "hidden";
+export const MARKER_DISPLAY_DEFAULT: MarkerDisplay = "smart";
+export const MARKER_DISPLAY_LABEL: Readonly<Record<MarkerDisplay, string>> = {
+  all: "Hiện tất cả",
+  smart: "Thông minh",
+  hidden: "Ẩn điểm đánh dấu",
+};
+
+/** States that need the owner's attention. Their markers stay visible in every mode except hidden, and are counted in text. */
+const ATTENTION_STATES: ReadonlySet<MarkerState> = new Set<MarkerState>([
+  "pending",
+  "approval",
+  "denied",
+  "cancelled",
+  "expired",
+  "failed",
+  "unverified",
+  "offline",
+  "stale",
+  "unknown",
+]);
+
+export interface MarkerFocus {
+  /** Room chosen on the plan or in the room selector, or null. */
+  roomId: string | null;
+  /** Device chosen for focus or in the drawer, or null. */
+  deviceId: string | null;
+  /** True while an eye-level room or device view is open; its room's confirmed markers would cover the devices. */
+  inspectingRoomId: string | null;
+}
+
+export function needsAttention(marker: Pick<SceneMarker, "state">): boolean {
+  return ATTENTION_STATES.has(marker.state);
+}
+
+/** Whether one marker is drawn in the given mode. Pure: the page and the scene call it with the same inputs. */
+export function markerIsVisible(marker: SceneMarker, display: MarkerDisplay, focus: MarkerFocus): boolean {
+  if (display === "all") return true;
+  if (display === "hidden") return false;
+  if (needsAttention(marker) || marker.deviceId === focus.deviceId) return true;
+  if (focus.inspectingRoomId !== null) return false;
+  return marker.roomId === focus.roomId;
+}
+
+/** Number of markers that need attention, shown as text so a hidden marker never hides a warning. */
+export function attentionCount(markers: readonly SceneMarker[]): number {
+  return markers.filter(needsAttention).length;
+}

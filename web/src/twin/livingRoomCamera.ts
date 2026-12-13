@@ -128,3 +128,54 @@ export function roomInspectionPose(house: HouseConfig, roomId: string, items: re
     far: 40,
   };
 }
+
+/** Distances from the device to the camera, tried in this order. The first one that is clear of furniture wins. */
+const FOCUS_DISTANCES: readonly number[] = [2.0, 1.6, 2.5, 3.0];
+
+/**
+ * Eye-level pose that looks at one device in an interior room. The camera stands in the room, on the line that runs
+ * from the nearest wall through the device, so the device sits on the wall it is mounted on and the room around it
+ * stays in view. The wall, the room and the floor come from the canonical house model; no per-device view is written
+ * by hand. Null when the device is outside the room or every candidate distance is covered by furniture.
+ */
+export function deviceFocusPose(house: HouseConfig, roomId: string, device: Vec3, items: readonly FurnitureItem[]): RoomPose | null {
+  const room = house.rooms.find((r) => r.id === roomId);
+  if (room === undefined || room.kind !== "interior") return null;
+  const [x, z, w, d] = room.footprint;
+  const [dx, dy, dz] = device;
+  const inside = dx >= x && dx <= x + w && dz >= z && dz <= z + d;
+  if (!inside) return null;
+  const inset = WALL_THICKNESS + ROOM_CAMERA_INSET;
+  // Distance to each wall, and the inward unit direction of that wall.
+  const walls: readonly { gap: number; inward: readonly [number, number] }[] = [
+    { gap: dx - x, inward: [1, 0] },
+    { gap: x + w - dx, inward: [-1, 0] },
+    { gap: dz - z, inward: [0, 1] },
+    { gap: z + d - dz, inward: [0, -1] },
+  ];
+  const nearest = walls.reduce((best, wall) => (wall.gap < best.gap ? wall : best));
+  const rects = items
+    .filter((item) => item.roomId === roomId && furnitureFloorId(house, item) === room.floorId)
+    .map(itemFootprint)
+    .filter((rect): rect is Rect => rect !== null);
+  const elevation = floorElevation(house, room.floorId);
+  for (const distance of FOCUS_DISTANCES) {
+    const cameraX = clamp(dx + nearest.inward[0] * distance, x + inset, x + w - inset);
+    const cameraZ = clamp(dz + nearest.inward[1] * distance, z + inset, z + d - inset);
+    if (clearOf(rects, cameraX, cameraZ)) {
+      return {
+        position: [cameraX, elevation + ROOM_EYE_HEIGHT, cameraZ],
+        target: [dx, dy, dz],
+        fov: ROOM_FOV_DEGREES,
+        near: 0.05,
+        far: 40,
+      };
+    }
+  }
+  return null;
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(Math.max(value, low), high);
+}
+

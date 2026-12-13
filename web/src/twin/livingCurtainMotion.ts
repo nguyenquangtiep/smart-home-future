@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 // Presentation-only motion for Living Home curtains. A confirmed backend position sets a target closure; the panel
 // eases its drawn closure toward that target over a few frames. The drawn value is never sent back to the backend and
 // never replaces a confirmed value: it exists only between frames, and the next confirmed target always wins.
@@ -47,6 +48,22 @@ export const LIVING_WINDOW_PANEL_IDS: readonly string[] = ["curtain-west", "curt
 /** True when the user asked the system to reduce motion. Missing matchMedia (tests, old browsers) means no preference. */
 export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Live reduced-motion flag. Follows changes to the system setting while the page is open, so an animation that is
+ * already running stops when the owner turns reduced motion on.
+ */
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return reduced;
 }
 
 /**
