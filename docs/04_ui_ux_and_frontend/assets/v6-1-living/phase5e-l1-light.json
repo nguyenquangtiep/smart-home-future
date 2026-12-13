@@ -1,0 +1,225 @@
+{
+  "runId": "l1",
+  "measuredAt": "2026-12-13T03:58:02.653Z",
+  "scenes": [
+    {
+      "id": "S1-dusk-lights-on",
+      "confirmed": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "S2-night-living-lights",
+      "confirmed": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "S3-night-tv-only",
+      "confirmed": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "S4a-master-lamps-curtain-open",
+      "confirmed": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "S4b-master-lamps-curtain-closed",
+      "confirmed": [
+        true
+      ]
+    }
+  ],
+  "frames": [
+    "s1-overview",
+    "s1-living",
+    "s1-dining",
+    "s1-kitchen",
+    "s2-living",
+    "s2-dining-dark-adjacent",
+    "s2-overview",
+    "s3-living-tv",
+    "s3-overview",
+    "s4a-master-curtain-open",
+    "s4b-master-curtain-closed",
+    "s5-upper-floor",
+    "s5-overview"
+  ],
+  "commandsSent": 26,
+  "commandSummary": [
+    {
+      "id": "lh-light-living-ceiling",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-living-floor",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-kitchen-ceiling",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-dining-pendant",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-ceiling",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-bedside-a",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-bedside-b",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-guest-bedside",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-bedroom2-bedside",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-living-ceiling",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-living-floor",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-dining-pendant",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-kitchen-ceiling",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-curtain-living",
+      "kind": "position",
+      "value": 100,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-dining-pendant",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-kitchen-ceiling",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-curtain-living",
+      "kind": "position",
+      "value": 0,
+      "confirmed": true
+    },
+    {
+      "id": "lh-tv-living",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-living-ceiling",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-living-floor",
+      "kind": "on_off",
+      "value": false,
+      "confirmed": true
+    },
+    {
+      "id": "lh-tv-living",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-ceiling",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-bedside-a",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-light-master-bedside-b",
+      "kind": "on_off",
+      "value": true,
+      "confirmed": true
+    },
+    {
+      "id": "lh-curtain-master",
+      "kind": "position",
+      "value": 100,
+      "confirmed": true
+    },
+    {
+      "id": "lh-curtain-master",
+      "kind": "position",
+      "value": 0,
+      "confirmed": true
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

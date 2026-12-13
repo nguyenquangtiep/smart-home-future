@@ -1,0 +1,21 @@
+{
+  "runId": "h2",
+  "measuredAt": "2026-12-13T03:56:05.801Z",
+  "rooms": [
+    {
+      "room": "Hành lang",
+      "image": "phase5e-h2-hall-hall-after.png"
+    },
+    {
+      "room": "WC tầng trệt",
+      "image": "phase5e-h2-hall-wc-ground-after.png"
+    },
+    {
+      "room": "Tầng lầu",
+      "image": "phase5e-h2-hall-upper-floor-after.png"
+    }
+  ],
+  "postsDuringCapture": [],
+  "pageErrors": [],
+  "blocked": null
+}

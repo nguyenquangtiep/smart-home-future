@@ -1,0 +1,30 @@
+{
+  "runId": "a2",
+  "measuredAt": "2026-12-13T04:08:17.949Z",
+  "rows": [
+    {
+      "selectedOption": "low",
+      "frames": 22,
+      "drawCalls": 153,
+      "triangles": 136502,
+      "textures": 13,
+      "geometries": 88,
+      "programs": 16,
+      "activeLights": 5,
+      "image": "phase5e-a2-auto-low.png"
+    },
+    {
+      "selectedOption": "auto",
+      "frames": 8,
+      "drawCalls": 427,
+      "triangles": 404682,
+      "textures": 24,
+      "geometries": 88,
+      "programs": 17,
+      "activeLights": 10,
+      "image": "phase5e-a2-auto-auto.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}
