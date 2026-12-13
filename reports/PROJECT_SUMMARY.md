@@ -235,3 +235,7 @@ Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình du
 **Không đo:** mô hình AI thật; người đánh giá độc lập; PostgreSQL cho migration 0011 đến 0014 và đồng thời; phần cứng GPU và di động; xóa tài khoản; R-08.
 
 **Chi tiết:** `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`; ADR 0018.
+
+## Cập nhật 2026-12-13: Phase 6F chấp nhận cục bộ
+
+Phase 6F đo đúng hiệu năng Mô hình 3D và giảm tải không cần thiết. Mô hình Living tải ít hơn 9,7%. Hai tài sản Living nhỏ hơn 33% mà không đổi hình học. Giả thuyết về một ngữ cảnh WebGL ẩn đã bị đo bác bỏ, nên không thay đổi vòng đời canvas. Mọi số liệu là SwiftShader, không phải GPU thật. Chi tiết và các mục tiêu chưa đạt: `docs/06_ai_engineering/PHASE_6F_ACCEPTANCE_ASSESSMENT.md`. Trạng thái sản xuất vẫn chưa đủ điều kiện.

@@ -529,3 +529,25 @@ flowchart LR
 Cổng phát hành không chạy lại đánh giá. Nó đọc các tệp kết quả đã ghi và so với ngưỡng trong `eval/release_gates.json`. Thiếu bằng chứng, thiếu ngưỡng hoặc bằng chứng mô phỏng cho cổng mô hình thật đều cho UNVERIFIED, không bao giờ PASS.
 
 Hai khoảng trống của Phase 6D đã được kiểm thử động: sở thích không xuất hiện trong phản hồi công cụ đọc, và lệnh một lần không thay đổi sở thích dài hạn.
+
+## Luồng tải Mô hình 3D sau Phase 6F (2026-12-13)
+
+Trang Mô hình tải riêng từng cảnh khi cảnh đó được hiển thị. Chuyển sang Living gỡ canvas nhà mẫu cũ, và nhãn nhà mẫu cũ biến mất cùng canvas.
+
+```mermaid
+sequenceDiagram
+  participant U as Người dùng
+  participant P as Trang Mô hình
+  participant L as Gói Living
+  participant H as Gói nhà mẫu cũ
+  U->>P: Chọn nhà Living
+  P->>L: Tải LivingHouse3D khi cần
+  L-->>P: Cảnh Living sẵn sàng
+  U->>P: Chọn nhà mẫu cũ
+  P->>H: Tải HouseScene khi cần
+  H-->>P: Khôi phục tư thế camera đã ghi nhớ
+```
+
+- **Trạng thái thiết bị:** không đổi. Cảnh chỉ đọc trạng thái đã có từ máy chủ, không tạo nguồn trạng thái mới.
+- **Giới hạn:** trên máy chủ, tài khoản chủ nhà không có quyền đọc nhà Living, nên giao diện Living là bản xem trước kiến trúc. Kiểm tra chuyển nhà không xác nhận trạng thái thiết bị Living.
+- **Bằng chứng:** `PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, mục 5.

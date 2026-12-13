@@ -541,3 +541,15 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Đề xuất:** `docs/06_ai_engineering/PHASE_6F_PROPOSAL.md`, chờ duyệt. Chưa triển khai mã lõi.
 - **Blocker không đổi:** đo GPU thật; đo di động thật; Firefox và Safari; PostgreSQL; độ trễ xác nhận trên GPU thật; mục tiêu 30 fps chưa xác nhận.
 - **Bằng chứng:** `eval/results/performance_6f/`.
+
+## Cập nhật 2026-12-13: Phase 6F chấp nhận cục bộ (hiệu năng, Mô hình 3D)
+
+- **Đã làm:** công cụ đo P0 (đếm lượt vẽ, tam giác, ngữ cảnh WebGL); P2 tách gói theo cảnh (tải Living 3.013 xuống 2.721 kB, −9,7%); P3 nén meshopt không mất dữ liệu (sofa −34,4%, cây −22,4%, xác minh từng đỉnh); khôi phục khung nhìn khi quay lại nhà mẫu cũ; kiểm tra chuyển nhà trên trình duyệt thật (8 bước, 0 lỗi trang).
+- **Không làm:** P1. Đo cho thấy Living chỉ có một ngữ cảnh WebGL sống trước và sau, nên tiền đề không đúng (`PHASE_6F_PERFORMANCE_INVENTORY.md`, mục đính chính).
+- **Mục tiêu chưa đạt:** giảm 20% tải Living (đạt 9,7%); giảm 50% dung lượng tài sản (đạt 33,3%). Đây là mục tiêu đề xuất chưa xác nhận, được ghi nhận như kết quả thực tế.
+- **Đánh đổi:** thời gian đến khung hình đầu tăng khoảng 100 đến 200 ms do tải gói theo cảnh.
+- **Kiểm thử:** Vitest 623/623; TypeScript và build đạt; kiểm thử tài liệu 285/285; kiểm thử xác nhận và toàn vẹn 101 đạt, 8 bỏ qua (chỉ PostgreSQL). Kiểm thử backend đầy đủ không chạy lại vì không có mã backend thay đổi.
+- **Phạm vi số liệu:** mọi số liệu là SwiftShader, không phải GPU thật.
+- **Blocker không đổi:** GPU thật, phần cứng di động, Firefox và Safari, PostgreSQL, mục tiêu 30 fps chưa xác nhận, và 13 mục phát hành chưa xác minh của Phase 6E. Trạng thái sản xuất vẫn NOT_ELIGIBLE.
+- **Chưa xử lý:** cảnh báo kích thước gói three.js dùng chung (khoảng 560 kB) vẫn còn; chênh lệch 0,32% pixel sau khi quay lại chưa được chẩn đoán.
+- **Bằng chứng:** `docs/06_ai_engineering/PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, `eval/results/performance_6f/`.

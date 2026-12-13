@@ -689,3 +689,25 @@ Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không cò
 **Dấu vân tay.** Băm mẫu prompt cho biết một phiên bản prompt đã được dùng. Băm không chứng minh nội dung cụ thể đã được gửi đi, và không thay thế việc lưu trữ đầy đủ khi điều tra.
 
 **Ảnh chụp và số lượng.** Một bộ xuất bằng chứng có số lượng cố định. Khi thêm rủi ro, con số đó phải được cập nhật có chủ ý, có chú thích, và không được hạ kiểm thử để che lỗi. Lần chạy lỗi đầu tiên của Phase 6E là ví dụ.
+
+## Bài học Phase 6F: đo đúng trước khi tối ưu
+
+**Vì sao cần.** Một con số đẹp chưa phải bằng chứng. Phase 6F bắt đầu bằng giả thuyết rằng một ngữ cảnh WebGL ẩn tốn tài nguyên. Đo trực tiếp cho thấy giả thuyết sai. Nếu tối ưu theo kiểm kê ban đầu, hệ thống sẽ bị thay đổi mà không có lợi ích.
+
+**Các điểm kỹ thuật:**
+
+| Chỉ số | Vì sao không tin được khi dùng riêng |
+|---|---|
+| Tốc độ `requestAnimationFrame` | Đo lịch trình trình duyệt, không đo việc vẽ. Nếu không có lượt vẽ, FPS vẫn có thể báo cao |
+| Số thẻ `canvas` | Thẻ ẩn không có ngữ cảnh đang hoạt động. Phải đếm ngữ cảnh sống song song |
+| Thời gian CPU gửi lệnh vẽ | Không phải thời gian GPU. Trên SwiftShader, chỉ là tín hiệu tương đối |
+
+**Nén không mất dữ liệu.** Lệnh nén mặc định của một công cụ có thể lượng tử hóa vị trí và pháp tuyến. Cách kiểm chứng đúng là so sánh số từng đỉnh và tập tam giác, không so bằng mắt. So sánh chỉ số bị lệch nếu chỉ số đỉnh đã được sắp xếp lại, nên phải so sánh theo đỉnh.
+
+**Tách gói có giá.** Tải lười giảm tải ban đầu nhưng làm chậm khung hình đầu. Đây là đánh đổi cần ghi rõ, không nên coi là cải thiện thuần túy.
+
+**Trạng thái nhớ trong thành phần bị gỡ.** Khi thành phần 3D được gắn lại, camera trở về mặc định. Nếu người dùng thấy khung nhìn đổi, cần ghi nhớ trạng thái ở cấp phiên trang, không ở cấp thành phần.
+
+**Lỗi môi trường dễ nhầm với lỗi sản phẩm.** Một lần chạy có 9 lỗi WebSocket vì nguồn gốc không nằm trong danh sách cho phép. Lần chạy đó được giữ làm bằng chứng có nhãn, và kiểm tra lại được thực hiện sau khi cấu hình đúng.
+
+**Điều chưa được chứng minh:** hiệu năng trên GPU thật và thiết bị di động. Mọi số liệu Phase 6F là SwiftShader.

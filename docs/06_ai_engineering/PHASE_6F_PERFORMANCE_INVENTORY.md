@@ -191,3 +191,15 @@ Mục tiêu 30 fps trong `HARDWARE_BENCHMARK_V4.md` **chưa được xác nhận
 - Đề xuất Phase 6F: `PHASE_6F_PROPOSAL.md`.
 - Hướng dẫn đo phần cứng thật: `docs/08_quality_assurance/HARDWARE_BENCHMARK_V4.md`.
 - Tài liệu Digital Twin: `docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md`.
+
+## Đính chính 2026-12-13: giả thuyết về ngữ cảnh WebGL ẩn (P1)
+
+Kiểm kê ban đầu ghi rằng khung vẽ nhà mẫu cũ vẫn giữ một ngữ cảnh WebGL sống khi ở chế độ Living. **Đo bằng công cụ P0 không xác nhận điều này.** Số liệu đầy đủ nằm trong `PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, mục 4.1.
+
+- Chế độ Living có **một** ngữ cảnh WebGL sống, cả trước và sau thay đổi.
+- Ngữ cảnh nhà mẫu cũ đã bị mất (`lost: true`) và tách khỏi DOM. Thẻ `canvas` ẩn 300×150 không có ngữ cảnh đang hoạt động.
+- Hai ngữ cảnh được tạo nhưng chỉ một sống ở cả hai chế độ. Nguyên nhân của việc tạo hai ngữ cảnh chưa được xác minh.
+
+**Hệ quả:** P1 không được triển khai. Tiêu chí "ngữ cảnh WebGL về 1" đã đạt trước khi thay đổi. Tiêu chí "thẻ `canvas` về 1" đạt qua P2, vì P2 gỡ thẻ canvas ẩn. Cách này không thay đổi số ngữ cảnh GPU.
+
+**Nguyên tắc còn giữ:** chỉ gỡ thành phần nhà mẫu cũ khi có bằng chứng về lợi ích. Nhãn nhà mẫu cũ là portal vào canvas, nên mọi thay đổi về vòng đời canvas phải được kiểm tra nhãn trước.
