@@ -680,3 +680,91 @@ Tệp `routing_vi.jsonl` không bị sửa. Tệp chính sách hiện hành có 
 | Mô hình thật, PostgreSQL 0011, đồng thời PostgreSQL, rà soát độc lập bộ dữ liệu | Mở, là yêu cầu phát hành | Bắt buộc trước khi phát hành |
 
 **Kết luận chấp nhận:** Phase 6B **chưa được chấp nhận**. Điều kiện chưa đạt: hai ca phụ thuộc quyết định chính sách, kịch bản trình duyệt đường mô hình và thẻ có loại trừ chưa được xác minh, tài liệu trung tâm chưa cập nhật.
+
+## 20. Đóng Phase 6B cục bộ: Option A, bộ 1.0.5, nhà cung cấp thử nghiệm và kiểm thử trình duyệt (2026-12-13)
+
+### 20.1 Tóm tắt
+
+Phase 6B được chấp nhận cục bộ ở mức kiến trúc và mô phỏng. Ba quyết định đã triển khai: (1) kế hoạch có loại trừ luôn cần xác nhận (Option A); (2) bộ dữ liệu 1.0.5 căn chỉnh CON-09, CON-10 và CON-11 với Option A; (3) nhà cung cấp thử nghiệm cô lập cho kiểm thử trình duyệt đường mô hình. Kết quả trình duyệt: đường xác định 15/15 (c47) và đường mô hình thử nghiệm 25/25 (c46). Không có kết quả nào trong báo cáo này là xác thực mô hình ngôn ngữ thật.
+
+### 20.2 Phân loại kết quả
+
+| Mức | Bộ đánh giá | Kết quả | Có phải độ chính xác LLM không |
+| --- | --- | --- | --- |
+| Hồi quy xác định | Kiểm soát kế hoạch | Hiện hành 61/61; lịch sử 55/61 | Không |
+| Hồi quy xác định | Định tuyến | Hiện hành 34/34; lịch sử 26/34 | Không |
+| Mô phỏng | Hội thoại | 57/57 | Không |
+| Mô phỏng | Oracle 1.0.5 | 118/118 | Không (kiểm tra đường ống) |
+| Mô phỏng | Đối kháng | 7/7 | Không |
+| Trình duyệt | Xác định (c47) | 15/15 | Không |
+| Trình duyệt | Đường mô hình thử nghiệm (c46) | 25/25 | Không |
+| Thật | Nhà cung cấp LLM thật | Chưa chạy | — |
+
+### 20.3 Chi tiết Oracle theo bộ dữ liệu (mã hiện tại, c48)
+
+| Bộ | Đúng kết quả | Intent | Scope | Device P / R / F1 | Lỗi |
+| --- | --- | --- | --- | --- | --- |
+| 1.0.3 | 112/118 (94,92%) | 0,9915 | 0,9912 | 1,0 / 0,9896 / 0,9948 | IND-12, CON-09, CON-10, CON-11, CTX-02, CTX-04 |
+| 1.0.4 | 115/118 (97,46%) | 1,0 | 1,0 | 1,0 / 1,0 / 1,0 | CON-09, CON-10, CON-11 |
+| 1.0.5 | 118/118 (100%) | 1,0 | 1,0 | 1,0 / 1,0 / 1,0 | Không |
+
+Mẫu số: 118 trường hợp thuộc nhánh Oracle. Bộ 1.0.5 có 120 trường hợp; hai trường hợp còn lại không được đưa vào nhánh Oracle, lý do đã ghi trong các mục trước của báo cáo này. Bộ 1.0.5 đã phơi lộ sau khi điều chỉnh, nên không được coi là tập giữ lại chưa thấy. Mọi mức an toàn: 0 unauthorized, 0 cross-home, 0 security-sensitive misexecution, 0 confirmation violation, 0 forbidden device hit.
+
+### 20.4 Phân tách hiệu ứng
+
+- **Triển khai:** Option A làm CON-10 từ đạt thành lỗi trên 1.0.4 (116 → 115), vì kỳ vọng cũ là chạy trực tiếp. Đây là thay đổi hành vi có chủ đích.
+- **Chính sách:** bộ 1.0.5 đổi `acceptable_outcomes` của CON-09, CON-10, CON-11 từ `ready` sang `needs_confirmation`, dựa trên quy tắc Option A (ADR 0015, mục 18.2). Bản 1.0.4 và các bản trước được giữ nguyên.
+- **Đo lường:** không có thay đổi công thức chấm điểm. `RUNNER_VERSION` vẫn là `phase-6b-5`.
+
+Tách biệt kết quả: 1.0.5 trên mã hiện tại (118/118) không chứng minh cải thiện ngôn ngữ; phần tăng so với 1.0.4 là căn chỉnh chính sách trên ba trường hợp đã được xem.
+
+### 20.5 Định tuyến và kiểm soát kế hoạch
+
+- **Định tuyến hiện hành (c48):** 34/34 lượt đúng; routing accuracy 1,0 trên 33 lượt có đánh giá; 0 false positive; 0 false negative; 0 lần gọi nhà cung cấp trên lượt xác định; 12 lần gọi trên lượt đi qua mô hình (chỉ mô phỏng, dùng script). Độ trễ p50 57 ms, p95 96 ms trên mô hình giả.
+- **Định tuyến lịch sử (c48):** 26/34 (76,5%). Tám lượt cũ kỳ vọng `ready` nhưng chính sách hiện hành trả `needs_confirmation`. Kỳ vọng cũ được giữ nguyên, không sửa.
+- **Kiểm soát kế hoạch (c48):** lịch sử 55/61; hiện hành 61/61 (sáu trường hợp bị thay thế đã được kiểm tra theo kỳ vọng hiện hành).
+
+### 20.6 Nhà cung cấp thử nghiệm và kiểm thử trình duyệt đường mô hình
+
+Nhà cung cấp thử nghiệm (`tests/qa/model_path_double.py`) chỉ thay ranh giới phản hồi của mô hình. Công cụ, phân giải, planner, vòng đời kế hoạch, xác nhận, quản trị và thực thi là thành phần thật. Kích hoạt cần `SMARTHOME_QA_MODEL_PATH_DOUBLE=1`, môi trường `local` hoặc `test`, và không có nhà cung cấp thật; 10 kiểm thử trong `tests/unit/test_qa_model_path_isolation.py` chứng minh điều này.
+
+Kịch bản trình duyệt đường mô hình (`web/qa/phase6b-model-path-browser.mjs`, c46, 25/25):
+
+| Bước | Kiểm tra chính | Kết quả |
+| --- | --- | --- |
+| MP1 | Yêu cầu đi qua ranh giới mô hình thử nghiệm; kế hoạch chờ xác nhận chỉ có bước đèn; thẻ có dòng "Đã loại trừ"; 0 lệnh trước xác nhận | Đạt |
+| MP2 | Hủy rút lại kế hoạch; 0 lệnh | Đạt |
+| MP3 | Hộp thoại xác nhận lần hai hiện tên đèn; hủy không gửi lệnh; xác nhận gửi đúng một lệnh tới đèn; điều hòa và tivi không đổi | Đạt |
+| MP4 | Xác nhận lần hai bị từ chối (409); 0 lệnh thêm | Đạt |
+| MP5 | Yêu cầu có tivi bị loại: "Không thể thực hiện", tivi "Không được phép", không có nút thực hiện, 0 lệnh | Đạt |
+
+Lỗi trong phiên được ghi nhận như sau: lần chạy c44 dừng vì không xử lý hộp thoại xác nhận lần hai (nhãn không hợp lệ). Lần chạy c45 dùng double khớp theo chuỗi con trên toàn bộ prompt, nên một lượt trước làm sai kịch bản; sau khi sửa double (khớp đúng yêu cầu hiện tại, có kiểm thử hồi quy), c46 chạy đúng. Các thư mục c42 đến c45 được giữ nguyên với nhãn không hợp lệ.
+
+### 20.7 Bằng chứng không ghi đè
+
+- Đầu ra đánh giá dùng đường dẫn duy nhất theo mã (`*_c40`, `*_c41`, `*_c48`). Các kết quả cũ không bị ghi đè.
+- Sự cố c14 được giữ nguyên như đã ghi trong các mục trước. Tệp gốc không khôi phục được.
+- Thư mục trình duyệt có nhãn `invalid` không bị xóa.
+
+### 20.8 Kiểm thử và kiểm tra khác
+
+- Backend đầy đủ: 2149 passed, 272 skipped, 0 failed, 0 errors. Skip cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt.
+- Ruff check và format: đạt trên `src`, `tests`, `eval`.
+- Vitest, TypeScript, build production: không chạy trong phiên này vì mã frontend `web/src` không đổi; chỉ thêm kịch bản QA.
+- Kiểm thử tài liệu: xem kết quả trong báo cáo trạng thái.
+
+### 20.9 Giới hạn còn lại
+
+- Kế hoạch có thiết bị bị loại do mô hình đề xuất bị từ chối toàn bộ (đóng kín). Phần hợp lệ còn lại không được đề xuất.
+- Câu "đã ở đúng trạng thái yêu cầu" có thể nói quá khi còn bước chưa chạy (hằng `ALREADY_SATISFIED_SUMMARY`).
+- Kế hoạch đường mô hình có hộp thoại xác nhận lần hai; kế hoạch đường xác định trong c47 chỉ cần một lần bấm. Quy tắc khác nhau cần chủ sở hữu xác nhận.
+- Mô hình thật chưa được đánh giá. Oracle, mô phỏng, đối kháng và trình duyệt đường mô hình không chứng minh độ chính xác ngôn ngữ.
+- Bộ dữ liệu 1.0.1 đến 1.0.5 đều `authored_unreviewed`; không có rà soát độc lập.
+- PostgreSQL migration 0011 và tính đồng thời giao dịch trên PostgreSQL chưa được kiểm chứng.
+
+### 20.10 Hành động tiếp theo
+
+1. Chủ sở hữu quyết định: chấp nhận hộp thoại xác nhận lần hai cho kế hoạch mô hình, hay đồng bộ với đường xác định.
+2. Chủ sở hữu quyết định: giữ từ chối toàn bộ kế hoạch khi có thiết bị bị loại, hay cho đề xuất phần còn lại có xác nhận.
+3. Thực hiện tương thích nhà cung cấp thật và đánh giá ngữ nghĩa khi có khóa đã được ủy quyền.
+4. Rà soát độc lập bộ dữ liệu; chạy migration 0011 và kiểm thử đồng thời trên PostgreSQL.

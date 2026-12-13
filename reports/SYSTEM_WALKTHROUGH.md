@@ -380,3 +380,27 @@ flowchart TD
 ```
 
 Mỗi bước chờ xác nhận không bao giờ chạy trước khi duyệt. Bước đã đúng sẵn không được đưa vào kế hoạch. Xem ADR 0015 mục 13 và 14.
+
+## Xác nhận kế hoạch có loại trừ (Phase 6B, chấp nhận cục bộ, 2026-12-13)
+
+Luồng dưới đây áp dụng cho yêu cầu có loại trừ như "bật đèn trần phòng khách, ngoài điều hòa ra". Mọi bước đều đi qua cùng một vòng đời kế hoạch và cùng một bộ quản trị.
+
+```mermaid
+flowchart TD
+    A[Yêu cầu của chủ nhà] --> B{Bộ định tuyến xác định<br/>hiểu đầy đủ?}
+    B -- Có, không có loại trừ --> C[Kế hoạch chạy trực tiếp<br/>nếu đúng một bước]
+    B -- Không --> D[Mô hình đề xuất khung ý định<br/>qua công cụ chỉ đọc]
+    D --> E[Phân giải theo phạm vi thật<br/>loại trừ có cấu trúc]
+    E -- Không chắc --> F[Hỏi lại: fail closed]
+    E -- Chắc --> G[Kế hoạch chờ xác nhận<br/>hiện thiết bị, giá trị, loại trừ]
+    G --> H{Chủ nhà xác nhận?}
+    H -- Không --> I[Hủy: không gửi lệnh]
+    H -- Có --> J[Kiểm tra lại quyền, chính sách, trạng thái]
+    J -- Đổi trạng thái hoặc quyền --> K[Yêu cầu xác nhận lại]
+    J -- Hợp lệ --> L[Gửi lệnh đúng kế hoạch đã hiển thị]
+```
+
+- **Bước dừng quan trọng nhất:** giữa G và L không có lệnh nào được gửi. Lần bấm thứ hai hoặc xác nhận lặp lại bị từ chối (409) và không tạo thêm lệnh.
+- **Thiết bị bị loại:** dòng "Đã loại trừ, sẽ không thay đổi" hiện trong thẻ. Nếu mô hình đề xuất thiết bị bị loại, toàn bộ kế hoạch bị từ chối và không ai có thể xác nhận. Đây là lựa chọn đóng kín, còn chờ quyết định của chủ sở hữu.
+- **Hai lần xác nhận:** kế hoạch đường mô hình có hộp thoại xác nhận lần hai vì bước có `require_confirmation`. Kế hoạch đường xác định trong kiểm thử c47 chỉ cần một lần bấm. Quy tắc này còn chờ duyệt.
+- **Giới hạn:** kịch bản trình duyệt dùng mô hình thử nghiệm cố định. Không có kết quả nào trong mục này là xác thực LLM thật.

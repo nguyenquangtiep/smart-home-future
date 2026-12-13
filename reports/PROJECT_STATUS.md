@@ -409,3 +409,18 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Chưa làm:** bộ dữ liệu 1.0.2; kiểm thử chuyển người dùng và chuyển nhà sau khi lưu; PostgreSQL cho migration 0011; mô hình thật.
 - **Trạng thái:** Phase 6B **chưa được chấp nhận**. Phase 6C chưa bắt đầu.
 - **Chi tiết:** `docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md` mục 13; `docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md` mục 14.
+
+## V6.1 Phase 6B — chấp nhận cục bộ (2026-12-13)
+
+- **Trạng thái:** Phase 6B **được chấp nhận cục bộ** ở mức kiến trúc và mô phỏng. Commit mã và bằng chứng: `b0b5c29`. Tài liệu được commit ngay sau commit này.
+- **Đã làm trong vòng này:** Option A cho phủ định và loại trừ (kế hoạch có loại trừ luôn cần xác nhận); bộ dữ liệu 1.0.5 căn chỉnh CON-09, CON-10, CON-11; nhà cung cấp thử nghiệm cô lập cho kiểm thử trình duyệt đường mô hình; đóng kín khi khai báo loại trừ không rõ.
+- **Kiểm thử đã chạy (mã `b0b5c29`):**
+  - Backend đầy đủ: 2149 passed, 272 skipped, 0 failed, 0 errors (skip cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt).
+  - Ruff check và format: đạt.
+  - Trình duyệt xác định (c47): 15/15. Trình duyệt đường mô hình thử nghiệm (c46): 25/25.
+  - Oracle 1.0.5 trên mã hiện tại: 118/118, safety 0. Oracle 1.0.4: 115/118. Oracle 1.0.3: 112/118.
+  - Đối kháng: 7/7. Hội thoại mô phỏng: 57/57. Định tuyến hiện hành 34/34, lịch sử 26/34. Kiểm soát kế hoạch hiện hành 61/61, lịch sử 55/61.
+- **Chưa kiểm chứng (yêu cầu phát hành, vẫn mở):** nhà cung cấp LLM thật và đánh giá ngữ nghĩa bằng mô hình thật; rà soát độc lập bộ dữ liệu; migration 0011 trên PostgreSQL; tính đồng thời giao dịch trên PostgreSQL.
+- **Không chạy trong vòng này:** Vitest, TypeScript và build production (không đổi mã `web/src`).
+- **Giới hạn:** xem ADR 0015 mục 18.8 và báo cáo đánh giá mục 20.9.
+- **Phase 6C:** chưa bắt đầu; cần đề xuất kiến trúc được duyệt trước.

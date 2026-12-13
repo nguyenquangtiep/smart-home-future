@@ -171,3 +171,13 @@ Phase 6B **chưa được chấp nhận**. Điều kiện còn thiếu là hai q
 Người dùng nay thấy đầy đủ những gì họ sẽ duyệt: thiết bị, bước, giá trị, trạng thái hiện tại, loại trừ và ghi chú. Kế hoạch được lưu trên máy chủ qua cùng vòng đời với các kế hoạch khác, và băm nội dung bao gồm cả ghi chú. Một câu lệnh có nhiều phần được hiểu thành nhiều mệnh đề; mỗi phần phải có ít nhất một bước, nếu không yêu cầu bị hỏi lại thay vì chạy phần còn lại. Loại trừ không được suy ra từ từ ngữ đơn thuần: nếu câu có từ loại trừ mà không có loại trừ khai báo, yêu cầu bị đóng.
 
 Kết quả đo được: đúng kết quả Oracle 75,8%, nhưng còn 32 ca lỗi và bộ dữ liệu 1.0.2 chưa được tạo. Phase 6B chưa được chấp nhận. Xem `reports/PROJECT_STATUS.md` và ADR 0015 mục 14.
+
+## V6.1 Phase 6B — chấp nhận cục bộ (2026-12-13)
+
+Phase 6B đã hoàn thành ở mức kiến trúc và mô phỏng. Hệ thống hiểu yêu cầu có loại trừ, đề xuất kế hoạch chờ xác nhận có thể xem, và không gửi lệnh nào trước khi chủ nhà xác nhận. Điều này đúng cho cả đường xác định lẫn đường mô hình thử nghiệm.
+
+- **Loại trừ:** thiết bị bị loại không bao giờ nằm trong kế hoạch chạy được. Kế hoạch có loại trừ luôn cần xác nhận, kể cả khi còn một bước.
+- **Từ chối an toàn:** khi không chắc phạm vi hoặc thiết bị bị loại, hệ thống hỏi lại thay vì đoán.
+- **Bằng chứng:** trình duyệt đường xác định 15/15; trình duyệt đường mô hình thử nghiệm 25/25 (không phải mô hình thật).
+- **Giới hạn chính:** chưa đánh giá bằng mô hình ngôn ngữ thật; bộ dữ liệu chưa được người khác rà soát; PostgreSQL chưa được kiểm chứng.
+- **Tiếp theo:** duyệt hai quyết định mở về hộp thoại xác nhận lần hai và về việc từ chối toàn bộ kế hoạch khi có thiết bị bị loại. Phase 6C chỉ bắt đầu sau khi đề xuất được duyệt.

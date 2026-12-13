@@ -594,3 +594,31 @@ Trước khi phát hành, cần đủ bốn điều: (1) hồi quy xác định 
 **Kiểm tra thất bại của bộ đánh giá.** Hai ca được ghi là vi phạm an toàn nhưng thực ra đề xuất giả lập chưa bao giờ được xử lý: bộ định tuyến trả lời trước. Điều tra bằng kiểm thử trực tiếp đường mô hình cho thấy hành vi đúng. Bài học: một số liệu xấu phải được truy đến nguyên nhân trước khi sửa mã hoặc nhãn.
 
 **Vì sao đạt 75,8% vẫn chưa được chấp nhận?** Còn 32 ca lỗi chưa được giải thích đầy đủ, và bộ dữ liệu 1.0.2 chưa được tạo. Một con số tổng không thể bù cho một điều kiện an toàn chưa đạt.
+
+## Bài học Phase 6B: loại trừ, xác nhận và bằng chứng không ghi đè (2026-12-13)
+
+### Loại trừ là ràng buộc có cấu trúc, không phải từ khóa
+
+Đoán loại trừ từ các từ như "trừ", "ngoài", "không" là dễ sai. Cùng một từ có thể là phủ định, loại trừ, hoặc chỉ là ngữ cảnh. Cách đúng là để mô hình khai báo `exclude_device_ids` trong khung ý định có cấu trúc, rồi để mã xác định kiểm tra thiết bị có tồn tại, có thuộc phạm vi không, và có bị loại khỏi kế hoạch không. Nếu không chắc, hệ thống hỏi lại (fail closed).
+
+### Kiểm thử đường mô hình mà không gọi mô hình thật
+
+Nhà cung cấp thử nghiệm chỉ thay phần trả lời của mô hình. Mọi thành phần còn lại (công cụ, phân giải, vòng đời kế hoạch, xác nhận, quản trị) là thật. Điều quan trọng là nó không được kích hoạt ở môi trường sản xuất, và phải có kiểm thử chứng minh điều đó. Kết quả chỉ chứng minh đường ống hoạt động, không chứng minh mô hình hiểu ngôn ngữ.
+
+### Căn chỉnh chính sách và tự kiểm tra đường ống
+
+Bộ 1.0.5 đổi ba kỳ vọng từ `ready` sang `needs_confirmation` sau khi chính sách thay đổi. Đây là căn chỉnh chính sách, không phải cải thiện mô hình. Cách làm đúng là: ghi lý do độc lập với kết quả quan sát, giữ bản cũ, và báo cáo riêng phần chính sách và phần triển khai. Oracle 118/118 trên bộ đã phơi lộ chỉ là kiểm tra đường ống.
+
+### Bằng chứng không ghi đè
+
+Mỗi lần chạy đánh giá dùng đường dẫn có mã (`_c40`, `_c41`, `_c48`). Một lần chạy lỗi được đổi tên thành nhãn không hợp lệ thay vì xóa. Một lần chạy bị ghi đè không khôi phục được: đó là sự cố c14, và tài liệu phải ghi rõ điều đó thay vì giả vờ như chưa có.
+
+### Vòng lặp lỗi trong phiên
+
+- Một kiểm thử trình duyệt báo lỗi vì nhà cung cấp thử nghiệm khớp chuỗi con trên toàn bộ prompt, nên lượt trước làm sai kịch bản. Sửa: chỉ khớp yêu cầu hiện tại, kèm kiểm thử hồi quy.
+- Một kiểm thử trình duyệt khác dừng vì không xử lý hộp thoại xác nhận lần hai. Lần chạy đó được giữ lại và gắn nhãn không hợp lệ.
+- Kiểm tra định dạng tự động làm đổi một số dòng; cần chạy lại kiểm thử sau mỗi thay đổi hình thức.
+
+### Điều chưa được chứng minh
+
+Mô hình thật, rà soát độc lập bộ dữ liệu, PostgreSQL migration 0011 và tính đồng thời PostgreSQL vẫn là yêu cầu phát hành mở.

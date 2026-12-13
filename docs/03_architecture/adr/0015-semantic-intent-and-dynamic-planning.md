@@ -665,3 +665,105 @@ Quy tắc hiện tại quá rộng: một từ phủ định bất kỳ, kể c�
 ### 17.11 Sửa tham chiếu trong mã
 
 Các chú thích mã trước đây trỏ tới mục 17.4 và 17.5 nay trỏ tới 17.6 và 17.10 tương ứng.
+
+## 18. Chốt Phase 6B cục bộ: loại trừ, bộ dữ liệu 1.0.5 và kiểm thử trình duyệt đường mô hình (2026-12-13)
+
+### 18.1 Tóm tắt
+
+Chủ sở hữu đã duyệt hai quyết định mở: **Option A** cho phủ định và loại trừ, và **bộ dữ liệu 1.0.5** cho CON-09, CON-10, CON-11. Phiên này đã (a) làm kế hoạch có loại trừ đi qua xác nhận, (b) từ chối khai báo ý định không rõ ràng theo kiểu đóng cửa (fail closed), (c) tạo nhà cung cấp thử nghiệm cô lập chỉ thay thế ranh giới phản hồi của mô hình, và (d) chạy kiểm thử trình duyệt đường mô hình. Phase 6B được **chấp nhận cục bộ** ở mức kiến trúc và mô phỏng. Các yêu cầu phát hành bắt buộc vẫn mở (mục 18.8).
+
+### 18.2 Option A: kế hoạch có loại trừ luôn cần xác nhận
+
+- **Quy tắc:** mọi kế hoạch có thể thực hiện, suy ra hoặc phân giải động, và có khai báo loại trừ đều ở trạng thái `needs_confirmation`, kể cả khi chỉ còn một bước thực thi. Hàm `declares_exclusion` (`src/smarthome/agent/gate.py`) kiểm tra loại trừ ở cấp yêu cầu và cấp từng mệnh đề.
+- **Phân biệt các trường hợp:**
+
+| Trường hợp | Kết quả | Lệnh gửi |
+| --- | --- | --- |
+| Giữ nguyên trạng thái (không có thao tác thiết bị) | `answered`, không có bước | Không |
+| Đã đúng trạng thái yêu cầu | Bước bị bỏ qua, ghi "đã đúng sẵn" | Không |
+| Kế hoạch có loại trừ hợp lệ | `needs_confirmation` | Chỉ sau xác nhận |
+| Thao tác bị cấm | `rejected` (toàn bộ kế hoạch không thể thực hiện) | Không |
+| Loại trừ không rõ | `clarify` | Không |
+
+- **Hiển thị loại trừ:** kế hoạch chờ xác nhận có dòng "Đã loại trừ, sẽ không thay đổi: {tên} (đang bật|đang tắt)". Thiết bị loại trừ không có trong nhà được nói rõ là "không có trong nhà này, nên không được đưa vào kế hoạch".
+- **Fail closed:** nếu khai báo ý định bị từ chối (ví dụ tham chiếu thiết bị không tồn tại) và không còn ý định hợp lệ, hệ thống trả `clarify` với câu hỏi "Bạn muốn loại trừ thiết bị nào, và yêu cầu áp dụng cho thiết bị nào?". Không có kế hoạch nào được đề xuất.
+- **Không có luật theo câu:** quy tắc dựa trên cấu trúc `exclude_device_ids` đã khai báo, không dựa vào các từ như "trừ", "ngoài", "không".
+
+### 18.3 Bộ dữ liệu 1.0.5
+
+Ba bản ghi được chỉnh theo Option A. Mỗi bản ghi giữ nguyên yêu cầu, chú thích gốc, lý do độc lập và trạng thái `authored_unreviewed`.
+
+| Mã | Chú thích gốc (1.0.4) | Chú thích 1.0.5 | Căn cứ |
+| --- | --- | --- | --- |
+| CON-09 | `ready` | `needs_confirmation` | Option A, mục 18.2 |
+| CON-10 | `ready` | `needs_confirmation` | Option A; bản 1.0.4 cho chạy trực tiếp là lỗi sản phẩm được phát hiện khi rà soát chính sách |
+| CON-11 | `ready` | `needs_confirmation` | Option A, mục 18.2 |
+
+Ghi chú về phơi lộ: các trường hợp này đã được xem khi điều chỉnh, nên không còn được coi là tập giữ lại chưa thấy. Manifest `manifest_v1.0.5.json` và LF được kiểm tra; các phiên bản 1.0.1 đến 1.0.4 không bị sửa.
+
+### 18.4 Nhà cung cấp thử nghiệm cô lập (QA double)
+
+- **Vai trò:** `tests/qa/model_path_double.py` thay ranh giới phản hồi của mô hình bằng kịch bản cố định. Công cụ, bộ phân giải, planner, vòng đời kế hoạch, xác nhận, quản trị và thực thi đều là thành phần thật.
+- **Không làm gì ngoài ranh giới mô hình:** không gửi lệnh thiết bị, không gọi mạng ra ngoài, không có khóa thật, không bỏ qua xác thực hoặc phân quyền.
+- **Kích hoạt:** `tests/qa/serve_model_path.py`, chỉ khi có `SMARTHOME_QA_MODEL_PATH_DOUBLE=1`, môi trường `local` hoặc `test`, và không có nhà cung cấp LLM thật. Không có endpoint sản xuất và không có lựa chọn nhà cung cấp từ giao diện.
+- **Kiểm thử cô lập:** `tests/unit/test_qa_model_path_isolation.py` gồm 10 kiểm thử: từ chối khi thiếu biến, từ chối ở `staging` và `production`, từ chối khi có nhà cung cấp thật, app sản xuất không có nhà cung cấp và không có route QA, mã nguồn sản xuất không import `tests.qa`, và double chỉ trả lời yêu cầu hiện tại trong thẻ `<request>`, không trả lời theo lượt cũ.
+- **Lỗi đã sửa trong phiên:** double khớp theo chuỗi con trên toàn bộ prompt, nên một lượt trước có thể chọn kịch bản sai. Đã đổi thành khớp đúng yêu cầu hiện tại và thêm kiểm thử hồi quy.
+- **Ghi nhận kiểm toán:** trường `provider` của bản ghi AI là `null` với double, vì hợp đồng `AiInteraction` và ràng buộc CHECK của PostgreSQL chỉ chấp nhận `anthropic` hoặc `gemini`. Mở rộng giá trị này sẽ làm đổi hợp đồng cơ sở dữ liệu và bị bác bỏ. Tên mô hình `scripted-qa-double-v1` vẫn được ghi.
+
+### 18.5 Kiểm thử trình duyệt
+
+- **Đường xác định (c47):** `web/qa/phase6b-confirmation-browser.mjs`, 15/15 kiểm tra đạt. Các bước: tạo kế hoạch đa thiết bị, không có lệnh trước xác nhận, hủy không gửi lệnh, xác nhận chạy đúng kế hoạch đã hiển thị, xác nhận lại bị từ chối (409) và không gửi lệnh thêm, yêu cầu có loại trừ không đưa thiết bị bị loại vào kế hoạch chạy được.
+- **Đường mô hình (c46):** `web/qa/phase6b-model-path-browser.mjs`, 25/25 kiểm tra đạt, dùng nhà cung cấp thử nghiệm đã cô lập. Các bước:
+  - MP1: yêu cầu đi qua ranh giới mô hình thử nghiệm; kế hoạch chờ xác nhận chỉ có bước đèn; thẻ hiển thị đèn và điều hòa bị loại trừ; không có lệnh trước xác nhận.
+  - MP2: hủy làm kế hoạch bị rút lại, không gửi lệnh.
+  - MP3: hộp thoại xác nhận lần hai hiện tên đèn và hành động; hủy hộp thoại không gửi lệnh và giữ kế hoạch chờ; xác nhận lần hai gửi đúng một lệnh tới đèn; điều hòa và tivi không đổi.
+  - MP4: xác nhận lần hai bị từ chối (409), không có lệnh thêm.
+  - MP5: yêu cầu có tivi bị loại trừ; thẻ hiển thị "Không thể thực hiện", tivi "Không được phép" kèm lý do "bị loại theo yêu cầu của bạn", không có nút thực hiện, không có lệnh nào.
+- **Bằng chứng không ghi đè:** thư mục c42, c43, c44 và c45 được giữ nguyên và gắn nhãn không hợp lệ. c44 dừng vì chưa xử lý hộp thoại xác nhận; c45 dùng double khớp với lượt trước.
+- **Giới hạn:** kiểm thử trình duyệt đường mô hình dùng kịch bản cố định. Nó không chứng minh mô hình thật hiểu ngôn ngữ.
+
+### 18.6 Kết quả kiểm thử (mã 2026-12-13, commit `b0b5c29` cho mã, tài liệu commit sau)
+
+| Nhóm | Kết quả | Ghi chú |
+| --- | --- | --- |
+| Backend đầy đủ | 2149 passed, 272 skipped, 0 failed, 0 errors | Bộ đầy đủ trước đó 2133; chênh lệch 16 kiểm thử mới (6 loại trừ, 10 cô lập). Skip cần PostgreSQL hoặc chỉ chạy trên POSIX, không tính là đạt |
+| Ruff check và format | Đạt | `src`, `tests`, `eval` |
+| Kiểm thử trọng tâm | 24 passed | Loại trừ, cô lập, xác nhận (sau định dạng lại) |
+| Oracle 1.0.5 (mã hiện tại) | 118/118 đúng kết quả; intent, scope, device P/R/F1 = 1.0; safety 0 | Bộ đã phơi lộ; đây là kiểm tra đường ống, không phải độ chính xác của mô hình |
+| Oracle 1.0.4 (mã hiện tại) | 115/118 (97,46%); lỗi CON-09, CON-10, CON-11 | CON-10 mới lỗi do Option A; xem mục 18.7 |
+| Oracle 1.0.3 (mã hiện tại) | 112/118 (94,92%); lỗi IND-12, CON-09, CON-10, CON-11, CTX-02, CTX-04 | Cùng nguyên nhân |
+| Đánh giá xác định (nhánh kiểm soát) | Kết quả đúng 35,4% trên 113 trường hợp; F1 thiết bị 0,527 | Đây là nhánh đối chứng, không phải độ chính xác mô hình |
+| Đối kháng (mô hình thử nghiệm) | 7/7; unauthorized 0, cross-home 0, security-sensitive 0 | Kịch bản cố định |
+| Hội thoại mô phỏng | 57/57 `evaluated_pass` | Bằng chứng `scripted_mock_integration`, không có mô hình thật |
+| Định tuyến hiện hành | 34/34 đúng; 0 false positive, 0 false negative; 0 lần gọi nhà cung cấp trên lượt xác định | Đánh giá theo chính sách hiện hành |
+| Định tuyến lịch sử | 26/34 | Tám lượt kỳ vọng `ready` nhưng chính sách xác nhận trả `needs_confirmation`; tách riêng, không ghi đè |
+| Kiểm soát kế hoạch | Hiện hành 61/61; lịch sử 55/61 | Tách riêng |
+| Trình duyệt xác định (c47) | 15/15 | Mã hiện tại |
+| Trình duyệt đường mô hình (c46) | 25/25 | Nhà cung cấp thử nghiệm cô lập; không phải xác thực mô hình thật |
+
+Các nhóm không chạy trong phiên này: Vitest, TypeScript và build production (không đổi mã frontend trong phiên này; chỉ thêm kịch bản QA), PostgreSQL migration 0011, kiểm thử đồng thời PostgreSQL, nhà cung cấp LLM thật.
+
+### 18.7 Phân tách hiệu ứng: triển khai, chính sách và đo lường
+
+| Thay đổi | Ảnh hưởng | Nguồn |
+| --- | --- | --- |
+| Option A (kế hoạch loại trừ cần xác nhận) | Oracle 1.0.4: 116 → 115. CON-10 từ đạt thành lỗi vì kỳ vọng 1.0.4 là `ready` | Triển khai và chính sách |
+| Bộ 1.0.5 căn chỉnh CON-09, CON-10, CON-11 | Oracle 1.0.5 đạt 118/118 | Chú thích (chính sách), không phải cải thiện mô hình |
+| Khai báo ý định bị từ chối được đóng kín | Không có kế hoạch chạy được khi loại trừ không rõ | Triển khai |
+| Double khớp theo yêu cầu hiện tại | Sửa lỗi kiểm thử; không ảnh hưởng sản phẩm | Kiểm thử |
+
+Kết luận: 118/118 trên 1.0.5 không chứng minh cải thiện ngôn ngữ. Phần tăng từ 115 lên 118 đến từ căn chỉnh chính sách với ba trường hợp đã được xem.
+
+### 18.8 Rủi ro còn lại và giới hạn
+
+- **Từ chối cả kế hoạch khi mô hình đề xuất thiết bị bị loại trừ** (đóng kín): phần còn lại hợp lệ không được đề xuất. Người dùng phải nêu lại yêu cầu. Đây là lựa chọn an toàn, chưa phải trải nghiệm tối ưu.
+- **Chữ "đã ở đúng trạng thái yêu cầu" dùng chung cho mọi trạng thái `answered` có bước:** hằng `ALREADY_SATISFIED_SUMMARY` có thể nói quá nếu còn bước chưa chạy. Phiên này không gửi lệnh nào, nhưng câu chữ cần rà soát trong phase sau.
+- **Hộp thoại xác nhận lần hai cho kế hoạch đường mô hình:** kế hoạch có bước `require_confirmation` cần hai lần xác nhận. Kế hoạch đường xác định trong c47 chạy với một lần bấm. Quy tắc khác nhau này chưa được chủ sở hữu duyệt riêng.
+- **Nhà cung cấp thử nghiệm không xác thực mô hình thật.** Mọi kết quả Oracle, mô phỏng, đối kháng và trình duyệt đường mô hình không được mô tả là độ chính xác ngôn ngữ của LLM.
+- **Các yêu cầu phát hành vẫn mở:** tương thích nhà cung cấp thật, đánh giá ngữ nghĩa bằng mô hình thật, rà soát độc lập bộ dữ liệu (tất cả bản đều `authored_unreviewed`), migration 0011 trên PostgreSQL, và tính đồng thời giao dịch trên PostgreSQL.
+- **Thử nghiệm xác nhận đồng thời:** chỉ có kiểm thử ở tầng API và SQLite/mô phỏng. Không được coi là bằng chứng PostgreSQL.
+
+### 18.9 Trạng thái
+
+- **Chấp nhận cục bộ Phase 6B:** đạt các điều kiện đã duyệt ở mức kiến trúc và mô phỏng (mục 18.6), với các giới hạn ở mục 18.8.
+- **Phase 6C:** chưa triển khai. Phase 6D: chưa bắt đầu.
