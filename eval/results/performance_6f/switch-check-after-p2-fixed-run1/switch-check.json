@@ -1,0 +1,84 @@
+{
+  "steps": [
+    {
+      "step": "legacy, 3D",
+      "canvases": 1,
+      "labels": 90,
+      "activeHouse": "Nhà mẫu hiện tại",
+      "stageRegions": [
+        "Mô hình 3D. Dùng chuột hoặc hai ngón tay"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "switch to living, 3D",
+      "canvases": 1,
+      "labels": 0,
+      "activeHouse": "Nhà Living",
+      "stageRegions": [
+        "Mô hình 3D nhà Living. Dùng chuột hoặc h"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "living, 2D",
+      "canvases": 0,
+      "labels": 0,
+      "activeHouse": "Nhà Living",
+      "stageRegions": [],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "living, back to 3D",
+      "canvases": 1,
+      "labels": 0,
+      "activeHouse": "Nhà Living",
+      "stageRegions": [
+        "Mô hình 3D nhà Living. Dùng chuột hoặc h"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "switch back to legacy, 3D",
+      "canvases": 1,
+      "labels": 90,
+      "activeHouse": "Nhà mẫu hiện tại",
+      "stageRegions": [
+        "Mô hình 3D. Dùng chuột hoặc hai ngón tay"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "legacy, 2D",
+      "canvases": 0,
+      "labels": 90,
+      "activeHouse": "Nhà mẫu hiện tại",
+      "stageRegions": [
+        "Mô hình 3D. Dùng chuột hoặc hai ngón tay"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "legacy, back to 3D",
+      "canvases": 1,
+      "labels": 90,
+      "activeHouse": "Nhà mẫu hiện tại",
+      "stageRegions": [
+        "Mô hình 3D. Dùng chuột hoặc hai ngón tay"
+      ],
+      "errorsSoFar": 0
+    },
+    {
+      "step": "second switch to living, 3D",
+      "canvases": 1,
+      "labels": 0,
+      "activeHouse": "Nhà Living",
+      "stageRegions": [
+        "Mô hình 3D nhà Living. Dùng chuột hoặc h"
+      ],
+      "errorsSoFar": 0
+    }
+  ],
+  "errors": [],
+  "pass": true
+}

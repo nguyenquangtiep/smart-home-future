@@ -1,0 +1,66 @@
+{
+  "label": "before",
+  "house": "living",
+  "quality": "medium",
+  "viewport": {
+    "width": 1440,
+    "height": 960
+  },
+  "rendererNote": "SwiftShader (CPU). Not a physical GPU.",
+  "transferKB": 3013,
+  "transferFiles": [
+    "ModelPage-CVklrDgY.js",
+    "color.webp",
+    "normalgl.jpg",
+    "roughness.jpg",
+    "color-neutral.webp",
+    "normal.webp",
+    "roughness.webp",
+    "sofa-l-silver.glb",
+    "plant-indoor.glb",
+    "approvals"
+  ],
+  "timeToFirstRenderedFrameMs": 894,
+  "idle": {
+    "seconds": 5,
+    "draws": 2328,
+    "triangles": 2431284,
+    "renderedFrames": 4,
+    "renderedFramesPerSecond": 0.8,
+    "trianglesPerRenderedFrame": 607821,
+    "drawCpuMsPerRenderedFrame": 1.55,
+    "newProgramsSeen": 0,
+    "programsInUse": 16
+  },
+  "drag": {
+    "seconds": 67.82,
+    "draws": 25547,
+    "triangles": 27108116,
+    "renderedFrames": 56,
+    "renderedFramesPerSecond": 0.83,
+    "trianglesPerRenderedFrame": 484074,
+    "drawCpuMsPerRenderedFrame": 0.45,
+    "newProgramsSeen": 0,
+    "programsInUse": 16
+  },
+  "webglContexts": {
+    "created": 2,
+    "live": 1
+  },
+  "canvases": [
+    {
+      "width": 300,
+      "height": 150,
+      "visible": false
+    },
+    {
+      "width": 1140,
+      "height": 631,
+      "visible": true
+    }
+  ],
+  "labelNodes": 0,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "consoleErrors": [],
+  "method": "Wrapped WebGL draw calls; rendered frame = animation frame containing a draw call; CPU time inside draw calls."
+}

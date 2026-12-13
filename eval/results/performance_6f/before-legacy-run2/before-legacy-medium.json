@@ -1,0 +1,62 @@
+{
+  "label": "before",
+  "house": "legacy",
+  "quality": "medium",
+  "viewport": {
+    "width": 1440,
+    "height": 960
+  },
+  "rendererNote": "SwiftShader (CPU). Not a physical GPU.",
+  "transferKB": 2878,
+  "transferFiles": [
+    "ModelPage-CVklrDgY.js",
+    "sofa_02.glb",
+    "modern_coffee_table_01.glb",
+    "potted_plant_02.glb",
+    "side_table_01.glb",
+    "normalgl.jpg",
+    "roughness.jpg",
+    "color.jpg",
+    "color.jpg",
+    "normalgl.jpg",
+    "roughness.jpg"
+  ],
+  "timeToFirstRenderedFrameMs": 848,
+  "idle": {
+    "seconds": 5.01,
+    "draws": 4423,
+    "triangles": 2622158,
+    "renderedFrames": 25,
+    "renderedFramesPerSecond": 4.99,
+    "trianglesPerRenderedFrame": 104886,
+    "drawCpuMsPerRenderedFrame": 0.15,
+    "newProgramsSeen": 0,
+    "programsInUse": 12
+  },
+  "drag": {
+    "seconds": 9.78,
+    "draws": 8336,
+    "triangles": 4941760,
+    "renderedFrames": 47,
+    "renderedFramesPerSecond": 4.81,
+    "trianglesPerRenderedFrame": 105144,
+    "drawCpuMsPerRenderedFrame": 0.31,
+    "newProgramsSeen": 0,
+    "programsInUse": 12
+  },
+  "webglContexts": {
+    "created": 2,
+    "live": 1
+  },
+  "canvases": [
+    {
+      "width": 1140,
+      "height": 631,
+      "visible": true
+    }
+  ],
+  "labelNodes": 90,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "consoleErrors": [],
+  "method": "Wrapped WebGL draw calls; rendered frame = animation frame containing a draw call; CPU time inside draw calls."
+}

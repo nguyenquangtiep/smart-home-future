@@ -1,0 +1,79 @@
+{
+  "label": "after-p2",
+  "house": "living",
+  "quality": "medium",
+  "viewport": {
+    "width": 1440,
+    "height": 960
+  },
+  "rendererNote": "SwiftShader (CPU). Not a physical GPU.",
+  "transferKB": 2721,
+  "transferFiles": [
+    "ModelPage-BE38M_Xi.js",
+    "LivingHouse3D-X_jFMFer.js",
+    "materials-DVpGVYhp.js",
+    "color.webp",
+    "normalgl.jpg",
+    "roughness.jpg",
+    "color-neutral.webp",
+    "normal.webp",
+    "roughness.webp",
+    "sofa-l-silver.glb",
+    "plant-indoor.glb",
+    "approvals"
+  ],
+  "timeToFirstRenderedFrameMs": 982,
+  "idle": {
+    "seconds": 5.01,
+    "draws": 1957,
+    "triangles": 2028160,
+    "renderedFrames": 3,
+    "renderedFramesPerSecond": 0.6,
+    "trianglesPerRenderedFrame": 676053,
+    "drawCpuMsPerRenderedFrame": 1.07,
+    "newProgramsSeen": 0,
+    "programsInUse": 16
+  },
+  "drag": {
+    "seconds": 75.99,
+    "draws": 28979,
+    "triangles": 30743006,
+    "renderedFrames": 64,
+    "renderedFramesPerSecond": 0.84,
+    "trianglesPerRenderedFrame": 480359,
+    "drawCpuMsPerRenderedFrame": 0.63,
+    "newProgramsSeen": 0,
+    "programsInUse": 16
+  },
+  "webglContexts": {
+    "created": 2,
+    "live": 1,
+    "detail": [
+      {
+        "width": 300,
+        "height": 150,
+        "attached": false,
+        "visible": false,
+        "lost": true
+      },
+      {
+        "width": 1140,
+        "height": 631,
+        "attached": true,
+        "visible": true,
+        "lost": false
+      }
+    ]
+  },
+  "canvases": [
+    {
+      "width": 1140,
+      "height": 631,
+      "visible": true
+    }
+  ],
+  "labelNodes": 0,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "consoleErrors": [],
+  "method": "Wrapped WebGL draw calls; rendered frame = animation frame containing a draw call; CPU time inside draw calls."
+}
