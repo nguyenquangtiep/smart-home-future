@@ -186,3 +186,58 @@ def test_a_base_that_changes_before_the_run_blocks_the_plan_and_recalculates_not
     assert _commands(client) == before
     stored = client.get(f"{PLANS}/{plan_id}", headers=OWNER).json()
     assert stored["steps"][0]["value"] == 90.0
+
+
+TWO_STEPS = "Tăng độ sáng đèn phòng khách và nhiệt độ điều hòa phòng khách giúp tôi, bạn xem nhé."
+
+
+def test_a_base_that_changes_between_steps_stops_the_later_step_and_keeps_the_earlier_one(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """The base is checked inside the submit critical section of each relative step.
+
+    The light step (first) runs. Just before the air-conditioner step is submitted, its base is
+    changed on the device. That step must be refused with no command, the value must not be
+    recalculated, and the result must say exactly which step ran and which did not."""
+    reply = _turn(
+        client,
+        INDIRECT,
+        _proposal(
+            _relative(LIGHT, "brightness", "increase", 10, "%"),
+            _relative(AC, "target_temperature", "increase", 1, "°C"),
+        ),
+    )
+    assert reply["status"] == "needs_confirmation"
+    plan_id, digest = reply["plan_id"], reply["digest"]
+    approved = client.post(f"{PLANS}/{plan_id}/approve", json={"digest": digest}, headers=OWNER)
+    assert approved.status_code == 200
+
+    control = client.app.state.control
+    original = control.submit_command
+    simulator = _simulator(client)
+    changed: list[bool] = []
+
+    async def change_base_before_the_ac_step(
+        actor, request, idempotency_key=None, precondition=None
+    ):  # noqa: ANN001, ANN202
+        if request.device_id == AC and not changed:
+            changed.append(True)
+            await simulator.report(AC, {CapabilityKind.TARGET_TEMPERATURE: 26.0})
+        return await original(actor, request, idempotency_key, precondition)
+
+    before = _commands(client)
+    control.submit_command = change_base_before_the_ac_step
+    try:
+        run = client.post(f"{PLANS}/{plan_id}/execute", json={}, headers=OWNER)
+    finally:
+        del control.submit_command
+    assert run.status_code == 200, run.text
+    assert changed == [True]
+    assert _commands(client) == before + 1  # only the light step was sent
+    stored = client.get(f"{PLANS}/{plan_id}", headers=OWNER).json()
+    statuses = [result["status"] for result in stored["results"]]
+    reasons = [result.get("reason") for result in stored["results"]]
+    assert statuses[0] == "succeeded"
+    assert statuses[1] != "succeeded"
+    assert reasons[1] == "RELATIVE_BASE_CHANGED"
+    assert stored["steps"][1]["value"] == 29.0  # not recalculated from the new reading

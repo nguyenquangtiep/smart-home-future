@@ -166,6 +166,14 @@ class ConfirmationError(Exception):
         self.code = code
 
 
+class CommandPreconditionError(Exception):
+    """A caller's precondition failed inside the submit critical section: nothing was created."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
 class StoreUnavailableError(Exception):
     """The durable store could not record the command before dispatch: nothing was sent."""
 
@@ -507,7 +515,11 @@ class ControlService:
         return (await self.submit_command(actor, request, idempotency_key)).record
 
     async def submit_command(
-        self, actor: Actor, request: CommandRequest, idempotency_key: str | None = None
+        self,
+        actor: Actor,
+        request: CommandRequest,
+        idempotency_key: str | None = None,
+        precondition: Callable[[], str | None] | None = None,
     ) -> SubmitResult:
         self._check_accepting()
         device = self.device_in_home(actor.home_id, request.device_id)
@@ -515,6 +527,13 @@ class ControlService:
         # Reserve the key and create the record as one step: concurrent retries see either
         # nothing or the finished reservation, never a half-created command.
         async with self._submit_lock:
+            if precondition is not None:
+                # Checked in the same critical section that creates the command, so a check
+                # against the live reading cannot be separated from the creation by another submit.
+                # This does not cover the gap between creation and the gateway's acceptance.
+                failed = precondition()
+                if failed is not None:
+                    raise CommandPreconditionError(failed)
             now = self._command_time()
             record = CommandRecord(
                 id=str(uuid.uuid4()),

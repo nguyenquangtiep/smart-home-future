@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 from smarthome.control.commands import TERMINAL, CommandStatus
 from smarthome.control.execution import (
+    CommandPreconditionError,
     ConfirmationError,
     ControlService,
     IdempotencyConflictError,
@@ -41,6 +42,7 @@ from smarthome.control.execution import (
 )
 from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
+from smarthome.domain.models import Device
 from smarthome.domain.relative import TRUSTED_BASE, base_changed
 from smarthome.domain.satisfaction import requested_state_holds
 from smarthome.domain.state import DeviceView
@@ -242,6 +244,15 @@ def _step_digest(step: PlanStep) -> dict[str, object]:
             "unit": step.relative_unit,
         }
     return entry
+
+
+def _base_precondition(
+    control: "ControlService", device: Device, step: PlanStep
+) -> Callable[[], str | None] | None:
+    """For a relative step, a check of the live base made inside the submit critical section."""
+    if step.relative_base is None:
+        return None
+    return lambda: _relative_problem(step, control.view(device))
 
 
 def _relative_problem(step: PlanStep, view: DeviceView) -> str | None:
@@ -597,11 +608,14 @@ class PlanService:
                 )
                 return result.status
             submitted = await self._control.submit_command(
-                actor, request, idempotency_key=f"plan:{plan.id}:{result.position}"
+                actor,
+                request,
+                idempotency_key=f"plan:{plan.id}:{result.position}",
+                precondition=_base_precondition(self._control, device, step),
             )
         except NotFoundError:
             return self._stop(result, "DEVICE_NOT_FOUND")
-        except (IdempotencyConflictError, StoreUnavailableError) as exc:
+        except (IdempotencyConflictError, StoreUnavailableError, CommandPreconditionError) as exc:
             return self._stop(result, exc.code)
         record = submitted.record
         result.command_id = record.id
