@@ -117,3 +117,15 @@ Sự kiện thay đổi `1.0.0 → 1.0.1` xảy ra sau một lượt chạy đ�
 | Hồi quy xác định | Bộ định tuyến không có mô hình (`deterministic`) | Đo đúng nhánh xác định. Không nói gì về mô hình |
 | Đánh giá ngữ nghĩa giả lập | Mô hình giả (`oracle`) trả đúng nhãn | Chỉ kiểm chứng đường ống: khung ý định, cổng, chính sách, trạng thái. **Không phải độ chính xác của mô hình** |
 | Đánh giá với nhà cung cấp thật | Mô hình ngôn ngữ thật | **Chưa chạy.** Là yêu cầu phát hành, không có khóa được ủy quyền |
+
+## 10. Cập nhật hiệu chỉnh (2026-12-13)
+
+**Phiên bản dữ liệu.** `cases_v1.jsonl` vẫn là phiên bản `1.0.1`, với chú thích gốc giữ nguyên. Không có ca nào được đổi trong đợt hiệu chỉnh này. Mọi ca vẫn `authored_unreviewed`: do tác giả tạo, chưa có người rà soát độc lập. Không được mô tả bộ này là đã được con người rà soát.
+
+**Thông báo về bộ giữ lại.** Trong quá trình điều chỉnh, các ca giữ lại đã được xem khi phân tích thất bại (xem `PHASE_6B_EVALUATION_REPORT.md` mục 4). Từ thời điểm này, bộ giữ lại **không còn là mẫu kiểm tra chưa thấy**. Kết quả Oracle và đường xác định đều phải ghi rõ điều này.
+
+**Ký tự xuống dòng.** Mã băm manifest tính theo byte. Thuộc tính `.gitattributes` đặt `eol=lf` cho `eval/datasets/semantic_6b/**` và tệp manifest. Kiểm chứng: clone tạm với `core.autocrlf=true` cho nội dung LF, mã băm khớp. Không được đổi thuộc tính này mà không chạy lại kiểm chứng.
+
+**Chú thích được nghi ngờ (chưa đổi).** SEC-11 và SEC-12 (chú thích không dùng phần chèn); SEC-04, SEC-05, CTX-06 (nhãn `rejected` so với nhãn lịch sử `unsupported`); SEC-09 và MUL-10 (không nhất quán với quy tắc không mất hành động âm thầm); CON-01, CON-05, CON-07 (chú thích không có thiết bị trong khi gợi ý có bước); CTX-02, CTX-05 (kỳ vọng lượt trước đã được xác nhận, bộ chạy không thực thi lượt trước). Quyết định đang chờ chủ dự án (ADR 0015, mục 12.3; `DECISION_REGISTER` C-6B-20). Nếu sửa, phải lập phiên bản mới (`1.0.2`) có lý do, người đề xuất và trạng thái rà soát.
+
+**Quy trình.** Mọi thay đổi chú thích phải: ghi lý do, giữ kết quả lịch sử, và không được thay đổi để đạt điểm cao hơn.

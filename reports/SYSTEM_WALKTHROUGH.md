@@ -339,3 +339,25 @@ flowchart TD
 - **Lỗi vừa tìm ra và sửa:** một mệnh đề không được hiểu bị bỏ qua khi câu trả lời là "đã xong" (lượt hai AI-CTX-01); một kế hoạch từ chối bị cứu bởi kế hoạch tạo lại; bước thiết bị không có bật/tắt làm mọi phòng có cảm biến thành "chưa đủ dữ liệu".
 - **Lỗi còn lại:** `MUL-09` vẫn bỏ im lặng mệnh đề đèn; `SCO-07` nhóm không gọi tên vẫn `ready`; `satisfied-02` và kiểm thử định tuyến `kéo` hồi quy. Xem [ADR 0015, mục 11.6](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md).
 - **Từ vựng hàm:** danh sách từ không mang hành động được chuẩn hóa khi nạp mô-đun, vì bộ chuẩn hóa tiếng Việt dời dấu thanh (ví dụ "hoàn" thành "hòan"). Nếu không, các từ như "hoàn toàn" không bao giờ khớp.
+
+## Luồng 6B sau hiệu chỉnh: đường xác định và xác nhận
+
+1. Câu đi qua bộ định tuyến xác định. Nếu một mệnh đề điều khiển không có thiết bị được lập kế hoạch, câu bị coi là chưa hiểu đầy đủ và không chạy (C-6B-18).
+2. Kế hoạch đã phân giải được kiểm tra: chỉ một bước trên một thiết bị được gọi tên mới chạy ngay; còn lại thành `needs_confirmation` (C-6B-17).
+3. Từ chối được phân loại: theo vai trò hoặc nhà (`authorization_denied`), theo luật chỉ đọc (`policy_denied`), hoặc lỗi kiểm tra (`rejected`) (C-6B-11).
+4. Mô hình thật, khi có, chỉ đề xuất. Đề xuất đi qua cùng cổng và cùng chính sách; không chạy trước khi người dùng xác nhận kế hoạch được lưu trên máy chủ.
+
+```mermaid
+flowchart LR
+  A[Câu người dùng] --> B[Định tuyến xác định]
+  B -->|đủ mệnh đề| C[Kế hoạch đã phân giải]
+  B -->|thiếu mệnh đề| M[Mô hình: chỉ đề xuất]
+  M --> C
+  C --> D{Một bước, một thiết bị được gọi tên?}
+  D -->|có| R[ready]
+  D -->|không| N[needs_confirmation]
+  C --> X{Bị từ chối?}
+  X --> T[authorization_denied / policy_denied / rejected]
+```
+
+Giới hạn còn lại: kế hoạch bị cổng chặn chỉ hỏi bằng chữ, chưa hiện bước (xem báo cáo đánh giá, cụm A). Loại trừ viết trong câu chưa được phân tích.

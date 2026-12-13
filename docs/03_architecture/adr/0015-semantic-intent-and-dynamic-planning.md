@@ -285,3 +285,28 @@ Ba ca đã biết vẫn thất bại: `indirect-02`, `indirect-03`, `multi-01`. 
 - Giao diện xác nhận riêng: để Phase 6F, trừ khi mục 4 của brief cho thấy vấn đề an toàn (hiện chưa).
 - Phase 6C: chưa bắt đầu, vì brief yêu cầu chấp nhận 6B trước.
 
+
+## 12. Cập nhật hiệu chỉnh: xác nhận nhóm, phủ mệnh đề, trạng thái từ chối (2026-12-13)
+
+**Trạng thái:** vẫn 🟡 **chưa chấp nhận cục bộ.** Chi tiết đánh giá và phân tích 47 ca Oracle thất bại nằm trong [PHASE_6B_EVALUATION_REPORT.md](../../06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md).
+
+### 12.1 Quyết định đã thực thi
+
+- **C-6B-17 (xác nhận theo phạm vi, không theo tên).** Một kế hoạch chỉ chạy ngay khi có đúng một bước trên một thiết bị mà lời yêu cầu gọi tên. Nhóm động, nhiều thiết bị, và thiết bị đơn không gọi tên đều chuyển sang `needs_confirmation`. Quyết định dựa trên kế hoạch đã phân giải, không dựa trên tên có trong câu. Áp dụng như nhau trên đường xác định và đường mô hình.
+- **C-6B-18 (phủ mệnh đề).** Mỗi mệnh đề điều khiển có thiết bị phải có bước được lập kế hoạch. Một câu trả lời "đã đạt" chỉ hợp lệ khi phủ đủ số mệnh đề. Quy tắc này thay cho đếm số bước, vì đếm số bước không phát hiện được mệnh đề bị rơi khi kế hoạch có nhiều bước.
+- **C-6B-11 (trạng thái từ chối riêng).** `authorization_denied` cho từ chối theo vai trò và theo nhà; `policy_denied` cho luật chỉ đọc; `rejected` giữ cho lỗi kiểm tra hợp lệ. Từ chối do lời lẽ chèn lệnh giữ `unsupported` theo nhãn lịch sử và ghi rõ lý do thật (`INJECTION_SUSPECTED`).
+- **C-6B-16 (hồi quy).** `satisfied-02` khôi phục bằng quy tắc tương đương vị trí chung ("chính" ↔ "trước"). Việc chuyển `Kéo rèm …` sang đường mô hình được ghi là revision tài liệu hóa, không thêm từ vựng.
+
+### 12.2 Thử nghiệm bị loại
+
+Quy tắc "mệnh đề có từ phủ định là loại trừ, không cần phủ" đã bị thử và hoàn lại. Lý do: một kế hoạch đã tắt thiết bị mà người dùng loại trừ ("trừ TV"), vì bộ định tuyến chưa phân tích loại trừ viết trong câu. Kiểm chứng: `test_an_inline_exclusion_is_never_planned_as_an_action` (mới). Bằng chứng bị loại giữ nguyên, có nhãn `REJECTED`.
+
+### 12.3 Ràng buộc đề xuất, chưa thực thi
+
+ADR này chưa cho phép một kế hoạch chờ xác nhận chứa bước. Nay phản hồi cho kế hoạch đã cổng chặn là câu hỏi bằng chữ, và ADR mục 4.3 vẫn yêu cầu như vậy. Cần sửa mục 4.3 trước khi thay đổi mã (cụm A, 17 ca Oracle). Cần thêm: khung ý định theo khả năng (cụm D, 5 ca). Hai quyết định này chờ chủ dự án.
+
+### 12.4 Rủi ro còn lại
+
+- Loại trừ viết trong câu chưa được phân tích; chỉ được chặn bởi kiểm tra phủ mệnh đề.
+- Vi phạm xác nhận chỉ đếm khi kết quả là `ready`.
+- Phân loại thời gian: "một lát", "tối nay", "nếu đang bật" bị coi là tương lai (cụm F).

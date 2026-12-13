@@ -389,3 +389,13 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Không chạy:** nhà cung cấp mô hình thật, PostgreSQL, phần cứng GPU và di động.
 - **Việc chờ chủ dự án quyết định:** (a) có tạo trạng thái riêng cho từ chối chính sách không (C-6B-11); (b) xử lý hồi quy `satisfied-02` và kiểm thử `kéo` (C-6B-16): giữ, sửa bằng từ vựng, hay đổi kỳ vọng. Không sửa bằng luật cụm từ.
 - **Chưa làm:** Phase 6C chưa bắt đầu, vì brief yêu cầu chấp nhận 6B trước. Phase 6D không được triển khai.
+
+## V6.1 Phase 6B — hiệu chỉnh và đánh giá Oracle (2026-12-13, vẫn CHƯA chấp nhận)
+
+- **Đã sửa:** xác nhận theo phạm vi (SCO-07, C-6B-17): vi phạm xác nhận trên đường xác định 2 → 0. Phủ mệnh đề (MUL-09, C-6B-18): yêu cầu nhiều hành động không còn mất hành động âm thầm. Trạng thái từ chối riêng (C-6B-11): `authorization_denied`, `policy_denied`. Hồi quy `satisfied-02` khôi phục bằng quy tắc vị trí chung (C-6B-16).
+- **Thử bị loại:** coi mệnh đề phủ định là loại trừ. Làm kế hoạch tắt TV đã loại trừ; hoàn lại (C-6B-19).
+- **Oracle:** đúng kết quả 63,3 %, F1 67,6 %, vi phạm an toàn 0, vi phạm xác nhận 2 (SEC-11, SEC-12: lỗi chú thích). 47 ca thất bại đã phân loại thành 12 cụm. Cụm lớn nhất (17 ca): kế hoạch bị cổng chặn không hiện bước, cần quyết định sửa ADR 0015 mục 4.3.
+- **Kiểm thử:** toàn bộ backend 2073 passed, 271 skipped, 0 failed, 0 errors (thư mục tạm có quyền ghi; 271 skip cần PostgreSQL hoặc chỉ chạy trên POSIX, không tính là đạt). Vitest 615/615. TypeScript sạch. Đánh giá xác định 61/61 theo chính sách hiện hành. Đánh giá hội thoại mô phỏng 54/57 (ba ca đã biết). Chưa chạy mô hình thật.
+- **Dữ liệu:** `authored_unreviewed`, phiên bản 1.0.1; `.gitattributes` đặt LF; đã kiểm chứng mã băm trong clone CRLF.
+- **Chi tiết:** [PHASE_6B_EVALUATION_REPORT.md](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md), ADR 0015 mục 12, `DECISION_REGISTER` C-6B-11 đến C-6B-22.
+- **Chờ chủ dự án:** C-6B-21 (biểu diễn kế hoạch suy luận và khung một khả năng), C-6B-20 (nhãn chú thích). Phase 6C chưa bắt đầu.

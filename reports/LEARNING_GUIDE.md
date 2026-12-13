@@ -566,3 +566,17 @@ Nội dung do công cụ trả về, như tên thiết bị hay tên phòng, là
 
 ### Cổng chất lượng phát hành AI (AI release quality gates)
 Trước khi phát hành, cần đủ bốn điều: (1) hồi quy xác định qua được; (2) các chỉ số an toàn bằng 0; (3) các chỉ tiêu chất lượng đạt trên tập giữ lại **với mô hình thật**; (4) nhãn đã được người thứ hai rà soát. Trong Phase 6B, (1) và (2) gần đạt, còn (3) và (4) chưa có. Đó là lý do không chấp nhận.
+
+## Bài học V6.1 (Phase 6B hiệu chỉnh, 2026-12-13)
+
+**Phân tích nguyên nhân gốc.** Một tỷ lệ thấp không chỉ cho biết cần sửa gì. Trước khi sửa, hãy phân loại từng ca thất bại theo cơ chế: định tuyến, biểu diễn ý định, phân giải phạm vi, xác định thiết bị, vị từ trạng thái, loại trừ, lập kế hoạch, xác nhận, lỗi fixture, lỗi chú thích, lỗi bộ đánh giá. Trong đợt này, 47 ca chia thành 12 cụm và chỉ 2 ca là lỗi chú thích. Sửa từng câu để tăng điểm là đúng điều cần tránh.
+
+**Kiểm soát sửa lỗi (corrective controls).** Mỗi thay đổi phải được kiểm tra bằng các bất biến an toàn, không chỉ bằng tỷ lệ đúng. Thử nghiệm "mệnh đề phủ định là loại trừ" làm tăng số ca đúng nhưng làm một kế hoạch tắt thiết bị đã bị loại trừ. Bằng chứng của thay đổi bị loại được giữ lại và gắn nhãn.
+
+**Nhiễm đánh giá (evaluation contamination).** Khi một ca đã được xem để điều chỉnh, nó không còn là mẫu kiểm tra chưa thấy. Báo cáo phải nói thẳng điều này và không gọi bộ đó là hold-out sạch.
+
+**Toàn vẹn dữ liệu.** Mã băm theo byte, nhưng Git trên Windows có thể đổi dòng mới khi checkout. Thuộc tính `.gitattributes` đặt LF; cần kiểm chứng bằng một clone tạm với cấu hình CRLF, không chỉ đọc cấu hình.
+
+**Chỉ số và mẫu số.** F1 thưởng cho kết quả âm thầm thiếu: một kế hoạch chọn một trong hai thiết bị được tính là đúng một phần. Khi hệ thống chuyển sang từ chối an toàn, F1 giảm dù an toàn tốt hơn. Đọc chỉ số cùng với bất biến, không thay thế bất biến bằng chỉ số.
+
+**Cổng chất lượng AI.** Tách bạch: bất biến an toàn (không vi phạm nào được bỏ qua), chức năng (không hồi quy chưa giải quyết), chất lượng mô hình (chỉ đo trên mô hình thật), và rà soát độc lập dữ liệu. Điểm tổng cao không bù được một bất biến bị vi phạm. Chi tiết: [báo cáo đánh giá](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md).

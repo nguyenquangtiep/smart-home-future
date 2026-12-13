@@ -159,3 +159,9 @@ Phase 6B đã có một bộ dữ liệu 120 ca có nhãn và một trình chạ
 - Kết quả mô hình giả lập (62,5 % đúng kết quả) không phải độ chính xác của mô hình. Hiểu tiếng Việt với mô hình thật vẫn chưa được kiểm chứng.
 - Backend đạt 2060, có 1 thất bại (định tuyến, một nhãn tuyến đường). Chi tiết và cách xử lý nằm trong ADR 0015, mục 11.
 - Chưa bắt đầu Phase 6C. Cần quyết định của chủ dự án về từ chối chính sách và hai hồi quy trước khi chấp nhận.
+
+## Phase 6B hiệu chỉnh (2026-12-13): tóm tắt cho người đọc
+
+Hệ thống đã sửa hai lỗi an toàn về xác nhận và mất hành động âm thầm trong yêu cầu nhiều hành động. Từ chối do vai trò và từ chối do chính sách nay có trạng thái riêng để người dùng hiểu đúng lý do. Đánh giá Oracle (120 ca) cho thấy 47 ca thất bại. Phân tích từng ca cho thấy phần lớn đến từ cách biểu diễn kế hoạch (người dùng không thấy bước trước khi xác nhận) và từ khung ý định chỉ có một khả năng; chỉ hai ca là lỗi chú thích. Chưa có ca nào là thực thi trái phép hay rò rỉ giữa các nhà.
+
+Phase 6B **chưa được chấp nhận**. Điều kiện còn thiếu là hai quyết định kiến trúc của chủ dự án (biểu diễn kế hoạch chờ xác nhận, khung nhiều khả năng) và đánh giá mô hình thật. Chi tiết: [báo cáo đánh giá](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md). Phase 6C chưa bắt đầu.
