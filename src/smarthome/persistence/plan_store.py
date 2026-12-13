@@ -11,9 +11,10 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from smarthome.control.plans import PlanStatus, PlanStep, PlanStepResult, StoredPlan
+from smarthome.control.preferences import AppliedPreference
 from smarthome.persistence.pgconn import Conn, PgConnection
 
-PLAN_SCHEMA_VERSION = 8  # 0007 added plans.session_binding; 0011 added plans.plan_notes
+PLAN_SCHEMA_VERSION = 13  # 0007 session_binding; 0011 plan_notes; 0013 applied_preferences
 
 
 def _in_range(at: datetime, since: datetime | None, until: datetime | None) -> bool:
@@ -102,6 +103,9 @@ def _plan_from_row(row: dict[str, Any]) -> StoredPlan:
         blocked_reason=row["blocked_reason"],
         session_binding=row["session_binding"],
         notes=list(row["plan_notes"] or []),
+        applied_preferences=[
+            AppliedPreference.model_validate(item) for item in (row["applied_preferences"] or [])
+        ],
     )
 
 
@@ -144,6 +148,7 @@ class PostgresPlanStore:
             Jsonb([result.model_dump(mode="json") for result in plan.results]),
             plan.session_binding,
             Jsonb(list(plan.notes)),
+            Jsonb([a.model_dump(mode="json") for a in plan.applied_preferences]),
         )
         await self._pg.run(lambda conn: conn.execute(_INSERT_SQL, params))
 
@@ -199,7 +204,7 @@ class PostgresPlanStore:
 _COLUMNS = (
     "id, home_id, status, created_by, created_at, expires_at, steps, digest, results, "
     "approved_by, approved_at, rejected_at, executed_at, finished_at, blocked_reason, "
-    "session_binding, plan_notes"
+    "session_binding, plan_notes, applied_preferences"
 )
 _SELECT_SQL = f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s AND id = %s"
 _LIVE_SQL = (
@@ -209,8 +214,8 @@ _LIVE_SQL = (
 )
 _INSERT_SQL = """
 INSERT INTO plans (id, home_id, status, created_by, created_at, expires_at, steps, digest, results,
-                   session_binding, plan_notes)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   session_binding, plan_notes, applied_preferences)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 _UPDATE_IF_SQL = """
 UPDATE plans

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
+from smarthome.control.preferences import AppliedPreference
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device
 from smarthome.domain.relative import apply_relative
@@ -199,6 +200,9 @@ class PlanResult(BaseModel):
     held_plan_id: str | None = None
     # V5.0.3. How the request was handled: by the deterministic router (no model call) or the model.
     route: Literal["deterministic", "llm"] | None = None
+    # Personal preferences used to fill open parameters, with their versions (ADR 0017). Only the
+    # deterministic goal route uses them; the model path never receives them.
+    applied_preferences: list[AppliedPreference] = Field(default_factory=list)
     # Extra lines: device status answers, notes about skipped devices, advisory explanations.
     details: list[str] = Field(default_factory=list)
     # A goal-oriented recommendation (present goals are runnable plans; future ones advisory).

@@ -318,8 +318,16 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
     async def memory_quota_store(_settings: object) -> MemoryQuotaStore:
         return MemoryQuotaStore()
 
+    from smarthome.persistence.preference_store import MemoryPreferenceStore
+
+    spy(MemoryPreferenceStore, "close", "preferences.close")
+
+    async def memory_preference_store(_settings: object) -> MemoryPreferenceStore:
+        return MemoryPreferenceStore()
+
     monkeypatch.setattr(main_module, "open_interaction_store", memory_interaction_store)
     monkeypatch.setattr(main_module, "open_quota_store", memory_quota_store)
+    monkeypatch.setattr(main_module, "open_preference_store", memory_preference_store)
     app = main_module.create_app(settings(database_url="postgresql://u@127.0.0.1:1/x"))
     with TestClient(app):
         journal.entries.clear()
@@ -331,6 +339,7 @@ def test_shutdown_runs_in_the_documented_order_and_each_step_once(
         "realtime.stop",
         "quota.close",
         "interactions.close",
+        "preferences.close",
         "plans.close",
         "control.shutdown",
         "gateways.stop_all",

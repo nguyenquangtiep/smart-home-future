@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     audit_retention_days: int = 365
     # AI interaction records (G1). Purged only by `python -m smarthome.persistence purge`.
     ai_interaction_retention_days: int = Field(default=180, gt=0, le=3650)
+    # Personal preferences (ADR 0017). Off by default: when off, no preference is applied or
+    # written. Inspection and deletion stay available so a person can always remove their data.
+    ai_personalization_enabled: bool = False
+    # Inactivity period after which an explicit preference expires. Renewed only by user actions.
+    ai_personalization_retention_days: int = Field(default=365, gt=0, le=3650)
 
     # Home Assistant gateway (ADR 0009, LLD P0-09 §7). The token is only read for an enabled
     # gateway whose secret_ref is exactly "SMARTHOME_HA_TOKEN". The URL comes from the database;

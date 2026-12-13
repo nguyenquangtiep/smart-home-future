@@ -28,6 +28,7 @@ membership, simulator behaviour or passwords (``refuse_demo_session``).
 import hashlib
 import time
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated
 
 from anyio import from_thread
@@ -70,6 +71,7 @@ from smarthome.control.execution import ControlService
 from smarthome.control.plans import LIVE_PLAN_STATUSES, PlanError, PlanStep, StoredPlan
 from smarthome.control.plans import PlanStatus as StoredPlanStatus
 from smarthome.control.policy import Actor
+from smarthome.control.preferences import COMFORT_KEY, AppliedPreference
 from smarthome.domain.capabilities import Role, role_at_least
 
 router = APIRouter(prefix="/api/v1/homes/{home_id}/plans", tags=["plans"])
@@ -507,6 +509,27 @@ def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
     ]
 
 
+async def _usable_preferences(
+    request: Request, actor: Actor, now: datetime
+) -> list[AppliedPreference]:
+    """The person's own comfort preference, only when it is active and unexpired (ADR 0017,
+    D4, D11). Reading it never renews it. Off unless personalisation is enabled."""
+    if not request.app.state.settings.ai_personalization_enabled:
+        return []
+    row = await request.app.state.preferences.get(actor.home_id, actor.user_id, COMFORT_KEY)
+    if row is None or row.value is None or not row.usable(now):
+        return []
+    return [
+        AppliedPreference(
+            preference_id=row.id,
+            key=row.key,
+            value=row.value,
+            version=row.version,
+            set_at=row.updated_at,
+        )
+    ]
+
+
 @router.post("", response_model=PlanResult)
 async def create_plan(
     body: PlanRequest,
@@ -518,6 +541,7 @@ async def create_plan(
     _allow_demo_simulator_only(actor, control)
     _check_rate(actor, request)
     context, guardrails, claimed = _verified_context(body, actor, control, request)
+    preferences = await _usable_preferences(request, actor, control.now())
     provider = request.app.state.planner_provider
     settings = request.app.state.settings
     # The steps of the plan the verified context refers to: the only grounds for a correction.
@@ -543,6 +567,7 @@ async def create_plan(
                 use_router=settings.ai_intent_router_enabled,
                 tool_limits=tool_limits,
                 reference_keys=reference,
+                preferences=preferences,
             )
         )
     except QuotaExceededError as denied:
@@ -584,7 +609,11 @@ async def create_plan(
         return result
     try:
         stored = await request.app.state.plans.register(
-            actor, result.plan_id, _to_plan_steps(result.steps), list(result.details)
+            actor,
+            result.plan_id,
+            _to_plan_steps(result.steps),
+            list(result.details),
+            list(result.applied_preferences),
         )
     except PlanError as exc:
         raise _plan_error(exc) from None

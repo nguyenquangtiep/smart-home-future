@@ -26,6 +26,7 @@ from smarthome.api.routes import (
     homes,
     members,
     plans,
+    preferences,
     scenes,
     simulator,
     stream,
@@ -57,6 +58,7 @@ from smarthome.gateway.lifecycle import GatewayFactory
 from smarthome.persistence import migrate
 from smarthome.persistence.base import CommandStore, InstanceLockError
 from smarthome.persistence.postgres import connect
+from smarthome.persistence.preference_store import PreferenceStore
 from smarthome.persistence.seed import seed_public_demo
 from smarthome.realtime.hub import EventHub
 
@@ -88,6 +90,17 @@ async def open_plan_store(settings: Settings) -> PlanStore:
     from smarthome.persistence.plan_store import PostgresPlanStore
 
     return await PostgresPlanStore.open(settings.database_url.get_secret_value())
+
+
+async def open_preference_store(settings: Settings) -> PreferenceStore:
+    """Personal preferences follow the command store: durable with a database, memory without."""
+    if settings.database_url is None:
+        from smarthome.persistence.preference_store import MemoryPreferenceStore
+
+        return MemoryPreferenceStore()
+    from smarthome.persistence.preference_store import PostgresPreferenceStore
+
+    return await PostgresPreferenceStore.open(settings.database_url.get_secret_value())
 
 
 async def open_interaction_store(settings: Settings) -> InteractionStore:
@@ -287,7 +300,15 @@ def create_app(
             logger.warning("closed %d interrupted scene run(s)", len(interrupted_runs))
         plan_store = await open_plan_store(settings)
         stack.push_async_callback(plan_store.close)
-        app.state.plans = PlanService(control, plan_store)
+        preference_store = await open_preference_store(settings)
+        stack.push_async_callback(preference_store.close)
+        app.state.preferences = preference_store
+        app.state.plans = PlanService(
+            control,
+            plan_store,
+            preferences=preference_store,
+            preference_retention_days=settings.ai_personalization_retention_days,
+        )
         app.state.plan_store = plan_store  # read-only counts for the governance summary (G3)
         interaction_store = await open_interaction_store(settings)
         stack.push_async_callback(interaction_store.close)
@@ -399,6 +420,7 @@ def create_app(
     app.include_router(homes.router)
     app.include_router(members.router)
     app.include_router(plans.router)
+    app.include_router(preferences.router)
     app.include_router(scenes.router)
     app.include_router(stream.router)
     if settings.permissive:

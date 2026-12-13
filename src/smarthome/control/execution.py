@@ -2059,6 +2059,20 @@ class ControlService:
             )
         )
 
+    async def audit_preference(self, actor: Actor, action: str, detail: dict[str, object]) -> None:
+        """Audit a personal-preference event (ADR 0017, D9). The detail names the preference key,
+        its version and the consent text version. It never carries the value."""
+        await self._append_audit(
+            AuditEventIn(
+                at=self._clock(),
+                home_id=actor.home_id,
+                actor_id=actor.user_id,
+                origin=actor.origin.value,
+                action=action,
+                detail=detail,
+            )
+        )
+
     async def audit_scene(self, actor: Actor, action: str, detail: dict[str, object]) -> None:
         """Audit a scene event (definition change or run progress). It names no device, because
         a scene touches several; the run's steps link each command by its own ID."""

@@ -41,6 +41,12 @@ from smarthome.control.execution import (
     StoreUnavailableError,
 )
 from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
+from smarthome.control.preferences import (
+    PREFERENCE_CHANGED,
+    AppliedPreference,
+    PreferenceReader,
+    is_stale,
+)
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
 from smarthome.domain.models import Device
 from smarthome.domain.relative import TRUSTED_BASE, base_changed
@@ -212,6 +218,8 @@ class StoredPlan(BaseModel):
     # Human-readable lines the person sees before approving: exclusions, conditions, current states
     # and warnings. They are part of the digest, so approval covers them.
     notes: list[str] = Field(default_factory=list, max_length=MAX_PLAN_NOTES)
+    # Personal preferences that filled open parameters, with their versions (ADR 0017).
+    applied_preferences: list[AppliedPreference] = Field(default_factory=list, max_length=8)
     approved_by: str | None = None
     approved_at: datetime | None = None
     rejected_at: datetime | None = None
@@ -286,6 +294,7 @@ def plan_digest(
     expires_at: datetime,
     steps: list[PlanStep],
     notes: list[str] | None = None,
+    applied: list[AppliedPreference] | None = None,
 ) -> str:
     """Digest of everything an approval covers: who, where, until when, and each action.
 
@@ -303,6 +312,12 @@ def plan_digest(
         # ADR 0015, 13.1: exclusions, conditions and current states the person approves are bound
         # too. Without notes the payload is unchanged, so digests of earlier plans stay valid.
         payload["notes"] = list(notes)
+    if applied:
+        # ADR 0017, D7: the preference, its version and its value are approved with the plan.
+        payload["applied_preferences"] = [
+            {"preference_id": a.preference_id, "key": a.key, "value": a.value, "version": a.version}
+            for a in sorted(applied, key=lambda a: a.key)
+        ]
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -367,21 +382,32 @@ class PlanService:
         *,
         step_wait_s: float = STEP_WAIT_S,
         new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+        preferences: PreferenceReader | None = None,
+        preference_retention_days: int = 365,
     ) -> None:
         self._control = control
         self._store = store
         self._step_wait_s = step_wait_s
         self._new_id = new_id
+        self._preferences = preferences
+        self._preference_retention_days = preference_retention_days
 
     # ---- creation and reading ----------------------------------------------------------
 
     async def register(
-        self, actor: Actor, plan_id: str, steps: list[PlanStep], notes: list[str] | None = None
+        self,
+        actor: Actor,
+        plan_id: str,
+        steps: list[PlanStep],
+        notes: list[str] | None = None,
+        applied_preferences: list[AppliedPreference] | None = None,
     ) -> StoredPlan:
-        """Store a plan that passed the planning checks. Its steps and notes cannot be edited."""
+        """Store a plan that passed the planning checks. Its steps, notes and preference
+        provenance cannot be edited."""
         if not 1 <= len(steps) <= MAX_STEPS:
             raise PlanError("INVALID_PLAN", f"kế hoạch cần từ 1 đến {MAX_STEPS} bước", 422)
         kept = [note[:MAX_NOTE_CHARS] for note in (notes or [])][:MAX_PLAN_NOTES]
+        applied = list(applied_preferences or [])
         now = self._control.now()
         expires_at = now + PLAN_TTL
         plan = StoredPlan(
@@ -393,8 +419,9 @@ class PlanService:
             expires_at=expires_at,
             steps=list(steps),
             notes=kept,
+            applied_preferences=applied,
             digest=plan_digest(
-                plan_id, actor.home_id, actor.user_id, expires_at, list(steps), kept
+                plan_id, actor.home_id, actor.user_id, expires_at, list(steps), kept, applied
             ),
             results=[PlanStepResult(position=i) for i in range(1, len(steps) + 1)],
             session_binding=session_binding(actor),
@@ -426,6 +453,13 @@ class PlanService:
             raise not_pending()
         if digest != plan.digest:
             raise modified()
+        if await self._preference_problems(plan):
+            # ADR 0017, D8: the plan is left as it is; the person must plan again and confirm.
+            raise PlanError(
+                PREFERENCE_CHANGED,
+                "sở thích đã thay đổi sau khi lập kế hoạch; hãy lập kế hoạch lại",
+                409,
+            )
         if any(step.needs_confirmation for step in plan.steps) and actor.role is not Role.OWNER:
             raise owner_required()
         old: StoredPlan | None = None
@@ -454,6 +488,15 @@ class PlanService:
                 raise await self._replacement_conflict(actor, old.id, plan.id)
             await self._audit(actor, "plan.superseded", plan_id=old.id, replaced_by=plan.id)
         await self._audit(actor, "plan.approved", plan_id=plan.id, steps=len(plan.steps))
+        if plan.applied_preferences and self._preferences is not None:
+            # Approval is a meaningful user action, so it renews retention (ADR 0017, D11).
+            await self._preferences.renew(
+                actor.home_id,
+                plan.created_by,
+                [a.key for a in plan.applied_preferences],
+                now,
+                self._preference_retention_days,
+            )
         return approved
 
     async def _replacement_conflict(self, actor: Actor, old_id: str, new_id: str) -> PlanError:
@@ -568,6 +611,7 @@ class PlanService:
         self, actor: Actor, plan: StoredPlan, confirm_sensitive: bool = False
     ) -> StoredPlan:
         problems = self._recheck(actor, plan)
+        problems += await self._preference_problems(plan)
         if problems:
             # Nothing has been sent yet: the whole plan is blocked, not partly run.
             for result in plan.results:
@@ -592,10 +636,30 @@ class PlanService:
         await self._finish(actor, plan, PlanStatus.SUCCEEDED if succeeded else PlanStatus.STOPPED)
         return plan
 
+    async def _preference_problems(self, plan: StoredPlan) -> list[str]:
+        """A plan that used a preference runs only while that preference is unchanged (ADR 0017,
+        D8). Without a preference store the plan fails closed."""
+        if not plan.applied_preferences:
+            return []
+        if self._preferences is None:
+            return [PREFERENCE_CHANGED]
+        now = self._control.now()
+        for applied in plan.applied_preferences:
+            current = await self._preferences.get(plan.home_id, plan.created_by, applied.key)
+            if is_stale(applied, current, now):
+                return [PREFERENCE_CHANGED]
+        return []
+
     def _recheck(self, actor: Actor, plan: StoredPlan) -> list[str]:
         """Digest and policy checks against the current home, immediately before running."""
         expected = plan_digest(
-            plan.id, plan.home_id, plan.created_by, plan.expires_at, plan.steps, plan.notes
+            plan.id,
+            plan.home_id,
+            plan.created_by,
+            plan.expires_at,
+            plan.steps,
+            plan.notes,
+            plan.applied_preferences,
         )
         if expected != plan.digest:
             return ["PLAN_MODIFIED"]

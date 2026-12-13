@@ -16,6 +16,7 @@ from datetime import datetime
 from smarthome.agent.context import Goal, Refinements
 from smarthome.agent.plan import ProposedStep
 from smarthome.control.policy import Actor
+from smarthome.control.preferences import AppliedPreference, explanation
 from smarthome.domain.capabilities import CapabilityKind, role_at_least
 from smarthome.domain.models import Device, DeviceType
 from smarthome.domain.state import Connectivity, DeviceView, DisplayStatus
@@ -174,12 +175,21 @@ class Recommendation:
     questions: list[str] = field(default_factory=list)
     room_ids: list[str] = field(default_factory=list)
     clarify_room: bool = False
+    # Preferences this recommendation actually used (ADR 0017, D4). Empty when none was needed.
+    applied_preferences: list[AppliedPreference] = field(default_factory=list)
 
 
 class _Builder:
-    def __init__(self, snap: Snapshot, refinements: Refinements) -> None:
+    def __init__(
+        self,
+        snap: Snapshot,
+        refinements: Refinements,
+        preference: AppliedPreference | None = None,
+    ) -> None:
         self.snap = snap
         self.refinements = refinements
+        self.preference = preference
+        self.preference_used = False
         self.steps: list[ProposedStep] = []
         self.details: list[str] = []
         self._seen: set[tuple[str, CapabilityKind]] = set()
@@ -237,6 +247,17 @@ class _Builder:
             if not (fresh_mode and mode == "cool"):
                 self.add(device, CapabilityKind.HVAC_MODE, "cool", "Chuyển sang chế độ làm mát.")
 
+    def comfort(self) -> float:
+        """Comfort setpoint, by precedence (ADR 0017, D5): the temperature the request names, then
+        the person's own stored preference, then the system default. A preference fills an open
+        parameter only, and is recorded as used only when it actually decides the value."""
+        if self.refinements.temperature is not None:
+            return self.refinements.temperature
+        if self.preference is not None:
+            self.preference_used = True
+            return self.preference.value
+        return DEFAULT_COMFORT_C
+
 
 def _room_note(snap: Snapshot, room_id: str) -> str:
     temperature = snap.room_temperature(room_id)
@@ -244,10 +265,6 @@ def _room_note(snap: Snapshot, room_id: str) -> str:
     if temperature is None:
         return f"{name}:"
     return f"{name} đang {describe_value(CapabilityKind.TEMPERATURE, temperature)}."
-
-
-def _comfort(refinements: Refinements) -> float:
-    return refinements.temperature if refinements.temperature is not None else DEFAULT_COMFORT_C
 
 
 def _entry_room(snap: Snapshot) -> str | None:
@@ -263,10 +280,12 @@ def recommend(
     *,
     rooms: list[str],
     refinements: Refinements | None = None,
+    preference: AppliedPreference | None = None,
 ) -> Recommendation:
-    """Proposed steps for ``goal``. ``rooms`` are the rooms the person named (may be empty)."""
+    """Proposed steps for ``goal``. ``rooms`` are the rooms the person named (may be empty).
+    ``preference`` is the person's own usable comfort preference, if any (ADR 0017)."""
     refinements = refinements or Refinements()
-    builder = _Builder(snap, refinements)
+    builder = _Builder(snap, refinements, preference)
     result = Recommendation()
 
     if goal == "cool":
@@ -288,7 +307,7 @@ def recommend(
         for room in target_rooms:
             note = _room_note(snap, room)
             for device in (d for d in acs if d.room_id == room):
-                builder.cool(device, _comfort(refinements), note)
+                builder.cool(device, builder.comfort(), note)
             for fan in snap.of_type(DeviceType.FAN, [room]):
                 builder.add(fan, CapabilityKind.ON_OFF, True, f"{note} Bật quạt cho thoáng.")
         result.room_ids = target_rooms
@@ -305,7 +324,7 @@ def recommend(
                 builder.add(lock, CapabilityKind.LOCK, "locked", "Khóa cửa trước khi ngủ.")
         bedrooms = [r for r, name in snap.rooms.items() if "ngủ" in name.lower()]
         for device in snap.of_type(DeviceType.AIR_CONDITIONER, bedrooms or rooms or None):
-            builder.cool(device, _comfort(refinements), _room_note(snap, device.room_id))
+            builder.cool(device, builder.comfort(), _room_note(snap, device.room_id))
         for curtain in snap.of_type(DeviceType.CURTAIN, bedrooms):
             position, fresh = snap.reading(curtain, CapabilityKind.POSITION)
             if fresh and isinstance(position, int | float) and position > 0:
@@ -327,13 +346,13 @@ def recommend(
                 reason = _room_note(snap, entry)
                 if temperature is None:
                     reason = f"{reason} Chưa có số đo nhiệt độ mới, bật sẵn cho mát."
-                builder.cool(device, _comfort(refinements), reason)
+                builder.cool(device, builder.comfort(), reason)
         for extra in refinements.included_device_ids:
             device = snap.by_id(extra)
             if device is None:
                 continue
             if device.type is DeviceType.AIR_CONDITIONER:
-                builder.cool(device, _comfort(refinements), _room_note(snap, device.room_id))
+                builder.cool(device, builder.comfort(), _room_note(snap, device.room_id))
             elif device.capability(CapabilityKind.ON_OFF) is not None:
                 builder.add(device, CapabilityKind.ON_OFF, True, "Theo yêu cầu bổ sung.")
         if snap.of_type(DeviceType.LOCK):
@@ -374,6 +393,9 @@ def recommend(
 
     result.steps = builder.steps
     result.details.extend(builder.details)
+    if builder.preference_used and preference is not None:
+        result.applied_preferences = [preference]
+        result.details.append(explanation(preference))
     if builder.skipped_unknown:
         result.details.append(
             f"{builder.skipped_unknown} thiết bị chưa có trạng thái mới nên không được đưa vào."

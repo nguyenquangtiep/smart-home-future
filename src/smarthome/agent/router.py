@@ -40,6 +40,7 @@ from smarthome.agent.plan import (
 )
 from smarthome.agent.recommend import Snapshot, describe_reading, describe_value, recommend
 from smarthome.agent.vi_text import normalize, parse_time, temporal_label
+from smarthome.control.preferences import AppliedPreference
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device, DeviceType
 from smarthome.domain.satisfaction import requested_state_holds
@@ -101,6 +102,8 @@ class Decision:
     # For a fallback: rooms and device types the request mentions, to keep the prompt small.
     room_ids: list[str] = field(default_factory=list)
     device_types: list[DeviceType] = field(default_factory=list)
+    # Personal preferences the decision used to fill open parameters (ADR 0017).
+    applied_preferences: list[AppliedPreference] = field(default_factory=list)
 
     @property
     def status(self) -> PlanStatus | None:
@@ -677,11 +680,18 @@ def control_clause_count(body: str) -> int:
 
 
 class _Router:
-    def __init__(self, message: str, context: ConversationContext, snap: Snapshot) -> None:
+    def __init__(
+        self,
+        message: str,
+        context: ConversationContext,
+        snap: Snapshot,
+        preference: AppliedPreference | None = None,
+    ) -> None:
         self.raw = message
         self.text = normalize(message)
         self.context = context
         self.snap = snap
+        self.preference = preference
         self.guardrails: list[str] = []
 
     # -- entry --
@@ -890,7 +900,9 @@ class _Router:
             if goal == "cool" and self.context.goal == "cool" and self.context.room_id
             else []
         )
-        rec = recommend(goal, self.snap, rooms=rooms, refinements=refinements)
+        rec = recommend(
+            goal, self.snap, rooms=rooms, refinements=refinements, preference=self.preference
+        )
         rec_id = uuid.uuid4().hex
         future = temporal is not None and temporal.kind == "future"
         context = ConversationContext(
@@ -942,6 +954,7 @@ class _Router:
                 context=context,
                 temporal=temporal,
                 recommendation=True,
+                applied_preferences=rec.applied_preferences,
             )
         return Decision(
             "plan",
@@ -951,6 +964,7 @@ class _Router:
             details=rec.details,
             context=context,
             recommendation=True,
+            applied_preferences=rec.applied_preferences,
         )
 
     def _refine_goal(self, body: str, temporal: Temporal | None) -> Decision | None:
@@ -1606,6 +1620,12 @@ class _Router:
         )
 
 
-def route(message: str, context: ConversationContext, snap: Snapshot) -> Decision:
-    """Route one request. Pure: reads the snapshot, never changes anything."""
-    return _Router(message, context, snap).route()
+def route(
+    message: str,
+    context: ConversationContext,
+    snap: Snapshot,
+    preference: AppliedPreference | None = None,
+) -> Decision:
+    """Route one request. Pure: reads the snapshot, never changes anything. ``preference`` is the
+    person's own usable comfort preference, already checked for retention and ownership."""
+    return _Router(message, context, snap, preference).route()

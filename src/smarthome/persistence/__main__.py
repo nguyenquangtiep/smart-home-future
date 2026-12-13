@@ -163,9 +163,10 @@ async def _purge(
         await store.close()
     interactions = await _purge_interactions(dsn, now - timedelta(days=ai_days))
     quota = await _purge_quota(dsn, (now - timedelta(days=quota_days)).date())
+    preferences = await _purge_preferences(dsn, now)
     print(
         f"purged commands={commands} audit_events={audit} ai_interactions={interactions} "
-        f"ai_quota_attempts={quota}"
+        f"ai_quota_attempts={quota} preferences_expired={preferences}"
     )
     return 0
 
@@ -177,6 +178,17 @@ async def _purge_quota(dsn: str, before: date) -> int:
     store = await PostgresQuotaStore.open(dsn)
     try:
         return await store.purge(before)
+    finally:
+        await store.close()
+
+
+async def _purge_preferences(dsn: str, now: datetime) -> int:
+    """Erase the values of preferences whose retention has lapsed (ADR 0017, D11)."""
+    from smarthome.persistence.preference_store import PostgresPreferenceStore
+
+    store = await PostgresPreferenceStore.open(dsn)
+    try:
+        return await store.purge_expired(now)
     finally:
         await store.close()
 

@@ -22,7 +22,7 @@ import re
 import time
 import uuid
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from zoneinfo import ZoneInfo
@@ -80,6 +80,7 @@ from smarthome.agent.tool_registry import DECLARE_INTENT, ToolContext, default_r
 from smarthome.agent.vi_text import temporal_label
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import POLICY_VERSION, Actor, Outcome
+from smarthome.control.preferences import COMFORT_KEY, AppliedPreference
 from smarthome.core.logging import get_logger
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device
@@ -464,6 +465,7 @@ def plan_request(
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
     reference_keys: Mapping[tuple[str, str], object] = MappingProxyType({}),
+    preferences: Sequence[AppliedPreference] = (),
 ) -> PlanOutcome:
     """Plan the latest ``message``. ``reference_keys`` map the (device, capability) steps of the
     pending or held plan that the verified context refers to, with their current values. They
@@ -484,6 +486,7 @@ def plan_request(
         use_router=use_router,
         tool_limits=tool_limits,
         reference_keys=reference_keys,
+        preferences=preferences,
     )
     replanned = False
     for _ in range(REPLAN_ATTEMPTS):
@@ -502,6 +505,7 @@ def plan_request(
             tool_limits=tool_limits,
             replan_feedback=_replan_feedback(outcome),
             reference_keys=reference_keys,
+            preferences=preferences,
         )
     if _only_exclusion_denials(outcome):
         return _with_guardrail(
@@ -711,6 +715,7 @@ def _plan_request_once(
     tool_limits: ToolLoopLimits | None = None,
     replan_feedback: str | None = None,
     reference_keys: Mapping[tuple[str, str], object] = MappingProxyType({}),
+    preferences: Sequence[AppliedPreference] = (),
 ) -> PlanOutcome:
     """One planning attempt. Callers use ``plan_request``, which owns the correction budget.
 
@@ -786,6 +791,7 @@ def _plan_request_once(
             temporal=decision.temporal if decision else None,
             guardrails=codes,
             context=next_context,
+            applied_preferences=list(decision.applied_preferences) if decision else [],
         )
         interaction = AiInteraction(
             id=interaction_id,
@@ -837,7 +843,13 @@ def _plan_request_once(
             )
     # The injection guard is a shared control: it runs on the model path even when the router is
     # disabled, so a refusal never depends on which path a request takes (ADR 0015, section 14.6).
-    decision = route(message, context, snap) if use_router or injection_suspected(message) else None
+    # Only the deterministic route receives preferences (ADR 0017, D10): the model never does.
+    comfort = next((p for p in preferences if p.key == COMFORT_KEY), None)
+    decision = (
+        route(message, context, snap, comfort)
+        if use_router or injection_suspected(message)
+        else None
+    )
     if decision is not None and decision.kind != "fallback":
         applied.extend(decision.guardrails)
         steps: list[CheckedStep] = []

@@ -159,3 +159,6 @@ async def remove_member(
     except LastOwnerError:
         raise _last_owner() from None
     request.app.state.ws_auth.membership_changed(actor.home_id, user_id)  # committed
+    # ADR 0017, D12: the person's personal preferences for this home go with their membership.
+    # A separate store, so this is not atomic with the removal; the deletion is idempotent.
+    await request.app.state.preferences.delete_in_home(actor.home_id, user_id, service.now())
