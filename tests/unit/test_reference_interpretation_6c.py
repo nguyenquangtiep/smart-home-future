@@ -34,7 +34,12 @@ LIGHT_CORRECTION = "Đèn phòng khách hơi chói, chỉnh lại 40 phần tră
 PRONOUN_ONLY = "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé."
 
 
-def _reply(steps: list[dict[str, Any]], *, replaces: bool = False) -> str:
+def _reply(
+    steps: list[dict[str, Any]],
+    *,
+    replaces: bool = False,
+    corrects: list[dict[str, str]] | None = None,
+) -> str:
     return json.dumps(
         {
             "status": "plan",
@@ -43,8 +48,13 @@ def _reply(steps: list[dict[str, Any]], *, replaces: bool = False) -> str:
             "steps": steps,
             "questions": [],
             "replaces_pending": replaces,
+            "corrects": corrects or [],
         }
     )
+
+
+def _corr(device: str, capability: str) -> dict[str, str]:
+    return {"device_id": device, "capability": capability}
 
 
 def _set(device: str, capability: str, value: object) -> dict[str, Any]:
@@ -126,7 +136,9 @@ def test_a_declared_correction_with_no_shared_device_keeps_the_old_plan(client: 
     second = _turn(
         client,
         LIGHT_CORRECTION,
-        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
         prior=first,
     )
     assert second.get("withdrawn_plan_id") is None
@@ -172,7 +184,9 @@ def test_a_pronoun_with_one_device_in_context_is_resolved_by_the_model_path(
     second = _turn(
         client,
         PRONOUN_ONLY,
-        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
         prior=first,
     )
     assert second["route"] == "llm"
@@ -283,10 +297,13 @@ def test_a_member_unlock_stays_owner_gated_and_sends_nothing(client: TestClient)
 
 
 VAGUE_CORRECTION = "Đèn phòng khách hơi chói, sửa lại giúp tôi."
-COMPLETED_CORRECTION = "Đèn phòng khách chỉnh 40 phần trăm giúp tôi."
+# A pronoun reference: the router defers it, so the model path decides (ADR 0016, 17).
+COMPLETED_CORRECTION = "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé."
 
 
-def _clarify_body(question: str, *, replaces: bool) -> str:
+def _clarify_body(
+    question: str, *, replaces: bool, corrects: list[dict[str, str]] | None = None
+) -> str:
     return json.dumps(
         {
             "status": "clarify",
@@ -295,6 +312,7 @@ def _clarify_body(question: str, *, replaces: bool) -> str:
             "steps": [],
             "questions": [question],
             "replaces_pending": replaces,
+            "corrects": corrects or [],
         }
     )
 
@@ -304,7 +322,11 @@ def _held_pair(client: TestClient) -> tuple[dict, dict]:  # noqa: F811
     second = _turn(
         client,
         VAGUE_CORRECTION,
-        _clarify_body("Bạn muốn đèn phòng khách sáng bao nhiêu phần trăm?", replaces=True),
+        _clarify_body(
+            "Bạn muốn đèn phòng khách sáng bao nhiêu phần trăm?",
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness")],
+        ),
         prior=first,
     )
     return first, second
@@ -337,13 +359,43 @@ def test_a_held_plan_cannot_be_approved_or_run_through_the_api(client: TestClien
     assert _commands(client) == before
 
 
-def test_the_completed_correction_supersedes_the_held_plan(client: TestClient) -> None:  # noqa: F811
+def test_a_pronoun_completion_asks_for_explicit_naming_and_keeps_the_hold(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """The gate runs a plan only when the wording names its devices. A pronoun completion is
+    therefore answered with a question: nothing is replaced and nothing is sent."""
     first, second = _held_pair(client)
     before = _commands(client)
     third = _turn(
         client,
         COMPLETED_CORRECTION,
-        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=second,
+    )
+    assert third["can_run"] is False and third["status"] == "clarify"
+    assert third.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+    assert _commands(client) == before
+
+
+def test_the_completed_correction_supersedes_the_held_plan(
+    client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:  # noqa: F811
+    """Positive supersession through the model path. The router is switched off for this one
+    request only, so an explicitly named request reaches the scripted model; the other tests keep
+    the router on. The router never declares a correction, so it cannot supersede by itself."""
+    monkeypatch.setattr(client.app.state.settings, "ai_intent_router_enabled", False)
+    first, second = _held_pair(client)
+    before = _commands(client)
+    third = _turn(
+        client,
+        "Đèn phòng khách chỉnh 40 phần trăm giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
         prior=second,
     )
     assert third["withdrawn_plan_id"] == first["plan_id"]
@@ -364,10 +416,13 @@ def test_a_failed_replacement_keeps_the_held_plan_non_executable(
         raise PlanError("PLAN_STORE_FAILED", "lưu thất bại", 503)
 
     monkeypatch.setattr(plans, "register", refuse_to_store)
+    monkeypatch.setattr(client.app.state.settings, "ai_intent_router_enabled", False)
     response = _turn_raw(
         client,
-        COMPLETED_CORRECTION,
-        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        "Đèn phòng khách chỉnh 40 phần trăm giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40)], replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
         prior=second,
     )
     assert response.status_code == 503
@@ -432,3 +487,115 @@ def test_a_held_plan_expires_on_its_own_time_and_stays_non_executable(  # noqa: 
     assert approve.status_code >= 400
     assert _plan(client, first["plan_id"])["status"] == "expired"
     assert _commands(client) == before
+
+
+def test_a_shared_device_without_a_correction_is_not_a_replacement(client: TestClient) -> None:  # noqa: F811
+    """Same device and capability, no correction relationship: both plans coexist (ADR 0016, 20)."""
+    first, second = _held_pair(client)
+    other = _turn(
+        client,
+        "Đèn phòng khách 40 phần trăm giúp tôi.",
+        _reply([_set(LIGHT, "brightness", 40)]),
+        prior=second,
+    )
+    assert other["can_run"] is True
+    assert other.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+
+
+def test_a_declaration_naming_another_device_cannot_hold_the_offered_plan(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """An unrelated correction (its target is not a step of the offered plan) holds nothing."""
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
+    reply = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body(
+            "Bạn muốn sửa thiết bị nào?",
+            replaces=True,
+            corrects=[_corr("dev-bedroom-light", "brightness")],
+        ),
+        prior=first,
+    )
+    assert reply["held_plan_id"] is None
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
+
+
+def test_a_member_cannot_hold_an_owners_plan_with_a_model_declaration(client: TestClient) -> None:  # noqa: F811
+    """The context is bound to the actor who received it. Presented by another person, it is
+    rejected before the model's declaration is considered, so no plan is held."""
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
+    client.app.state.planner_provider = _provider(
+        _clarify_body(
+            "Bạn muốn đèn sáng bao nhiêu?", replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        )
+    )
+    reply = _ask(client, VAGUE_CORRECTION, prior=first, headers=MEMBER)
+    assert reply.get("held_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
+
+
+def test_a_partial_replacement_that_drops_an_unaffected_step_asks_instead(
+    client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The offered plan has two steps. A replacement that names only the corrected one would drop
+    the other silently, so it asks; the held plan stays held."""
+    first = _turn(
+        client,
+        "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi.",
+        _reply([_set(LIGHT, "brightness", 60), _set(AC, "on_off", True)]),
+    )
+    held = _turn(
+        client,
+        VAGUE_CORRECTION,
+        _clarify_body(
+            "Bạn muốn đèn sáng bao nhiêu?", replaces=True, corrects=[_corr(LIGHT, "brightness")]
+        ),
+        prior=first,
+    )
+    assert held["held_plan_id"] == first["plan_id"]
+    monkeypatch.setattr(client.app.state.settings, "ai_intent_router_enabled", False)  # noqa: F821
+    partial = _turn(
+        client,
+        "Đèn phòng khách chỉnh 40 phần trăm giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40)],
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness")],
+        ),
+        prior=held,
+    )
+    assert partial["can_run"] is False
+    assert partial.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+
+
+def test_an_air_conditioner_vague_correction_is_held_and_its_invented_value_not_offered(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """The gap reported for the air conditioner: the model returns values for a vague correction.
+    The gate used to block it and drop the hold. Now the values are not offered, the plan is held
+    and a question is asked."""
+    first = _turn(
+        client,
+        "Bật điều hòa phòng khách, 26 độ.",
+        _reply([_set(AC, "on_off", True), _set(AC, "target_temperature", 26)]),
+    )
+    reply = _turn(
+        client,
+        "Điều hòa phòng khách nóng quá, sửa lại giúp tôi nhé.",
+        _reply(
+            [_set(AC, "target_temperature", 25)],
+            replaces=True,
+            corrects=[_corr(AC, "target_temperature")],
+        ),
+        prior=first,
+    )
+    assert reply["route"] == "llm"
+    assert "ELIGIBILITY_BLOCKED" in reply["guardrails"], "the gate must be the path exercised"
+    assert reply["can_run"] is False
+    assert reply["held_plan_id"] == first["plan_id"]
+    assert reply["questions"], "the reply asks a targeted question"
+    assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"

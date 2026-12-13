@@ -76,6 +76,23 @@ def proposal_response_schema() -> dict[str, Any]:
                 "items": _step_schema(),
                 "maxItems": str(MAX_STEPS),
             },
+            "corrects": {
+                "type": "ARRAY",
+                "description": "Steps of the offered plan that the latest request corrects. "
+                "Empty unless it corrects one.",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "device_id": _STRING,
+                        "capability": {
+                            "type": "STRING",
+                            "enum": [kind.value for kind in CapabilityKind],
+                        },
+                    },
+                    "required": ["device_id", "capability"],
+                },
+                "maxItems": str(MAX_STEPS),
+            },
             "replaces_pending": {
                 "type": "BOOLEAN",
                 "description": "True only when the latest request corrects the offered plan.",

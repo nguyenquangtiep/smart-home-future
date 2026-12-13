@@ -102,6 +102,17 @@ class ProposedStep(BaseModel):
         return self
 
 
+class CorrectionRef(BaseModel):
+    """A step of the offered plan that the latest request corrects (ADR 0016, 20). It names the
+    device and capability the person means. The server accepts it only when it matches a step of
+    the held plan; the model cannot name a device outside that plan."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(min_length=1, max_length=64)
+    capability: CapabilityKind
+
+
 class Proposal(BaseModel):
     """What the model is asked to return. Anything outside this schema is rejected whole."""
 
@@ -119,6 +130,9 @@ class Proposal(BaseModel):
     # (ADR 0016, 16). The server acts on it only with a verified reference to a live pending plan
     # that shares a device and capability with these steps. The model's claim alone is not enough.
     replaces_pending: bool = False
+    # ADR 0016, 20: the offered-plan steps this request corrects. Required, with replaces_pending,
+    # before the server holds or supersedes a plan.
+    corrects: list[CorrectionRef] = Field(default_factory=list, max_length=MAX_STEPS)
 
     @model_validator(mode="after")
     def _replies_are_consistent(self) -> "Proposal":

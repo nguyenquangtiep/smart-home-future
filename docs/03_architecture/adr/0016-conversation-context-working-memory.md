@@ -462,6 +462,31 @@ Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng
 
 **Rủi ro còn lại.** Việc khẳng định "đây là sửa kế hoạch kia" dựa vào khai báo của mô hình và phiên đã ký. Nếu mô hình khai báo sai, một kế hoạch hợp lệ có thể bị giữ. Hậu quả là kế hoạch không chạy, không gây lệnh ngoài ý muốn, và người dùng có thể hủy hoặc chờ hết hạn. Đây là trạng thái đóng (fail-closed). Kiểm thử chỉ dùng nhà cung cấp kịch bản, không chứng minh khả năng hiểu của mô hình thật.
 
+## 20. Checkpoint 6C.3, phần 6: căn cứ cho việc giữ và thay thế kế hoạch (2026-12-13)
+
+**Chính sách đã điều chỉnh (chủ sở hữu phê duyệt).**
+
+1. **Cùng thiết bị và khả năng không phải là thay thế.** Một kế hoạch đang chờ bổ sung không bị thay thế chỉ vì kế hoạch mới trùng thiết bị và khả năng. Trùng thiết bị chỉ là dấu hiệu xung đột. Sự thay thế cần một quan hệ sửa đổi được xác định rõ.
+2. **Khai báo của mô hình cần căn cứ.** Mô hình khai báo `replaces_pending` và `corrects`. `corrects` liệt kê các bước của kế hoạch đang xét mà yêu cầu sửa, gồm `device_id` và `capability`. Máy chủ chỉ chấp nhận khi ít nhất một cặp khớp với một bước của kế hoạch được giữ. Mô hình không thể chỉ tới thiết bị ngoài kế hoạch đó.
+3. **Giữ kế hoạch cần kiểm tra đầy đủ.** Máy chủ kiểm tra: danh tính kế hoạch (qua phiên đã ký, bị ràng buộc với người nhận); người tạo kế hoạch (`_load_for_creator`); hộ gia đình và cuộc trò chuyện (chữ ký và liên kết người nhận); số phiên hiện tại (đơn dùng một lần); trạng thái vòng đời (chỉ `pending_approval`); thời hạn (không đổi, kiểm tra khi giữ). Chỉ khi đủ các điều kiện này kế hoạch mới chuyển sang `awaiting_replacement`.
+4. **Thay thế một phần phải giữ các yêu cầu không liên quan.** Khi kế hoạch được giữ có bước không được kế hoạch mới giữ lại và cũng không được sửa, máy chủ hỏi lại thay vì bỏ bước đó. Kế hoạch được giữ không thay đổi.
+5. **Thay thế thất bại không khôi phục.** Kế hoạch cũ được rút trước khi kế hoạch mới được lưu. Nếu việc lưu thất bại, kế hoạch cũ vẫn không chạy được.
+6. **Khai báo không căn cứ thì hỏi lại.** Khi yêu cầu có khai báo sửa nhưng cặp `corrects` không khớp với kế hoạch đang chờ, máy chủ hỏi lại và giữ nguyên kế hoạch cũ.
+
+**Sửa lỗi cổng xác nhận (phần 3 của yêu cầu).** Cổng đủ điều kiện (eligibility gate) trả về trực tiếp và bỏ qua gán cờ giữ kế hoạch. Điều này làm yêu cầu sửa điều hòa không được giữ. Cách sửa: khi mô hình khai báo sửa và cổng chặn, máy chủ không đưa ra các giá trị mô hình cung cấp (có thể là giá trị bịa), mà hỏi một câu hỏi cụ thể. Cờ giữ được gán ở một nơi duy nhất (`_with_correction`) và được chuyển qua mọi đường trả về.
+
+**Giới hạn đã biết (không được che giấu).**
+
+- Lời hoàn tất bằng đại từ ("cái đèn đó chỉnh lại 40 phần trăm") không chạy được. Cổng chỉ chạy kế hoạch khi lời nói nêu rõ thiết bị hoặc khi người dùng chấp nhận một đề xuất có sẵn. Hệ quả là trợ lý hỏi lại và kế hoạch vẫn được giữ. Đây là hành vi đóng (fail-closed) theo chính sách hiện có. Mở rộng cổng để chấp nhận đại từ cần quyết định riêng về chính sách xác nhận.
+- Yêu cầu được bộ định tuyến tất định xử lý không mang khai báo sửa, nên không bao giờ thay thế hoặc giữ kế hoạch. Chúng cùng tồn tại với kế hoạch cũ. Kế hoạch cũ không chạy được và người dùng có thể hủy nó.
+- Kiểm thử thay thế dùng công tắc bộ định tuyến cho đúng một yêu cầu có tên thiết bị rõ ràng, để đường mô hình được thực thi. Đây là kiểm thử của nhà cung cấp kịch bản, không chứng minh khả năng hiểu của mô hình thật.
+- Kế hoạch đã duyệt nhưng chưa chạy không được giữ. Chỉ kế hoạch đang chờ duyệt mới được giữ.
+- Xung đột với kế hoạch đang chờ cũ (đường `replaces_pending` trước đây, không liên quan tới giữ) vẫn dựa trên khai báo và trùng thiết bị, theo ADR 0016, 16. Chưa được chuyển sang căn cứ `corrects`. Đây là việc còn lại.
+
+**Kiểm thử (nhà cung cấp kịch bản, đã chạy).** `tests/unit/test_reference_interpretation_6c.py`: 25/25 đạt. Gồm: giữ và chặn duyệt hoặc chạy qua API; thay thế có khai báo; thay thế thất bại; hủy kế hoạch đang giữ; hết hạn khi đang giữ; yêu cầu độc lập; thiết bị trùng không phải thay thế; khai báo nhắm thiết bị khác không giữ kế hoạch; người khác không thể giữ kế hoạch của chủ bằng khai báo của mô hình; thay thế một phần làm mất bước không liên quan bị hỏi lại; sửa điều hòa đi qua cổng và không đưa giá trị bịa. Toàn bộ backend: 2286 đạt, 272 bỏ qua, 0 thất bại (`c517b_full_backend.log`).
+
+**Chưa làm trong phần này.** Nhiều thiết bị trong nhiều lượt, nhiều kế hoạch đang chờ mơ hồ, thay đổi trạng thái thiết bị giữa các lượt, chuyển mục tiêu và hủy có ngữ nghĩa qua mô hình, sửa nhiều bước. Chưa cập nhật sổ quyết định và bốn báo cáo trung tâm. Giai đoạn 6C.4 và 6C.5 chưa bắt đầu.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

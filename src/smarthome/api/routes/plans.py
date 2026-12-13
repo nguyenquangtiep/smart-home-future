@@ -282,9 +282,12 @@ CONFLICT_QUESTION = (
     "Bạn muốn thay thế kế hoạch trước, hay giữ cả hai?"
 )
 REPLACED_NOTE = "Kế hoạch trước đã được thay thế và sẽ không được duyệt hay chạy."
-HELD_SUPERSEDED_NOTE = (
-    "Kế hoạch đang chờ bổ sung đã được thay thế bằng yêu cầu có cùng thiết bị và khả năng. "
-    "Kế hoạch đó không bao giờ được chạy."
+HELD_UNCLEAR_QUESTION = (
+    "Bạn muốn thay thế kế hoạch đang chờ bổ sung không? Hãy nói rõ thiết bị và giá trị mới."
+)
+UNAFFECTED_QUESTION = (
+    "Kế hoạch đang chờ bổ sung còn bước khác chưa được nhắc tới. Bạn muốn giữ bước đó trong kế "
+    "hoạch mới không?"
 )
 NO_SHARED_DEVICE_NOTE = "Không thay thế kế hoạch trước: không có thiết bị trùng với yêu cầu này."
 CANCEL_WITHDRAWN = "Đã hủy kế hoạch đang chờ. Kế hoạch này sẽ không được duyệt hay chạy."
@@ -331,7 +334,11 @@ async def _settle_pending(
     if old.status is StoredPlanStatus.AWAITING_REPLACEMENT:
         return await _settle_held(request, actor, old.id, outcome)
     if not result.can_run:
-        if outcome.holds_context_plan and old.status is StoredPlanStatus.PENDING_APPROVAL:
+        if (
+            outcome.holds_context_plan
+            and old.status is StoredPlanStatus.PENDING_APPROVAL
+            and _grounded(old, outcome)
+        ):
             return await _hold(request, actor, old.id, result)
         return result
     if old.status not in LIVE_PLAN_STATUSES:
@@ -366,29 +373,40 @@ async def _hold(request: Request, actor: Actor, plan_id: str, result: PlanResult
     return _with_held_reference(result, plan_id)
 
 
+def _grounded(old: StoredPlan, outcome: PlanOutcome) -> bool:
+    """A correction counts only when it names a step of the referenced plan (ADR 0016, 20). The
+    model cannot point at a device outside that plan, and a declaration alone is not enough."""
+    return any(
+        (step.device_id, str(step.capability)) in outcome.correction_targets for step in old.steps
+    )
+
+
 async def _settle_held(
     request: Request, actor: Actor, plan_id: str, outcome: PlanOutcome
 ) -> PlanResult:
-    """The reply while a plan is held (ADR 0016, 19). A runnable replacement supersedes it before
-    the replacement is stored, when the model declared a correction or when the replacement shares
-    a device and capability with the held plan. The held plan can never run, so withdrawing it is
-    the safe direction. Anything else keeps it held: it is never restored to pending, and no earlier
-    approval is reused."""
+    """The reply while a plan is held (ADR 0016, 19 and 20). Only a declared correction that names
+    a step of the held plan can supersede it, and only when every other step of the held plan is
+    kept or deliberately corrected. Shared devices alone never supersede. Everything else keeps the
+    plan held, so it is never restored to pending and no earlier approval is reused."""
     result = outcome.result
     if not result.can_run:
         return _with_held_reference(result, plan_id)
-    old = await request.app.state.plans.get(actor, plan_id)
-    new_keys = {(step.device_id, step.capability) for step in result.steps}
-    shares_device = any((step.device_id, step.capability) in new_keys for step in old.steps)
-    if not (outcome.replaces_context_plan or shares_device):
+    if not outcome.replaces_context_plan:
+        # An independent runnable request: it may coexist. The held plan stays held, unreferenced.
         return result
+    old = await request.app.state.plans.get(actor, plan_id)
+    if not _grounded(old, outcome):
+        return _with_held_reference(_clarify(result, HELD_UNCLEAR_QUESTION), plan_id)
+    covered = {(s.device_id, str(s.capability)) for s in result.steps}
+    covered |= outcome.correction_targets
+    if any((s.device_id, str(s.capability)) not in covered for s in old.steps):
+        return _with_held_reference(_clarify(result, UNAFFECTED_QUESTION), plan_id)
     try:
         await request.app.state.plans.reject(actor, plan_id)
     except PlanError as exc:
         return _clarify(result, f"Chưa thay thế được kế hoạch đang chờ bổ sung: {exc}")
-    note = REPLACED_NOTE if outcome.replaces_context_plan else HELD_SUPERSEDED_NOTE
     return result.model_copy(
-        update={"withdrawn_plan_id": plan_id, "details": [*result.details, note]}
+        update={"withdrawn_plan_id": plan_id, "details": [*result.details, REPLACED_NOTE]}
     )
 
 

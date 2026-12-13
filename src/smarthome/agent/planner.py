@@ -201,6 +201,24 @@ class PlanOutcome:
     # replacement. The route holds the referenced plan (awaiting_replacement) if the request
     # carries one. Never sent to a client.
     holds_context_plan: bool = False
+    # ADR 0016, 20: (device_id, capability) pairs the model says the request corrects. The route
+    # accepts them only when they match a step of the held plan. Never sent to a client.
+    correction_targets: frozenset[tuple[str, str]] = frozenset()
+
+
+def _with_correction(outcome: PlanOutcome, proposal: Proposal) -> PlanOutcome:
+    """The correction flags of one model answer, set in one place (ADR 0016, 16, 19 and 20)."""
+    return PlanOutcome(
+        result=outcome.result,
+        interaction=outcome.interaction,
+        replaces_context_plan=proposal.replaces_pending and outcome.result.can_run,
+        holds_context_plan=(
+            proposal.replaces_pending and outcome.result.status is PlanStatus.CLARIFY
+        ),
+        correction_targets=frozenset(
+            (ref.device_id, str(ref.capability)) for ref in proposal.corrects
+        ),
+    )
 
 
 def snapshot(actor: Actor, control: ControlService) -> Snapshot:
@@ -368,6 +386,7 @@ def _with_guardrail(outcome: PlanOutcome, code: str, **update: object) -> PlanOu
         interaction=outcome.interaction,
         replaces_context_plan=outcome.replaces_context_plan,
         holds_context_plan=outcome.holds_context_plan,
+        correction_targets=outcome.correction_targets,
     )
 
 
@@ -979,6 +998,29 @@ def _plan_request_once(
         applied.append(TEMPORAL_ADVISORY)
         status = PlanStatus.ADVISORY
         summary = f"Gợi ý cho {temporal_label(temporal, snap.now)}: {summary}"[:300]
+    if (
+        proposal.replaces_pending
+        and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
+        and _gate_blocks(intent, message, snap, context, steps, intent_required=intent_required)
+    ):
+        # ADR 0016, 20: a declared correction whose wording is not explicit is never offered with
+        # the values the model supplied, since those values may be invented. It asks instead; the
+        # route holds the referenced plan only when the correction is grounded in it.
+        applied.append(ELIGIBILITY_BLOCKED)
+        return _with_correction(
+            finish(
+                PlanStatus.CLARIFY,
+                "Tôi chưa thực hiện gì.",
+                questions=list(proposal.questions) or [_fallback_question(context)],
+                notes=notes,
+                route_name="llm",
+                llm=provider,
+                completion=completion,
+                decision=decision,
+                next_context=ConversationContext(room_id=context.room_id),
+            ),
+            proposal,
+        )
     if status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION) and _gate_blocks(
         intent, message, snap, context, steps, intent_required=intent_required
     ):
@@ -1066,11 +1108,4 @@ def _plan_request_once(
         next_context=next_context,
         notes=[*_satisfied_notes(steps), *notes],
     )
-    return PlanOutcome(
-        result=outcome.result,
-        interaction=outcome.interaction,
-        replaces_context_plan=proposal.replaces_pending and outcome.result.can_run,
-        holds_context_plan=(
-            proposal.replaces_pending and outcome.result.status is PlanStatus.CLARIFY
-        ),
-    )
+    return _with_correction(outcome, proposal)
