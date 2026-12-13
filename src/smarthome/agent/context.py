@@ -143,6 +143,8 @@ class ContextRevisionStore:
 
     def current(self, scope: tuple[str, str], conversation_id: str) -> tuple[int, int] | None:
         with self._lock:
+            # A record past the lifetime is gone, exactly as for consume: it must not be read.
+            self._prune(self._clock())
             record = self._records.get((*scope, conversation_id))
             return None if record is None else (record.revision, record.turn_id)
 

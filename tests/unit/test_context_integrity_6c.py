@@ -202,3 +202,54 @@ def test_a_bad_revision_on_a_signed_token_is_refused(client: TestClient, clock: 
     forged["context"]["revision"] = 99
     reply = _send(client, "Ừ, làm đi.", prior=forged)
     assert CONTEXT_REJECTED in _codes(reply)
+
+
+def test_a_planning_call_that_outlives_the_lifetime_returns_no_context(
+    client: TestClient,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """A slow reply whose conversation lapsed while it was planned must not hand out a token."""
+    from smarthome.api.routes import plans as plans_route
+
+    real = plans_route.plan_request
+
+    def slow(*args, **kwargs):  # type: ignore[no-untyped-def]
+        clock.advance(TTL + 5)
+        return real(*args, **kwargs)
+
+    first = _send(client, "Bật đèn phòng khách giúp tôi.")
+    monkeypatch.setattr(plans_route, "plan_request", slow)
+    late = _send(client, "Bật đèn phòng ngủ giúp tôi.", prior=first)
+    assert late["context_token"] is None
+    assert late["context"] == {} or late["context"].get("offer") in (None, [])
+    monkeypatch.setattr(plans_route, "plan_request", real)
+    commands_before = _commands(client)
+    retry = _send(client, "Ừ, làm đi.", prior=first)
+    assert {"CONTEXT_EXPIRED", "CONTEXT_REJECTED", "CONTEXT_STALE"} & set(_codes(retry))
+    assert _commands(client) == commands_before
+
+
+def test_a_failed_request_after_consumption_cannot_revive_the_offer(
+    client: TestClient,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """The revision was consumed, then planning failed. The old token must not work again, so the
+    offer it carried cannot be accepted. The person starts again with a plain request."""
+    from smarthome.api.routes import plans as plans_route
+
+    first = _send(client, "Bật đèn phòng khách giúp tôi.")
+    real = plans_route.plan_request
+
+    def broken(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise RuntimeError("planner failed")
+
+    monkeypatch.setattr(plans_route, "plan_request", broken)
+    with pytest.raises(RuntimeError):
+        _send(client, "Ừ, làm đi.", prior=first)
+    monkeypatch.setattr(plans_route, "plan_request", real)
+    commands_before = _commands(client)
+    retry = _send(client, "Ừ, làm đi.", prior=first)
+    assert CONTEXT_STALE in _codes(retry)
+    assert _commands(client) == commands_before

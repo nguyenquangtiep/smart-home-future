@@ -169,6 +169,22 @@ def _budgeted(
     )
 
 
+def _stamp(
+    result: PlanResult,
+    signer: ContextSigner,
+    actor: Actor,
+    conversation_id: str,
+    revision: int,
+    turn: int,
+) -> PlanResult:
+    """Sign the reply's context with its conversation identity, revision and turn (ADR 0016, 10)."""
+    stamped = signer.stamp(result.context).model_copy(
+        update={"conversation_id": conversation_id, "revision": revision, "turn_id": turn}
+    )
+    token = signer.sign(stamped, actor.home_id, _binding(actor))
+    return result.model_copy(update={"context": stamped, "context_token": token})
+
+
 def _scope(actor: Actor) -> tuple[str, str]:
     return (actor.home_id, _binding(actor))
 
@@ -348,17 +364,18 @@ async def create_plan(
         result = await _withdraw_linked(request, actor, context.plan_id, result)
     # The reply's context is issued now: the person's accepted turn renews the working memory.
     signer = _signer(request)
-    if context.conversation_id is not None:
-        current = _store(request).current(_scope(actor), context.conversation_id)
-        revision, turn = current if current is not None else (1, 1)
-        conversation_id = context.conversation_id
-    else:
+    if context.conversation_id is None:
         conversation_id, revision, turn = _store(request).open(_scope(actor))
-    stamped = signer.stamp(result.context).model_copy(
-        update={"conversation_id": conversation_id, "revision": revision, "turn_id": turn}
-    )
-    token = signer.sign(stamped, actor.home_id, _binding(actor))
-    result = result.model_copy(update={"context": stamped, "context_token": token})
+        result = _stamp(result, signer, actor, conversation_id, revision, turn)
+    else:
+        current = _store(request).current(_scope(actor), context.conversation_id)
+        if current is None:
+            # The conversation's record lapsed while the planning call was running (ADR 0016,
+            # 11). Fail closed: the reply carries no context, so no offer can be restored later.
+            result = result.model_copy(update={"context": EMPTY_CONTEXT, "context_token": None})
+        else:
+            revision, turn = current
+            result = _stamp(result, signer, actor, context.conversation_id, revision, turn)
     # Recorded before any plan is stored: if the record cannot be written, nothing is stored.
     await request.app.state.ai_interactions.record(outcome.interaction)
     if not result.can_run:

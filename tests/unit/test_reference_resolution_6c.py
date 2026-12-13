@@ -132,3 +132,62 @@ def test_the_state_contract_carries_the_current_value_and_its_freshness(client: 
     capability = next(c for c in entry["capabilities"] if c["capability"] == "on_off")
     assert "current_value" in capability
     assert "state" in capability or "freshness" in capability
+
+
+# --- live state between turns --------------------------------------------------------------------
+
+
+def _simulator(client: TestClient):  # noqa: ANN202
+    return client.app.state.gateways.instances["simulator"]
+
+
+def _set_light(client: TestClient, on: bool) -> None:
+    from smarthome.domain.capabilities import CapabilityKind  # noqa: PLC0415
+
+    client.portal.call(_simulator(client).report, "dev-living-light", {CapabilityKind.ON_OFF: on})
+
+
+def test_a_device_turned_off_outside_the_assistant_is_already_satisfied(client: TestClient) -> None:  # noqa: F811
+    """The conversation said the light was on, but the backend now reports it off. The request is
+    already satisfied: no step is proposed and no command is sent."""
+    client.app.state.planner_provider = _provider()
+    _set_light(client, True)
+    _use_provider(client, "living_off")
+    earlier = _send(client, "Tắt đèn phòng khách giúp tôi.")
+    assert earlier.get("status") == "ready", earlier
+    _set_light(client, False)  # changed externally after the earlier reply
+    commands_before = _commands(client)
+    _use_provider(client, "living_off")
+    later = _send(client, "Tắt đèn phòng khách giúp tôi.", prior=_as_prior(earlier))
+    assert later.get("status") == "answered"
+    assert later.get("steps") == []
+    assert _commands(client) == commands_before
+
+
+def test_a_referenced_device_that_goes_offline_is_not_runnable(client: TestClient) -> None:  # noqa: F811
+    from smarthome.gateway.simulator import SimBehavior  # noqa: PLC0415
+
+    client.app.state.planner_provider = _provider()
+    client.portal.call(_simulator(client).set_behavior, "dev-living-light", SimBehavior.OFFLINE)
+    commands_before = _commands(client)
+    _use_provider(client, "light_on")
+    reply = _send(client, "Bật đèn trần phòng khách giúp tôi.")
+    assert reply.get("status") == "rejected"
+    assert _commands(client) == commands_before
+
+
+def test_an_external_brightness_change_is_read_back_as_the_current_value(
+    client: TestClient,
+) -> None:  # noqa: F811
+    """Relative changes (6C.3) start from this authoritative value, not from a remembered one."""
+    from smarthome.domain.capabilities import CapabilityKind  # noqa: PLC0415
+
+    client.portal.call(
+        _simulator(client).report, "dev-living-light", {CapabilityKind.BRIGHTNESS: 30.0}
+    )
+    control = client.app.state.control
+    device = next(d for d in control.home_devices("home-demo") if d.id == "dev-living-light")
+    view = control.view(device)
+    brightness = next(c for c in view.capabilities if c.kind is CapabilityKind.BRIGHTNESS)
+    assert brightness.value == 30.0
+    assert brightness.status.value == "simulated"

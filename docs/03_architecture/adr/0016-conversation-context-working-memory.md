@@ -216,26 +216,32 @@ Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết đị
 - Trình duyệt đa lượt chưa được chạy.
 - Chưa có mô hình thật. Kết quả trên là kết quả với mô hình giả lập có kịch bản, không phải hiểu ngôn ngữ.
 
-## 12. Checkpoint 6C.2: nền tảng tham chiếu tất định (2026-12-13, một phần)
+## 12. Checkpoint 6C.2: nền tảng tham chiếu tất định (2026-12-13)
 
-**Đã kiểm chứng.**
+**Đã kiểm chứng (kiểm thử đơn vị và route, mô phỏng, không có PostgreSQL).**
 
-- Phòng của ngữ cảnh kế tiếp lấy từ các thiết bị được giữ lại, không từ tham chiếu cũ. Khi các thiết bị nằm trong nhiều phòng, không giữ phòng nào. Hàm `_carried_room` trong `planner.py`. Trước đó, đường mô hình giữ nguyên phòng cũ ngay cả khi yêu cầu hiện tại nhắm vào phòng khác.
-- Đường bộ định tuyến đã cập nhật phòng đúng khi người dùng nêu phòng khác (kiểm thử qua route).
-- Kế hoạch đã hủy không duyệt được và không chạy được, qua endpoint thường, không có lệnh nào được gửi.
-- Kế hoạch bị thay thế bằng một kế hoạch đã xác nhận (`replaces_plan_id`) không chạy được. Cơ chế này đã có sẵn và được người dùng xác nhận rõ ràng; không có thay thế ngầm.
-- Trạng thái thiết bị trả về giá trị hiện tại và độ tươi (`current_value`, `state`/`freshness`) từ hệ thống, không từ bộ nhớ hội thoại.
+- Phòng của ngữ cảnh kế tiếp lấy từ các thiết bị được giữ lại (`_carried_room`). Nhiều phòng: không giữ phòng nào. Trước đó đường mô hình giữ phòng cũ khi yêu cầu đã nhắm vào phòng khác.
+- Đường bộ định tuyến cập nhật phòng khi người dùng nêu phòng khác (kiểm thử qua route).
+- Revision tại biên lưu trữ: `current()` áp dụng thời hạn như `consume()`; một bản ghi đã hết hạn không còn được đọc.
+- Yêu cầu chậm vượt thời hạn: phản hồi không có token ngữ cảnh (fail closed). Token cũ bị từ chối sau đó.
+- Lỗi lập kế hoạch sau khi revision đã được tiêu thụ: token cũ không dùng lại được (`CONTEXT_STALE`), không có lệnh nào, offer cũ không được khôi phục.
+- Kế hoạch đã hủy hoặc bị thay thế (có xác nhận) không duyệt được và không chạy được qua endpoint; không có lệnh nào được gửi.
+- Trạng thái thay đổi giữa các lượt, đọc từ backend qua simulator:
+  - Thiết bị đang bật bị tắt bên ngoài: lượt sau là `answered`, không có bước, không có lệnh (đã thỏa).
+  - Thiết bị chuyển sang ngoại tuyến: kế hoạch là `rejected`, không có lệnh.
+  - Độ sáng đổi bên ngoài: đọc lại đúng giá trị hiện tại (nền tảng cho thay đổi tương đối 6C.3).
+- Kế hoạch do lượt trước đề xuất không được coi là đã thực hiện: trạng thái thiết bị vẫn lấy từ backend.
 
-**Kiểm thử.** `tests/unit/test_reference_resolution_6c.py`: 8 kiểm thử, đều đạt. Gồm 4 kiểm thử hàm phòng, 2 kiểm thử route (chuyển phòng, hủy), 1 kiểm thử thay thế, 1 kiểm thử trạng thái. Bộ liên quan 199 đạt. Backend đầy đủ 2206 đạt, 272 bỏ qua, 0 thất bại (`c56_full_backend.log`), tăng 8 so với 2198.
+**Kiểm thử.** `test_reference_resolution_6c.py` 11/11; `test_context_integrity_6c.py` 15/15; tập liên quan 224 đạt. Backend đầy đủ: 2211 đạt, 272 bỏ qua, 0 thất bại (`c57_full_backend.log`), tăng 5 so với 2206.
 
-**Chưa hoàn thành trong 6C.2.**
+**Còn mở trong 6C.2.**
 
-- Phát hiện mơ hồ mới chỉ ở mức hàm (nhiều phòng → không giữ phòng). Chưa hỏi lại người dùng trong mọi trường hợp mơ hồ.
-- Chưa kiểm thử thay đổi trạng thái thiết bị giữa các lượt.
-- Chưa kiểm tra revision tại biên lưu trữ và kế hoạch (chỉ ở đầu yêu cầu).
-- Chưa có kiểm thử đồng thời hoặc trả lời chậm cho tham chiếu.
+- Phát hiện mơ hồ chỉ có ở mức hàm và các ca chọn phòng/thiết bị ở đường bộ định tuyến. Chưa có bộ kiểm thử mơ hồ đầy đủ (nhiều thiết bị cùng gợi ý, thiết bị bị gỡ, thiếu mục tiêu) và chưa đo.
+- Chưa có kiểm thử đồng thời thật (nhiều luồng trên route); tính nguyên tử hiện được chứng minh ở tầng kho bằng khóa trong tiến trình.
+- Chưa có kiểm thử trả lời chậm có thứ tự cho tham chiếu.
+- Chưa có kiểm thử tự động trình duyệt.
 
-Vì vậy 6C.2 **chưa được coi là hoàn thành**. Chưa bắt đầu 6C.3.
+Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
 
 ## 9. Kết quả
 
