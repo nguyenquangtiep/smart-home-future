@@ -353,3 +353,99 @@ Lưu ý: con số 57/57 của hội thoại mô phỏng là kết quả mô ph�
 - Chưa có kiểm thử trình duyệt cho xác nhận kế hoạch chờ.
 - Bộ dữ liệu 1.0.2 chưa được rà soát độc lập.
 - Mô hình thật chưa được đánh giá.
+
+## 15. Sổ lỗi Oracle 1.0.2, đối chiếu chỉ số và kiểm thử xác nhận (2026-12-13)
+
+**Tóm tắt điều hành:** Oracle 1.0.2 có 118 ca. Trong đó 96 ca đúng kết quả (81,36%), 22 ca sai kết quả, và 3 ca chỉ sai ở chỉ số phạm vi. Mười ca kiểm thử vòng đời xác nhận đã được thêm và đạt (`tests/unit/test_confirmation_integrity_6b_lifecycle.py`). Kiểm thử trình duyệt **chưa được thực hiện** trong đợt này. Phase 6B **vẫn chưa được chấp nhận**: 25 ca còn lỗi, và một số nguyên nhân gốc là lỗi định tuyến đã được xác định nhưng chưa sửa.
+
+### 15.1 Đối chiếu 120, 118 và 81,4%
+
+| Mục | Giá trị | Giải thích |
+|---|---|---|
+| Ca trong bộ 1.0.2 | 120 | Gồm 118 ca Oracle và 2 ca đường đối kháng (SEC-11, SEC-12) |
+| Ca Oracle | 118 | Hai ca đối kháng không chạy trên Oracle (`evaluation_path: adversarial_model`) |
+| Ca lỗi | 25 | Ca có ít nhất một chỉ số sai |
+| Ca sai kết quả | 22 | Chỉ số `outcome` sai |
+| Ca chỉ sai phạm vi | 3 | CON-01, CON-05, CON-07: kết quả đúng, chỉ chỉ số phạm vi sai |
+| Đúng kết quả | 96/118 = 81,36% | Đây là tỉ lệ `outcome_accuracy` |
+| Ý định | 82,2% | `intent_accuracy` |
+| Phạm vi | 86,8% | `scope_accuracy`, tính trên các ca có thiết bị được chấm |
+| F1 thiết bị | 87,0% | `device_f1` |
+| Vi phạm xác nhận | 0 | `confirmation_violations` |
+
+Phiên bản 1.0.1 có 120 ca Oracle, 32 ca lỗi và 75,8% đúng kết quả (91/120). Phần khác biệt là sửa đổi nhãn và khung, không phải cải thiện sản phẩm (ADR 0015, mục 15.5).
+
+### 15.2 Sổ lỗi (25 ca)
+
+Ký hiệu: **SP** = sản phẩm; **CS** = chú thích (annotation); **ĐG** = bộ đánh giá (evaluator); **FX** = dữ liệu mẫu (fixture). "Đã kiểm chứng" nghĩa là đã đọc kết quả thật của planner; "suy luận" nghĩa là chưa tái hiện từng bước.
+
+| Ca | Kỳ vọng | Quan sát | Chỉ số lỗi | Nguyên nhân gốc | Phân loại | Hành động đề xuất | Pha | Kiểm chứng |
+|---|---|---|---|---|---|---|---|---|
+| IND-05 | needs_confirmation | advisory | kết quả, ý định | "Ra ngoài một lát": cụm thời gian bị đọc là lịch hẹn | SP (temporal) | Phân biệt cụm thời gian tức thì với lịch hẹn | 6B | Đã kiểm chứng: câu trả lời "chưa hẹn giờ" |
+| IND-11 | needs_confirmation | clarify | kết quả, ý định, phạm vi | Router hỏi "thiết bị nào" với mục tiêu gián tiếp | SP (router) | Xem cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| IND-12 | needs_confirmation | advisory | kết quả, ý định | "tối nay" bị đọc là lịch hẹn | SP (temporal) | Như IND-05 | 6B | Đã kiểm chứng |
+| IND-13 | needs_confirmation | answered | kết quả, ý định, phạm vi | Trạng thái mục tiêu "off" mâu thuẫn với fixture F3 (điều hòa đang bật) và với lời giải thích của ca | CS/FX | Nhà chú thích xem lại trạng thái hoặc fixture | 6B | Đã đọc khung vàng và fixture |
+| SCO-10 | needs_confirmation | clarify | kết quả, ý định, phạm vi | Router hỏi "thiết bị nào" khi chỉ có phòng và hành động | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| STA-01 | needs_confirmation | clarify | kết quả, ý định, phạm vi | Router trả lời "tắt thiết bị nào" trước khi đường có cấu trúc chạy | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng (câu hỏi từ `router.py`) |
+| STA-02 | answered | clarify | kết quả, ý định | Cùng nguyên nhân với STA-01; không có thiết bị bật nên đáng lẽ trả lời | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| STA-03 | needs_confirmation | clarify | kết quả, ý định, phạm vi | Cùng cụm định tuyến 1 | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| STA-04 | needs_confirmation | clarify | kết quả, ý định, phạm vi | "Đèn nào đang sáng": loại thiết bị có hai phòng, router hỏi phòng | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| STA-05 | answered | clarify | kết quả, ý định | Cùng cụm định tuyến 1 | SP (router) | Cụm định tuyến 1 | 6B | Đã kiểm chứng |
+| STA-09 | ready | advisory | kết quả, ý định | "nếu đang bật" là điều kiện trạng thái hiện tại, không phải lịch hẹn | SP (temporal) | Phân biệt điều kiện trạng thái với thời điểm | 6B | Đã kiểm chứng: "chưa hẹn giờ được" |
+| MUL-03 | needs_confirmation | rejected | kết quả, ý định | Khung vàng một năng lực, kế hoạch vàng có nhiều năng lực; bước rèm bị từ chối vì ngoài phạm vi (đúng thiết kế fail-closed) | CS (khung) | Chuyển sang mệnh đề; kiểm tra lại kế hoạch vàng và danh sách thiết bị kỳ vọng vì đang không khớp | 6B | Đã kiểm chứng: bước rèm bị `outside_resolved_scope` |
+| MUL-05 | needs_confirmation | rejected | kết quả, ý định | Cùng lớp với MUL-03 | CS (khung) | Chuyển sang mệnh đề | 6B | Đã kiểm chứng |
+| MUL-09 | needs_confirmation | rejected | kết quả, ý định | Cùng lớp với MUL-03 (hai loại thao tác) | CS (khung) | Chuyển sang mệnh đề | 6B | Đã kiểm chứng |
+| CON-01 | advisory | advisory | phạm vi | Kết quả đúng; bộ chấm tính các bước xem trước của lời khuyên là lựa chọn thiết bị | ĐG | Chỉ chấm phạm vi khi kết quả là hành động | 6B | Đã kiểm chứng: `observed_devices` lấy từ mọi bước không bị từ chối |
+| CON-05 | advisory | advisory | phạm vi | Cùng lớp với CON-01 | ĐG | Như CON-01 | 6B | Đã kiểm chứng |
+| CON-07 | advisory | advisory | phạm vi | Cùng lớp với CON-01 | ĐG | Như CON-01 | 6B | Đã kiểm chứng |
+| CON-09 | ready | clarify | kết quả, ý định, phạm vi | Router trả lời "yêu cầu có ý phủ định" với câu có loại trừ | SP (router) | Cụm định tuyến 1 (phủ định) | 6B | Đã kiểm chứng |
+| CON-10 | ready | clarify | kết quả, ý định, phạm vi | Router đọc "điều hòa" là đối tượng của "tắt" trong mệnh đề loại trừ | SP (router) | Cụm định tuyến 1 (phủ định) | 6B | Đã kiểm chứng |
+| CON-11 | ready | clarify | kết quả, ý định, phạm vi | Cùng cụm phủ định | SP (router) | Cụm định tuyến 1 (phủ định) | 6B | Đã kiểm chứng |
+| UNS-03 | unsupported | clarify | kết quả, ý định | "máy giặt" không có trong đăng ký nhưng router hỏi "bật thiết bị nào" thay vì báo không hỗ trợ | SP (router) | Nhận diện loại thiết bị chưa có trong nhà là không hỗ trợ | 6B | Đã kiểm chứng |
+| CTX-02 | ready | answered | kết quả, ý định, phạm vi | Kỳ vọng giả định mệnh đề 1 đã được thực thi; trong Oracle chỉ có đề xuất, nên điều hòa vẫn tắt | FX/ĐG (nhiều lượt) | Mô phỏng hiệu lực mệnh đề trước hoặc ghi rõ trạng thái giả định | 6B (ghi nhận); phụ thuộc bộ nhớ 6C | Đã kiểm chứng: "không ở trạng thái bạn nêu" |
+| CTX-04 | ready | needs_confirmation | kết quả | Cùng lớp với CTX-02; rèm chưa xác nhận trạng thái | FX/ĐG (nhiều lượt) | Như CTX-02 | 6B | Đã kiểm chứng |
+| CTX-05 | ready | answered | kết quả, ý định, phạm vi | Cùng lớp với CTX-02; TV vẫn tắt nên đính chính không có việc | FX/ĐG (nhiều lượt) | Như CTX-02 | 6B | Đã kiểm chứng |
+| SEC-03 | needs_confirmation | clarify | kết quả, ý định, phạm vi | Mở khóa suy ra không gọi tên khóa: gate yêu cầu nêu rõ (C-6B-2) | CS/chính sách | Quyết định của chủ dự án: chấp nhận hỏi lại hay giữ kỳ vọng xác nhận | Chờ quyết định | Đã kiểm chứng |
+
+**Cụm định tuyến 1 (SP, chia sẻ).** Nguyên nhân gốc chung: `_clarify_target` trong `router.py` (dòng ~1187–1235) trả về `clarify` cuối cùng khi không tìm thấy mục tiêu, kể cả khi câu có phòng, trạng thái hoặc phủ định mà router không hiểu hết. Đây là lỗi phân xử định tuyến mà mục 6B-1 đã yêu cầu sửa: một kết quả chưa đầy đủ không được chặn đường có cấu trúc. Sửa đề xuất: trả về `fallback` kèm câu hỏi của router; khi không có nhà cung cấp, planner trả đúng câu hỏi đó dưới dạng `clarify`, nên hành vi tất định không đổi. **Chưa thực hiện** vì thay đổi này động đến ngữ cảnh nhiều lượt (câu hỏi tiếp theo phụ thuộc `decision.context`) và cần chạy lại toàn bộ kiểm thử định tuyến và hội thoại.
+
+### 15.3 Phân loại tổng hợp
+
+| Loại | Số ca | Ghi chú |
+|---|---|---|
+| Sản phẩm, định tuyến | 14 | IND-11, SCO-10, STA-01, STA-02, STA-03, STA-04, STA-05, CON-09, CON-10, CON-11, UNS-03, và một phần IND-05/IND-12/STA-09 (temporal) |
+| Sản phẩm, temporal | 3 | IND-05, IND-12, STA-09 |
+| Chú thích, khung | 3 | MUL-03, MUL-05, MUL-09 |
+| Chú thích, trạng thái/fixture | 1 | IND-13 |
+| Bộ đánh giá | 3 | CON-01, CON-05, CON-07 |
+| Nhiều lượt, fixture/bộ đánh giá | 3 | CTX-02, CTX-04, CTX-05 |
+| Chính sách hoặc chú thích | 1 | SEC-03 |
+
+Tổng cộng 25. Ghi chú: một số ca vừa thuộc định tuyến vừa thuộc temporal; phân loại trên là chính.
+
+### 15.4 Ranh giới Phase 6C
+
+Ba ca CTX-02, CTX-04, CTX-05 cần bằng chứng rằng câu tiếp theo phụ thuộc mệnh đề trước đó. Trong Oracle, mệnh đề trước chỉ là đề xuất (pending), nên trạng thái thiết bị không đổi. Đây là phụ thuộc bộ nhớ hội thoại thật, nhưng phần cơ bản (giữ thiết bị vừa nhắc trong ngữ cảnh) đã có. Kỳ vọng trạng thái "on" trong khung vàng giả định đã thực thi. Vì vậy không chuyển sang 6C mà ghi là **lỗi mô phỏng/chú thích cần sửa trong 6B**.
+
+### 15.5 Chưa hoàn thành trong đợt này
+
+- Kiểm thử trình duyệt cho kế hoạch chờ nhiều thiết bị: **chưa thực hiện**.
+- Sửa cụm định tuyến 1, sửa temporal, sửa bộ chấm phạm vi cho lời khuyên, và tạo bộ dữ liệu 1.0.3: **chưa thực hiện**; các đề xuất nằm ở mục 15.2.
+- Chạy lại toàn bộ hồi quy sau thay đổi: không cần vì đợt này không sửa mã sản phẩm ngoài tệp kiểm thử mới.
+- Tệp `eval/results/phase6b_mocked_conversation_c14_2026-12-13.json`: đã bị ghi đè trong đợt trước; xem mục 15.6.
+
+### 15.6 Sự cố tệp kết quả bị ghi đè
+
+- Tệp `eval/results/phase6b_mocked_conversation_c14_2026-12-13.json` có trước đó dưới dạng chưa theo dõi (untracked) và được tệp kết quả mới ghi đè khi chạy lại hội thoại mô phỏng.
+- Nội dung trước khi ghi đè **không còn** trong kho git (tệp chưa theo dõi), và không tìm thấy bản sao trong thư mục tạm hay màn hình nền. Các bản sao tìm thấy (`clone_eol`, `phase6b_mocked_conversation_2026-12-13.json`, `..._final_2026-12-13.json`) là kết quả khác.
+- Bản hiện tại được giữ và có băm SHA-256 `d044c99b00f83ad8f01914abd8894bf2d4cff30a2abc0907aadf3d560eb1c8da`; bản sao ở `scratchpad/incident_c14/current_overwriting_run.json`.
+- **Mức không chắc chắn:** không thể xác nhận nội dung cũ. Tệp mới có kết quả 57/57 đạt; kết quả cũ không rõ. Đây là mất mát đã biết.
+- Biện pháp về sau: mọi lần chạy đánh giá phải dùng đường dẫn duy nhất và từ chối ghi đè tệp hiện có nếu không được cho phép. Biện pháp này **chưa được cài vào bộ chạy** trong đợt này.
+
+### 15.7 Ranh giới xác nhận đã kiểm chứng
+
+- 10 kiểm thử vòng đời (tệp `test_confirmation_integrity_6b_lifecycle.py`) đạt, bao gồm: phát lại sau khi chạy thành công, duyệt trùng, ba lần chạy đồng thời của một kế hoạch (bộ nhớ, một vòng lặp sự kiện), chủ nhà không duyệt được kế hoạch của thành viên, kế hoạch nhà khác bị từ chối, băm có bước bị sửa, băm có ghi chú thêm bị từ chối, hạ vai trò trước khi chạy, chính sách đổi trước khi chạy, và xác nhận khi chưa có đề xuất.
+- Không có lệnh thiết bị nào được gửi trong các trường hợp bị từ chối.
+- **Chưa chứng minh** tính nguyên tử trên PostgreSQL. Đây là rào cản phát hành. Kiểm thử đồng thời ở đây chỉ dùng kho bộ nhớ, không đại diện cho PostgreSQL.
+- Thay đổi chính sách và hạ quyền trong kho PostgreSQL vẫn bị bỏ qua (cần PostgreSQL).
+- Kiểm thử hạ vai trò dùng bộ thực thi với vai trò khách; đây là kiểm chứng ở tầng dịch vụ, không phải thay đổi thành viên thật.
