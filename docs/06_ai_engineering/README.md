@@ -20,4 +20,6 @@ Nguồn trạng thái duy nhất: [báo cáo dự án](../../reports/PROJECT_STA
 
 Đọc [quy trình](../../AGENTS.md) trước task mới; cập nhật báo cáo khi có kết quả đáng kể, giữ bằng chứng và giới hạn. Escalate cho Giám đốc khi thay scope/kiến trúc lớn, phát sinh chi phí, thiếu quyền/credential, thao tác phá hủy hoặc rủi ro an toàn chưa xử lý.
 
-- [Phase 6A: kiểm kê kiến trúc AI và đề xuất triển khai](PHASE_6A_AI_ARCHITECTURE_INVENTORY.md): đề xuất, chưa triển khai.
+- [Phase 6A: kiểm kê kiến trúc AI và đề xuất triển khai](PHASE_6A_AI_ARCHITECTURE_INVENTORY.md): đã triển khai cục bộ (mục 9).
+- [Phase 6A: kiểm chứng nhà cung cấp LLM thật (runbook)](PHASE_6A_REAL_PROVIDER_VALIDATION.md): chưa chạy, cần khóa được ủy quyền.
+- [Phase 6B: đề xuất hiểu ý định ngữ nghĩa và đa thiết bị](PHASE_6B_PROPOSAL.md): đề xuất, chưa triển khai.

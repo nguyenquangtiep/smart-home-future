@@ -125,7 +125,7 @@ Phần này chỉ mô tả trình tự. Chỉ 6A được đề xuất trong tà
 | Tích hợp đường lập kế hoạch (cờ mặc định tắt) | `agent/planner.py`, `api/routes/plans.py` | Đường văn bản không đổi khi cờ tắt; đường xác định không gọi mô hình |
 | Quota đặt chỗ theo lượt; lỗi quota không bị nuốt | `agent/quota.py` | Từ chối vượt ngân sách lượt; lỗi quota đi lên route |
 | Cấu hình giới hạn và cờ | `core/config.py`, `.env.example` | Mặc định tắt |
-| Bộ kiểm thử Phase 6A | `tests/unit/test_agent_tool_calling.py` | 47 ca, đều đạt |
+| Bộ kiểm thử Phase 6A | `tests/unit/test_agent_tool_calling.py` | 48 ca, đều đạt |
 
 ### 9.2 Bảng khoảng trống sau triển khai
 
@@ -141,11 +141,11 @@ Phần này chỉ mô tả trình tự. Chỉ 6A được đề xuất trong tà
 
 ### 9.3 Kiểm chứng đã chạy
 
-- Kiểm thử đơn vị 6A: 47 đạt, 0 thất bại (`tests/unit/test_agent_tool_calling.py`).
-- Toàn bộ backend (lần chạy cuối, có thư mục tạm ghi được): 1980 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. Bỏ qua gồm ca PostgreSQL và ca chỉ trên POSIX; không tính là đạt. So với mốc lịch sử 1929, tăng 51: 47 ca mới và 4 ca chưa truy vết.
+- Kiểm thử đơn vị 6A: 48 đạt, 0 thất bại (`tests/unit/test_agent_tool_calling.py`); kiểm thử runner kiểm chứng: 9 đạt (`tests/unit/test_real_provider_validation.py`).
+- Toàn bộ backend (lần chạy cuối, có thư mục tạm ghi được): 1994 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi (lần chạy cuối, 2026-12-13). Bỏ qua gồm ca PostgreSQL và ca chỉ trên POSIX; không tính là đạt. So với mốc lịch sử 1929, tăng 51: 47 ca mới và 4 ca chưa truy vết.
 - `run_eval.py` (xác định): 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử. Không đổi.
 - `run_conversation_eval.py --provider mocked`: 54/57; ba ca đã biết vẫn thất bại. Bằng chứng: `eval/results/phase6a_mocked_conversation_2026-12-13.json`. Đây là nhà cung cấp giả lập có kịch bản, không phải mô hình thật.
-- Kiểm thử tài liệu: 247 đạt.
+- Kiểm thử tài liệu: 251 đạt.
 - Lint (`ruff check`) và định dạng (`ruff format --check`) cho `src/smarthome` và tệp kiểm thử mới: đạt.
 - Vitest, TypeScript và build giao diện: **không chạy lại** trong lượt này vì không có thay đổi mã giao diện. Mốc gần nhất là 615/615 (Phase 5E).
 - LLM thật: **chưa xác minh**. Mọi kiểm thử dùng nhà cung cấp giả lập có kịch bản; mục 11 của yêu cầu Phase 6A yêu cầu khóa được ủy quyền, và phiên này không có khóa.

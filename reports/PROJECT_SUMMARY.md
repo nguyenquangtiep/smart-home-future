@@ -133,7 +133,7 @@ Phase 6A đã được kiểm kê và đề xuất ([tài liệu](../docs/06_ai_
 
 **Mặc định.** Tắt. Không có thay đổi hành vi cho người dùng khi cờ tắt.
 
-**Đã kiểm chứng.** Các kiểm thử tự động với nhà cung cấp giả lập (47 ca), cách ly nhà, quyền, giới hạn vòng lặp, lỗi và cổng xác nhận. Đánh giá xác định và đánh giá hội thoại giả lập không đổi.
+**Đã kiểm chứng.** Các kiểm thử tự động với nhà cung cấp giả lập (48 ca, cộng 9 ca runner kiểm chứng), cách ly nhà, quyền, giới hạn vòng lặp, lỗi và cổng xác nhận. Đánh giá xác định và đánh giá hội thoại giả lập không đổi.
 
 **Chưa kiểm chứng.** Mô hình thật. Mọi con số về chất lượng hiểu câu nói là từ kịch bản giả lập và không được xem là bằng chứng về mô hình thật.
 

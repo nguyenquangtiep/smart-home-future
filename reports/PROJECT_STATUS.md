@@ -289,11 +289,11 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 | Hạng mục | Kết quả |
 |---|---|
-| Kiểm thử Phase 6A | 47 đạt, 0 thất bại |
-| Toàn bộ backend (lần chạy cuối) | 1980 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi (bỏ qua gồm PostgreSQL và POSIX-only; mốc lịch sử 1929, tăng 51: 47 ca mới, 4 ca chưa truy vết) |
+| Kiểm thử Phase 6A | 48 đạt (gọi công cụ) và 9 đạt (runner kiểm chứng), 0 thất bại |
+| Toàn bộ backend (lần chạy cuối) | 1994 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. Bỏ qua gồm PostgreSQL và POSIX-only, không tính là đạt. So với 1931 đạt khi chạy lại `62f66a3` (mốc lịch sử 1929 không tái lập), tăng 63 |
 | Đánh giá xác định | 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử (không đổi) |
 | Đánh giá hội thoại mock | 54/57; ba ca đã biết `indirect-02`, `indirect-03`, `multi-01` (không đổi) |
-| Kiểm thử tài liệu | 247 đạt |
+| Kiểm thử tài liệu | 251 đạt |
 | Vitest, TypeScript, build giao diện | Không chạy lại: không có thay đổi giao diện trong lượt này |
 | LLM thật | **Chưa xác minh** |
 
@@ -306,3 +306,24 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - Ca AI-CTX-01 chưa tái hiện; có kiểm thử hồi quy khóa cửa, ca gốc chuyển 6E.
 
 **Việc tiếp theo.** Khi có khóa được ủy quyền: một cuộc gọi công cụ đơn giản và một kế hoạch ứng viên trên thiết bị mô phỏng. Sau đó Phase 6B (giải thích lý do chưa hỗ trợ, nhiều thiết bị trong một kế hoạch, xem lại cổng ý định).
+
+## V6.1 Phase 6A — kiểm chứng nhà cung cấp thật: chuẩn bị và trạng thái (2026-12-13)
+
+**Đã làm.**
+- Kiểm tra cấu hình hiện tại: biến cần thiết và điều kiện môi trường được ghi trong [runbook](../docs/06_ai_engineering/PHASE_6A_REAL_PROVIDER_VALIDATION.md) mục 2.
+- Script `eval/scripts/run_real_provider_validation.py` với bảy kịch bản, giới hạn 12 yêu cầu, từ chối chạy khi thiếu điều kiện. Kiểm thử giả lập đạt (9 ca).
+- Đối soát số lượng kiểm thử: đã giải thích được chênh lệch (mục C-6A-17).
+- Xác minh đảm bảo ngân sách: thi hành cứng số lượt, số ký tự đầu vào mỗi lượt và số token đầu ra mỗi lượt. Tổng token không thi hành cứng.
+- Phân tích cổng ý định: nguyên nhân yêu cầu gián tiếp và đa thiết bị bị mất (C-6A-16).
+- Đề xuất Phase 6B: [tài liệu đề xuất](../docs/06_ai_engineering/PHASE_6B_PROPOSAL.md), chờ chủ dự án quyết ba điểm (C-6A-18).
+
+**Chưa làm (yêu cầu mở).**
+- Chạy bảy kịch bản với Gemini thật: **không có khóa được ủy quyền**. Trạng thái: chưa chạy, không được coi là đạt.
+- Kiểm chứng tương thích wire format với nhà cung cấp thật.
+- Đo chi phí, độ trễ và tỷ lệ thành công thật.
+- Tái hiện AI-CTX-01 trên mô hình thật.
+
+**Kiểm thử hiện tại.** Backend: 1994 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. Tài liệu: 251 đạt. Đánh giá xác định 61/61 theo chính sách hiện tại. Đánh giá hội thoại giả lập 54/57 với ba ca đã biết.
+
+**Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook, rồi chạy script có cờ xác nhận. Đồng thời quyết ba điểm của đề xuất 6B.
+

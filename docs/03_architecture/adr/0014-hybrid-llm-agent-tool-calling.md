@@ -155,3 +155,13 @@ flowchart LR
 - Nếu số lần gọi mô hình trên thực tế vượt ngân sách, điều chỉnh `max_iterations` hoặc chuyển công cụ đọc sang bộ nhớ đệm.
 - Nếu cổng xác nhận ý định làm giảm đáng kể tỷ lệ thành công của các diễn đạt hợp lệ, xem lại trong Phase 6B (không nới cổng này trong Phase 6A).
 - Nếu cần nhiều luồng công việc phức tạp, cân nhắc lại LangGraph (phương án C).
+
+## 8. Cập nhật 2026-12-13: kiểm chứng ngân sách, số lượng kiểm thử và trạng thái nhà cung cấp
+
+- **Nhà cung cấp thật:** chưa kiểm chứng. Không có khóa được ủy quyền trong phiên. Runbook và script kiểm chứng có điều kiện chạy nghiêm ngặt đã được chuẩn bị: [runbook](../../06_ai_engineering/PHASE_6A_REAL_PROVIDER_VALIDATION.md), `eval/scripts/run_real_provider_validation.py`. Script từ chối chạy khi thiếu cờ xác nhận, khóa, cờ công cụ hoặc môi trường phù hợp.
+- **Đảm bảo ngân sách (đã kiểm tra mã):** thi hành cứng số lượt (`max_calls`), số ký tự đầu vào mỗi lượt (`max_prompt_chars`) và số token đầu ra mỗi lượt (1024 trong yêu cầu gửi nhà cung cấp). Đặt chỗ quota dùng ước lượng `ký tự/2 + 1024`. **Tổng token của một yêu cầu không được thi hành cứng**: kiểm tra giữa các lượt dựa trên số token nhà cung cấp báo cáo, nên một lượt có thể vượt ngưỡng. Không được gọi đây là giới hạn cứng.
+- **Thời gian:** kiểm tra giữa các lượt; một lượt đang chạy không bị cắt. Thời gian chờ HTTP từng lượt là giới hạn cứng.
+- **Số lượng kiểm thử (đã đối soát):** chạy lại `62f66a3` cho 1931 đạt và 271 bỏ qua (mốc lịch sử 1929 không tái lập được). Hiện tại: 1994 đạt, 271 bỏ qua. Chênh 63 = 48 ca gọi công cụ + 9 ca runner kiểm chứng + 6 ca tài liệu (245 lên 251, do thêm tài liệu được quét).
+- **Cổng ý định:** đã xác định nguyên nhân: `requested_devices` yêu cầu động từ điều khiển và thiết bị nêu tên bằng từ vựng cố định. Đây là cơ chế cùng loại với bộ định tuyến, không phải lỗi cài đặt riêng. Không nới lỏng. Thay thế được đề xuất trong [đề xuất 6B](../../06_ai_engineering/PHASE_6B_PROPOSAL.md) (xác nhận tập đã phân giải).
+- **Quyết định mới:** giữ mặc định tắt; giữ cổng ý định; không thêm cụm từ; 6B là đề xuất cần chủ dự án quyết ba điểm (trải nghiệm xác nhận, ngưỡng số thiết bị, khóa và cửa).
+
