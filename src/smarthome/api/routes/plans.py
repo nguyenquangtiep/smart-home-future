@@ -46,6 +46,7 @@ from smarthome.agent.quota import (
     QuotaUnavailableError,
     RequestTooLargeError,
 )
+from smarthome.agent.tool_loop import ToolLoopLimits
 from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_session
 from smarthome.api.quota_messages import quota_exceeded, quota_unavailable, request_too_large
 from smarthome.api.security import client_ip
@@ -123,7 +124,12 @@ def _allow_demo_simulator_only(actor: Actor, control: ControlService) -> None:
 
 
 def _budgeted(
-    provider: LlmProvider, quota: QuotaService, actor: Actor, request: Request
+    provider: LlmProvider,
+    quota: QuotaService,
+    actor: Actor,
+    request: Request,
+    *,
+    max_calls: int = 1,
 ) -> BudgetedProvider:
     """The provider wrapped for one request. The wrapper runs in a worker thread, so it reaches
     the async quota service through the event loop (``from_thread.run``)."""
@@ -145,6 +151,7 @@ def _budgeted(
         reserve=reserve,
         finish=finish,
         max_prompt_chars=quota.limits.max_prompt_chars,
+        max_calls=max_calls,
     )
 
 
@@ -253,9 +260,14 @@ async def create_plan(
     _check_rate(actor, request)
     context, guardrails = _verified_context(body, actor, control, request)
     provider = request.app.state.planner_provider
-    if provider is not None:
-        provider = _budgeted(provider, request.app.state.quota, actor, request)
     settings = request.app.state.settings
+    tool_limits = (
+        ToolLoopLimits.from_settings(settings) if settings.ai_tool_calling_enabled else None
+    )
+    if provider is not None:
+        # One budgeted call per model turn: a tool loop may use up to ``max_iterations`` turns.
+        turns = tool_limits.max_iterations if tool_limits else 1
+        provider = _budgeted(provider, request.app.state.quota, actor, request, max_calls=turns)
     try:
         # The model call can take seconds: keep it off the event loop.
         outcome = await run_in_threadpool(
@@ -268,6 +280,7 @@ async def create_plan(
                 context=context,
                 guardrails=guardrails,
                 use_router=settings.ai_intent_router_enabled,
+                tool_limits=tool_limits,
             )
         )
     except QuotaExceededError as denied:

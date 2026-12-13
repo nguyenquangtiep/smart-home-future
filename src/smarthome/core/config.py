@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # Empty means the provider's default model (agent/llm.py DEFAULT_MODELS).
     llm_model: str | None = None
     llm_timeout_s: float = Field(default=8.0, gt=0, le=30)
+    # Tool calling (Phase 6A, agent/tool_loop.py). Off by default: the text path stays the only
+    # path until a live provider is validated with it. The limits bound every planning request
+    # that uses the loop.
+    ai_tool_calling_enabled: bool = False
+    ai_tool_max_iterations: int = Field(default=4, ge=1, le=8)
+    ai_tool_max_calls: int = Field(default=6, ge=0, le=16)
+    ai_tool_timeout_s: float = Field(default=20.0, gt=0, le=60)
+    ai_tool_max_total_tokens: int = Field(default=20_000, ge=1_000, le=200_000)
     # AI provider quota (V5.0.2, agent/quota.py). Application budgets sit below the provider
     # limits the owner confirmed for the Google project (free tier, shared by every application
     # of that project, may change): 15 requests/minute, 250,000 tokens/minute, 500 requests/day.

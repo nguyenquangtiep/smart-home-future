@@ -29,7 +29,7 @@ import math
 import secrets
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
@@ -37,6 +37,7 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from smarthome.agent.llm import MAX_OUTPUT_TOKENS, Completion, LlmProvider
+from smarthome.agent.tool_contract import ModelTurn, ToolSpec, TranscriptItem
 from smarthome.core.config import Settings
 from smarthome.core.logging import get_logger
 
@@ -515,6 +516,43 @@ class BudgetedProvider:
         # Forwarded explicitly: the planner reads this flag on the wrapper, and a live provider's
         # plans must keep the intent contract even when the call is budgeted.
         return bool(getattr(self._inner, "requires_intent", False))
+
+    @property
+    def supports_tools(self) -> bool:
+        # Forwarded so the planner can choose the tool loop for a budgeted provider. Each loop turn
+        # is a call.
+        return getattr(self._inner, "supports_tools", False) is True
+
+    def complete_turn(
+        self, system: str, transcript: Sequence[TranscriptItem], tools: Sequence[ToolSpec]
+    ) -> ModelTurn:
+        """One tool-calling turn, budgeted like a text call: a reservation before the call, the
+        counts after it.
+        A loop of N turns therefore needs N calls in the budget (``max_calls``)."""
+        if self.calls >= self._max_calls:
+            raise UnbudgetedCallError("provider call beyond this request's budget")
+        prompt_chars = (
+            len(system)
+            + sum(len(repr(item)) for item in transcript)
+            + sum(len(repr(spec)) for spec in tools)
+        )
+        if prompt_chars > self._max_prompt_chars:
+            raise RequestTooLargeError
+        estimated = math.ceil(prompt_chars / CHARS_PER_TOKEN_ESTIMATE) + MAX_OUTPUT_TOKENS
+        attempt = self._reserve(estimated)
+        self.calls += 1
+        turn: ModelTurn | None = None
+        try:
+            turn = self._inner.complete_turn(system, transcript, tools)  # type: ignore[attr-defined]
+            return turn
+        finally:
+            usage = Completion(
+                text="",
+                input_tokens=turn.input_tokens if turn else None,
+                output_tokens=turn.output_tokens if turn else None,
+                model_version=turn.model_version if turn else None,
+            )
+            self._record(attempt, usage if turn is not None else None)
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text

@@ -12,6 +12,7 @@ from collections.abc import Collection
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor
 from smarthome.domain.capabilities import Capability
+from smarthome.domain.models import Device
 from smarthome.domain.state import CapabilityView, DeviceView
 
 
@@ -47,6 +48,15 @@ def _device(view: DeviceView, capabilities: list[dict[str, object]]) -> dict[str
     }
 
 
+def device_entry(control: ControlService, device: Device) -> dict[str, object]:
+    """One device of the household as the planner and the read-only tools see it: identity, room,
+    connectivity and each capability with its definition and freshness. Shared by both paths."""
+    view = control.view(device)
+    views_by_kind = {cap.kind: cap for cap in view.capabilities}
+    capabilities = [_capability(cap, views_by_kind.get(cap.kind)) for cap in device.capabilities]
+    return _device(view, capabilities)
+
+
 def household_context(
     actor: Actor,
     control: ControlService,
@@ -70,12 +80,7 @@ def household_context(
         if not (room_ids or device_types) or d.room_id in room_ids or d.type.value in device_types
     ]
     for device in selected or candidates:
-        view = control.view(device)
-        views_by_kind = {cap.kind: cap for cap in view.capabilities}
-        capabilities = [
-            _capability(cap, views_by_kind.get(cap.kind)) for cap in device.capabilities
-        ]
-        devices.append(_device(view, capabilities))
+        devices.append(device_entry(control, device))
     return {
         "rooms": [{"room_id": room.id, "name": room.name} for room in home.rooms],
         "devices": devices,

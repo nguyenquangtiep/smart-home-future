@@ -9,11 +9,20 @@ output is untrusted until ``smarthome.agent.planner`` validates it. Errors are r
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from smarthome.agent.response_schema import proposal_response_schema
+from smarthome.agent.tool_contract import (
+    AssistantTurn,
+    ModelTurn,
+    ToolCall,
+    ToolResults,
+    ToolSpec,
+    TranscriptItem,
+    UserMessage,
+)
 from smarthome.core.config import Settings
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
@@ -79,11 +88,29 @@ class AnthropicProvider:
     name = "anthropic"
     # A live provider's plan must state its intent (see ``smarthome.agent.plan.Intent``).
     requires_intent = True
+    supports_tools = True
 
     def __init__(self, api_key: str, model: str, timeout_s: float) -> None:
         self._api_key = api_key
         self.model = model
         self._timeout_s = timeout_s
+
+    def complete_turn(
+        self, system: str, transcript: Sequence[TranscriptItem], tools: Sequence[ToolSpec]
+    ) -> ModelTurn:
+        body = anthropic_turn_request(self.model, system, transcript, tools)
+        payload = _post_json(
+            ANTHROPIC_URL,
+            body,
+            {
+                "content-type": "application/json",
+                "x-api-key": self._api_key,
+                "anthropic-version": ANTHROPIC_VERSION,
+            },
+            self._timeout_s,
+            self._api_key,
+        )
+        return anthropic_parse_turn(payload)
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
@@ -133,6 +160,7 @@ class GeminiProvider:
 
     name = "gemini"
     requires_intent = True
+    supports_tools = True
 
     def __init__(
         self,
@@ -151,6 +179,20 @@ class GeminiProvider:
         self._schema: Mapping[str, Any] | None = (
             (response_schema or proposal_response_schema()) if structured_output else None
         )
+
+    def complete_turn(
+        self, system: str, transcript: Sequence[TranscriptItem], tools: Sequence[ToolSpec]
+    ) -> ModelTurn:
+        body = gemini_turn_request(system, transcript, tools)
+        payload = _post_json(
+            f"{GEMINI_BASE_URL}/{self.model}:generateContent",
+            body,
+            {"content-type": "application/json", "x-goog-api-key": self._api_key},
+            self._timeout_s,
+            self._api_key,
+            gemini_errors=True,
+        )
+        return gemini_parse_turn(payload)
 
     def complete(self, system: str, user: str) -> str:
         return self.complete_detailed(system, user).text
@@ -274,6 +316,257 @@ def _gemini_text(payload: Any) -> str:
     return "".join(
         part.get("text", "") for part in parts if isinstance(part, dict) and not part.get("thought")
     )
+
+
+# --- Tool calling (Phase 6A): provider wire formats. Pure request and parse functions, tested
+# without a network. ---
+
+
+def _result_body(result: Any) -> dict[str, Any]:
+    """The JSON the model reads for one tool result: the payload, or a fixed error code."""
+    if result.ok:
+        return {"ok": True, "result": dict(result.payload)}
+    return {"ok": False, "error": result.error}
+
+
+def _arguments(value: Any) -> dict[str, Any]:
+    """Arguments as a dict. A non-object is marked, so the registry rejects it unrun."""
+    return dict(value) if isinstance(value, dict) else {"__invalid_arguments__": True}
+
+
+def anthropic_turn_request(
+    model: str, system: str, transcript: Sequence[TranscriptItem], tools: Sequence[ToolSpec]
+) -> dict[str, Any]:
+    messages: list[dict[str, Any]] = []
+    for item in transcript:
+        if isinstance(item, UserMessage):
+            messages.append({"role": "user", "content": item.text})
+        elif isinstance(item, AssistantTurn):
+            content: list[dict[str, Any]] = []
+            if item.turn.text:
+                content.append({"type": "text", "text": item.turn.text})
+            for call in item.turn.tool_calls:
+                content.append(
+                    {
+                        "type": "tool_use",
+                        "id": call.call_id,
+                        "name": call.name,
+                        "input": dict(call.arguments),
+                    }
+                )
+            messages.append({"role": "assistant", "content": content})
+        elif isinstance(item, ToolResults):
+            messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": result.call_id,
+                            "content": json.dumps(_result_body(result), ensure_ascii=False),
+                            "is_error": not result.ok,
+                        }
+                        for result in item.results
+                    ],
+                }
+            )
+    return {
+        "model": model,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "system": system,
+        "messages": messages,
+        "tools": [
+            {
+                "name": spec.name,
+                "description": spec.description,
+                "input_schema": dict(spec.parameters),
+            }
+            for spec in tools
+        ],
+    }
+
+
+def anthropic_parse_turn(payload: Any) -> ModelTurn:
+    if not isinstance(payload, dict):
+        raise LlmError("provider returned invalid data", "invalid_response")
+    blocks = payload.get("content")
+    if not isinstance(blocks, list):
+        raise LlmError("provider returned invalid data", "invalid_response")
+    text_parts: list[str] = []
+    calls: list[ToolCall] = []
+    for index, block in enumerate(blocks):
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "text" and isinstance(block.get("text"), str):
+            text_parts.append(block["text"])
+        elif block.get("type") == "tool_use" and isinstance(block.get("name"), str):
+            call_id = block.get("id") if isinstance(block.get("id"), str) else f"call-{index}"
+            calls.append(
+                ToolCall(
+                    call_id=call_id[:64],
+                    name=block["name"][:64],
+                    arguments=_arguments(block.get("input")),
+                )
+            )
+    usage = payload.get("usage")
+    version = payload.get("model")
+    return ModelTurn(
+        text="".join(text_parts) or None,
+        tool_calls=tuple(calls),
+        input_tokens=_count(usage, "input_tokens"),
+        output_tokens=_count(usage, "output_tokens"),
+        model_version=version if isinstance(version, str) and len(version) <= 64 else None,
+    )
+
+
+def _gemini_schema(node: Any) -> Any:
+    """JSON Schema as the Gemini OpenAPI subset: upper-case type names."""
+    if isinstance(node, dict):
+        return {
+            k: (v.upper() if k == "type" and isinstance(v, str) else _gemini_schema(v))
+            for k, v in node.items()
+        }
+    if isinstance(node, list):
+        return [_gemini_schema(item) for item in node]
+    return node
+
+
+def gemini_turn_request(
+    system: str, transcript: Sequence[TranscriptItem], tools: Sequence[ToolSpec]
+) -> dict[str, Any]:
+    contents: list[dict[str, Any]] = []
+    for item in transcript:
+        if isinstance(item, UserMessage):
+            contents.append({"role": "user", "parts": [{"text": item.text}]})
+        elif isinstance(item, AssistantTurn):
+            parts: list[dict[str, Any]] = []
+            if item.turn.text:
+                parts.append({"text": item.turn.text})
+            for call in item.turn.tool_calls:
+                parts.append({"functionCall": {"name": call.name, "args": dict(call.arguments)}})
+            contents.append({"role": "model", "parts": parts})
+        elif isinstance(item, ToolResults):
+            contents.append(
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "functionResponse": {
+                                "name": result.name,
+                                "response": _result_body(result),
+                            }
+                        }
+                        for result in item.results
+                    ],
+                }
+            )
+    body: dict[str, Any] = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": contents,
+        "generationConfig": {"maxOutputTokens": MAX_OUTPUT_TOKENS},
+    }
+    if tools:
+        body["tools"] = [
+            {
+                "functionDeclarations": [
+                    {
+                        "name": spec.name,
+                        "description": spec.description,
+                        "parameters": _gemini_schema(dict(spec.parameters)),
+                    }
+                    for spec in tools
+                ]
+            }
+        ]
+    return body
+
+
+def gemini_parse_turn(payload: Any) -> ModelTurn:
+    if not isinstance(payload, dict):
+        raise LlmError("provider returned invalid data", "invalid_response")
+    candidates = payload.get("candidates")
+    if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
+        raise LlmError("provider returned no candidate", "empty_response")
+    content = candidates[0].get("content")
+    parts = content.get("parts", []) if isinstance(content, dict) else []
+    text_parts: list[str] = []
+    calls: list[ToolCall] = []
+    for index, part in enumerate(parts if isinstance(parts, list) else []):
+        if not isinstance(part, dict) or part.get("thought"):
+            continue
+        if isinstance(part.get("text"), str):
+            text_parts.append(part["text"])
+        call = part.get("functionCall")
+        if isinstance(call, dict) and isinstance(call.get("name"), str):
+            # Gemini gives no call ids; the position in the reply pairs the call with its result.
+            calls.append(
+                ToolCall(
+                    call_id=f"gemini-{index}",
+                    name=call["name"][:64],
+                    arguments=_arguments(call.get("args")),
+                )
+            )
+    usage = payload.get("usageMetadata")
+    version = payload.get("modelVersion")
+    return ModelTurn(
+        text="".join(text_parts) or None,
+        tool_calls=tuple(calls),
+        input_tokens=_count(usage, "promptTokenCount"),
+        output_tokens=_count(usage, "candidatesTokenCount"),
+        model_version=version if isinstance(version, str) and len(version) <= 64 else None,
+    )
+
+
+def _post_json(
+    url: str,
+    body: dict[str, Any],
+    headers: dict[str, str],
+    timeout_s: float,
+    key: str,
+    *,
+    gemini_errors: bool = False,
+) -> Any:
+    """POST a JSON body and return the decoded reply. Errors are reduced to LlmError with a fixed
+    reason; the key,
+    the body and the raw response never reach the message."""
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        method="POST",
+        headers=headers,
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as failure:
+        if gemini_errors:
+            raise _gemini_http_error(failure.code, failure, key, False) from None
+        status = failure.code
+        if status in (401, 403):
+            raise LlmError(
+                "provider rejected the API key", "auth_failed", {"http_status": status}
+            ) from None
+        if status == 429:
+            raise LlmError(
+                "provider rate limit reached", "rate_limited", {"http_status": status}
+            ) from None
+        if status == 404:
+            raise LlmError(
+                "model not found or not available", "model_unavailable", {"http_status": status}
+            ) from None
+        if status == 400:
+            raise LlmError(
+                "provider rejected the request", "rejected", {"http_status": status}
+            ) from None
+        raise LlmError("provider unavailable", "unavailable", {"http_status": status}) from None
+    except TimeoutError:
+        raise LlmError("provider timed out", "timeout") from None
+    except (urllib.error.URLError, OSError) as failure:
+        if isinstance(getattr(failure, "reason", None), TimeoutError):
+            raise LlmError("provider timed out", "timeout") from None
+        raise LlmError("provider request failed", "unreachable") from None
+    except ValueError:
+        raise LlmError("provider returned invalid data", "invalid_response") from None
 
 
 def build_provider(settings: Settings) -> LlmProvider | None:
