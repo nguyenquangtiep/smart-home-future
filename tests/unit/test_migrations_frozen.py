@@ -41,7 +41,7 @@ def test_frozen_migration_is_unchanged(name: str, digest: str) -> None:
 
 def test_migrations_are_contiguous_and_reversible() -> None:
     migrations = discover()
-    assert [m.version for m in migrations] == list(range(1, 14))
+    assert [m.version for m in migrations] == list(range(1, 15))
     assert [m.name for m in migrations] == [
         "commands_audit",
         "home_config",
@@ -56,5 +56,6 @@ def test_migrations_are_contiguous_and_reversible() -> None:
         "plan_notes",
         "plan_awaiting_replacement",
         "personal_preferences",
+        "ai_interaction_provenance",
     ]
     assert all(m.down_sql.strip() for m in migrations)

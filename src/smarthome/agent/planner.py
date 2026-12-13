@@ -61,6 +61,7 @@ from smarthome.agent.plan import (
     _plan_status,
     check_proposal,
 )
+from smarthome.agent.prompt_fingerprint import fingerprint_of
 from smarthome.agent.recommend import Snapshot, floor_phrases
 from smarthome.agent.resolver import EXCLUDED, resolve_all
 from smarthome.agent.router import (
@@ -180,6 +181,11 @@ Rules:
   use <household_data> for current states.
 - Plan only what the latest request still asks for; never repeat an earlier plan.
 """
+
+# Fingerprint of the model-path templates and tool schemas (ADR 0018, D1). Computed once.
+MODEL_PROMPT_FINGERPRINT = fingerprint_of(
+    (SYSTEM_PROMPT, TOOL_SYSTEM_PROMPT), default_registry().specs()
+)
 
 # Patterns that mark a history turn as an attempt to steer the model. Such turns are left out of
 # the prompt; the request itself is screened by the router before any model call.
@@ -811,6 +817,8 @@ def _plan_request_once(
             policy_version=POLICY_VERSION,
             route=route_name,  # type: ignore[arg-type]
             guardrail_codes=codes[:16],
+            # Only the model path used these templates; a deterministic request has no fingerprint.
+            prompt_fingerprint=MODEL_PROMPT_FINGERPRINT if route_name == "llm" else None,
         )
         return PlanOutcome(result=result, interaction=interaction)
 

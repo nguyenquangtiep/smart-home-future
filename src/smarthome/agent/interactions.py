@@ -141,6 +141,11 @@ class AiInteraction(BaseModel):
     # V5.0.3 (migration 0008). None on records written before it: never filled in afterwards.
     route: Literal["deterministic", "llm"] | None = None
     # Fixed guardrail codes applied to the request, sorted. Never free text.
+    # ADR 0018, D1-D2. The fingerprint is set only when the model path ran. The dataset
+    # version is set only when a dataset applies. Both stay None for live requests and for
+    # records written before migration 0014.
+    prompt_fingerprint: Annotated[str | None, Field(pattern=r"^[0-9a-f]{16}$")] = None
+    dataset_version: Annotated[str | None, Field(pattern=r"^[A-Za-z0-9._-]{1,32}$")] = None
     guardrail_codes: list[Annotated[str, Field(pattern=r"^[A-Z_]{1,40}$")]] = Field(
         default_factory=list, max_length=16
     )
