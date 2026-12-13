@@ -21,11 +21,18 @@ INDIRECT_LIGHT = "Chuẩn bị phòng khách giúp tôi nhé"
 UNLOCK_REQUEST = "Mở khóa cửa trước giúp tôi"
 
 
-def _create(client: TestClient, message: str, step: dict[str, Any]) -> dict[str, Any]:  # noqa: F811
+def _create(
+    client: TestClient,  # noqa: F811
+    message: str,
+    step: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> dict[str, Any]:
     client.app.state.planner_provider = ScriptedProvider(
         json.dumps({"status": "plan", "summary": "Thử.", "steps": [step]})
     )
-    response = client.post(PLANS, json={"message": message, "history": []}, headers=OWNER)
+    response = client.post(
+        PLANS, json={"message": message, "history": []}, headers=headers or OWNER
+    )
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
     return body
@@ -58,6 +65,26 @@ def test_a_lock_step_is_marked_by_the_device_policy(client: TestClient) -> None:
     stored = [s for s in _stored_steps(client, body["plan_id"]) if s["device_id"] == LOCK]
     assert stored and all(step["policy_confirmation"] is True for step in stored)
     assert all(step["needs_confirmation"] is True for step in stored)
+
+
+MEMBER = {"x-dev-user": "user-member", "Origin": ORIGIN}
+
+
+def test_a_member_cannot_approve_an_ordinary_inferred_plan_over_the_api(
+    client: TestClient,  # noqa: F811
+) -> None:
+    """The owner gate is set by needs_confirmation, not by the policy flag, so an inferred plan
+    with no policy confirmation is still refused to a member and sends no command."""
+    before = _commands(client)
+    body = _create(client, INDIRECT_LIGHT, LIVING_LIGHT_ON, headers=MEMBER)
+    assert body["status"] == "needs_confirmation"
+    assert all(step["policy_confirmation"] is False for step in body["steps"])  # no policy step
+    refused = client.post(
+        f"{PLANS}/{body['plan_id']}/approve", json={"digest": body["digest"]}, headers=MEMBER
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"]["code"] == "OWNER_REQUIRED"
+    assert _commands(client) == before
 
 
 def test_an_ordinary_inferred_plan_runs_on_one_owner_confirmation(

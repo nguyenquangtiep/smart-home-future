@@ -438,7 +438,7 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 | Kiểm chứng | Kết quả | Ghi chú |
 |---|---|---|
-| Backend đầy đủ (`pytest tests`, thư mục tạm ghi được) | 2161 đạt, 272 bỏ qua, 0 lỗi, 0 thất bại | Các mục bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt |
+| Backend đầy đủ (`pytest tests`, thư mục tạm ghi được) | 2166 đạt, 272 bỏ qua, 0 lỗi, 0 thất bại (so với 2161 trước khi thêm 1 kiểm thử thành viên và 4 kiểm thử tài liệu cho hai tệp Phase 6C) | Các mục bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt |
 | Tài liệu (`tests/unit/test_docs.py`) | 259 đạt | |
 | Vitest | 619/619 | |
 | TypeScript | không có lỗi | |

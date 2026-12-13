@@ -819,7 +819,7 @@ Kết quả: kế hoạch suy luận thông thường cần một lần xác nh�
 
 | Kiểm chứng | Kết quả |
 |---|---|
-| `tests/unit/test_confirmation_contract_split.py` | 6 kiểm thử đạt |
+| `tests/unit/test_confirmation_contract_split.py` | 8 kiểm thử đạt, gồm thành viên bị từ chối `OWNER_REQUIRED` qua API khi duyệt kế hoạch suy luận không có bước chính sách, và không lệnh nào được gửi |
 | `web/src/home/confirmationContract.test.ts` | 4 kiểm thử đạt |
 | Toàn bộ `tests/unit/test_confirmation_integrity_6b.py` (chạy lại cùng các thay đổi sau) | đạt |
 | Trình duyệt c51, c52 | đạt (xem 19.4) |
