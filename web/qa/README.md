@@ -68,3 +68,16 @@ Chạy từ `web/` với API có `SMARTHOME_ALLOWED_ORIGINS=http://localhost:517
 | `phase5e-assistant-appliances.mjs` | 13 ca lệnh trợ lý cho tivi, quạt và hai điều hòa qua thẻ kế hoạch thật. `ONLY=key1,key2` chạy một phần | `phase5e-assistant-appliances-<RUN_ID>-run.json` |
 
 Lỗi chạy ghi vào `*-diagnostics.json` và ảnh kèm, không xóa. Đánh giá trợ lý dùng bộ định tuyến xác định, không phải nhà cung cấp LLM.
+
+### Phase 5E: kịch bản tích hợp và chẩn đoán bổ sung
+
+| Script | Mục đích | Lệnh chạy | Bằng chứng |
+|---|---|---|---|
+| `phase5e-device-focus.mjs` | Góc nhìn thiết bị cho điều hòa phòng ngủ chính; `MODE=cool\|dry` | `RUN_ID=f3 MODE=dry node qa/phase5e-device-focus.mjs` | `phase5e-f1-*`, `phase5e-f3-*` (`f2` có nhãn sai, giữ nguyên) |
+| `phase5e-marker-modes.mjs` | Ba chế độ điểm đánh dấu trên hai tầng và trong phòng khách | `RUN_ID=k1 node qa/phase5e-marker-modes.mjs` | `phase5e-k1-markers-*` |
+| `phase5e-room-audit.mjs` | Kiểm toán 11 phòng trong nhà, ngày và đêm, cùng hai góc tầng | `RUN_ID=r1 node qa/phase5e-room-audit.mjs` | `phase5e-r1-audit-*` |
+| `phase5e-integrated.mjs` | Kịch bản A đến H, chất lượng, quạt, giảm chuyển động, đổi nhà | `RUN_ID=s1 node qa/phase5e-integrated.mjs` | `phase5e-s1-int-*` |
+| `phase5e-fan-render.mjs` | Số khung khi quạt bật, giảm chuyển động và tắt (SwiftShader, chỉ mang tính gợi ý) | `RUN_ID=p2 node qa/phase5e-fan-render.mjs` | `phase5e-p1-fan.json` (trước sửa), `phase5e-p2-fan.json` |
+| `phase5e-no-command-check.mjs` | Đếm POST khi đổi tầng, thời gian, chất lượng, chế độ điểm đánh dấu, phòng và thiết bị (kỳ vọng 0) | `RUN_ID=g1 node qa/phase5e-no-command-check.mjs` | `phase5e-g1-nocommand.json` |
+
+Các script cần API với `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173` để realtime kết nối. Chạy tuần tự, không song song. Mỗi lần chạy có `RUN_ID` riêng để không ghi đè bằng chứng cũ.

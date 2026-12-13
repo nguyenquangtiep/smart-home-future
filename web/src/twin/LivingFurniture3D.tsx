@@ -22,7 +22,7 @@ import { MATERIAL_SPECS, type MaterialRole } from "./livingMaterials";
 import { paintArtwork } from "./livingArtwork";
 import { liftedCurtainPanel } from "./livingCurtains";
 import { CURTAIN_COLUMNS, shapeCurtainGeometry } from "./livingCurtainGeometry";
-import { approachClosure, prefersReducedMotion } from "./livingCurtainMotion";
+import { approachClosure, useReducedMotion } from "./livingCurtainMotion";
 import type { CurtainPrimitive, Primitive } from "./livingPrimitives";
 import { LIVING_FABRIC_URLS, tiledMaps, usePbrMaps, type PbrMaps } from "./materials";
 import type { AssetPolicy, QualityProfile } from "./livingQuality";
@@ -105,7 +105,7 @@ function CurtainMesh({ primitive, closure, maps }: { primitive: CurtainPrimitive
   const drawn = useRef(closure);
   const target = useRef(closure);
   target.current = closure;
-  const reducedMotion = useRef(prefersReducedMotion());
+  const reducedMotion = useReducedMotion();
   const moving = useRef(false);
 
   // Mount at the confirmed closure without replaying an earlier movement. Cleanup frees the buffers and the entry.
@@ -136,7 +136,7 @@ function CurtainMesh({ primitive, closure, maps }: { primitive: CurtainPrimitive
   useFrame((_state, delta) => {
     const mesh = meshRef.current;
     if (mesh === null) return;
-    const next = approachClosure(drawn.current, target.current, delta, reducedMotion.current);
+    const next = approachClosure(drawn.current, target.current, delta, reducedMotion);
     if (next === drawn.current) {
       moving.current = false;
       return;

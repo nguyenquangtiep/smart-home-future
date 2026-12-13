@@ -1,0 +1,66 @@
+{
+  "runId": "g1",
+  "measuredAt": "2026-12-13T03:44:28.920Z",
+  "changes": [
+    {
+      "change": "floor ground to upper",
+      "posts": 0
+    },
+    {
+      "change": "floor upper to ground",
+      "posts": 0
+    },
+    {
+      "change": "simulated time: Đêm",
+      "posts": 0
+    },
+    {
+      "change": "simulated time: Trưa",
+      "posts": 0
+    },
+    {
+      "change": "quality low",
+      "posts": 0
+    },
+    {
+      "change": "quality medium",
+      "posts": 0
+    },
+    {
+      "change": "quality high",
+      "posts": 0
+    },
+    {
+      "change": "quality auto",
+      "posts": 0
+    },
+    {
+      "change": "marker display all",
+      "posts": 0
+    },
+    {
+      "change": "marker display hidden",
+      "posts": 0
+    },
+    {
+      "change": "marker display smart",
+      "posts": 0
+    },
+    {
+      "change": "room inspection: living room",
+      "posts": 0
+    },
+    {
+      "change": "device focus: master air conditioner",
+      "posts": 0
+    },
+    {
+      "change": "camera move: overview reset",
+      "posts": 0
+    }
+  ],
+  "postsTotal": 0,
+  "postsDetail": [],
+  "pageErrors": [],
+  "blocked": null
+}

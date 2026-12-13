@@ -5,7 +5,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { poseFor, FOV_DEGREES, houseBounds, type CameraView, type Footprint } from "./cameraViews";
 import { Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, Object3D, PerspectiveCamera, PointLight, SpotLight, type Scene as ThreeScene } from "three";
 import { CurtainPresentationContext, LivingFurniture3D, TextureBoundary } from "./LivingFurniture3D";
-import { prefersReducedMotion } from "./livingCurtainMotion";
+import { useReducedMotion } from "./livingCurtainMotion";
 import { curtainWindowsOf, daylightOpenings, DAYLIGHT_SOURCE_ANGLE, DAYLIGHT_SOURCE_DECAY, diffuseIntensity, diffuseSourcesOf, openingIntensity, type DaylightOpening, type DiffuseSource } from "./livingDaylight";
 import { floorPrimitives } from "./livingFurnishing";
 import { LIVING_FLOOR_URLS, tiledMaps, usePbrMaps } from "./materials";
@@ -403,7 +403,7 @@ function RenderWarmup({ trigger }: { trigger: boolean }) {
 function DayNightRig({ hour, handles }: { hour: number; handles: LightingHandles }) {
   const invalidate = useThree((state) => state.invalidate);
   const displayed = useRef(hour);
-  const reduced = useRef(prefersReducedMotion());
+  const reduced = useReducedMotion();
   const target = useRef(hour);
   target.current = hour;
 
@@ -419,7 +419,7 @@ function DayNightRig({ hour, handles }: { hour: number; handles: LightingHandles
   }, [hour, invalidate]);
 
   useFrame((_state, delta) => {
-    if (reduced.current || hoursSettled(displayed.current, target.current)) {
+    if (reduced || hoursSettled(displayed.current, target.current)) {
       displayed.current = target.current;
     } else {
       displayed.current = approachHour(displayed.current, target.current, 1 - Math.exp(-delta * CLOCK_EASE_RATE));
