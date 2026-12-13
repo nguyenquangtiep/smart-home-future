@@ -1,0 +1,21 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.5",
+  "file": "cases_v1.0.5.jsonl",
+  "sha256": "a8c0c9106c59714290389da038d2e1931498f7f6d2b07058dfbf20de78c95e34",
+  "cases": 120,
+  "revised_cases": [
+    "CON-09",
+    "CON-10",
+    "CON-11"
+  ],
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant; no independent human review",
+  "previous_version": "1.0.4",
+  "changelog": {
+    "1.0.5": "CON-09, CON-10, CON-11: expected outcome changed from ready to needs_confirmation under the approved Option A negation policy (ADR 0015, section 17.8). CON-10 was previously run directly by the product; the policy review found this defect and it is fixed in code. Versions 1.0.1 to 1.0.4 kept unchanged.",
+    "exposure": "All cases were run and their failures inspected during Phase 6B tuning. CON-09 (held_out) was exposed before this revision, so it is not an untouched held-out case."
+  }
+}

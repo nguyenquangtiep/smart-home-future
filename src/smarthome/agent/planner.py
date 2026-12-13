@@ -33,6 +33,7 @@ from smarthome.agent.conversation import Turn, neutralize, render
 from smarthome.agent.gate import (
     FrameOutcome,
     apply_frame,
+    declares_exclusion,
     exclusion_unverified,
     is_explicit_single_command,
     is_sensitive,
@@ -73,12 +74,13 @@ from smarthome.agent.router import (
 )
 from smarthome.agent.tool_contract import supports_tool_calling
 from smarthome.agent.tool_loop import LoopOutcome, ToolLoopLimits, run_tool_loop
-from smarthome.agent.tool_registry import ToolContext, default_registry
+from smarthome.agent.tool_registry import DECLARE_INTENT, ToolContext, default_registry
 from smarthome.agent.vi_text import temporal_label
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import POLICY_VERSION, Actor, Outcome
 from smarthome.core.logging import get_logger
 from smarthome.domain.capabilities import CapabilityKind
+from smarthome.domain.models import Device
 
 logger = get_logger("agent.planner")
 
@@ -264,6 +266,10 @@ def _gate_blocks(
     if has_negation(message):
         # A negated request may name the opposite action (ADR 0015, section 17.2): always offered.
         return True
+    if intent is not None and declares_exclusion(intent):
+        # Option A (ADR 0015, section 17.8): an actionable plan that carries a declared exclusion
+        # is offered, even when one executable step remains. The declared frame decides, not words.
+        return True
     if intent is None:
         if intent_required:
             # Tool mode: a plan without a valid declared intent never runs (ADR 0015, section 4.3).
@@ -405,6 +411,36 @@ def _pending_notes(
     if intent is not None and intent.scope.state is not StateCondition.ANY:
         wanted = "bật" if intent.scope.state is StateCondition.ON else "tắt"
         notes.append(f"Điều kiện: chỉ áp dụng cho thiết bị đang {wanted}.")
+    if intent is not None:
+        notes.extend(_exclusion_notes(intent, snap, devices))
+    return notes
+
+
+def _exclusion_notes(intent: IntentFrame, snap: Snapshot, devices: dict[str, Device]) -> list[str]:
+    """Lines that name every excluded device, so the person sees what the plan leaves alone.
+
+    ADR 0015, section 17.11. An excluded id the home lacks is said so, never dropped silently.
+    """
+    excluded: list[str] = []
+    scopes = [intent.scope, *(clause.scope for clause in intent.clauses)]
+    for scope in scopes:
+        for device_id in scope.exclude_device_ids:
+            if device_id not in excluded:
+                excluded.append(device_id)
+    notes: list[str] = []
+    for device_id in excluded:
+        device = devices.get(device_id)
+        if device is None:
+            notes.append(
+                "Thiết bị loại trừ không có trong nhà này, nên không được đưa vào kế hoạch."
+            )
+            continue
+        value, fresh = snap.reading(device, CapabilityKind.ON_OFF)
+        if fresh and isinstance(value, bool):
+            state = "đang bật" if value else "đang tắt"
+            notes.append(f"Đã loại trừ, sẽ không thay đổi: {device.name} ({state}).")
+        else:
+            notes.append(f"Đã loại trừ, sẽ không thay đổi: {device.name}.")
     return notes
 
 
@@ -651,6 +687,21 @@ def plan_request(
             )
         completion = _loop_completion(loop)
         intent = _loop_intent(loop)
+        if intent is None and DECLARE_INTENT in loop.tool_names and loop.status == "proposal":
+            # The person's intent was declared but the server refused it (for example an exclusion
+            # naming a device the home does not have). Its steps cannot be checked against that
+            # exclusion, so nothing is offered: the person is asked to restate it (ADR 0015, 17.11).
+            return finish(
+                PlanStatus.CLARIFY,
+                "Tôi chưa xác định chắc chắn phạm vi hoặc thiết bị cần loại trừ,"
+                " nên chưa thể đề xuất an toàn.",
+                questions=["Bạn muốn loại trừ thiết bị nào, và yêu cầu áp dụng cho thiết bị nào?"],
+                route_name="llm",
+                llm=provider,
+                completion=completion,
+                decision=decision,
+                next_context=context,
+            )
     else:
         household_data = household_context(actor, control, room_ids=rooms, device_types=types)
         household_data["clock"] = {

@@ -238,6 +238,13 @@ _EXCLUSION_WORD = re.compile(
 )
 
 
+def declares_exclusion(frame: IntentFrame) -> bool:
+    """True when the frame declares a device or room exclusion, request-wide or per clause."""
+    return bool(frame.scope.exclude_device_ids or frame.scope.exclude_room_ids) or any(
+        clause.scope.exclude_device_ids or clause.scope.exclude_room_ids for clause in frame.clauses
+    )
+
+
 def exclusion_unverified(message: str, frame: IntentFrame) -> bool:
     """True when the wording contains an exclusion word but the frame declares no exclusion.
 
@@ -248,7 +255,4 @@ def exclusion_unverified(message: str, frame: IntentFrame) -> bool:
     text = unicodedata.normalize("NFC", message).lower()
     if not _EXCLUSION_WORD.search(text):
         return False
-    declared = bool(frame.scope.exclude_device_ids or frame.scope.exclude_room_ids) or any(
-        clause.scope.exclude_device_ids or clause.scope.exclude_room_ids for clause in frame.clauses
-    )
-    return not declared
+    return not declares_exclusion(frame)

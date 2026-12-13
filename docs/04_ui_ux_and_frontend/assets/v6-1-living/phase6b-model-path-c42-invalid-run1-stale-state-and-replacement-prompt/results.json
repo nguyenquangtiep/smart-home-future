@@ -1,0 +1,114 @@
+{
+  "results": [
+    {
+      "name": "MP1 request traversed the model boundary (test double)",
+      "ok": true,
+      "detail": "model=scripted-qa-double-v1"
+    },
+    {
+      "name": "MP1 a pending plan was created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 the only runnable step is the light",
+      "ok": true,
+      "detail": "steps=dev-living-light"
+    },
+    {
+      "name": "MP1 zero device commands before confirmation",
+      "ok": true,
+      "detail": "commands 0 -> 0"
+    },
+    {
+      "name": "MP1 card names the light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 card names the excluded air conditioner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP1 card shows the run button awaiting approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP2 cancellation withdraws the plan",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP2 cancellation sends zero commands",
+      "ok": true,
+      "detail": "commands 0 -> 0"
+    },
+    {
+      "name": "MP3 exactly one command after approval",
+      "ok": false,
+      "detail": "+0"
+    },
+    {
+      "name": "MP3 the command targets the displayed light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 no command reached the excluded air conditioner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 excluded air conditioner state is unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP3 television state is unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP4 duplicate approval refused",
+      "ok": false,
+      "detail": "status=200"
+    },
+    {
+      "name": "MP4 duplicate approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MP5 the excluded television is named as refused",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "MP5 no approval button is offered for the rejected plan",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "MP5 zero commands and no television command",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    {
+      "plan": "532e133c2f024f3babb1fa903e4dd01d",
+      "steps": [
+        {
+          "device_id": "dev-living-light",
+          "device_name": "Đèn trần phòng khách",
+          "capability": "on_off",
+          "value": true,
+          "needs_confirmation": true
+        }
+      ],
+      "status": "pending_approval"
+    }
+  ]
+}

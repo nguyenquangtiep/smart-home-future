@@ -655,7 +655,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", type=Path, required=True)
     parser.add_argument("--allow-overwrite", action="store_true")
     parser.add_argument(
-        "--dataset-version", default="1.0.1", choices=["1.0.1", "1.0.2", "1.0.3", "1.0.4"]
+        "--dataset-version",
+        default="1.0.1",
+        choices=["1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5"],
     )
     args = parser.parse_args(argv)
 

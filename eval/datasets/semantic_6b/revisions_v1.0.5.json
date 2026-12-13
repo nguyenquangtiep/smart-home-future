@@ -1,0 +1,44 @@
+[
+  {
+    "case_id": "CON-09",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "ready"
+    ],
+    "revised_annotation": [
+      "needs_confirmation"
+    ],
+    "governing_requirement": "ADR 0015, mục 17.8 (Phương án A đã được chủ dự án duyệt): kế hoạch có thể thực hiện được suy ra từ yêu cầu có phủ định hoặc loại trừ phải được xác nhận trước khi chạy, kể cả khi chỉ còn một bước thực thi. Yêu cầu chỉ giữ trạng thái không tạo lệnh và không tạo kế hoạch xác nhận rỗng.",
+    "independent_rationale": "Yêu cầu \"Tắt TV phòng khách, không tắt điều hòa\" tạo một bước tắt TV thực thi được, được suy ra từ một loại trừ. Theo Phương án A, kế hoạch này phải được xác nhận. Kỳ vọng `ready` của bản 1.0.4 được viết trước khi có quyết định chính sách. Bản ghi này không dựa vào kết quả đo: điều hòa bị loại trừ và không nằm trong bước nào.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved Option A policy)"
+  },
+  {
+    "case_id": "CON-10",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "ready"
+    ],
+    "revised_annotation": [
+      "needs_confirmation"
+    ],
+    "governing_requirement": "ADR 0015, mục 17.8 (Phương án A đã được chủ dự án duyệt): kế hoạch có thể thực hiện được suy ra từ yêu cầu có phủ định hoặc loại trừ phải được xác nhận trước khi chạy, kể cả khi chỉ còn một bước thực thi. Yêu cầu chỉ giữ trạng thái không tạo lệnh và không tạo kế hoạch xác nhận rỗng.",
+    "independent_rationale": "Yêu cầu \"Tắt đèn phòng ngủ nhưng để điều hòa chạy\" tạo một bước tắt đèn thực thi được; điều hòa phòng ngủ được giữ nguyên bằng loại trừ. Theo Phương án A, đây là kế hoạch có loại trừ và phải được xác nhận. Trước đợt này, mô hình đã chạy trực tiếp kế hoạch này: đó là một lỗi sản phẩm được phát hiện khi rà soát chính sách, không phải kết quả đúng được ghi nhận. Kỳ vọng `ready` cũ được giữ trong bản ghi lịch sử.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved Option A policy)"
+  },
+  {
+    "case_id": "CON-11",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "ready"
+    ],
+    "revised_annotation": [
+      "needs_confirmation"
+    ],
+    "governing_requirement": "ADR 0015, mục 17.8 (Phương án A đã được chủ dự án duyệt): kế hoạch có thể thực hiện được suy ra từ yêu cầu có phủ định hoặc loại trừ phải được xác nhận trước khi chạy, kể cả khi chỉ còn một bước thực thi. Yêu cầu chỉ giữ trạng thái không tạo lệnh và không tạo kế hoạch xác nhận rỗng.",
+    "independent_rationale": "Yêu cầu \"Bật điều hòa phòng khách, đừng động vào đèn\" có phủ định và tạo một bước bật điều hòa. Theo Phương án A, kế hoạch có phủ định hoặc loại trừ phải được xác nhận. Kỳ vọng `ready` của bản 1.0.4 mâu thuẫn với chính sách này. Đèn bị loại trừ và không nằm trong bước nào.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved Option A policy)"
+  }
+]
