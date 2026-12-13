@@ -234,11 +234,19 @@ Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết đị
 
 **Kiểm thử.** `test_reference_resolution_6c.py` 11/11; `test_context_integrity_6c.py` 15/15; tập liên quan 224 đạt. Backend đầy đủ: 2211 đạt, 272 bỏ qua, 0 thất bại (`c57_full_backend.log`), tăng 5 so với 2206.
 
+**Bổ sung (cùng ngày): đồng thời và trễ qua route.** `tests/unit/test_context_concurrency_6c.py`, 3/3 đạt.
+
+- Hai yêu cầu đồng thời với cùng token, chạy qua route thật (httpx ASGI trong vòng lặp của ứng dụng): đúng một yêu cầu được chấp nhận, một yêu cầu nhận `CONTEXT_STALE`. Không có lệnh nào.
+- Yêu cầu A đã tiêu thụ revision và đang lập kế hoạch (cổng sự kiện, không dùng sleep). Yêu cầu B cùng token hoàn tất trước và bị từ chối. Khi A kết thúc, chỉ A được chấp nhận và chỉ một kế hoạch được tạo. Token ban đầu sau đó bị từ chối.
+- Sửa chữa, hủy và chấp nhận đồng thời: đúng một yêu cầu được chấp nhận.
+
+**Ranh giới đã biết.** Kiểm thử này chứng minh tính đúng đắn trong một tiến trình với kho trong bộ nhớ. Nó không chứng minh đa tiến trình hay PostgreSQL.
+
+**Quyết định cần chủ sở hữu xem xét (chưa thay đổi hành vi).** Một kế hoạch chờ duyệt do lượt trước tạo ra vẫn có thể được chủ sở hữu duyệt qua endpoint của nó, cho đến khi hết hạn hoặc bị hủy/thay thế một cách rõ ràng. Một lượt hội thoại mới không tự hủy kế hoạch đó. Lý do: vòng đời kế hoạch độc lập với thời hạn ngữ cảnh (yêu cầu mục 7), và việc thay thế đã được thiết kế là có xác nhận. Nếu chủ sở hữu muốn một lượt mới tự hủy các kế hoạch chờ trước đó, cần một quyết định kiến trúc riêng.
+
 **Còn mở trong 6C.2.**
 
 - Phát hiện mơ hồ chỉ có ở mức hàm và các ca chọn phòng/thiết bị ở đường bộ định tuyến. Chưa có bộ kiểm thử mơ hồ đầy đủ (nhiều thiết bị cùng gợi ý, thiết bị bị gỡ, thiếu mục tiêu) và chưa đo.
-- Chưa có kiểm thử đồng thời thật (nhiều luồng trên route); tính nguyên tử hiện được chứng minh ở tầng kho bằng khóa trong tiến trình.
-- Chưa có kiểm thử trả lời chậm có thứ tự cho tham chiếu.
 - Chưa có kiểm thử tự động trình duyệt.
 
 Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
