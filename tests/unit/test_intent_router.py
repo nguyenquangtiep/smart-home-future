@@ -157,7 +157,9 @@ def test_multi_turn_ac_clarification_needs_no_model(client: TestClient) -> None:
         ("dev-living-ac", "target_temperature", 27),
     ]
     third = chat.say("À không, đổi thành 25 độ.")
-    assert _steps(third)[-1] == ("dev-living-ac", "target_temperature", 25)
+    # ADR 0016, 16: a conflicting plan without a declared replacement asks. Nothing is stored and
+    # the earlier plan stays pending. No model is needed to ask.
+    assert third["status"] == "clarify" and third["can_run"] is False
     assert third["plan_id"] != second["plan_id"]
     # The earlier plan is untouched: it only runs from its own card.
     assert client.get(f"{PLANS}/{second['plan_id']}", headers=OWNER).json()["status"] == (

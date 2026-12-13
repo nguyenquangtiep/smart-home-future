@@ -76,6 +76,10 @@ def proposal_response_schema() -> dict[str, Any]:
                 "items": _step_schema(),
                 "maxItems": str(MAX_STEPS),
             },
+            "replaces_pending": {
+                "type": "BOOLEAN",
+                "description": "True only when the latest request corrects the offered plan.",
+            },
             "questions": {
                 "type": "ARRAY",
                 "items": _STRING,

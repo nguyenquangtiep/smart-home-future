@@ -353,6 +353,62 @@ Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
 - Chưa có đánh giá bằng mô hình thật. Các thử nghiệm dùng nhà cung cấp kịch bản, chỉ kiểm chứng đường xử lý và quản trị, không kiểm chứng khả năng hiểu ngôn ngữ.
 - Chưa có kiểm thử trình duyệt, chưa có chỉ số theo năng lực và chưa có bộ đánh giá mở rộng (6C.4 và 6C.5).
 
+## 17. Checkpoint 6C.3, phần 3: sửa lỗi thứ tự lịch sử, kiểm tra cơ sở trong vùng găng và thay thế kế hoạch (2026-12-13)
+
+**Thứ tự lịch sử lệnh (đã sửa).** Lỗi nằm ở hợp đồng thứ tự, không ở kiểm thử. Lịch sử sắp xếp theo `(created_at, id)`, còn `id` là UUID ngẫu nhiên. Hai lệnh tạo trong cùng một nhịp đồng hồ (thường xảy ra trên Windows) được trả về theo thứ tự ngẫu nhiên. Cách sửa: dịch vụ điều khiển cấp thời điểm tạo lệnh tăng nghiêm ngặt trong tiến trình (`_command_time`). Thời điểm nay mang thứ tự gửi. Kiểm thử hồi quy đóng băng đồng hồ, gửi ba lệnh cùng nhịp, và kiểm tra thời điểm tăng nghiêm ngặt cùng thứ tự mới nhất trước, kể cả khi có giới hạn trang. Khi bỏ sửa, kiểm thử thất bại; khi có sửa, kiểm thử đạt. Bản ghi cũ không đổi.
+
+**Kiểm tra cơ sở trong vùng găng (cải thiện, chưa phải nguyên tử).** `submit_command` nhận một điều kiện tiên quyết chạy bên trong khóa gửi lệnh. Mỗi bước tương đối của kế hoạch truyền một kiểm tra giá trị gốc trực tiếp. Kiểm thử qua tuyến lập kế hoạch: bước đầu chạy, bước thứ hai bị dừng với `RELATIVE_BASE_CHANGED`, không có lệnh, giá trị không bị tính lại. Khi tắt điều kiện tiên quyết, kiểm thử thất bại.
+
+**Giới hạn (phải là chặn phát hành).** Khoảng cách giữa kiểm tra cơ sở và việc gửi lệnh tới cổng thiết bị chưa được bảo vệ bằng cơ chế đồng thời thật. Điều kiện tiên quyết chỉ bảo vệ trong một tiến trình. Không có bảo đảm nguyên tử giữa nhiều tiến trình, và không có bảo đảm trước thay đổi do chính thiết bị gây ra. Cần một cơ chế kiểm soát đồng thời (ví dụ khóa theo thiết bị hoặc số phiên bản) và kiểm chứng trước khi phát hành. Không được coi kiểm thử PostgreSQL là đủ.
+
+**Quyết định D-6C-R1 (giữ nguyên).** Thay đổi tương đối do mô hình diễn giải luôn cần xác nhận, kể cả khi thiết bị được gọi tên.
+
+**Khai báo thay thế của mô hình (ADR 0016, 16).** Đề xuất có trường `replaces_pending` (mặc định `false`). Máy chủ chỉ hành động khi có ba điều kiện:
+
+1. Có tham chiếu đã xác minh tới một kế hoạch đang chờ còn hiệu lực, của đúng người dùng và đúng nhà.
+2. Kế hoạch mới có chung thiết bị và khả năng với kế hoạch cũ.
+3. Có khai báo thay thế từ mô hình.
+
+Khi đó kế hoạch cũ bị rút trước khi kế hoạch mới được lưu. Nếu lưu kế hoạch mới thất bại, kế hoạch cũ vẫn ở trạng thái rút và không được khôi phục. Kế hoạch mới vẫn phải qua kiểm tra, cổng xác nhận và phê duyệt riêng. Nếu không có thiết bị chung, khai báo bị bỏ qua và kế hoạch cũ giữ nguyên.
+
+**Xung đột không khai báo.** Cùng thiết bị và khả năng, khác giá trị, không có khai báo thay thế: trợ lý hỏi lại, không lưu kế hoạch mới, không rút kế hoạch cũ. Cùng giá trị: hai kế hoạch cùng tồn tại.
+
+**Kết quả kiểm thử qua tuyến (đã chạy).** `tests/unit/test_reference_interpretation_6c.py`: 8/8 đạt, gồm:
+
+- Sửa lại có khai báo rút kế hoạch cũ; kế hoạch cũ không duyệt hay chạy được qua API, không lệnh nào được gửi.
+- Xung đột không khai báo: hỏi lại, không lưu gì.
+- Hai kế hoạch cùng giá trị cùng tồn tại.
+- Sửa lại không có thiết bị chung: kế hoạch cũ giữ nguyên.
+- Lưu thất bại sau khi rút: kế hoạch cũ không được khôi phục.
+- Đại từ không kèm thiết bị: hỏi lại, không chọn thiết bị nào (đây là kiểm tra an toàn, không phải thành công ngữ nghĩa).
+- Chuyển mục tiêu: hai kế hoạch khác thiết bị cùng tồn tại.
+- Kịch bản AI-CTX-01 qua đường mô hình: khóa cửa không xuất hiện trong yêu cầu phòng khách, không có lệnh trước xác nhận.
+
+Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng đường xử lý, không kiểm chứng hiểu tiếng Việt của mô hình thật.
+
+**Điều chỉnh kỳ vọng có ghi chép (không sửa dữ liệu gốc).**
+
+- `routing_vi_current_policy.json`: thêm một bản sửa cho `ac-multiturn`, lượt "À không, đổi thành 25 độ.": lịch sử `needs_confirmation`, hiện tại `clarify`. Lý do: bộ định tuyến tất định không suy được ý định thay thế, nên theo quy tắc xung đột phải hỏi.
+- `conversation_vi_v6_protocol_v2.jsonl`, `v2-modify-proposal`: kỳ vọng đổi từ `ready/needs_confirmation`, có thể chạy, sang `clarify`, không thể chạy, cùng lý do. Nội dung đánh giá gốc giữ nguyên.
+- `test_intent_router.py`: lượt thứ ba giờ yêu cầu `clarify`, không lưu kế hoạch và không gọi mô hình.
+- `test_conversation_protocol_v2.py`: thêm đường dẫn cho bộ chạy, không phụ thuộc thứ tự kiểm thử. Trước đây tệp này chỉ đạt khi chạy sau `tests/eval`.
+
+**Lỗ hổng đã biết: đại từ chưa đi qua mô hình.** Các câu có đại từ ("Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.") bị bộ định tuyến tất định trả lời bằng câu hỏi "thiết bị nào?", không gọi mô hình. Đây là kết quả an toàn (không chọn thiết bị bừa), nhưng chưa đạt mục tiêu giải quyết đại từ qua mô hình. Muốn đạt cần đổi quy tắc điều phối: khi bộ định tuyến hỏi lại vì thiếu mục tiêu do đại từ, và có nhà cung cấp, chuyển cho mô hình. Chưa làm trong vòng này vì ảnh hưởng tới điều phối đã được phê duyệt ở 6B.
+
+**Hành vi cần người xem xét.** Câu sửa lại diễn đạt mơ hồ ("sửa lại phần điều hòa theo ý tôi") bị cổng xác nhận chặn vì không nêu rõ thiết bị. Kết quả là câu hỏi, kế hoạch cũ giữ nguyên. Đây là hành vi đóng (fail-closed) đúng chính sách, nhưng người dùng có thể thấy trợ lý "không làm theo" lời sửa. Cần quyết định có nên nới cổng cho sửa lại không.
+
+**Chưa hoàn thành trong 6C.3.**
+
+- Giải quyết đại từ qua mô hình (xem trên).
+- Thay đổi tham chiếu theo ngữ cảnh qua mô hình ngoài các trường hợp đã kiểm thử.
+- Hủy có ngữ nghĩa qua mô hình, và sửa lỗi bằng lời tự nhiên không kèm thiết bị.
+- Cơ chế kiểm soát đồng thời thật cho khoảng cách kiểm tra-gửi lệnh (chặn phát hành).
+- Kiểm thử thay đổi trạng thái thiết bị giữa các lượt (chỉ có kiểm thử sau đề xuất).
+- Chưa cập nhật sổ quyết định và bốn báo cáo trung tâm cho phần này.
+- Chưa bắt đầu 6C.4 (kiểm thử trình duyệt nhiều lượt) và 6C.5 (đánh giá, chỉ số theo năng lực, chấp nhận).
+
+**Kiểm thử toàn bộ backend (đã chạy trên cây cuối).** 2269 đạt, 272 bỏ qua, 0 thất bại, mã thoát 0 (`c514_final_backend.log`). Lint và định dạng sạch. Kiểm thử tài liệu: 261 đạt (chạy trước khi thêm mục này; cần chạy lại sau khi lưu ADR).
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

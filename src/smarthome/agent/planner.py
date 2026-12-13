@@ -189,10 +189,14 @@ _SUSPICIOUS_TURN = re.compile(
 
 @dataclass(frozen=True)
 class PlanOutcome:
-    """What one planning request returns to the API, and the record kept about it."""
+    """What one planning request returns to the API, and the record kept about it.
+
+    ``replaces_context_plan`` carries the model's declared correction to the route, which decides
+    whether the referenced pending plan is withdrawn (ADR 0016, 16). Never sent to a client."""
 
     result: PlanResult
     interaction: AiInteraction
+    replaces_context_plan: bool = False
 
 
 def snapshot(actor: Actor, control: ControlService) -> Snapshot:
@@ -355,7 +359,11 @@ def _with_guardrail(outcome: PlanOutcome, code: str, **update: object) -> PlanOu
     result = outcome.result.model_copy(
         update={**update, "guardrails": [*outcome.result.guardrails, code]}
     )
-    return PlanOutcome(result=result, interaction=outcome.interaction)
+    return PlanOutcome(
+        result=result,
+        interaction=outcome.interaction,
+        replaces_context_plan=outcome.replaces_context_plan,
+    )
 
 
 def plan_request(
@@ -1041,7 +1049,7 @@ def _plan_request_once(
             missing=["device"] if status is PlanStatus.CLARIFY and not targets else [],
             temporal=temporal,
         )
-    return finish(
+    outcome = finish(
         status,
         summary,
         steps=steps,
@@ -1052,4 +1060,9 @@ def _plan_request_once(
         decision=decision,
         next_context=next_context,
         notes=[*_satisfied_notes(steps), *notes],
+    )
+    return PlanOutcome(
+        result=outcome.result,
+        interaction=outcome.interaction,
+        replaces_context_plan=proposal.replaces_pending and outcome.result.can_run,
     )

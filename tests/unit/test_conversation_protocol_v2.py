@@ -12,6 +12,7 @@ reply; they do not show how a real model behaves.
 import hashlib
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,10 @@ MAX_BUDGET = 12
 
 
 def _runner() -> Any:
+    # The runner imports its sibling output_guard by name, as when it runs as a script. Set the path
+    # here so this file does not depend on another test having done it first.
+    if str(SCRIPT.parent) not in sys.path:
+        sys.path.insert(0, str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("run_conversation_eval", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

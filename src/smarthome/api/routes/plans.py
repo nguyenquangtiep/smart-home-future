@@ -50,6 +50,7 @@ from smarthome.agent.planner import (
     CONTEXT_REGROUNDED,
     CONTEXT_REJECTED,
     CONTEXT_STALE,
+    PlanOutcome,
     plan_request,
 )
 from smarthome.agent.quota import (
@@ -65,7 +66,7 @@ from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_session
 from smarthome.api.quota_messages import quota_exceeded, quota_unavailable, request_too_large
 from smarthome.api.security import client_ip
 from smarthome.control.execution import ControlService
-from smarthome.control.plans import PlanError, PlanStep, StoredPlan
+from smarthome.control.plans import LIVE_PLAN_STATUSES, PlanError, PlanStep, StoredPlan
 from smarthome.control.policy import Actor
 from smarthome.domain.capabilities import Role, role_at_least
 
@@ -275,11 +276,72 @@ def _plan_error(exc: PlanError) -> HTTPException:
 
 
 # Summaries of a cancellation. They state an outcome only after the server has acted on it.
+CONFLICT_QUESTION = (
+    "Kế hoạch trước vẫn đang chờ xác nhận và có thiết bị trùng với yêu cầu này. "
+    "Bạn muốn thay thế kế hoạch trước, hay giữ cả hai?"
+)
+REPLACED_NOTE = "Kế hoạch trước đã được thay thế và sẽ không được duyệt hay chạy."
+NO_SHARED_DEVICE_NOTE = "Không thay thế kế hoạch trước: không có thiết bị trùng với yêu cầu này."
 CANCEL_WITHDRAWN = "Đã hủy kế hoạch đang chờ. Kế hoạch này sẽ không được duyệt hay chạy."
 CANCEL_NO_TARGET = (
     "Chưa hủy gì: cuộc trò chuyện này không liên kết với kế hoạch đang chờ nào. Muốn hủy một "
     "kế hoạch cụ thể, hãy bấm Hủy kế hoạch trên thẻ của kế hoạch đó."
 )
+
+
+def _clarify(result: PlanResult, question: str) -> PlanResult:
+    """A reply that asks the person instead of storing a plan. Nothing becomes runnable."""
+    return result.model_copy(
+        update={
+            "status": PlanStatus.CLARIFY,
+            "can_run": False,
+            "steps": [],
+            "questions": [question],
+            "summary": question,
+            "withdrawn_plan_id": None,
+        }
+    )
+
+
+async def _settle_pending(
+    request: Request, actor: Actor, plan_ref: str | None, outcome: PlanOutcome
+) -> PlanResult:
+    """What a new runnable plan does to the pending plan the person was offered (ADR 0016, 16).
+
+    - Nothing shared (no live reference, or no common device and capability): nothing to decide.
+    - Common device and capability, same values: compatible, both may stay pending.
+    - Common device and capability, different values, declared correction: the referenced plan is
+      withdrawn here, before the new plan is stored, so a failure afterwards cannot restore it.
+    - Different values, no declared correction: the intent is uncertain. Ask; store and withdraw
+      nothing.
+    """
+    result = outcome.result
+    if not result.can_run or plan_ref is None:
+        return result
+    plans = request.app.state.plans
+    try:
+        old = await plans.get(actor, plan_ref)
+    except PlanError:
+        return result
+    if old.status not in LIVE_PLAN_STATUSES:
+        return result
+    new_values = {(step.device_id, step.capability): step.value for step in result.steps}
+    shared = [step for step in old.steps if (step.device_id, step.capability) in new_values]
+    if not shared:
+        if outcome.replaces_context_plan:
+            return result.model_copy(update={"details": [*result.details, NO_SHARED_DEVICE_NOTE]})
+        return result
+    if outcome.replaces_context_plan:
+        try:
+            await plans.reject(actor, old.id)
+        except PlanError as exc:
+            return _clarify(result, f"Chưa thay thế được kế hoạch trước: {exc}")
+        return result.model_copy(
+            update={"withdrawn_plan_id": old.id, "details": [*result.details, REPLACED_NOTE]}
+        )
+    if any(new_values[(s.device_id, s.capability)] != s.value for s in shared):
+        return _clarify(result, CONFLICT_QUESTION)
+    return result
 
 
 async def _withdraw_linked(
@@ -362,6 +424,8 @@ async def create_plan(
     except RequestTooLargeError:
         raise request_too_large() from None
     result = outcome.result
+    if result.status is not PlanStatus.CANCELLED:
+        result = await _settle_pending(request, actor, context.plan_id, outcome)
     if result.status is PlanStatus.CANCELLED:
         # ``context.plan_id`` is set only when the context token verified for this household and
         # session (see _verified_context); otherwise it is None.

@@ -115,6 +115,10 @@ class Proposal(BaseModel):
     summary: str = Field(default="", max_length=MAX_SUMMARY)
     steps: list[ProposedStep] = Field(default_factory=list, max_length=MAX_STEPS)
     questions: list[str] = Field(default_factory=list, max_length=MAX_QUESTIONS)
+    # True when the latest message clearly corrects or replaces the plan the person was offered
+    # (ADR 0016, 16). The server acts on it only with a verified reference to a live pending plan
+    # that shares a device and capability with these steps. The model's claim alone is not enough.
+    replaces_pending: bool = False
 
     @model_validator(mode="after")
     def _replies_are_consistent(self) -> "Proposal":

@@ -56,6 +56,13 @@
       "historical_status": "ready",
       "current_status": "needs_confirmation",
       "reason": "Giá trị mới áp dụng cho thiết bị lấy từ lượt trước, không nêu trong câu này. Theo C-6B-17, thiết bị suy ra từ ngữ cảnh cần xác nhận. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "ac-multiturn",
+      "message": "À không, đổi thành 25 độ.",
+      "historical_status": "needs_confirmation",
+      "current_status": "clarify",
+      "reason": "Xung đột kế hoạch (ADR 0016, mục 16). Kế hoạch 27 độ còn chờ xác nhận và cùng thiết bị, cùng khả năng với 25 độ. Câu này không khai báo thay thế qua mô hình, và bộ định tuyến tất định không suy được ý định thay thế, nên trợ lý hỏi người dùng thay vì giữ cả hai. Kế hoạch 27 độ không bị thay đổi. Kỳ vọng lịch sử được giữ nguyên trong dữ liệu gốc."
     }
   ],
   "route_revisions": [
