@@ -5,6 +5,7 @@ here: preferences never reach the model (D10), which is itself asserted.
 """
 
 import asyncio
+import json
 import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -586,3 +587,88 @@ def test_a_text_or_logical_value_is_refused_with_the_project_code(client: TestCl
     assert logical.json()["detail"]["code"] == "PREFERENCE_VALUE_INVALID"
     listing = client.get(PREFS, headers=OWNER).json()
     assert listing[0]["status"] == "unset"
+
+
+# ---- Phase 6E closure of two recorded 6D evidence gaps (ADR 0018, D8) ----------------------------
+
+
+def _tool_outputs(client: TestClient) -> list[str]:
+    """Runs every read tool that the model can call, as the server would, and returns each payload.
+
+    ``declare_intent`` and ``propose_plan`` are not read tools: declare_intent returns a candidate
+    list the server builds from the registry, and propose_plan is never run here.
+    """
+    from smarthome.agent.tool_contract import ToolCall
+    from smarthome.agent.tool_registry import ToolContext, default_registry
+    from smarthome.control.policy import Actor
+    from smarthome.domain.capabilities import Role
+
+    actor = Actor(user_id="user-owner", home_id=HOME_ID, role=Role.OWNER)
+    context = ToolContext(actor=actor, control=client.app.state.control)
+    registry = default_registry()
+    outputs: list[str] = []
+
+    def run(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        result = registry.invoke(
+            ToolCall(call_id=f"c-{name}", name=name, arguments=arguments), context
+        )
+        assert result.ok, f"{name} refused: {result.error}"
+        outputs.append(json.dumps(result.payload, ensure_ascii=False, default=str))
+        return dict(result.payload)
+
+    state_reads = 0
+    for room in run("list_rooms", {})["rooms"]:
+        run("get_environment", {"room_id": room["room_id"]})
+        for device in run("list_devices", {"room_id": room["room_id"]})["devices"]:
+            run("get_device_state", {"device_id": device["device_id"]})
+            state_reads += 1
+    run("list_devices", {})
+    assert state_reads > 0, "the home must have devices whose state the tools read"
+    return outputs
+
+
+def test_no_read_tool_response_carries_the_stored_preference(client: TestClient) -> None:
+    # The stored value is distinctive and inside the device range, so a leak would be visible.
+    stored = client.put(
+        f"{PREFS}/{COMFORT_KEY}", json={"value": 16.5, "confirmed": True}, headers=OWNER
+    )
+    assert stored.status_code == 200, stored.text
+    outputs = _tool_outputs(client)
+    assert outputs, "the read tools must have produced responses to check"
+    joined = "\n".join(outputs)
+    assert COMFORT_KEY not in joined
+    assert "Nhiệt độ điều hòa ưa thích" not in joined
+    assert "16.5" not in joined
+    assert "preference" not in joined.lower()
+
+
+def test_a_one_time_device_command_leaves_the_long_term_preference_unchanged(
+    client: TestClient,
+) -> None:
+    saved = client.put(
+        f"{PREFS}/{COMFORT_KEY}", json={"value": 22.5, "confirmed": True}, headers=OWNER
+    )
+    assert saved.status_code == 200, saved.text
+    before = client.get(PREFS, headers=OWNER).json()[0]
+    audit_before = [
+        e["action"] for e in client.get(f"/api/v1/homes/{HOME_ID}/audit", headers=OWNER).json()
+    ]
+
+    created = client.post(PLANS, json={"message": "Đặt điều hòa phòng ngủ ở 24 độ"}, headers=OWNER)
+    assert created.status_code == 200, created.text
+    plan_id = created.json()["plan_id"]
+    digest = created.json()["digest"]
+    assert digest, "the one-time command must produce a validated plan"
+    approved = client.post(f"{PLANS}/{plan_id}/approve", json={"digest": digest}, headers=OWNER)
+    assert approved.status_code == 200, approved.text
+    executed = client.post(f"{PLANS}/{plan_id}/execute", headers=OWNER)
+    assert executed.status_code == 200, executed.text
+    assert executed.json()["status"] == "succeeded"
+
+    after = client.get(PREFS, headers=OWNER).json()[0]
+    assert after == before, "a one-time command must not change the stored preference"
+    audit_after = [
+        e["action"] for e in client.get(f"/api/v1/homes/{HOME_ID}/audit", headers=OWNER).json()
+    ]
+    new_events = audit_after[: len(audit_after) - len(audit_before)]
+    assert not [a for a in new_events if a.startswith("preference.")]
