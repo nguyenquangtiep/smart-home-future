@@ -216,6 +216,27 @@ Kết quả sẽ được ghi trong báo cáo đánh giá và sổ quyết đị
 - Trình duyệt đa lượt chưa được chạy.
 - Chưa có mô hình thật. Kết quả trên là kết quả với mô hình giả lập có kịch bản, không phải hiểu ngôn ngữ.
 
+## 12. Checkpoint 6C.2: nền tảng tham chiếu tất định (2026-12-13, một phần)
+
+**Đã kiểm chứng.**
+
+- Phòng của ngữ cảnh kế tiếp lấy từ các thiết bị được giữ lại, không từ tham chiếu cũ. Khi các thiết bị nằm trong nhiều phòng, không giữ phòng nào. Hàm `_carried_room` trong `planner.py`. Trước đó, đường mô hình giữ nguyên phòng cũ ngay cả khi yêu cầu hiện tại nhắm vào phòng khác.
+- Đường bộ định tuyến đã cập nhật phòng đúng khi người dùng nêu phòng khác (kiểm thử qua route).
+- Kế hoạch đã hủy không duyệt được và không chạy được, qua endpoint thường, không có lệnh nào được gửi.
+- Kế hoạch bị thay thế bằng một kế hoạch đã xác nhận (`replaces_plan_id`) không chạy được. Cơ chế này đã có sẵn và được người dùng xác nhận rõ ràng; không có thay thế ngầm.
+- Trạng thái thiết bị trả về giá trị hiện tại và độ tươi (`current_value`, `state`/`freshness`) từ hệ thống, không từ bộ nhớ hội thoại.
+
+**Kiểm thử.** `tests/unit/test_reference_resolution_6c.py`: 8 kiểm thử, đều đạt. Gồm 4 kiểm thử hàm phòng, 2 kiểm thử route (chuyển phòng, hủy), 1 kiểm thử thay thế, 1 kiểm thử trạng thái. Bộ liên quan 199 đạt. Backend đầy đủ 2206 đạt, 272 bỏ qua, 0 thất bại (`c56_full_backend.log`), tăng 8 so với 2198.
+
+**Chưa hoàn thành trong 6C.2.**
+
+- Phát hiện mơ hồ mới chỉ ở mức hàm (nhiều phòng → không giữ phòng). Chưa hỏi lại người dùng trong mọi trường hợp mơ hồ.
+- Chưa kiểm thử thay đổi trạng thái thiết bị giữa các lượt.
+- Chưa kiểm tra revision tại biên lưu trữ và kế hoạch (chỉ ở đầu yêu cầu).
+- Chưa có kiểm thử đồng thời hoặc trả lời chậm cho tham chiếu.
+
+Vì vậy 6C.2 **chưa được coi là hoàn thành**. Chưa bắt đầu 6C.3.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

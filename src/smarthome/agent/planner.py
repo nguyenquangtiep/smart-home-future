@@ -480,6 +480,22 @@ def _plain(text: str) -> str:
     return " ".join(text.lower().strip(" .,!?;:").split())
 
 
+def _carried_room(
+    snap: Snapshot, device_ids: list[str], context: ConversationContext
+) -> str | None:
+    """The room a follow-up may refer to, from the devices the reply keeps (ADR 0016, 6C.2).
+
+    The room comes from the kept devices, never from an older reference: when they share one room
+    that room is kept; when they span several rooms no room is kept. An earlier room survives only
+    when the devices are the earlier ones themselves (the request named neither)."""
+    rooms = {device.room_id for device in (snap.by_id(i) for i in device_ids) if device is not None}
+    if len(rooms) == 1:
+        return rooms.pop()
+    if device_ids and device_ids == context.device_ids:
+        return context.room_id
+    return None
+
+
 def _withdrawal_turn(message: str, context: ConversationContext) -> str | None:
     """The dialogue for a plan the server referenced. ``ask``: an ambiguous decline, so ask first.
     ``withdraw``/``keep``: the answer to that question. None: an ordinary turn. Only the signed
@@ -1007,10 +1023,11 @@ def _plan_request_once(
     next_context = EMPTY_CONTEXT
     if status is not PlanStatus.CANCELLED:
         targets = list(dict.fromkeys(step.device_id for step in steps if step.device_name))
+        kept = targets[:8] or context.device_ids
         next_context = ConversationContext(
             intent="control" if targets else context.intent,
-            device_ids=targets[:8] or context.device_ids,
-            room_id=context.room_id,
+            device_ids=kept,
+            room_id=_carried_room(snap, kept, context),
             device_type=context.device_type,
             missing=["device"] if status is PlanStatus.CLARIFY and not targets else [],
             temporal=temporal,
