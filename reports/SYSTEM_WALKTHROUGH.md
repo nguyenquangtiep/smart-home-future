@@ -361,3 +361,22 @@ flowchart LR
 ```
 
 Giới hạn còn lại: kế hoạch bị cổng chặn chỉ hỏi bằng chữ, chưa hiện bước (xem báo cáo đánh giá, cụm A). Loại trừ viết trong câu chưa được phân tích.
+
+## Luồng kế hoạch chờ xác nhận và khung đa mệnh đề (Phase 6B, 2026-12-13)
+
+```mermaid
+flowchart TD
+    A[Tin nhắn người dùng] --> B[Khung ý định: nhiều mệnh đề, loại trừ]
+    B --> C{Từ loại trừ mà không khai báo?}
+    C -- Có --> H[Hỏi lại, không chạy]
+    C -- Không --> D[Giải quyết từng mệnh đề trên dữ liệu thật]
+    D --> E{Mỗi mệnh đề có bước?}
+    E -- Không --> H
+    E -- Có --> F{Lời chấp nhận không có đề nghị trước?}
+    F -- Có --> H
+    F -- Không --> G[Kế hoạch chờ xác nhận: lưu, băm gồm ghi chú]
+    G --> I[Người dùng duyệt đúng bản băm]
+    I --> J[Kiểm tra lại quyền, chính sách, trạng thái trước khi chạy]
+```
+
+Mỗi bước chờ xác nhận không bao giờ chạy trước khi duyệt. Bước đã đúng sẵn không được đưa vào kế hoạch. Xem ADR 0015 mục 13 và 14.

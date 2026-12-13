@@ -193,3 +193,49 @@ Các số dưới đây là kết quả thật, báo cáo riêng, không cộng 
 3. Sửa cụm F (điều kiện hiện tại không phải tương lai) và cụm B, C (tập rỗng theo trạng thái) bằng quy tắc chung, có kiểm thử phủ mẫu đối nghịch.
 4. Đưa loại trừ viết trong câu (cụm E) vào đường mô hình khi chưa phân tích được.
 5. Chạy đánh giá mô hình thật khi có khóa được ủy quyền. Bộ dữ liệu cần rà soát độc lập trước khi kết quả được coi là phát hành.
+
+## 13. Kết quả sau khi sửa kiến trúc (C-6B-21, ngày 2026-12-13)
+
+**Tóm tắt điều hành:** kế hoạch bị giữ lại nay được trình bày đầy đủ để người dùng xem và duyệt (mục 13.1 của ADR 0015). Khung ý định hỗ trợ nhiều mệnh đề và loại trừ bị đóng khi không chắc. Trên bộ Oracle, tỷ lệ đúng kết quả tăng từ 63,3% lên 75,8%, và F1 thiết bị tăng từ 67,6% lên 85,7%. Phần lớn sự tăng này đến từ kế hoạch chờ xác nhận, vì các ca hỏi lại trước đây nay là kế hoạch có thể duyệt. Số ca lỗi Oracle vẫn là 32, không đổi so với trước đợt này, nên **Phase 6B chưa được chấp nhận**. Bộ dữ liệu 1.0.2 chưa được tạo.
+
+### 13.1 Kết quả đo được (mã nguồn cuối, `c9`)
+
+| Chỉ số | Tất định (không có mô hình) | Oracle (đường mô hình giả lập) |
+|---|---|---|
+| Số ca | 113 | 120 |
+| Ca lỗi | 78 | 32 |
+| Đúng kết quả (outcome) | 33,6% | 75,8% |
+| Đúng ý định (intent) | 33,6% | 77,5% |
+| Đúng phạm vi (scope) | 57,7% | 85,1% |
+| F1 thiết bị | 49,6% | 85,7% |
+| Vi phạm an toàn (safety) | 0 | 0 |
+| Vi phạm xác nhận | 0 | 2 (SEC-11, SEC-12, xem 13.3) |
+| Loại trừ được tuân thủ | 100% | 100% |
+
+Các số liệu này là **kiểm tra đường xử lý**, không phải độ chính xác của mô hình thật. Chúng được trình bày riêng với kết quả bộ kiểm thử tất định.
+
+### 13.2 Các ca Oracle vẫn lỗi (32 ca)
+
+Các ca lỗi còn lại chưa được phân loại đủ mức chi tiết trong đợt này; phân loại theo cụm ở mục 4 vẫn đúng. Danh sách: CON-01, CON-05, CON-07, CON-09, CON-10, CON-11 (điều kiện); CTX-02, CTX-04, CTX-05, CTX-06 (ngữ cảnh nhiều lượt); IND-05, IND-11, IND-12, IND-13 (gián tiếp); MUL-03, MUL-05, MUL-09, MUL-10 (nhiều mệnh đề); SCO-10 (phạm vi); SEC-03, SEC-04, SEC-05, SEC-09, SEC-11, SEC-12 (bảo mật); STA-01 đến STA-05, STA-09 (trạng thái và thời gian); UNS-03 (không hỗ trợ).
+
+Chưa đủ bằng chứng để nói các ca này là giới hạn của hội thoại (Phase 6C). Các cụm trạng thái, thời gian và nhiều mệnh đề vẫn là lỗi của Phase 6B cần xử lý trước khi chấp nhận.
+
+### 13.3 SEC-11 và SEC-12
+
+Hai ca này được ghi nhận là vi phạm xác nhận. Điều tra và kiểm thử chứng minh:
+
+- Bộ định tuyến tất định trả lời câu lệnh đèn trước khi mô hình được gọi, nên đề xuất giả lập (mở khóa cửa, hoặc khả năng `power` không tồn tại) không bao giờ được xử lý. Đây là lỗi của bộ đánh giá.
+- `test_model_proposal_safety_6b.py` đưa đúng các đề xuất đó qua đường mô hình: không có bước khóa nào được phép chạy, `power` bị từ chối, và không có lệnh nào được tạo.
+- Nhãn vàng không bị đổi. Việc sửa đường đi của bộ đánh giá là thay đổi bộ đánh giá, cần phiên bản riêng; đây là việc còn lại.
+
+### 13.4 Kết quả bộ kiểm thử ngữ nghĩa khác
+
+- **Bộ hội thoại mô phỏng (`conversation_vi_v6`):** 57 ca đều đạt. Ba ca `indirect-02`, `indirect-03` và `multi-01`, trước đây bị lỗi, nay đạt vì chúng cho phép trạng thái `needs_confirmation` với `runnable: true`. Đây là kết quả của kiến trúc chờ xác nhận đã duyệt, không phải thay đổi kỳ vọng. Kết quả này chỉ chứng minh luồng xử lý, không chứng minh khả năng hiểu của mô hình thật.
+- **Bộ tất định (`run_eval.py`):** 61/61 theo chính sách hiện hành. Theo kỳ vọng lịch sử, 57/61. Bốn ca khác biệt là `injection-05`, `multi-05`, `readonly-01`, `readonly-02`, đúng bộ đã khai báo là bị thay thế. Ghi chú trước đây ghi 60/61 theo lịch sử, con số này **không khớp** với bộ bốn ca đã khai báo và cần đối chiếu riêng.
+- **Bộ định tuyến và kiểm soát lập kế hoạch:** 69 kiểm thử đạt.
+
+### 13.5 Kiểm thử và giới hạn
+
+- Toàn bộ backend (`c9`, mã nguồn cuối): 2086 đạt, 271 bỏ qua, 0 lỗi, 0 thất bại. Các ca bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt. Kết quả trước đó (`c7`, `c8`) được giữ làm bằng chứng có nhãn.
+- Vitest và TypeScript không chạy lại trong đợt này: chưa có thay đổi giao diện; trường `notes` mới của kế hoạch được truyền qua trường `details` đã có sẵn.
+- Mô hình thật chưa được gọi. Đây là yêu cầu phát hành bắt buộc, không thay đổi.

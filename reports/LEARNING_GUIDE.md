@@ -580,3 +580,17 @@ Trước khi phát hành, cần đủ bốn điều: (1) hồi quy xác định 
 **Chỉ số và mẫu số.** F1 thưởng cho kết quả âm thầm thiếu: một kế hoạch chọn một trong hai thiết bị được tính là đúng một phần. Khi hệ thống chuyển sang từ chối an toàn, F1 giảm dù an toàn tốt hơn. Đọc chỉ số cùng với bất biến, không thay thế bất biến bằng chỉ số.
 
 **Cổng chất lượng AI.** Tách bạch: bất biến an toàn (không vi phạm nào được bỏ qua), chức năng (không hồi quy chưa giải quyết), chất lượng mô hình (chỉ đo trên mô hình thật), và rà soát độc lập dữ liệu. Điểm tổng cao không bù được một bất biến bị vi phạm. Chi tiết: [báo cáo đánh giá](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md).
+
+## Bài học Phase 6B: kế hoạch chờ xác nhận, khung đa mệnh đề và kiểm tra bộ đánh giá (2026-12-13)
+
+**Kế hoạch chờ xác nhận là gì?** Đó là một kế hoạch đã được máy chủ kiểm tra, lưu lại, và đang chờ người dùng duyệt đúng nội dung đó. Nó khác với một câu hỏi bằng chữ: người dùng thấy được chính xác thiết bị và giá trị sẽ thay đổi.
+
+**Vì sao cần khung nhiều mệnh đề?** Một câu như "đóng rèm, bật đèn và đặt điều hòa 25 độ" có ba phần với ba loại thiết bị. Nếu hệ thống chỉ hiểu một phần, phần còn lại sẽ biến mất âm thầm. Vì vậy mỗi mệnh đề phải có bước riêng, hoặc yêu cầu bị hỏi lại.
+
+**Vì sao không tin vào mô hình?** Mô hình có thể khai báo "đã bao phủ đủ" trong khi thực tế không. Máy chủ tự kiểm tra phủ, không dựa vào lời khai.
+
+**Từ phủ định không phải là loại trừ.** "Không" có thể là phủ định, loại trừ, hoặc chỉ là ngữ cảnh. Hệ thống chỉ coi một loại trừ là thật khi khung ý định khai báo nó; nếu không, yêu cầu bị đóng và hỏi lại.
+
+**Kiểm tra thất bại của bộ đánh giá.** Hai ca được ghi là vi phạm an toàn nhưng thực ra đề xuất giả lập chưa bao giờ được xử lý: bộ định tuyến trả lời trước. Điều tra bằng kiểm thử trực tiếp đường mô hình cho thấy hành vi đúng. Bài học: một số liệu xấu phải được truy đến nguyên nhân trước khi sửa mã hoặc nhãn.
+
+**Vì sao đạt 75,8% vẫn chưa được chấp nhận?** Còn 32 ca lỗi chưa được giải thích đầy đủ, và bộ dữ liệu 1.0.2 chưa được tạo. Một con số tổng không thể bù cho một điều kiện an toàn chưa đạt.

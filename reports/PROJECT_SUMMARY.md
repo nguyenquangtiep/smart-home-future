@@ -165,3 +165,9 @@ Phase 6B đã có một bộ dữ liệu 120 ca có nhãn và một trình chạ
 Hệ thống đã sửa hai lỗi an toàn về xác nhận và mất hành động âm thầm trong yêu cầu nhiều hành động. Từ chối do vai trò và từ chối do chính sách nay có trạng thái riêng để người dùng hiểu đúng lý do. Đánh giá Oracle (120 ca) cho thấy 47 ca thất bại. Phân tích từng ca cho thấy phần lớn đến từ cách biểu diễn kế hoạch (người dùng không thấy bước trước khi xác nhận) và từ khung ý định chỉ có một khả năng; chỉ hai ca là lỗi chú thích. Chưa có ca nào là thực thi trái phép hay rò rỉ giữa các nhà.
 
 Phase 6B **chưa được chấp nhận**. Điều kiện còn thiếu là hai quyết định kiến trúc của chủ dự án (biểu diễn kế hoạch chờ xác nhận, khung nhiều khả năng) và đánh giá mô hình thật. Chi tiết: [báo cáo đánh giá](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md). Phase 6C chưa bắt đầu.
+
+## Phase 6B: kế hoạch chờ xác nhận có thể xem và khung đa mệnh đề (2026-12-13, chưa chấp nhận)
+
+Người dùng nay thấy đầy đủ những gì họ sẽ duyệt: thiết bị, bước, giá trị, trạng thái hiện tại, loại trừ và ghi chú. Kế hoạch được lưu trên máy chủ qua cùng vòng đời với các kế hoạch khác, và băm nội dung bao gồm cả ghi chú. Một câu lệnh có nhiều phần được hiểu thành nhiều mệnh đề; mỗi phần phải có ít nhất một bước, nếu không yêu cầu bị hỏi lại thay vì chạy phần còn lại. Loại trừ không được suy ra từ từ ngữ đơn thuần: nếu câu có từ loại trừ mà không có loại trừ khai báo, yêu cầu bị đóng.
+
+Kết quả đo được: đúng kết quả Oracle 75,8%, nhưng còn 32 ca lỗi và bộ dữ liệu 1.0.2 chưa được tạo. Phase 6B chưa được chấp nhận. Xem `reports/PROJECT_STATUS.md` và ADR 0015 mục 14.

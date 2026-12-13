@@ -399,3 +399,13 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Dữ liệu:** `authored_unreviewed`, phiên bản 1.0.1; `.gitattributes` đặt LF; đã kiểm chứng mã băm trong clone CRLF.
 - **Chi tiết:** [PHASE_6B_EVALUATION_REPORT.md](../docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md), ADR 0015 mục 12, `DECISION_REGISTER` C-6B-11 đến C-6B-22.
 - **Chờ chủ dự án:** C-6B-21 (biểu diễn kế hoạch suy luận và khung một khả năng), C-6B-20 (nhãn chú thích). Phase 6C chưa bắt đầu.
+
+## V6.1 Phase 6B — kiến trúc sửa đổi: kế hoạch chờ xác nhận và khung đa mệnh đề (2026-12-13, CHƯA chấp nhận)
+
+- **Đã triển khai (cục bộ):** kế hoạch bị giữ lại hiện rõ các bước, trạng thái và ghi chú, và được lưu qua vòng đời kế hoạch hiện có (ADR 0015 mục 13.1, 14.1). Khung ý định hỗ trợ nhiều mệnh đề, giải quyết và kiểm tra phủ từng mệnh đề (mục 13.2). Loại trừ không chắc chắn bị hỏi lại (mục 13.3).
+- **Đã chứng minh:** SEC-11 và SEC-12 không phải vi phạm xác nhận thật; lỗi nằm ở bộ đánh giá, không phải ở đường xử lý (ADR 0015 mục 14.4).
+- **Kết quả Oracle:** đúng kết quả 75,8% (trước 63,3%); F1 thiết bị 85,7% (trước 67,6%); còn 32 ca lỗi, chưa đạt điều kiện chấp nhận.
+- **Kiểm thử:** backend 2086 đạt, 271 bỏ qua, 0 thất bại (`c9`); tài liệu 255 đạt; `run_eval.py` 61/61 theo chính sách hiện hành, 57/61 theo lịch sử (4 ca bị thay thế); bộ hội thoại mô phỏng 57/57 ca đạt.
+- **Chưa làm:** bộ dữ liệu 1.0.2; kiểm thử chuyển người dùng và chuyển nhà sau khi lưu; PostgreSQL cho migration 0011; mô hình thật.
+- **Trạng thái:** Phase 6B **chưa được chấp nhận**. Phase 6C chưa bắt đầu.
+- **Chi tiết:** `docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md` mục 13; `docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md` mục 14.
