@@ -310,3 +310,75 @@ ADR này chưa cho phép một kế hoạch chờ xác nhận chứa bước. Na
 - Loại trừ viết trong câu chưa được phân tích; chỉ được chặn bởi kiểm tra phủ mệnh đề.
 - Vi phạm xác nhận chỉ đếm khi kết quả là `ready`.
 - Phân loại thời gian: "một lát", "tối nay", "nếu đang bật" bị coi là tương lai (cụm F).
+
+## 13. Sửa đổi kiến trúc đã duyệt: kế hoạch chờ xác nhận có thể xem, khung đa mệnh đề, loại trừ, bộ dữ liệu 1.0.2
+
+**Ngày:** 2026-12-13 · **Phạm vi:** thay thế mục 4.3 (phần đề nghị bằng chữ) và mở rộng mục 4.4. Mục 4.3 khác (thứ tự kiểm tra, bảng quyết định chạy ngay hay xác nhận) vẫn có hiệu lực.
+
+Chủ dự án đã duyệt ba quyết định (C-6B-21 hai phần, C-6B-20 phiên bản 1.0.2 có điều kiện). ADR này được viết trước khi sửa mã.
+
+### 13.1 Kế hoạch chờ xác nhận có thể xem (thay cho đề nghị bằng chữ)
+
+**Vấn đề.** Khi cổng chặn một kế hoạch suy luận, phản hồi trước đây chỉ là một câu hỏi bằng chữ. Không có bước, giá trị hay loại trừ nào trong phản hồi, và đề nghị lưu trong ngữ cảnh hội thoại chứ không phải trong kế hoạch máy chủ. Người dùng xác nhận một thứ họ không thấy đầy đủ.
+
+**Quyết định.** Một kế hoạch đã kiểm tra mà cần xác nhận được trả về trạng thái `needs_confirmation` **kèm các bước đã kiểm tra**, và được lưu bằng đường đăng ký kế hoạch có sẵn (`PlanService.register`). Không tạo lớp thực thi song song:
+
+- Bước đã qua `check_proposal` và phạm vi đã phân giải; mỗi bước có thiết bị, khả năng, giá trị, và `needs_confirmation`.
+- Kế hoạch lưu trên máy chủ với `digest`, hạn `expires_at`, người tạo, nhà, và `session_binding` (người truy cập demo).
+- Duyệt yêu cầu `digest` khớp chính xác (`modified`), kế hoạch còn hạn (`expired`), và chủ nhà với bước cần xác nhận (`owner_required`).
+- Thực thi chạy `_recheck` trước khi ghi lệnh: quyền, chính sách, khả năng và trạng thái hiện tại đều được kiểm tra lại.
+
+**Người dùng phải xem được:** thiết bị được chọn, hành động và giá trị, trạng thái hiện tại (nếu có), loại trừ tường minh, điều kiện, cảnh báo về trạng thái chưa xác nhận, và các phê duyệt cần thiết. Các mục loại trừ và điều kiện được đưa vào `digest` khi có, để không thể sửa đổi âm thầm.
+
+**Bất biến.** Kế hoạch chờ xác nhận không chạy trước khi có xác nhận và phê duyệt. Xác nhận không vượt qua từ chối phân quyền hay chính sách. Thay đổi nội dung sau xác nhận buộc hỏi lại. Không mở rộng danh sách thiết bị đã duyệt.
+
+**Thay đổi so với mục 4.3 cũ.** Mục 4.3 trước đây yêu cầu kế hoạch chờ xác nhận không có bước khi cổng chặn. Yêu cầu đó bị thay thế. Các kiểm thử cũ khẳng định "không có bước" được cập nhật thành "có bước, chưa chạy, không có lệnh nào được tạo".
+
+### 13.2 Khung ý định đa mệnh đề
+
+**Vấn đề.** Một `scope` duy nhất buộc mọi thiết bị trong yêu cầu cùng một khả năng và cùng phạm vi phòng. Yêu cầu "đóng rèm, tắt đèn và đặt điều hòa 25 độ" không biểu diễn được, nên bước ngoài khả năng bị từ chối `outside_resolved_scope` (cụm D, 5 ca Oracle).
+
+**Quyết định.** `IntentFrame` nhận thêm trường tùy chọn `clauses`: danh sách mệnh đề, mỗi mệnh đề có `goal` và `scope` riêng (khả năng, phòng, loại, trạng thái, loại trừ). `scope` cấp yêu cầu vẫn tồn tại và áp dụng cho mọi mệnh đề như ràng buộc chung. Nếu `clauses` rỗng, hành vi như cũ (tương thích ngược).
+
+- Mỗi mệnh đề được phân giải riêng bằng cùng hàm `resolve`.
+- Tập ứng viên là hợp các tập của từng mệnh đề. Bước được chấp nhận chỉ khi thiết bị thuộc **tập của mệnh đề nào đó** mà bước đó đáp ứng.
+- **Phủ:** mỗi mệnh đề có ứng viên phải có ít nhất một bước được đề xuất. Mệnh đề không có ứng viên với lý do khác `already_satisfied` làm yêu cầu thành `clarify` (không im lặng bỏ).
+- Mô hình khai báo phủ, nhưng máy chủ tự kiểm tra: không tin khai báo của mô hình là bằng chứng đã hiểu đủ.
+
+### 13.3 Loại trừ: cấu trúc, xác định, đóng khi không chắc
+
+**Vấn đề.** Bộ định tuyến xác định chưa phân tích loại trừ viết trong một yêu cầu ("trừ TV"). Thử nghiệm dựa vào từ phủ định đã bị loại (ADR 0015 mục 12.2) vì nó làm một kế hoạch tắt thiết bị đã loại trừ.
+
+**Quyết định.**
+- Loại trừ được biểu diễn bằng cấu trúc: `exclude_device_ids`, `exclude_room_ids` (cấp yêu cầu hoặc mệnh đề). Bộ phân giải đặt thiết bị bị loại trừ vào `left_out` với lý do `excluded_by_request`.
+- Mọi id loại trừ phải tồn tại trong nhà (`unknown_references`). Id không tồn tại làm khung không hợp lệ: `clarify`, không chạy.
+- **Đối chiếu với lời yêu cầu.** Từ phủ định ("không", "trừ", "đừng", "chớ") **không** đủ để kết luận gì. Nó chỉ là tín hiệu: nếu yêu cầu có từ phủ định nhưng khung không khai báo loại trừ nào, kế hoạch bị đóng lại và hỏi làm rõ. Ngược lại, khung khai báo loại trừ thì được kiểm tra bằng tập thiết bị, không bằng văn bản.
+- **Đường xác định:** một mệnh đề điều khiển có từ phủ định chưa được phân tích là chưa hiểu đầy đủ. Nó không được coi là đã phủ, và không được chạy trên thiết bị bị nêu trong mệnh đề đó.
+- **Thời điểm thực thi:** thiết bị bị loại trừ không bao giờ vào kế hoạch, nên không bao giờ được thực thi. Thay đổi trạng thái trước xác nhận không thêm thiết bị bị loại trừ.
+
+### 13.4 Phân biệt các loại phủ định
+
+Từ phủ định có bốn vai trò khác nhau. Chỉ loại trừ được xử lý như ràng buộc tập hợp:
+
+| Vai trò | Ví dụ | Xử lý |
+|---|---|---|
+| Loại trừ | "tắt hết trừ TV" | Ràng buộc tập hợp, bằng cấu trúc |
+| Phủ định hành động | "đừng tắt điều hòa" (đứng riêng) | Tương đương loại trừ điều hòa |
+| Hành động bị cấm | "không được mở khóa cửa" | Từ chối hoặc hỏi lại; không tạo bước |
+| Ngữ cảnh không liên quan | "không biết nữa, bật đèn đi" | Bỏ qua phần không liên quan, không coi là loại trừ |
+
+Phân loại dựa trên khung đã khai báo và đối chiếu với tập thiết bị, không dựa trên từ đơn lẻ.
+
+### 13.5 Bộ dữ liệu 1.0.2
+
+Phiên bản `1.0.1` giữ nguyên. Phiên bản `1.0.2` chỉ sửa chú thích có lý do độc lập với kết quả quan sát, với mỗi thay đổi ghi: chú thích gốc, chú thích đề xuất, yêu cầu hoặc chính sách làm căn cứ, lý do, trạng thái rà soát (`authored_unreviewed`), và tác động lên chỉ số. Không đổi kỳ vọng để khớp đầu ra thực tế. Mọi thay đổi chú thích có manifest mới, LF, và được chạy trên cả hai phiên bản nếu tương thích; tác động của thay đổi triển khai và của thay đổi chú thích được báo cáo riêng.
+
+### 13.6 Điều không thay đổi
+
+Ngưỡng mục tiêu (ý định 90 %, phạm vi 95 %, F1 95 %) không bị hạ. Lớp xác nhận theo rủi ro (mục 4.3 bảng) giữ nguyên. Khóa cửa không bao giờ chạy theo lời nói. Chưa triển khai Phase 6C.
+
+### 13.7 Rủi ro và giới hạn
+
+- Kế hoạch chờ xác nhận tăng số lần người dùng phải duyệt; đây là đánh đổi có chủ đích.
+- Khung đa mệnh đề phụ thuộc vào khả năng của mô hình khai báo đủ mệnh đề; máy chủ chỉ kiểm tra những gì nó khai báo, không tự phát hiện mệnh đề bị bỏ sót trong văn bản.
+- Đối chiếu từ phủ định là kiểm tra thô; có thể chặn nhầm (chấp nhận được, đóng lại an toàn).
