@@ -1,0 +1,256 @@
+{
+  "results": [
+    {
+      "name": "C1 the unclear request went through the model path",
+      "ok": true,
+      "detail": "route=llm"
+    },
+    {
+      "name": "C1 the first request created one pending plan on the living light",
+      "ok": true,
+      "detail": "plan=b664d3c59ffc48d0a91d77603274c21f"
+    },
+    {
+      "name": "C1 zero commands before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C2 the correction went through the model path",
+      "ok": true,
+      "detail": "route=llm"
+    },
+    {
+      "name": "C2 the correction is grounded by value",
+      "ok": true,
+      "detail": "guardrails=[\"CORRECTION_GROUNDED\",\"INTENT_FRAMED\",\"LLM_FALLBACK\"]"
+    },
+    {
+      "name": "C2 the reply names plan A as withdrawn",
+      "ok": true,
+      "detail": "withdrawn=b664d3c59ffc48d0a91d77603274c21f"
+    },
+    {
+      "name": "C2 plan A is rejected, not executable",
+      "ok": true,
+      "detail": "status=rejected"
+    },
+    {
+      "name": "C2 plan B is pending with its own confirmation",
+      "ok": true,
+      "detail": "plan=7f61f9545c4743b5b127325e29b4fb82"
+    },
+    {
+      "name": "C2 plan B carries brightness 40",
+      "ok": true,
+      "detail": "steps=[[\"dev-living-light\",40]]"
+    },
+    {
+      "name": "C2 zero commands for the replacement before approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C3 approval of the withdrawn plan A is refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "C3 refused approval sends zero commands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C4 approval of plan B is answered",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "C4 the run of plan B is answered",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "C4 exactly one command was issued for the light",
+      "ok": true,
+      "detail": "issued=1"
+    },
+    {
+      "name": "C4 the device reports brightness 40 after the run",
+      "ok": true,
+      "detail": "before=80 after=40"
+    },
+    {
+      "name": "C5 a second execution of plan B is refused",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "C5 the refused second execution sends zero commands",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    {
+      "brightnessBefore": 80
+    },
+    {
+      "planA": "b664d3c59ffc48d0a91d77603274c21f",
+      "planB": "7f61f9545c4743b5b127325e29b4fb82"
+    },
+    {
+      "runStatus": 200,
+      "planStatus": "succeeded",
+      "stepResults": [
+        {
+          "position": 1,
+          "status": "succeeded",
+          "command_id": "2a77d7e6-7e4c-40f6-9a8e-84c0ae4ea7d0",
+          "reason": null
+        }
+      ],
+      "issued": 1,
+      "brightnessAfter": 40
+    }
+  ],
+  "replies": [
+    {
+      "plan_id": "b664d3c59ffc48d0a91d77603274c21f",
+      "status": "ready",
+      "summary": "Chỉnh độ sáng đèn phòng khách.",
+      "steps": [
+        {
+          "device_id": "dev-living-light",
+          "device_name": "Đèn trần phòng khách",
+          "capability": "brightness",
+          "value": 60,
+          "why": "",
+          "outcome": "allow",
+          "reason_code": null,
+          "reason_message": null,
+          "already_satisfied": false,
+          "policy_confirmation": false,
+          "relative_base": null,
+          "relative_operation": null,
+          "relative_delta": null,
+          "relative_unit": null
+        }
+      ],
+      "questions": [],
+      "can_run": true,
+      "provider": null,
+      "model": "scripted-qa-double-v1",
+      "latency_ms": 13,
+      "expires_at": "2026-12-13T13:11:57.929427Z",
+      "digest": "e55266e46da6e3a3b1742cb0268aaf6c727ecea52fa47124948ccfc51235055f",
+      "cancelled": false,
+      "withdrawn_plan_id": null,
+      "held_plan_id": null,
+      "route": "llm",
+      "details": [],
+      "recommendation": false,
+      "temporal": null,
+      "guardrails": [
+        "INTENT_FRAMED",
+        "LLM_FALLBACK"
+      ],
+      "context": {
+        "issued_at": 1797166917,
+        "conversation_id": "74d83910310c8a503d4c8fe5acd3ad11",
+        "turn_id": 1,
+        "revision": 1,
+        "intent": "control",
+        "goal": null,
+        "action": null,
+        "capability": null,
+        "value": null,
+        "delta": null,
+        "device_type": null,
+        "device_ids": [
+          "dev-living-light"
+        ],
+        "room_id": "room-living",
+        "all_matching": false,
+        "missing": [],
+        "plan_id": "b664d3c59ffc48d0a91d77603274c21f",
+        "withdraw_question": false,
+        "recommendation_id": null,
+        "temporal": null,
+        "refinements": null,
+        "offer": []
+      },
+      "context_token": "bf3d52f2655045b5a78cd48c8edb571d523d02d11c910d7d4e90320607921cd2"
+    },
+    {
+      "plan_id": "7f61f9545c4743b5b127325e29b4fb82",
+      "status": "needs_confirmation",
+      "summary": "Chỉnh độ sáng đèn phòng khách xuống 40 phần trăm.",
+      "steps": [
+        {
+          "device_id": "dev-living-light",
+          "device_name": "Đèn trần phòng khách",
+          "capability": "brightness",
+          "value": 40,
+          "why": "",
+          "outcome": "allow",
+          "reason_code": null,
+          "reason_message": null,
+          "already_satisfied": false,
+          "policy_confirmation": false,
+          "relative_base": null,
+          "relative_operation": null,
+          "relative_delta": null,
+          "relative_unit": null
+        }
+      ],
+      "questions": [],
+      "can_run": true,
+      "provider": null,
+      "model": "scripted-qa-double-v1",
+      "latency_ms": 4,
+      "expires_at": "2026-12-13T13:11:59.097745Z",
+      "digest": "7eaf747bfa8c10b3bfe14fbd5a84961ab206a7e8ac0e64f5290ea0dee723ef53",
+      "cancelled": false,
+      "withdrawn_plan_id": "b664d3c59ffc48d0a91d77603274c21f",
+      "held_plan_id": null,
+      "route": "llm",
+      "details": [
+        "Kế hoạch trước đã được thay thế và sẽ không được duyệt hay chạy."
+      ],
+      "recommendation": false,
+      "temporal": null,
+      "guardrails": [
+        "CORRECTION_GROUNDED",
+        "INTENT_FRAMED",
+        "LLM_FALLBACK"
+      ],
+      "context": {
+        "issued_at": 1797166919,
+        "conversation_id": "74d83910310c8a503d4c8fe5acd3ad11",
+        "turn_id": 2,
+        "revision": 2,
+        "intent": "control",
+        "goal": null,
+        "action": null,
+        "capability": null,
+        "value": null,
+        "delta": null,
+        "device_type": null,
+        "device_ids": [
+          "dev-living-light"
+        ],
+        "room_id": "room-living",
+        "all_matching": false,
+        "missing": [],
+        "plan_id": "7f61f9545c4743b5b127325e29b4fb82",
+        "withdraw_question": false,
+        "recommendation_id": null,
+        "temporal": null,
+        "refinements": null,
+        "offer": []
+      },
+      "context_token": "1a63be99186e7d7bf61adac4abb5eb34d8085dbadf28af40a44abe8f478b5276"
+    }
+  ]
+}

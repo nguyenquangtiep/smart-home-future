@@ -638,3 +638,14 @@ Mô hình thật, rà soát độc lập bộ dữ liệu, PostgreSQL migration 
 - **Đồng hồ phải tiêm được.** Kiểm thử hết hạn bằng cách chờ 30 phút là không thực tế. Một đồng hồ giả giúp kiểm thử đúng ngưỡng và lặp lại được.
 - **Mục đã hết hạn phải bỏ trọn.** Một lời đề nghị cũ không được chấp nhận chỉ vì phần khác còn hiệu lực.
 - **Đừng khẳng định quá mức.** Một bộ đánh giá đạt 18/18 không chứng minh hệ thống hiểu mọi cách nói. Báo cáo phải ghi rõ những gì chưa được kiểm thử.
+
+## Bài học Phase 6C: kỳ vọng sai, cấu hình kiểm thử và chứng cứ không được sửa
+
+- **Một kiểm tra thất bại có thể là kỳ vọng sai.** Trước khi sửa sản phẩm, hãy đọc câu trả lời thật. Trong 6C, chín kiểm tra thất bại chia thành hai loại: một câu mở đầu không khớp kịch bản, và một kỳ vọng ghi kế hoạch cũ vẫn chờ, trong khi chính sách đã duyệt giữ nó ở trạng thái không thực thi được. Chỉ loại thứ hai là kỳ vọng sai, và phải sửa theo chính sách, không theo kết quả mong muốn.
+- **Ghi lại kỳ vọng đã sửa.** Bộ 1.2.1 được viết lại sau khi thấy kết quả. Vì vậy nó là bằng chứng hồi quy, không phải đánh giá. Giữ bản lịch sử 1.2.0 và ghi lý do trong tệp là cách làm trung thực.
+- **Một lỗi đua có thể có hai nguyên nhân.** Giả định kiểm thử sai (mong mọi phản hồi là 200) và một lỗ hổng thật (revision bị tiêu thụ khi lập kế hoạch thất bại). Chỉ sửa một trong hai là che giấu lỗi còn lại.
+- **Hạn mức là hành vi đúng, không phải lỗi.** Một yêu cầu đồng thời bị 429 là hệ thống bảo vệ tài khoản. Kiểm thử phải khẳng định bất biến an toàn, không khẳng định mọi yêu cầu thành công.
+- **Đừng để cấu hình thử nghiệm đi vào kết quả.** Hai lần chạy trình duyệt xác nhận thất bại vì máy chủ đang bật bộ đóng thế và gọi công cụ. Kết quả đó không nói gì về sản phẩm. Trước khi kết luận, hãy ghi cấu hình máy chủ và so với đường cơ sở.
+- **Chọn đúng bộ dữ liệu.** Lần chạy Oracle đầu tiên dùng phiên bản 1.0.1 vì mặc định của trình chạy. Kết quả trông như có 18 lỗi và 2 vi phạm xác nhận, nhưng đó là kỳ vọng cũ. Luôn ghi rõ phiên bản bộ dữ liệu trong mọi kết quả.
+- **Một ca mỗi khả năng không phải thống kê.** Tỷ lệ 100% trên một ca chỉ là một quan sát. Muốn đo độ chính xác cần bộ giữ lại nhiều ca, do người độc lập gán nhãn.
+- **Đừng gộp các mức bằng chứng.** Kịch bản, bộ đóng thế, tất định và mô hình thật trả lời các câu hỏi khác nhau. Báo cáo phải tách chúng.

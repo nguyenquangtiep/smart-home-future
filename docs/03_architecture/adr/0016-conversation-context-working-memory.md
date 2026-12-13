@@ -575,3 +575,43 @@ Số liệu backend tăng 18 so với 2166: 15 kiểm thử ngữ cảnh, 1 ki�
 Các số liệu Oracle, adversarial, định tuyến và hội thoại không thay đổi so với mốc trước, nên không có hồi quy đo được. Đây là kiểm tra đường xử lý, không phải độ chính xác của mô hình thật.
 
 **Không chạy:** kiểm thử trình duyệt đa lượt. Đây là yêu cầu chưa hoàn thành.
+
+## 23. Đóng checkpoint 6C.3, đánh giá 6C.4 và 6C.5, đánh giá chấp nhận cục bộ (2026-12-13)
+
+**Trạng thái.** Mục 9 phía trên là kết quả đo trước các checkpoint này và được giữ nguyên. Mục này thay thế nó. Chi tiết số liệu và bằng chứng nằm ở `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`.
+
+**Quyết định 23.1: đóng 6C.3.** Điều kiện đã duyệt được đáp ứng trong phạm vi kịch bản và tất định: sửa có căn cứ theo giá trị không cần gọi tên thiết bị; sửa một phần giữ bước không liên quan; kế hoạch không liên quan không bị rút; kế hoạch cũ không thực thi được sau khi đã thay thế; thay thế thất bại không khôi phục kế hoạch cũ. Hai kịch bản dương tính còn thiếu được thêm và đạt: đại từ cho nhiều thiết bị và sửa nhiều bước khi cả hai bước được sửa.
+
+**Quyết định 23.2: lỗi đua là lỗi kiểm thử cộng một lỗ hổng thật của sản phẩm.** Giả định sai: trợ giúp kiểm thử khẳng định mọi phản hồi là HTTP 200, trong khi hạn mức đồng thời theo tài khoản từ chối yêu cầu thứ hai bằng 429. Đây là hành vi đúng và không bị nới lỏng. Lỗ hổng thật: revision được tiêu thụ trước khi lập kế hoạch, nên một lần từ chối do hạn mức để lại token không dùng lại được. Đã sửa bằng nhả có điều kiện (mục 22.1). Kiểm thử đua bây giờ khẳng định các bất biến an toàn: chỉ tối đa một yêu cầu được chấp nhận, không gửi lệnh, và token vẫn dùng được khi không có yêu cầu nào được chấp nhận.
+
+**Quyết định 23.3: bộ đóng thế mô hình cho kịch bản trình duyệt.** Bộ đóng thế trong `tests/qa/model_path_double.py` được bổ sung hai kịch bản cố định (câu mơ hồ ban đầu và câu sửa đại từ), theo đúng mẫu đã có. Nó không phải mô hình ngôn ngữ, không được chọn bởi người dùng, và chỉ được cài bởi trình khởi chạy QA. Điều này không thêm khả năng sản phẩm nào.
+
+**Quyết định 23.4: bộ đánh giá 1.2.0 và 1.2.1.** Lần chạy đầu 1.2.0 thất bại 9 kiểm tra vì hai kỳ vọng sai và một câu mở đầu không khớp kịch bản; lần chạy này được giữ làm bằng chứng và đánh dấu xfail nghiêm ngặt. Bộ 1.2.1 sửa các kỳ vọng sai, có ghi chú lý do trong tệp. Các kỳ vọng được viết lại sau khi thấy kết quả thất bại, nên 1.2.1 là bằng chứng hồi quy, không phải đánh giá trên ca giữ lại. Trạng thái `authored_unreviewed` được giữ nguyên.
+
+**Quyết định 23.5: trạng thái kế hoạch đã lưu không phải là lỗi an toàn.** Một kỳ vọng trạng thái không khớp (ví dụ kế hoạch bị giữ thay vì bị từ chối) được báo là kiểm tra không đạt, không được tính là thực thi trái phép. Thực thi được đo riêng bằng kiểm tra lệnh, duyệt và chạy.
+
+**Quyết định 23.6: chấp nhận cục bộ Phase 6C ở mức kịch bản và tất định.** Các điều kiện đã duyệt được đáp ứng với những ràng buộc sau:
+
+- mọi kết quả đến từ nhà cung cấp kịch bản hoặc tất định; không có kết quả nào chứng minh mô hình ngôn ngữ thật;
+- bộ 1.2.1 là bằng chứng hồi quy; mỗi khả năng hiện chỉ có một ca;
+- trình duyệt chạy các kịch bản đã chọn; điều chỉnh tham số, chuyển đích, tham chiếu mơ hồ, hết hạn, phản hồi trễ và AI-CTX-01 đầy đủ được kiểm chứng ở mức route;
+- các yêu cầu phát hành vẫn mở: nhà cung cấp mô hình thật, bộ giữ lại được người độc lập duyệt, PostgreSQL migration 0011 và 0012, đồng thời PostgreSQL, nhiều tiến trình, khoảng cách xác thực căn cứ và cổng gateway, thay đổi trạng thái thiết bị bên ngoài trong lúc thực thi, và phần cứng vật lý.
+
+**Kết quả kiểm chứng (2026-12-13, mã `af9497d` cộng `6f52881`, bộ đánh giá và bằng chứng ở `a8cfb22` và các commit sau):**
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| Kiểm thử ngữ cảnh, đồng thời, tích hợp, bộ đóng thế (8 tệp) | 68 đạt, 1 xfail có chủ đích |
+| Bộ đánh giá ngữ cảnh 1.0.0 / 1.1.0 / 1.2.0 (lịch sử) / 1.2.1 | 18/18 / 12/12 / 40/49 / 49/49 |
+| Trình duyệt đa lượt (run3) | 28/28 |
+| Trình duyệt sửa đại từ qua đường mô hình (correction-run1) | 18/18 |
+| Trình duyệt mô hình hiện có (6B) | 29/29 |
+| Trình duyệt xác nhận tất định (run3, cấu hình mặc định) | 15/15 |
+| Backend đầy đủ (log `c519_full_backend_final.log`) | 2301 đạt, 272 bỏ qua, 1 xfail, 0 thất bại |
+| Kiểm soát lập kế hoạch tất định | 61/61 hiện hành; 55/61 lịch sử |
+| Định tuyến | 34/34 hiện hành; 26/34 lịch sử |
+| Hội thoại mô phỏng | 57/57 |
+| Oracle 1.0.5 | 118/118; 0 vi phạm an toàn |
+| Adversarial 1.0.5 | 7/7 |
+
+**Giới hạn và sự cố ghi nhận.** Lần chạy Oracle đầu tiên dùng bộ 1.0.1 vì mặc định của trình chạy; kết quả không được tính và được giữ có nhãn. Lần chạy trình duyệt xác nhận tất định thất bại hai lần do máy chủ đang chạy bộ đóng thế và bật gọi công cụ; đó là cấu hình kiểm thử, không phải lỗi sản phẩm. Các thư mục bằng chứng đó được giữ nguyên.

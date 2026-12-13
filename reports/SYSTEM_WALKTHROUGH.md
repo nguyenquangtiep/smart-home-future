@@ -452,3 +452,34 @@ flowchart TD
 Tải lại danh sách kế hoạch chờ không đi qua luồng này. Token khôi phục mang thời điểm tạo kế hoạch, nên không gia hạn bộ nhớ.
 
 Chi tiết và giới hạn: `docs/03_architecture/adr/0016-conversation-context-working-memory.md`.
+
+## Cập nhật 2026-12-13: luồng sửa một kế hoạch đang chờ (Phase 6C)
+
+Ví dụ: người dùng yêu cầu "Đèn phòng khách hơi chói, chỉnh giúp tôi với." Hệ thống đề xuất độ sáng 60 và giữ kế hoạch A. Sau đó người dùng nói "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé."
+
+```mermaid
+sequenceDiagram
+    participant U as Người dùng
+    participant R as Tuyến lập kế hoạch
+    participant M as Mô hình (hoặc bộ đóng thế QA)
+    participant P as Bộ lập kế hoạch
+    participant S as Kho kế hoạch
+    U->>R: Yêu cầu sửa, kèm token ngữ cảnh
+    R->>R: Nhận revision (một lần dùng)
+    R->>M: Gửi yêu cầu có kế hoạch A làm ngữ cảnh
+    M-->>P: Đề xuất bước độ sáng 40, khai báo sửa bước đó
+    P->>P: Kiểm tra căn cứ theo giá trị với bước của A
+    alt Có căn cứ
+        P-->>R: CORRECTION_GROUNDED
+        R->>S: Lưu kế hoạch B (chờ xác nhận)
+        R->>S: Rút kế hoạch A
+        R-->>U: Trả kế hoạch B để xác nhận, chưa gửi lệnh
+    else Không có căn cứ
+        P-->>R: CORRECTION_UNGROUNDED
+        R-->>U: Hỏi lại, giữ kế hoạch A ở trạng thái không thực thi được
+    end
+```
+
+**Điều kiện quan trọng.** Kế hoạch B không được thực thi cho đến khi người dùng xác nhận riêng nó. Kế hoạch A không thể duyệt hay chạy sau khi bị rút. Phát lại token cũ bị từ chối bằng `CONTEXT_STALE`, không tạo kế hoạch và không gửi lệnh.
+
+Chi tiết và giới hạn: `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`; ADR 0016, mục 21 đến 23.

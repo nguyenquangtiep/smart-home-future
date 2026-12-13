@@ -199,3 +199,11 @@ Phase 6B đã hoàn thành ở mức kiến trúc và mô phỏng. Hệ thống 
 - Ngữ cảnh của người này không dùng được cho người khác, hay cho hộ khác.
 - Hệ thống chưa hiểu tốt các cách nói như "cái đó", "sửa lại", "thôi hủy", hoặc khi có nhiều thiết bị cùng tên. Những trường hợp đó vẫn chưa được kiểm thử.
 - Hành vi với mô hình AI thật khi có lịch sử nhiều lượt chưa được đo.
+
+## Cập nhật 2026-12-13: Phase 6C đã chấp nhận cục bộ ở mức kịch bản
+
+Trợ lý giữ được ngữ cảnh hội thoại trong 30 phút (trượt theo tương tác của người dùng). Khi người dùng sửa một kế hoạch đang chờ, hệ thống chỉ rút kế hoạch cũ khi lời sửa được căn cứ theo đúng giá trị đang có. Kế hoạch mới phải được xác nhận riêng, và kế hoạch cũ không thể thực thi được nữa. Khi yêu cầu sửa không đủ căn cứ, hệ thống hỏi lại và giữ nguyên kế hoạch cũ ở trạng thái không thực thi được.
+
+Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình duyệt đa lượt 28/28; trình duyệt sửa đại từ qua đường mô hình giả 18/18. Chi tiết và giới hạn: `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`.
+
+**Giới hạn chính.** Mọi kết quả đến từ kịch bản cố định hoặc bộ đóng thế, không phải mô hình thật. Mỗi khả năng hiện chỉ có một ca. Kho revision mới hoạt động trong một tiến trình. PostgreSQL và phần cứng vẫn là yêu cầu phát hành mở.

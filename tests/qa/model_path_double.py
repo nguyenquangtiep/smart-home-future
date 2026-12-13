@@ -57,14 +57,24 @@ def _frame(scope: dict[str, Any]) -> dict[str, Any]:
     return base
 
 
-def _proposal(summary: str, *steps: tuple[str, str, Any]) -> dict[str, Any]:
-    return {
+def _proposal(
+    summary: str,
+    *steps: tuple[str, str, Any],
+    corrects: tuple[tuple[str, str], ...] = (),
+) -> dict[str, Any]:
+    """``corrects`` names the offered-plan steps the message corrects (ADR 0016, 20). Only the
+    correction scripts set it; every other script keeps the original shape."""
+    proposal: dict[str, Any] = {
         "status": "plan",
         "intent": "act",
         "summary": summary,
         "steps": [{"device_id": d, "capability": c, "value": v} for d, c, v in steps],
         "questions": [],
     }
+    if corrects:
+        proposal["replaces_pending"] = True
+        proposal["corrects"] = [{"device_id": d, "capability": c} for d, c in corrects]
+    return proposal
 
 
 # One fixed script per exact message. These are the QA scenarios, not product rules.
@@ -100,6 +110,23 @@ SCENARIOS: dict[str, Scenario] = {
             ("dev-living-light", "on_off", True),
             ("dev-living-ac", "on_off", True),
             ("dev-living-tv", "on_off", True),
+        ),
+    ),
+    # Phase 6C: an unclear request for the living light, offered for approval first.
+    "Đèn phòng khách hơi chói, chỉnh giúp tôi với.": Scenario(
+        frame=_frame({"room_ids": ["room-living"], "device_types": ["light"]}),
+        proposal=_proposal(
+            "Chỉnh độ sáng đèn phòng khách.", ("dev-living-light", "brightness", 60)
+        ),
+    ),
+    # Phase 6C: a pronoun correction of that offer. The referenced step is named by the model; the
+    # backend grounds it against the held plan and the written value 40 (ADR 0016, 21).
+    "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.": Scenario(
+        frame=_frame({"room_ids": ["room-living"], "device_types": ["light"]}),
+        proposal=_proposal(
+            "Chỉnh độ sáng đèn phòng khách xuống 40 phần trăm.",
+            ("dev-living-light", "brightness", 40),
+            corrects=(("dev-living-light", "brightness"),),
         ),
     ),
 }

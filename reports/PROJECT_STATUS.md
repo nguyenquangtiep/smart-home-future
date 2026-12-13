@@ -469,3 +469,17 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 **Chưa đạt:** phân giải đại từ, sửa lỗi, hủy có ngữ cảnh, tham chiếu mơ hồ, trạng thái thiết bị thay đổi, lượt đồng thời; kiểm thử trình duyệt đa lượt; mô hình thật chưa được kiểm chứng.
 
 **Lưu ý cho người dùng:** token ngữ cảnh cũ bị từ chối, nên lời đề nghị đang mở sẽ phải nói lại. Kế hoạch đã lưu không bị ảnh hưởng.
+
+## Cập nhật 2026-12-13: Phase 6C chốt 6C.3, đánh giá và chấp nhận cục bộ
+
+**Trạng thái:** Phase 6C **được chấp nhận cục bộ ở mức kịch bản và tất định**, theo điều kiện đã duyệt (ADR 0016, mục 23.6). Đây không phải là xác nhận mô hình ngôn ngữ thật. Phase 6B vẫn được chấp nhận cục bộ. Chưa push, merge hay deploy.
+
+**Đã làm:** đóng 6C.3 (sửa có căn cứ theo giá trị, nhả revision, kịch bản đại từ và sửa nhiều bước); sửa lỗi đua kiểm thử (giả định sai trong kiểm thử và một lỗ hổng thật được sửa); bộ đánh giá ngữ cảnh 1.2.0 (lịch sử) và 1.2.1 với chỉ tiêu theo khả năng; trình duyệt đa lượt 28/28; trình duyệt sửa đại từ qua đường mô hình 18/18.
+
+**Kết quả (đo 2026-12-13):** bộ đánh giá ngữ cảnh 1.0.0 18/18, 1.1.0 12/12, 1.2.1 49/49 (0 lỗi an toàn); backend đầy đủ 2301 đạt, 272 bỏ qua, 1 xfail, 0 thất bại; kiểm soát lập kế hoạch 61/61; định tuyến 34/34; hội thoại mô phỏng 57/57; Oracle 1.0.5 118/118; adversarial 7/7; trình duyệt xác nhận tất định 15/15 và mô hình hiện có 29/29.
+
+**Chưa đạt hoặc còn mở:** nhà cung cấp mô hình thật; bộ giữ lại được người độc lập duyệt; PostgreSQL migration 0011 và 0012; đồng thời PostgreSQL; kho revision nhiều tiến trình; khoảng cách xác thực căn cứ và cổng gateway; thay đổi trạng thái thiết bị bên ngoài trong lúc thực thi; phần cứng GPU và di động.
+
+**Chi tiết:** `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`; ADR 0016, mục 23; `DECISION_REGISTER`, C-6C-6 đến C-6C-10.
+
+**Lưu ý:** Lần chạy 1.2.0 thất bại 9 kiểm tra và được giữ làm lịch sử; bộ 1.2.1 là bằng chứng hồi quy vì kỳ vọng được sửa sau khi thấy kết quả. Hai lần chạy trình duyệt xác nhận tất định bị lỗi do cấu hình máy chủ có bộ đóng thế; các thư mục đó được giữ có nhãn.
