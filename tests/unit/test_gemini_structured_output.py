@@ -139,8 +139,10 @@ def test_a_valid_plan_for_an_indirect_need_is_not_runnable(client: TestClient) -
         {"status": "plan", "summary": "Bật đèn phòng khách.", "steps": [LIVING_LIGHT_ON]}
     )
     client.app.state.planner_provider = ScriptedProvider(reply)
-    result = _say(client, MODEL_REQUEST)  # a need, not a request: the gate blocks the plan
-    assert result["can_run"] is False and result["status"] == "clarify"
+    result = _say(client, MODEL_REQUEST)  # a need, not a request: the gate holds the plan
+    # ADR 0015, 13.1: the plan is pending confirmation, with its steps shown. It is not run.
+    assert result["status"] == "needs_confirmation" and result["can_run"] is True
+    assert all(s["outcome"] == "require_confirmation" for s in result["steps"])
     assert _commands(client) == []
 
 

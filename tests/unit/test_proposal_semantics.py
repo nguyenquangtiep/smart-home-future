@@ -287,7 +287,9 @@ def test_an_agreement_to_a_proposal_is_runnable_but_creates_no_command(client: T
         ),
     )
     offered = _say(client, "Phòng khách hơi tối, tôi muốn đọc sách.")
-    assert offered["can_run"] is False and offered["context"]["offer"]
+    # The first reply is a pending plan: stored for approval, with the steps shown (ADR 0015, 13.1).
+    assert offered["status"] == "needs_confirmation" and offered["digest"]
+    assert offered["context"]["offer"]
     resp = client.post(
         PLANS,
         json={

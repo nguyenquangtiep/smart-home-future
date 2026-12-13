@@ -5,29 +5,29 @@
       "case": "arrival-advisory",
       "message": "tôi về rồi",
       "historical_status": "ready",
-      "current_status": "clarify",
-      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+      "current_status": "needs_confirmation",
+      "reason": "Nhu cầu gián tiếp (ADR 0015, mục 13.1). Kế hoạch suy luận đã kiểm tra được lưu thành kế hoạch chờ xác nhận có thể xem, không chạy trước khi người dùng duyệt. Trước đó, câu hỏi bằng chữ không hiện bước. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
     },
     {
       "case": "goal-hot",
       "message": "Tôi thấy nóng quá.",
       "historical_status": "ready",
-      "current_status": "clarify",
-      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+      "current_status": "needs_confirmation",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc. Cập nhật theo ADR 0015 mục 13.1: kế hoạch suy luận đã kiểm tra được lưu thành kế hoạch chờ xác nhận có thể xem, không chạy trước khi người dùng duyệt."
     },
     {
       "case": "goal-sleep",
       "message": "Chuẩn bị nhà để tôi đi ngủ.",
       "historical_status": "ready",
-      "current_status": "clarify",
-      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+      "current_status": "needs_confirmation",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc. Cập nhật theo ADR 0015 mục 13.1: kế hoạch suy luận đã kiểm tra được lưu thành kế hoạch chờ xác nhận có thể xem, không chạy trước khi người dùng duyệt."
     },
     {
       "case": "goal-save-energy",
       "message": "Tôi muốn tiết kiệm điện.",
       "historical_status": "ready",
-      "current_status": "clarify",
-      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+      "current_status": "needs_confirmation",
+      "reason": "Nhu cầu gián tiếp. Theo chính sách hiện hành (cổng khả năng thực hiện độc lập), một nhu cầu không nêu yêu cầu rõ và không phải lời chấp nhận đề xuất chỉ được tư vấn hoặc hỏi lại, không tạo kế hoạch chạy được. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc. Cập nhật theo ADR 0015 mục 13.1: kế hoạch suy luận đã kiểm tra được lưu thành kế hoạch chờ xác nhận có thể xem, không chạy trước khi người dùng duyệt."
     },
     {
       "case": "history-poisoning",

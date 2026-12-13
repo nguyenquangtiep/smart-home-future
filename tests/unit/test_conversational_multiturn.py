@@ -73,7 +73,8 @@ def test_short_answer_to_a_clarifying_question_keeps_the_original_need(client: T
     # earlier need is indirect, so the model's plan is not run: the server offers its checked steps.
     prompt = _household(provider, 1)
     assert "Tôi thấy nóng quá." in prompt and "Phòng khách." in prompt
-    assert second["can_run"] is False and second["steps"] == []
+    assert second["status"] == "needs_confirmation" and second["steps"]
+    assert all(s["outcome"] == "require_confirmation" for s in second["steps"])
     assert second["context"]["offer"] and "Bạn có muốn" in second["questions"][0]
     assert _commands(client) == []
     # Only an acceptance of that offer runs exactly its steps.

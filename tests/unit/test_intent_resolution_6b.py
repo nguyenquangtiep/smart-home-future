@@ -733,7 +733,8 @@ def test_explicitly_named_two_device_command_is_held_for_confirmation(
     before = _command_count(client)
     message = f"Bật {light.name} và {ac.name} giúp tôi"
     outcome = _run(control, provider, message, use_router=False)
-    assert outcome.result.can_run is False
+    assert outcome.result.status is PlanStatus.NEEDS_CONFIRMATION
+    assert _command_count(client) == before
     assert _command_count(client) == before
 
 
@@ -783,7 +784,8 @@ def test_inferred_step_without_an_offer_is_not_run(client: TestClient, control: 
         ]
     )
     outcome = _run(control, provider, "Có", use_router=False)
-    assert outcome.result.can_run is False
+    # Without an offer the acceptance is not a run: the plan is at most pending, never ready to run.
+    assert outcome.result.status is not PlanStatus.READY
 
 
 def test_tool_mode_plan_without_a_declared_intent_never_runs(
@@ -796,7 +798,7 @@ def test_tool_mode_plan_without_a_declared_intent_never_runs(
     )
     before = _command_count(client)
     outcome = _run(control, provider, f"Bật {light.name} giúp tôi", use_router=False)
-    assert outcome.result.can_run is False
+    assert outcome.result.status is not PlanStatus.READY
     assert _command_count(client) == before
 
 

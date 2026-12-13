@@ -586,11 +586,11 @@ def test_unseen_wording_is_read_from_the_home_then_checked_and_not_run(
     # Two model turns: the read, then the proposal. The proposal is checked, not executed.
     assert provider.calls == 2
     assert outcome.result.route == "llm"
-    # The intent gate holds the model's candidate: the request does not name the device, so the
-    # planner asks instead of running. The question names the device the server read from the home.
-    assert outcome.result.status is PlanStatus.CLARIFY
-    assert outcome.result.can_run is False
-    assert outcome.result.steps == []
+    # The intent gate holds the model's candidate as a pending plan (ADR 0015, 13.1): the request
+    # does not name the device, so nothing runs before the person confirms the visible steps.
+    assert outcome.result.status is PlanStatus.NEEDS_CONFIRMATION
+    assert outcome.result.can_run is True
+    assert [s.outcome for s in outcome.result.steps] == ["require_confirmation"]
     assert any(light.name in question for question in outcome.result.questions)
     assert _command_count(client) == before
 

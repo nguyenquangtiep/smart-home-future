@@ -145,8 +145,10 @@ def test_vietnamese_clarification_becomes_a_valid_plan_for_the_living_room_ac(
     assert second.status_code == 200, second.text
     body = second.json()
     # The room answer completes the request, but the model's plan is not a request on its own:
-    # the server offers the checked steps, and they run only when the person accepts them.
-    assert body["status"] == "clarify" and body["can_run"] is False and body["steps"] == []
+    # the server holds the checked steps as a pending plan (ADR 0015, 13.1).
+    # Nothing runs before approval.
+    assert body["status"] == "needs_confirmation" and body["can_run"] is True
+    assert body["steps"] and all(s["outcome"] == "require_confirmation" for s in body["steps"])
     assert [(o["device_id"], o["capability"], o["value"]) for o in body["context"]["offer"]] == [
         ("dev-living-ac", "on_off", True),
         ("dev-living-ac", "target_temperature", 27),
@@ -190,7 +192,8 @@ def test_correction_produces_a_new_plan_and_never_runs_the_old_one(client: TestC
 
     # Neither answer is a request on its own: each reply only offers its checked steps, and the
     # offer of the correction replaces the offer of the earlier reply. Nothing runs.
-    assert old["can_run"] is False and corrected["can_run"] is False
+    assert old["status"] == corrected["status"] == "needs_confirmation"
+    assert all(s["outcome"] == "require_confirmation" for s in old["steps"] + corrected["steps"])
     assert [
         o["value"] for o in old["context"]["offer"] if o["capability"] == "target_temperature"
     ] == [27]

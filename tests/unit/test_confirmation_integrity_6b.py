@@ -257,7 +257,7 @@ def test_a_multi_device_model_plan_is_confirmed_on_every_path(client: TestClient
         )
     )
     outcome = _model_plan(control, provider, "Chuẩn bị phòng khách giúp tôi nhé")
-    # An inferred request is confirmed by an offer question, never run on its own (ADR 0015, 4.3).
-    assert outcome.result.status is PlanStatus.CLARIFY
-    assert outcome.result.can_run is False
+    # An inferred request is a pending plan that needs the person's confirmation (ADR 0015, 13.1).
+    assert outcome.result.status is PlanStatus.NEEDS_CONFIRMATION
+    assert outcome.result.can_run is True
     assert outcome.result.questions and "Bạn có muốn" in outcome.result.questions[0]

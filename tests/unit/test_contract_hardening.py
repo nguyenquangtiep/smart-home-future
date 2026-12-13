@@ -118,7 +118,9 @@ def test_the_same_intent_label_on_an_open_need_is_not_runnable(
         "questions": [],
     }
     body = _live_gemini_reply(monkeypatch, client, payload)
-    assert body["can_run"] is False and body["steps"] == []
+    # ADR 0015, 13.1: an open need is held as a pending plan with visible steps, never auto-run.
+    assert body["status"] == "needs_confirmation" and body["can_run"] is True
+    assert body["steps"] and all(s["outcome"] == "require_confirmation" for s in body["steps"])
     assert _commands(client) == []
 
 

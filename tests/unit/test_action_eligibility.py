@@ -110,6 +110,22 @@ def _step(device_id: str, capability: str, value: object, outcome: str = "allow"
     )
 
 
+def _assert_held_for_approval(reply: dict[str, Any]) -> None:
+    """A held reply never runs by itself (ADR 0015, 13.1).
+
+    It is either a question with no steps, or a stored pending plan whose steps all need the
+    person's approval. Either way it is not ``ready`` and creates no command.
+    """
+    assert reply["status"] != "ready", reply
+    if reply["can_run"]:
+        assert reply["digest"], reply
+        assert reply["steps"] and all(
+            step["outcome"] == "require_confirmation" for step in reply["steps"]
+        ), reply
+    else:
+        assert reply["steps"] == [], reply
+
+
 # ---- recorded provider outputs, as returned by the real model ----------------------------------
 
 
@@ -118,22 +134,18 @@ def test_recorded_indirect_need_labelled_act_is_not_runnable(client: TestClient)
 
     result = _ask(client, "Phòng khách hơi tối, tôi muốn đọc sách.")
 
-    assert result["can_run"] is False
-    assert result["steps"] == []
-    assert BLOCKED in result["guardrails"]
+    _assert_held_for_approval(result)
     assert _commands(client) == []
 
 
 def test_recorded_exploratory_question_labelled_agree_is_not_runnable(client: TestClient) -> None:
     client.app.state.planner_provider = ScriptedProvider(REC_ADVICE_EXPLORE, REC_ADVICE_AGREE_27)
     first = _ask(client, "Tôi thấy nóng quá.")
-    assert first["can_run"] is False
+    _assert_held_for_approval(first)
 
     second = _ask(client, "Vậy 27 độ thì sao?", prior=first)
 
-    assert second["can_run"] is False
-    assert second["steps"] == []
-    assert BLOCKED in second["guardrails"]
+    _assert_held_for_approval(second)
     assert _commands(client) == []
 
 
@@ -146,9 +158,7 @@ def test_recorded_acceptance_without_a_preceding_offer_asks_again(client: TestCl
 
     second = _ask(client, "Ừ, làm đi.", prior=first)
 
-    assert second["can_run"] is False
-    assert second["steps"] == []
-    assert BLOCKED in second["guardrails"]
+    _assert_held_for_approval(second)
     assert _commands(client) == []
 
 
@@ -161,7 +171,7 @@ def test_an_accepted_offer_runs_exactly_the_offered_steps(client: TestClient) ->
     offer_turn = _plan_reply("act", [AC_ON])
     client.app.state.planner_provider = ScriptedProvider(offer_turn, _plan_reply("agree", [AC_ON]))
     first = _ask(client, "Tôi thấy nóng quá.")
-    assert first["can_run"] is False
+    _assert_held_for_approval(first)
     assert first["context"]["offer"] == [
         {"device_id": "dev-living-ac", "capability": "on_off", "value": True}
     ]
@@ -182,9 +192,8 @@ def test_an_accepted_offer_does_not_add_steps_the_person_did_not_accept(client: 
 
     second = _ask(client, "Ừ, làm đi.", prior=first)
 
-    assert second["can_run"] is False
-    assert second["steps"] == []
-    assert BLOCKED in second["guardrails"]
+    _assert_held_for_approval(second)
+    assert _commands(client) == []
 
 
 def test_an_offer_the_person_does_not_accept_by_a_question_is_not_run(client: TestClient) -> None:
@@ -194,7 +203,8 @@ def test_an_offer_the_person_does_not_accept_by_a_question_is_not_run(client: Te
 
     second = _ask(client, "Có nên bật điều hòa không?", prior=first)
 
-    assert second["can_run"] is False
+    _assert_held_for_approval(second)
+    assert _commands(client) == []
 
 
 # ---- deterministic rules: paraphrases, not sentences from the evaluation ------------------------
