@@ -31,7 +31,13 @@ from smarthome.agent.context import (
     Refinements,
     Temporal,
 )
-from smarthome.agent.plan import PlanStatus, Proposal, ProposalStatus, ProposedStep
+from smarthome.agent.plan import (
+    PlanStatus,
+    Proposal,
+    ProposalStatus,
+    ProposedStep,
+    RelativeOp,
+)
 from smarthome.agent.recommend import Snapshot, describe_reading, describe_value, recommend
 from smarthome.agent.vi_text import normalize, parse_time, temporal_label
 from smarthome.domain.capabilities import CapabilityKind
@@ -519,6 +525,14 @@ def _adjust_capability(text: str, types: set[DeviceType]) -> CapabilityKind | No
     return _value_capability(text, "", types)
 
 
+def _relative_text(step: ProposedStep) -> str:
+    """Human-readable form of a relative step, e.g. "tăng 10%" (the value is not known here)."""
+    if step.relative is None:
+        return ""
+    word = "tăng" if step.relative.operation == "increase" else "giảm"
+    return f"{word} {step.relative.delta:g}{step.relative.unit or ''}"
+
+
 def _number_value(cap: CapabilityKind, number: float) -> int | float:
     if cap is CapabilityKind.TARGET_TEMPERATURE:
         return int(number) if number == int(number) else number
@@ -849,6 +863,10 @@ class _Router:
         needed: list[ProposedStep] = []
         satisfied: list[ProposedStep] = []
         for step in steps:
+            if step.relative is not None:
+                # A relative change always moves the value, so it can never already hold.
+                needed.append(step)
+                continue
             view = self.snap.views.get(step.device_id)
             if view is not None and requested_state_holds(view, step.capability, step.value):
                 satisfied.append(step)
@@ -1401,12 +1419,18 @@ class _Router:
                             missing=["value"],
                         ),
                     )
-                target = _number_value(cap, float(current) + delta)
+                # The target is not computed here. The step is a relative change, resolved by the
+                # shared planner path from the authoritative reading (domain/relative.py), with its
+                # base stored for the execution recheck (ADR 0016, 15).
                 steps.append(
                     ProposedStep(
                         device_id=device.id,
                         capability=cap,
-                        value=target,
+                        relative=RelativeOp(
+                            operation="increase" if delta > 0 else "decrease",
+                            delta=abs(delta),
+                            unit=device.capability(cap).unit,
+                        ),
                         why=f"Hiện tại {describe_value(cap, current)}, "
                         f"{'tăng' if delta > 0 else 'giảm'} {abs(delta):g}"[:200],
                     )
@@ -1442,7 +1466,7 @@ class _Router:
             if action == "on_set":
                 summary = f"Bật {names} và đặt {describe_value(cap, value)}."
         elif action == "adjust" and steps:
-            summary = f"Điều chỉnh {names}: {describe_value(steps[0].capability, steps[0].value)}."
+            summary = f"Điều chỉnh {names}: {_relative_text(steps[0])}."
         else:
             summary = f"{verb} {names}."
 

@@ -81,7 +81,12 @@ def test_the_schema_does_not_drift_from_the_code() -> None:
     schema = proposal_response_schema()
     step = schema["properties"]["steps"]["items"]
     assert set(step["properties"]["capability"]["enum"]) == {kind.value for kind in CapabilityKind}
-    assert step["required"] == ["device_id", "capability", "value"]
+    # A step needs its target and capability. Exactly one of "value" (absolute) or "relative"
+    # (a change from the current reading) is required; the backend enforces that exclusive choice.
+    assert step["required"] == ["device_id", "capability"]
+    relative = step["properties"]["relative"]
+    assert relative["required"] == ["operation", "delta"]
+    assert relative["properties"]["operation"]["enum"] == ["increase", "decrease"]
     assert schema["properties"]["steps"]["maxItems"] == str(MAX_STEPS)
     assert schema["properties"]["questions"]["maxItems"] == str(MAX_QUESTIONS)
 

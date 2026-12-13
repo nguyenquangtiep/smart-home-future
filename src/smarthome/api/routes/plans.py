@@ -310,6 +310,10 @@ def _to_plan_steps(checked: list[CheckedStep]) -> list[PlanStep]:
             needs_confirmation=step.outcome == "require_confirmation",
             # Independent device-policy requirement, derived from the policy decision itself.
             policy_confirmation=step.policy_confirmation,
+            relative_base=step.relative_base,
+            relative_operation=step.relative_operation,
+            relative_delta=step.relative_delta,
+            relative_unit=step.relative_unit,
         )
         for step in checked
         if not step.already_satisfied

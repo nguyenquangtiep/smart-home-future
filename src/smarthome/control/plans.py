@@ -41,7 +41,9 @@ from smarthome.control.execution import (
 )
 from smarthome.control.policy import Actor, CommandRequest, Outcome, binding_of, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role
+from smarthome.domain.relative import TRUSTED_BASE, base_changed
 from smarthome.domain.satisfaction import requested_state_holds
+from smarthome.domain.state import DeviceView
 
 PLAN_TTL = timedelta(minutes=10)
 MAX_STEPS = 8
@@ -147,6 +149,12 @@ class PlanStep(BaseModel):
     # The device policy asked for confirmation of this step at planning time (lock, door, ...).
     # Only this flag opens the second, step-level confirmation in the browser.
     policy_confirmation: bool = False
+    # Relative change provenance (ADR 0016, 15). Stored so the digest covers the base the value was
+    # calculated from; checked again before every run (``RELATIVE_BASE_CHANGED``).
+    relative_base: float | None = None
+    relative_operation: str | None = None
+    relative_delta: float | None = None
+    relative_unit: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -218,6 +226,36 @@ def session_binding(actor: Actor) -> str | None:
     return binding_of(actor)
 
 
+def _step_digest(step: PlanStep) -> dict[str, object]:
+    entry: dict[str, object] = {
+        "device_id": step.device_id,
+        "capability": step.capability.value,
+        "value": step.value,
+        "value_type": type(step.value).__name__,
+    }
+    if step.relative_base is not None:
+        # Only relative steps carry this key, so digests of absolute plans stay the same.
+        entry["relative"] = {
+            "base": step.relative_base,
+            "operation": step.relative_operation,
+            "delta": step.relative_delta,
+            "unit": step.relative_unit,
+        }
+    return entry
+
+
+def _relative_problem(step: PlanStep, view: DeviceView) -> str | None:
+    """Why a relative step can no longer run as approved, or None (ADR 0016, 15)."""
+    reading = next((c for c in view.capabilities if c.kind == step.capability), None)
+    if reading is None or reading.status not in TRUSTED_BASE:
+        return "RELATIVE_BASE_UNTRUSTED"
+    if isinstance(reading.value, bool) or not isinstance(reading.value, int | float):
+        return "RELATIVE_BASE_UNTRUSTED"
+    if base_changed(step.relative_base, reading.value):
+        return "RELATIVE_BASE_CHANGED"
+    return None
+
+
 def plan_digest(
     plan_id: str,
     home_id: str,
@@ -236,15 +274,7 @@ def plan_digest(
         "home_id": home_id,
         "created_by": created_by,
         "expires_at": expires_at.astimezone(UTC).isoformat(),
-        "steps": [
-            {
-                "device_id": step.device_id,
-                "capability": step.capability.value,
-                "value": step.value,
-                "value_type": type(step.value).__name__,
-            }
-            for step in steps
-        ],
+        "steps": [_step_digest(step) for step in steps],
     }
     if notes:
         # ADR 0015, 13.1: exclusions, conditions and current states the person approves are bound
@@ -536,9 +566,16 @@ class PlanService:
             request = CommandRequest(
                 device_id=step.device_id, capability=step.capability, value=step.value
             )
-            decision = evaluate(actor, device, request, self._control.view(device))
+            view = self._control.view(device)
+            decision = evaluate(actor, device, request, view)
             if decision.outcome is Outcome.DENY and decision.reasons:
                 problems.append(decision.reasons[0].code)
+            if step.relative_base is not None:
+                # The base is read again now: an obsolete relative change never runs, and the
+                # target is never recalculated silently (ADR 0016, 15).
+                problem = _relative_problem(step, view)
+                if problem is not None:
+                    problems.append(problem)
         return problems
 
     async def _run_step(

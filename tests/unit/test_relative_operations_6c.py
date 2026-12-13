@@ -7,8 +7,8 @@ silent recalculation. The model's interpretation is not tested here.
 
 import pytest
 
-from smarthome.agent.relative import RelativeRefusal, apply_relative, base_changed
 from smarthome.domain.capabilities import CapabilityKind, brightness, target_temperature
+from smarthome.domain.relative import RelativeRefusal, apply_relative, base_changed
 from smarthome.domain.state import DisplayStatus
 
 BRIGHTNESS = brightness()

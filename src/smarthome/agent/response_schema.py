@@ -34,9 +34,18 @@ def _step_schema() -> dict[str, Any]:
                 "enum": [kind.value for kind in CapabilityKind],
             },
             "value": _value_schema(),
+            "relative": {
+                "type": "OBJECT",
+                "properties": {
+                    "operation": {"type": "STRING", "enum": ["increase", "decrease"]},
+                    "delta": {"type": "NUMBER"},
+                    "unit": _STRING,
+                },
+                "required": ["operation", "delta"],
+            },
             "why": _STRING,
         },
-        "required": ["device_id", "capability", "value"],
+        "required": ["device_id", "capability"],
     }
 
 

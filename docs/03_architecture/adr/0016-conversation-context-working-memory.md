@@ -320,6 +320,39 @@ Chưa bắt đầu 6C.3. Chưa claim distributed hay PostgreSQL.
 
 **Kiểm thử đầy đủ.** Backend đầy đủ: 2248 đạt, 272 bỏ qua, 0 thất bại (`c510_full_backend.log`), tăng 17 so với 2231. Lint và định dạng sạch.
 
+## 16. Checkpoint 6C.3, phần 2: tích hợp thay đổi tương đối vào kế hoạch và kiểm tra lại khi chạy (2026-12-13)
+
+**Quyết định D-6C-R1.** Một thay đổi tương đối do mô hình diễn giải ("hơi tối" → tăng độ sáng) luôn cần người dùng xác nhận, kể cả khi thiết bị được gọi tên. Lý do: hướng và mức thay đổi là suy luận của mô hình, không phải lệnh nói rõ. Quy tắc tên thiết bị của ADR 0015 (C-6B-17) vẫn áp dụng cho các bước tuyệt đối do mô hình đề xuất. Lệnh tất định của bộ định tuyến không đổi. Quyết định này làm an toàn hơn và có thể đảo lại nếu chủ sở hữu quyết định khác.
+
+**Quyết định D-6C-R2.** Bộ định tuyến tất định không còn tự tính giá trị đích khi xử lý "tăng/giảm". Nó tạo một bước tương đối (`relative`), và đường lập kế hoạch chung tính giá trị từ số đo hiện tại đọc từ hệ thống. Nhờ vậy có một đường tính duy nhất cho cả hai nguồn. Kiểm tra số đo cũ hoặc không tin cậy vẫn làm bộ định tuyến hỏi lại như trước.
+
+**Cài đặt.**
+
+- Lược đồ bước đề xuất: mỗi bước cần `device_id` và `capability`, và đúng một trong hai: `value` (giá trị tuyệt đối) hoặc `relative` (`operation`, `delta`, `unit`). Mô hình không được gửi giá trị đích cho bước tương đối.
+- `check_proposal` tính giá trị từ số đo hiện tại bằng `domain/relative.py`. Kết quả được lưu cùng nguồn gốc (`relative_base`, `relative_operation`, `relative_delta`, `relative_unit`) trong bước đã kiểm tra và bước kế hoạch.
+- Chữ ký (digest) của kế hoạch bao gồm nguồn gốc này, chỉ khi bước là tương đối. Kế hoạch tuyệt đối cũ giữ nguyên chữ ký.
+- Trước khi chạy, `_recheck` đọc lại giá trị hiện tại. Nếu giá trị gốc đã đổi (`RELATIVE_BASE_CHANGED`) hoặc không còn đáng tin (`RELATIVE_BASE_UNTRUSTED`), kế hoạch không chạy và không tính lại âm thầm.
+- Lược đồ gửi cho nhà cung cấp mô hình được cập nhật. Thử nghiệm kiểm tra sự trôi lệch lược đồ được sửa theo hợp đồng mới.
+
+**Kiểm thử (có bằng chứng).**
+
+- `tests/unit/test_relative_operations_6c.py`: 17/17 đạt (thuật toán và các trường hợp từ chối).
+- `tests/unit/test_relative_planning_6c.py`: 11/11 đạt, qua tuyến lập kế hoạch thật với nhà cung cấp kịch bản. Gồm: tăng và giảm chính xác; giá trị gốc được lưu; hai đường (tất định và mô hình) và quyết định D-6C-R1; vượt biên bị từ chối; bước không đúng độ chia bị từ chối; sai đơn vị từ mô hình bị từ chối; khả năng chỉ đọc bị từ chối; thiết bị ngoài nhà bị từ chối, không có lệnh; thiết bị ngoại tuyến không được dùng làm gốc; giá trị gốc đổi sau đề xuất bị chặn khi chạy, không có lệnh, giá trị không bị tính lại.
+- `tests/unit/test_gemini_structured_output.py`: đạt sau khi cập nhật hợp đồng lược đồ.
+- Toàn bộ backend: 2258 đạt, 272 bỏ qua, 1 thất bại (`test_command_history`, xem dưới). Lint và định dạng sạch.
+
+**Thất bại không liên quan, đã ghi nhận.** `tests/unit/test_command_history.py::test_history_lists_the_commands_newest_first_with_their_status` thất bại một lần trong lần chạy đầy đủ và đạt 5/5 khi chạy riêng. Nguyên nhân có khả năng: `control/execution.py` sắp xếp theo `(created_at, id)`, nên khi hai lệnh có cùng dấu thời gian trên Windows, thứ tự phụ thuộc UUID ngẫu nhiên. Đây là điểm yếu có sẵn, không do thay đổi này. Chưa sửa trong checkpoint này. Cần một bộ đếm thứ tự đơn điệu và kiểm thử lặp lại.
+
+**Giới hạn còn lại (chưa hoàn thành 6C.3).**
+
+- Đại từ, tham chiếu theo ngữ cảnh, chuyển mục tiêu, sửa lỗi và hủy qua mô hình: chưa được triển khai và chưa có kiểm thử. Chưa có kịch bản AI-CTX-01 đầy đủ qua mô hình.
+- Ngữ nghĩa thay thế và xung đột kế hoạch (mục 13, quy tắc 4 và 14): chưa triển khai.
+- Các cụm như "lên 1 độ" không được bộ định tuyến hiểu. Chúng rơi về mô hình, và khi không có nhà cung cấp, hệ thống trả lời là chưa hiểu, không đoán.
+- Kiểm tra số đo "giữa hai lượt" (thay đổi trạng thái giữa các lượt hội thoại) chưa có thử nghiệm riêng. Chỉ có thử nghiệm thay đổi sau khi đề xuất và trước khi chạy.
+- **Đồng thời:** kiểm tra lại và gửi lệnh không nằm trong một giao dịch nguyên tử. Một thay đổi giữa hai bước này có thể lọt. Đây là giới hạn đã biết, cần kiểm chứng PostgreSQL trước khi phát hành.
+- Chưa có đánh giá bằng mô hình thật. Các thử nghiệm dùng nhà cung cấp kịch bản, chỉ kiểm chứng đường xử lý và quản trị, không kiểm chứng khả năng hiểu ngôn ngữ.
+- Chưa có kiểm thử trình duyệt, chưa có chỉ số theo năng lực và chưa có bộ đánh giá mở rộng (6C.4 và 6C.5).
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

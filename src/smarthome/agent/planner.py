@@ -139,7 +139,10 @@ Reply with exactly one JSON object and nothing else:
   (asks what to do or for an opinion), "agree" (accepts the proposal in your latest reply) or "act"
   (explicitly asks for a device action now).
 - "summary": natural, concise Vietnamese for the person.
-- "steps": a list of {"device_id", "capability", "value", "why"}. Always present.
+- "steps": a list of {"device_id", "capability", "value", "why"}. Always present. For a change
+  relative to the current value ("tăng thêm", "giảm đi") use {"device_id", "capability",
+  "relative": {"operation": "increase" or "decrease", "delta": a positive number, "unit"}, "why"}
+  and NO "value": never invent or compute the final value yourself.
 - "questions": short Vietnamese questions. Always present.
 
 Status meanings (fields not listed for a status are []):
@@ -941,6 +944,12 @@ def _plan_request_once(
         elif steps and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION):
             # A denied proposal (REJECTED) is never rescued by a regenerated plan (ADR 0015, 4.5).
             status = _plan_status(steps)
+    if status is PlanStatus.READY and any(step.relative_base is not None for step in steps):
+        # ADR 0016, 15 (decision D-6C-R1): a relative amount that the model interpreted from the
+        # wording ("hơi tối" -> increase) is an inference about direction and size. It always waits
+        # for the person. Absolute model steps keep the named-device gate (ADR 0015, C-6B-17).
+        status = PlanStatus.NEEDS_CONFIRMATION
+        applied.append(SCOPE_CONFIRMATION)
     if status is PlanStatus.CLARIFY and not questions:
         questions = [_fallback_question(context)]
         applied.append(CLARIFY_FALLBACK)

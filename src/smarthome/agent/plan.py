@@ -16,8 +16,9 @@ from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext, Temporal
 from smarthome.control.policy import Actor, CommandRequest, Origin, Outcome, evaluate
 from smarthome.domain.capabilities import CapabilityKind, CommandValue
 from smarthome.domain.models import Device
+from smarthome.domain.relative import apply_relative
 from smarthome.domain.satisfaction import requested_state_holds
-from smarthome.domain.state import DeviceView
+from smarthome.domain.state import DeviceView, DisplayStatus
 
 MAX_STEPS = 8
 MAX_QUESTIONS = 3
@@ -72,13 +73,33 @@ class PlanStatus(StrEnum):
     CANCELLED = "cancelled"  # the person withdrew the request
 
 
+class RelativeOp(BaseModel):
+    """A relative change the model expresses instead of an absolute value (ADR 0016, 15).
+
+    The server reads the device's current value and does the arithmetic (domain/relative.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["increase", "decrease"]
+    delta: float = Field(gt=0, le=1000)
+    unit: str | None = Field(default=None, max_length=8)
+
+
 class ProposedStep(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     device_id: str = Field(max_length=64)
     capability: CapabilityKind
-    value: CommandValue
+    # Exactly one of ``value`` (an absolute target) or ``relative`` (a change from the current).
+    value: CommandValue | None = None
+    relative: RelativeOp | None = None
     why: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def _value_or_relative(self) -> "ProposedStep":
+        if (self.value is None) == (self.relative is None):
+            raise ValueError("a step needs exactly one of value or relative")
+        return self
 
 
 class Proposal(BaseModel):
@@ -129,6 +150,11 @@ class CheckedStep(BaseModel):
     # The device policy itself asked for confirmation of this step (lock, door, other sensitive
     # capabilities). Recorded before any planner relabelling, so it stays a policy fact.
     policy_confirmation: bool = False
+    # Relative change provenance (ADR 0016, 15): the authoritative base the server calculated from.
+    relative_base: float | None = None
+    relative_operation: str | None = None
+    relative_delta: float | None = None
+    relative_unit: str | None = None
 
 
 class PlanResult(BaseModel):
@@ -171,6 +197,50 @@ DUPLICATE_STEP_MESSAGE = "Bước này lặp lại một thao tác đã có tron
 
 
 UNKNOWN_DEVICE_ID = "unknown-device"  # a placeholder: the model's id is never shown
+
+
+_RELATIVE_NOT_SUPPORTED = "thiết bị không có khả năng này nên không tính được thay đổi tương đối"
+
+
+def _placeholder(step: ProposedStep) -> CommandValue:
+    """A value to carry a refused step. It is never sent: a denied step is not runnable."""
+    return step.value if step.value is not None else 0.0
+
+
+def _resolve_relative(
+    step: ProposedStep, device: Device, view: DeviceView
+) -> tuple[ProposedStep, dict[str, object], tuple[str, str] | None]:
+    """Turn a relative step into a checked absolute value, from the authoritative reading.
+
+    Returns the step (with its computed value), the provenance to store, and a refusal (code,
+    message) when the change cannot be calculated. A refused step carries a placeholder value.
+    """
+    if step.relative is None:
+        return step, {}, None
+    placeholder = step.model_copy(update={"value": 0.0})
+    capability = next((c for c in device.capabilities if c.kind == step.capability), None)
+    if capability is None:
+        return placeholder, {}, ("RELATIVE_NOT_SUPPORTED", _RELATIVE_NOT_SUPPORTED)
+    reading = next((c for c in view.capabilities if c.kind == step.capability), None)
+    result = apply_relative(
+        capability,
+        base_value=reading.value if reading is not None else None,
+        base_status=reading.status if reading is not None else DisplayStatus.UNKNOWN,
+        operation=step.relative.operation,
+        delta=step.relative.delta,
+        unit=step.relative.unit,
+    )
+    if not result.ok or result.refusal is not None:
+        code = f"RELATIVE_{result.refusal.value}" if result.refusal else "RELATIVE_INVALID"
+        return placeholder, {}, (code, result.detail or code)
+    resolved = step.model_copy(update={"value": result.value})
+    provenance: dict[str, object] = {
+        "relative_base": result.base,
+        "relative_operation": step.relative.operation,
+        "relative_delta": step.relative.delta,
+        "relative_unit": step.relative.unit,
+    }
+    return resolved, provenance, None
 
 
 def _deny(step: ProposedStep, device_name: str | None, code: str, message: str) -> CheckedStep:
@@ -219,12 +289,18 @@ def check_proposal(
     by_id = {device.id: device for device in devices}
     seen: set[tuple[str, CapabilityKind]] = set()
     checked: list[CheckedStep] = []
-    for step in proposal.steps:
-        device = by_id.get(step.device_id)
+    for proposed in proposal.steps:
+        device = by_id.get(proposed.device_id)
         if device is None:
             # The id may come from another home or from nowhere: it is never echoed back.
-            hidden = step.model_copy(update={"device_id": UNKNOWN_DEVICE_ID})
+            hidden = proposed.model_copy(
+                update={"device_id": UNKNOWN_DEVICE_ID, "value": _placeholder(proposed)}
+            )
             checked.append(_deny(hidden, None, "UNKNOWN_DEVICE", UNKNOWN_DEVICE_MESSAGE))
+            continue
+        step, relative, refusal = _resolve_relative(proposed, device, views[device.id])
+        if refusal is not None:
+            checked.append(_deny(step, device.name, refusal[0], refusal[1]))
             continue
         key = (step.device_id, step.capability)
         if key in seen:
@@ -253,6 +329,7 @@ def check_proposal(
                 reason_message=reason.message if reason else None,
                 already_satisfied=satisfied,
                 policy_confirmation=decision.outcome is Outcome.REQUIRE_CONFIRMATION,
+                **relative,
             )
         )
 
