@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LIVING_HOME } from "./houseModel";
 import { HOUSE_FURNITURE, floorElevation } from "./livingFurnishing";
-import { ROOM_CAMERA_INSET, ROOM_EYE_HEIGHT, ROOM_FOV_DEGREES, roomInspectionPose, roomWindowPose } from "./livingRoomCamera";
+import { NARROW_ROOM_SIDE, ROOM_CAMERA_INSET, ROOM_EYE_HEIGHT, ROOM_FOV_DEGREES, roomInspectionPose, roomWindowPose } from "./livingRoomCamera";
 import { WALL_THICKNESS } from "./layout";
 import { itemFootprint } from "./livingLayout";
 import { wallPieces } from "./livingGeometry";
@@ -68,13 +68,14 @@ describe("eye-level room cameras", () => {
     }
   });
 
-  it("looks at the middle of the room", () => {
+  it("looks at the middle of the room, except narrow rooms with an open side", () => {
     for (const room of INTERIOR) {
       const pose = roomInspectionPose(LIVING_HOME, room.id, HOUSE_FURNITURE);
       if (pose === null) continue;
       const [x, z, w, d] = room.footprint;
-      expect(pose.target[0]).toBeCloseTo(x + w / 2, 6);
-      expect(pose.target[2]).toBeCloseTo(z + d / 2, 6);
+      if (Math.min(w, d) <= NARROW_ROOM_SIDE) continue;
+      expect(pose.target[0], room.id).toBeCloseTo(x + w / 2, 6);
+      expect(pose.target[2], room.id).toBeCloseTo(z + d / 2, 6);
     }
   });
 
@@ -128,5 +129,50 @@ describe("camera placement relative to doors", () => {
     const pose = roomInspectionPose(LIVING_HOME, "lh-wc-upper", HOUSE_FURNITURE);
     const besideDoor = Math.abs((pose?.position[0] ?? 0) - 0.59) < 0.01 && Math.abs((pose?.position[2] ?? 0) - 5.59) < 0.01;
     expect(besideDoor).toBe(false);
+  });
+});
+
+describe("narrow rooms with an open side", () => {
+  it("aims the upper hall through its open east side, toward the stair landing", () => {
+    const hall = LIVING_HOME.rooms.find((room) => room.id === "lh-hall");
+    const pose = roomInspectionPose(LIVING_HOME, "lh-hall", HOUSE_FURNITURE);
+    if (hall === undefined || pose === null) throw new Error("hall or pose missing");
+    const [x, , w] = hall.footprint;
+    expect(pose.target[0]).toBeGreaterThan(x + w);
+    expect(pose.position[0]).toBeLessThan(x + w);
+  });
+
+  it("keeps the room-centre view for rooms with no open side or a large footprint", () => {
+    const living = LIVING_HOME.rooms.find((room) => room.id === "lh-living");
+    const pose = roomInspectionPose(LIVING_HOME, "lh-living", HOUSE_FURNITURE);
+    if (living === undefined || pose === null) throw new Error("living or pose missing");
+    const [x, z, w, d] = living.footprint;
+    expect(pose.target[0]).toBeCloseTo(x + w / 2);
+    expect(pose.target[2]).toBeCloseTo(z + d / 2);
+  });
+
+  it("keeps the camera inside its room and the target at the room's floor elevation", () => {
+    for (const id of ["lh-hall", "lh-wc-ground"]) {
+      const room = LIVING_HOME.rooms.find((r) => r.id === id);
+      const pose = roomInspectionPose(LIVING_HOME, id, HOUSE_FURNITURE);
+      if (room === undefined || pose === null) throw new Error(`${id} missing`);
+      const [x, z, w, d] = room.footprint;
+      expect(pose.position[0]).toBeGreaterThanOrEqual(x);
+      expect(pose.position[0]).toBeLessThanOrEqual(x + w);
+      expect(pose.position[2]).toBeGreaterThanOrEqual(z);
+      expect(pose.position[2]).toBeLessThanOrEqual(z + d);
+      expect(pose.position[1]).toBeCloseTo(floorElevation(LIVING_HOME, room.floorId) + ROOM_EYE_HEIGHT);
+    }
+  });
+});
+
+describe("open side blocked by a staircase", () => {
+  it("keeps the room-centre view of the ground WC, whose open side faces the staircase rising from it", () => {
+    const wc = LIVING_HOME.rooms.find((room) => room.id === "lh-wc-ground");
+    const pose = roomInspectionPose(LIVING_HOME, "lh-wc-ground", HOUSE_FURNITURE);
+    if (wc === undefined || pose === null) throw new Error("wc or pose missing");
+    const [x, z, w, d] = wc.footprint;
+    expect(pose.target[0]).toBeCloseTo(x + w / 2, 6);
+    expect(pose.target[2]).toBeCloseTo(z + d / 2, 6);
   });
 });

@@ -238,10 +238,16 @@ export function ModelPage({
     setViewToken((t) => t + 1);
   };
 
-  /** Changing floor keeps the room only when that room is on the newly shown floor. */
+  /**
+   * Choosing a floor view leaves any eye-level room or device inspection, so the camera moves to the floor. The selected
+   * room is kept only when that room is on the newly shown floor.
+   */
   const chooseFloor = (next: FloorView) => {
     setFloorView(next);
+    setInspectRoomId(null);
+    setFocusDeviceId(null);
     if (roomId !== null && !roomVisibleInView(LIVING_HOME, roomId, next)) setRoomId(null);
+    setViewToken((t) => t + 1);
   };
 
   const resetView = () => {

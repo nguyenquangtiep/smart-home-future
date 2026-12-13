@@ -73,6 +73,28 @@ describe("applianceStates", () => {
     expect(applianceStates([heat], [AC])[0]?.mode).toBeNull();
   });
 
+  it("shows only a confirmed or simulated value as the power, for every display status the backend reports", () => {
+    // The backend DisplayStatus set (domain/state.py). Command outcomes such as denied, failed or unverified are not
+    // capability statuses: they appear as markers, and the capability value they leave behind is the last confirmed one.
+    const cases: [CapabilityView["status"], boolean | null, "on" | "off" | "unknown"][] = [
+      ["confirmed", true, "on"],
+      ["simulated", true, "on"],
+      ["pending", false, "off"],
+      ["stale", true, "unknown"],
+      ["unknown", null, "unknown"],
+      ["offline", true, "unknown"],
+    ];
+    for (const [status, value, expected] of cases) {
+      const d = device("lh-tv-living", "tv", [capability({ kind: "on_off", value, status })], status === "offline" ? "offline" : "online");
+      expect(applianceStates([d], [TV])[0]?.power, status).toBe(expected);
+    }
+  });
+
+  it("never lets a pending value stand in for the confirmed power", () => {
+    const pendingOn = device("lh-tv-living", "tv", [capability({ kind: "on_off", value: false, status: "pending", pending_value: "true", pending_command_id: "cmd-2" })]);
+    expect(applianceStates([pendingOn], [TV])[0]?.power).not.toBe("on");
+  });
+
   it("keeps the last confirmed power while a command is pending", () => {
     const pending = device("lh-tv-living", "tv", [capability({ kind: "on_off", value: false, status: "pending", pending_value: "true", pending_command_id: "cmd-1" })]);
     expect(applianceStates([pending], [TV])[0]?.power).toBe("off");

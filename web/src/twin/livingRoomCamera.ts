@@ -97,6 +97,84 @@ export function roomWindowPose(house: HouseConfig, roomId: string, items: readon
   };
 }
 
+/** A room whose shorter side is at most this is narrow: its inspection view is aimed through an open side, if it has one. */
+export const NARROW_ROOM_SIDE = 2.5;
+/** How far beyond an open side the narrow-room view reaches, in metres: enough to show the opening and what lies past it. */
+export const OPENING_REACH = 2.5;
+
+type Side = "north" | "south" | "west" | "east";
+
+/**
+ * Sides of a room that have no wall of the room itself. Such a side is an opening, to a stair well, a landing or
+ * another space. A wall counts when it runs along the side and covers its midpoint; walls of other rooms do not count.
+ */
+function openSides(house: HouseConfig, roomId: string): Side[] {
+  const room = house.rooms.find((r) => r.id === roomId);
+  if (room === undefined) return [];
+  const [x, z, w, d] = room.footprint;
+  const pieces = wallPieces(house, room.floorId).filter((piece) => piece.roomId === roomId);
+  const sides: [Side, "x" | "z", number, number, number][] = [
+    ["west", "z", x, z + d / 2, z + d / 2],
+    ["east", "z", x + w, z + d / 2, z + d / 2],
+    ["north", "x", z, x + w / 2, x + w / 2],
+    ["south", "x", z + d, x + w / 2, x + w / 2],
+  ];
+  return sides
+    .filter(([, along, line, mid]) => !pieces.some((piece) => piece.along === along && Math.abs(piece.line - line) < 0.3 && piece.from <= mid && mid <= piece.to))
+    .map(([side]) => side);
+}
+
+/** The narrow-room view must see at least this far through the opening, in metres, or it keeps the room-centre view. */
+export const MIN_OPENING_VIEW = 2;
+
+/**
+ * Distance from a point at eye level to the first solid wall on an axis-aligned ray, or Infinity when the ray is clear.
+ * Glass does not block the ray. Doors do, because they stand higher than the eye line of the camera.
+ */
+function distanceToFirstWall(house: HouseConfig, floorId: string, origin: [number, number], direction: Side): number {
+  const alongX = direction === "east" || direction === "west";
+  const sign = direction === "east" || direction === "south" ? 1 : -1;
+  const [ox, oz] = origin;
+  const from = alongX ? ox : oz;
+  const across = alongX ? oz : ox;
+  const wallDistances = wallPieces(house, floorId)
+    .filter((piece) => piece.kind !== "glass" && (piece.along === "x") !== alongX)
+    .filter((piece) => piece.from <= across && across <= piece.to)
+    .map((piece) => (piece.line - from) * sign - WALL_THICKNESS / 2);
+  // A staircase rises from its lower floor, so its footprint blocks the eye-level ray there. On its upper floor the
+  // same footprint is the open landing, which the ray may cross.
+  const stairDistances = house.stairs
+    .filter((stair) => stair.fromFloorId === floorId)
+    .map((stair) => stair.footprint)
+    .filter(([x, z, w, d]) => (alongX ? z <= across && across <= z + d : x <= across && across <= x + w))
+    .map(([x, z, w, d]) => {
+      const entry = alongX ? (sign > 0 ? x : x + w) : sign > 0 ? z : z + d;
+      return (entry - from) * sign;
+    });
+  return [...wallDistances, ...stairDistances]
+    .filter((distance) => distance > 0)
+    .reduce((nearest, distance) => Math.min(nearest, distance), Infinity);
+}
+
+/**
+ * Point the narrow-room view looks at: through the single open side, as far as the geometry allows up to OPENING_REACH.
+ * Returns null when the room is not narrow, does not have exactly one open side, or the clear view through the opening
+ * is shorter than MIN_OPENING_VIEW. Every other room keeps its room-centre view.
+ */
+function openingAim(house: HouseConfig, roomId: string, camera: [number, number]): [number, number] | null {
+  const room = house.rooms.find((r) => r.id === roomId);
+  if (room === undefined || Math.min(room.footprint[2], room.footprint[3]) > NARROW_ROOM_SIDE) return null;
+  const sides = openSides(house, roomId);
+  const onlySide = sides.length === 1 ? sides[0] : undefined;
+  if (onlySide === undefined) return null;
+  const clear = Math.min(OPENING_REACH, distanceToFirstWall(house, room.floorId, camera, onlySide));
+  if (clear < MIN_OPENING_VIEW) return null;
+  const [cx, cz] = camera;
+  const step: Record<Side, [number, number]> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
+  const [dx, dz] = step[onlySide];
+  return [cx + dx * clear, cz + dz * clear];
+}
+
 export function roomInspectionPose(house: HouseConfig, roomId: string, items: readonly FurnitureItem[]): RoomPose | null {
   const room = house.rooms.find((r) => r.id === roomId);
   if (room === undefined || room.kind !== "interior") return null;
@@ -120,9 +198,10 @@ export function roomInspectionPose(house: HouseConfig, roomId: string, items: re
   const score = (corner: [number, number]): [number, number] => [distanceToNearestDoor(house, roomId, corner), centreDistance(corner)];
   const [cx, cz] = clear.reduce((best, corner) => (isBetter(score(corner), score(best)) ? corner : best));
   const elevation = floorElevation(house, room.floorId);
+  const aim = openingAim(house, roomId, [cx, cz]) ?? [centreX, centreZ];
   return {
     position: [cx, elevation + ROOM_EYE_HEIGHT, cz],
-    target: [centreX, elevation + ROOM_TARGET_HEIGHT, centreZ],
+    target: [aim[0], elevation + ROOM_TARGET_HEIGHT, aim[1]],
     fov: ROOM_FOV_DEGREES,
     near: 0.05,
     far: 40,
