@@ -228,3 +228,64 @@ Chọn tầng: `chooseFloor` (`ModelPage.tsx`) thoát khỏi xem phòng hoặc t
 Ánh sáng: không đổi mã chiếu sáng. Bằng chứng và phương pháp đo nằm ở [mục 18.28.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
 
 Trạng thái đối tượng: `applianceStates` chỉ cho nguồn bật hoặc tắt từ `confirmed` và `simulated`. Kiểm thử bao phủ cả sáu giá trị của backend.
+
+
+## Luồng trợ lý có công cụ (Phase 6A, 2026-12-13)
+
+**Đọc phần này trước.** Có hai đường xử lý một yêu cầu. Đường xác định xử lý lệnh rõ ràng và không gọi mô hình. Đường mô hình chỉ được dùng khi bộ định tuyến không hiểu trọn vẹn yêu cầu. Khi bật cờ công cụ, đường mô hình là một vòng lặp đọc-rồi-đề-xuất có giới hạn.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as Người dùng
+    participant R as Route /plans
+    participant P as Planner
+    participant D as Bộ định tuyến xác định
+    participant L as Vòng lặp công cụ
+    participant M as Mô hình (nhà cung cấp)
+    participant T as Công cụ chỉ đọc
+    participant G as Kiểm tra và cổng xác nhận
+
+    U->>R: Yêu cầu (đã xác thực, có vai trò và nhà)
+    R->>P: plan_request(actor, tool_limits)
+    P->>D: route(yêu cầu)
+    alt Lệnh rõ ràng
+        D-->>P: kế hoạch xác định
+        P->>G: check_proposal
+    else Cần mô hình và cờ bật
+        loop Tối đa N lượt, M lần gọi
+            P->>L: run_tool_loop
+            L->>M: complete_turn (đặt chỗ quota)
+            M-->>L: văn bản hoặc lệnh gọi
+            alt Lệnh gọi đọc
+                L->>T: công cụ đọc (nhà của actor)
+                T-->>L: kết quả hoặc mã lỗi
+            else propose_plan
+                L-->>P: đề xuất (chưa chạy)
+            end
+        end
+        P->>G: check_proposal (nếu có đề xuất)
+    end
+    G-->>R: kết quả: đã kiểm tra, cần xác nhận hoặc từ chối
+    R-->>U: kế hoạch, không phải kết quả thực thi
+```
+
+**Luồng dữ liệu.** Danh tính, vai trò và nhà đi từ phiên của máy chủ vào `Actor`. Mô hình không gửi giá trị nào trong số đó. Công cụ đọc dùng `ControlService` và `device_entry` (cùng hàm với lời nhắc cũ). Không có kho trạng thái mới.
+
+**Tệp chính.**
+| Tệp | Vai trò |
+|---|---|
+| `agent/tool_contract.py` | Kiểu trung lập và giao thức nhà cung cấp |
+| `agent/tool_registry.py` | Bộ công cụ, kiểm tra đối số, giới hạn kết quả |
+| `agent/tool_loop.py` | Vòng lặp có giới hạn và mã kết thúc |
+| `agent/llm.py` | Chuyển đổi Anthropic và Gemini, lỗi có mã cố định |
+| `agent/quota.py` | Đặt chỗ quota theo lượt |
+| `agent/planner.py` | Nhánh công cụ dùng chung đường kiểm tra |
+| `api/routes/plans.py` | Đọc cờ, đặt ngân sách lượt |
+
+**Bẫy thường gặp.**
+- Nhà cung cấp không khai báo `supports_tools` không bao giờ vào vòng lặp, dù có `complete_turn`.
+- Tên nhà cung cấp trong bản ghi phải thuộc `anthropic` hoặc `gemini`; nếu không, bản ghi tương tác không được tạo.
+- Một lỗi quota không được bắt trong vòng lặp; nếu bắt, người dùng sẽ thấy kế hoạch rỗng thay vì thông báo quota.
+
+**Giới hạn.** Giới hạn token kiểm tra trước mỗi lượt, nên một lượt có thể vượt một lần. Hạn mức cứng nằm ở quota.

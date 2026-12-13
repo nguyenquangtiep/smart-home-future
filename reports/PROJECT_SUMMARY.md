@@ -119,3 +119,22 @@ Phase 5D được chấp nhận cục bộ. Phase 6A chưa bắt đầu.
 Phase 5E được chấp nhận cục bộ ([mục 18.28](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Hành lang tầng lầu nay nhìn qua lối vào cầu thang, dùng một quy tắc hình học chung và không có tên phòng. Ánh sáng buổi tối và ban đêm được đo ở vùng cố định, không có lỗi đáng kể, nên không đổi. Chọn tầng nay thoát khỏi xem phòng. Hiệu năng trên GPU và thiết bị di động được chuyển sang Phase 6F và 7 theo quyết định của chủ dự án.
 
 Phase 6A đã được kiểm kê và đề xuất ([tài liệu](../docs/06_ai_engineering/PHASE_6A_AI_ARCHITECTURE_INVENTORY.md)). Chưa triển khai.
+
+
+## V6.1 Phase 6A — trợ lý có công cụ (2026-12-13)
+
+**Trợ lý làm được gì bây giờ (khi bật cờ).** Với câu nói không nằm trong bộ lệnh xác định, mô hình có thể:
+
+1. Xem danh sách phòng và thiết bị của nhà mình.
+2. Xem trạng thái đã xác nhận, độ tươi của trạng thái và cảm biến nhiệt độ, độ ẩm.
+3. Đề xuất một kế hoạch. Kế hoạch được kiểm tra; nếu câu yêu cầu không nêu thiết bị, trợ lý hỏi lại thay vì chạy.
+
+**Trợ lý chưa làm được.** Chạy lệnh mà không có xác nhận; đọc nhà khác; đọc nhật ký hay thông tin thành viên; gọi bất kỳ công cụ điều khiển nào khác. Không có kênh nào như vậy tồn tại.
+
+**Mặc định.** Tắt. Không có thay đổi hành vi cho người dùng khi cờ tắt.
+
+**Đã kiểm chứng.** Các kiểm thử tự động với nhà cung cấp giả lập (47 ca), cách ly nhà, quyền, giới hạn vòng lặp, lỗi và cổng xác nhận. Đánh giá xác định và đánh giá hội thoại giả lập không đổi.
+
+**Chưa kiểm chứng.** Mô hình thật. Mọi con số về chất lượng hiểu câu nói là từ kịch bản giả lập và không được xem là bằng chứng về mô hình thật.
+
+**Giới hạn đã biết.** Xem mục "Giới hạn còn lại" trong [báo cáo tiến độ](PROJECT_STATUS.md). Ba ca hội thoại đã biết vẫn thất bại. Không thêm cụm từ mới để đạt điểm.

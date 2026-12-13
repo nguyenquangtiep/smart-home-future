@@ -501,3 +501,16 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Quy tắc hình học cho phòng hẹp thay cho tên phòng.** Cạnh hở được suy ra từ tường của chính phòng, và tầm nhìn được kiểm bằng tường và cầu thang. Không ai phải viết ngoại lệ cho hành lang.
 - **Đo ánh sáng cần vùng cố định.** Chọn vùng và công thức trước, rồi đo. Chênh lệch nhỏ (rèm mở và đóng) được ghi là giới hạn, không phải lỗi để sửa.
 - **Đừng biến số liệu xấp xỉ thành kết luận.** Số khung SwiftShader không tách được điều kiện quạt. Hiệu năng thật cần GPU và thiết bị thật.
+
+
+## Bài học V6.1 (Phase 6A, 2026-12-13)
+
+**Đặt ranh giới tin cậy trước khi thêm năng lực.** Phase 6A thêm công cụ cho mô hình, nhưng không cấp cho mô hình quyền gì mới. Công cụ đọc chỉ trả dữ liệu của nhà người dùng. Công cụ đề xuất chỉ tạo bản nháp. Mọi thay đổi thiết bị vẫn đi qua `ControlService`, như trước.
+
+**Kiểm tra cả hai chiều.** Kiểm thử "mô hình đề xuất thiết bị không tồn tại" chỉ có ý nghĩa khi mô hình thực sự được gọi. Lời nói "Bật đèn phòng khách" không đi tới mô hình vì bộ định tuyến xử lý trước, nên kiểm thử đã phải đổi câu. Khi viết kiểm thử cho đường mô hình, hãy kiểm tra số lần gọi nhà cung cấp.
+
+**Lỗi bị nuốt là lỗi nặng.** Khi bắt `Exception` rộng trong vòng lặp, lỗi quota cũng bị nuốt. Vòng lặp chỉ bắt các lỗi do dữ liệu sai; lỗi quota và kích thước phải đi lên.
+
+**Một bài kiểm thử yếu là một bài kiểm thử vô dụng.** Bản đầu của một kiểm thử chấp nhận ba trạng thái khác nhau. Khi sửa, kiểm thử đã ghi đúng kết quả thật: câu hỏi làm rõ, không có bước, không chạy. Hãy khẳng định kết quả cụ thể.
+
+**Ghi ADR trước khi sửa lõi.** Phase 6A đã vi phạm thứ tự này: một phần mã được viết trước ADR. Tài liệu ghi lại điều đó, không che giấu. Bài học: khi yêu cầu có thứ tự, hãy tạo ADR trước khi chạm vào tệp đầu tiên.

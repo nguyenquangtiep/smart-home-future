@@ -279,3 +279,30 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Kiểm thử (kết quả thực tế, không gộp):** Vitest 615/615; `tsc` và build đạt; tài liệu 245/245. Backend đầy đủ (lịch sử, mã không đổi): 1929 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi. `run_eval.py`: 61/61 hiện hành, 60/61 lịch sử. Hội thoại mô phỏng: 54/57, ba ca đã biết. LLM thật: không chạy.
 - **Commit:** `c3877b3`, `04c8b68`, `289ff99` và các commit trước của Phase 5E.
 - **Không làm:** không đẩy, không hợp nhất, không triển khai, không gọi LLM thật.
+
+
+## V6.1 Phase 6A — nền tảng Hybrid LLM Agent (cục bộ, 2026-12-13)
+
+**Tóm tắt.** Phase 6A thêm nền tảng gọi công cụ cho trợ lý. Mô hình có thể đọc phòng, thiết bị, trạng thái đã xác nhận và môi trường của chính nhà người dùng, sau đó đề xuất một kế hoạch ứng viên. Kế hoạch này không chạy gì và đi qua đúng các kiểm tra hiện có. Đường lệnh xác định vẫn là đường nhanh. Tính năng mặc định **tắt**.
+
+**Trạng thái.** Triển khai cục bộ với kiểm thử tự động bằng nhà cung cấp giả lập. Chưa kiểm chứng với LLM thật (không có khóa được ủy quyền). Chưa push, merge hay deploy.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Kiểm thử Phase 6A | 47 đạt, 0 thất bại |
+| Toàn bộ backend (lần chạy cuối) | 1980 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi (bỏ qua gồm PostgreSQL và POSIX-only; mốc lịch sử 1929, tăng 51: 47 ca mới, 4 ca chưa truy vết) |
+| Đánh giá xác định | 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử (không đổi) |
+| Đánh giá hội thoại mock | 54/57; ba ca đã biết `indirect-02`, `indirect-03`, `multi-01` (không đổi) |
+| Kiểm thử tài liệu | 247 đạt |
+| Vitest, TypeScript, build giao diện | Không chạy lại: không có thay đổi giao diện trong lượt này |
+| LLM thật | **Chưa xác minh** |
+
+**Quyết định và tài liệu.** [ADR 0014](../docs/03_architecture/adr/0014-hybrid-llm-agent-tool-calling.md) (ghi hồi tố, sau một phần mã); [kiểm kê 6A](../docs/06_ai_engineering/PHASE_6A_AI_ARCHITECTURE_INVENTORY.md) mục 9; các dòng C-6A-3 đến C-6A-13 trong [sổ quyết định](DECISION_REGISTER.md).
+
+**Giới hạn còn lại.**
+- Chưa có nhà cung cấp thật; tỷ lệ thành công thật và chi phí quota thật chưa đo.
+- Cổng xác nhận ý định giữ nguyên: một kế hoạch từ mô hình chỉ chạy khi câu yêu cầu nêu thiết bị. Diễn đạt mơ hồ thành câu hỏi làm rõ, không chạy.
+- Bộ định tuyến vẫn có khoảng 226 cụm từ (G-2). Chưa có giải thích lý do chưa hỗ trợ (G-3).
+- Ca AI-CTX-01 chưa tái hiện; có kiểm thử hồi quy khóa cửa, ca gốc chuyển 6E.
+
+**Việc tiếp theo.** Khi có khóa được ủy quyền: một cuộc gọi công cụ đơn giản và một kế hoạch ứng viên trên thiết bị mô phỏng. Sau đó Phase 6B (giải thích lý do chưa hỗ trợ, nhiều thiết bị trong một kế hoạch, xem lại cổng ý định).
