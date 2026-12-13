@@ -88,8 +88,8 @@ Nguồn: tự tạo bằng script `web/blender/build_living_assets.py` chạy Bl
 
 | Tệp trong repo | Nội dung | Tam giác | Kích thước | Nguồn gốc |
 |---|---|---|---|---|
-| `models/living/sofa-l-silver.glb` | Sofa chữ L bạc, đệm có đường viền, chân kim loại | 19.320 | 555.444 B | `build_living_assets.py`, nguồn `living_sofa_l.blend` |
-| `models/living/plant-indoor.glb` | Cây trong chậu thuôn, thân cong, cành và lá hẹp | 1.234 | 57.856 B | `build_living_assets.py`, nguồn `living_plant_indoor.blend` |
+| `models/living/sofa-l-silver.glb` | Sofa chữ L bạc, đệm có đường viền, chân kim loại | 19.320 | 364.084 B (gốc 555.444 B) | `build_living_assets.py`, nguồn `living_sofa_l.blend`; nén meshopt không mất dữ liệu, xem mục Nén meshopt Living |
+| `models/living/plant-indoor.glb` | Cây trong chậu thuôn, thân cong, cành và lá hẹp | 1.234 | 44.884 B (gốc 57.856 B) | `build_living_assets.py`, nguồn `living_plant_indoor.blend`; nén meshopt không mất dữ liệu, xem mục Nén meshopt Living |
 
 Tệp xuất được dựng lại xác định: hai lần chạy cho cùng băm SHA-256 (mục "Kiểm tra tái tạo xác định (phase 3E)" trong `BLENDER_ASSET_WORKFLOW.md`). Kích thước byte không được dùng làm bằng chứng. Các tệp `.blend` nguồn nằm trong `web/blender/source/`. Vật liệu trong GLB dùng tên `Upholstery`, `Cushion`, `Piping`, `Metal`, `Stem`, `Leaf`, `Pot`, `Soil`; renderer đọc các tên này.
 
@@ -106,6 +106,20 @@ Sofa của Poly Haven (`sofa_02`, `Sofa_01`, `sofa_03`, `ArmChair_01`, `chinese_
 1. Tải tệp 1k từ API công khai của Poly Haven.
 2. Đặt vào `web/public/models/apartment/`. Sofa, bàn trà và bàn phụ giữ nguyên tệp GLB gốc.
 3. Sofa được gán màu xanh xám phẳng (`#8a9a8c`) và bỏ texture gốc, vì texture gốc quá tối. Đây là chỉnh sửa hiển thị trong mã.
+
+**Nén meshopt không mất dữ liệu (tài sản Living, Phase 6F)**
+
+Mục tiêu: giảm dung lượng tải của hai tài sản Living mà không đổi hình học hay vật liệu. Công cụ: `@gltf-transform/core` và `@gltf-transform/functions` phiên bản 4.5.1 (npm, MIT), cùng `meshoptimizer` và `@gltf-transform/extensions`, cài trong thư mục tạm bên ngoài repo. Không thêm vào `package.json`.
+
+Quy trình đã chạy (SDK, không dùng lệnh `meshopt` của CLI):
+1. Sắp xếp lại đỉnh và chỉ số (`reorder`) để tăng hiệu quả nén. Không đổi giá trị đỉnh.
+2. Bật `EXT_meshopt_compression` ở chế độ bắt buộc, không chọn phương pháp lượng tử hóa và không đặt tham số mã hóa.
+
+Không dùng cách khác vì làm mất dữ liệu: lệnh `meshopt` của CLI lượng tử hóa vị trí và pháp tuyến, sắp xếp lại chỉ số và đổi dịch chuyển nút. Phương pháp `FILTER` của SDK lượng tử hóa pháp tuyến xuống 8 bit.
+
+Kiểm chứng (so sánh số, không so sánh bằng mắt): số tam giác bằng nhau (19.320 và 1.234); số nút, vật liệu, tên mesh và chuyển đổi nút bằng nhau; POSITION, NORMAL và TEXCOORD_0 trùng khớp từng đỉnh; phần mở rộng sử dụng duy nhất là `EXT_meshopt_compression`. Ảnh chụp cùng góc camera trước và sau không khác nhau ngoài vùng trạng thái phía trên. Chi tiết: `docs/06_ai_engineering/PHASE_6F_ACCEPTANCE_ASSESSMENT.md`.
+
+Giới hạn: trình duyệt cần bộ giải mã meshopt (đã có trong `livingAssetLoader.ts`). Tệp gốc được giữ ngoài repo để so sánh lại khi cần.
 
 **Tối ưu cây (Potted Plant 02)**
 
