@@ -83,6 +83,16 @@ def _same_steps(steps: list[CheckedStep], offer: list[OfferStep]) -> bool:
     return plan == accepted
 
 
+def accepted_offer(message: str, context: ConversationContext, steps: list[CheckedStep]) -> bool:
+    """True when the message accepts the offer the server holds, for exactly these steps."""
+    return (
+        bool(steps)
+        and is_acceptance(message)
+        and bool(context.offer)
+        and _same_steps(steps, context.offer)
+    )
+
+
 def decide(
     message: str, snap: Snapshot, context: ConversationContext, steps: list[CheckedStep]
 ) -> str | None:

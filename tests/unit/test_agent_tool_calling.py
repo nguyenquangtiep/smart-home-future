@@ -154,7 +154,10 @@ LIMITS = ToolLoopLimits(
 
 def test_default_registry_exposes_read_tools_and_one_propose_tool() -> None:
     registry = default_registry()
+    # declare_intent (Phase 6B, ADR 0015) is read-only: it resolves a structured intent and
+    # changes nothing. It joined the read tools in Phase 6B.
     assert registry.names() == (
+        "declare_intent",
         "get_device_state",
         "get_environment",
         "list_devices",

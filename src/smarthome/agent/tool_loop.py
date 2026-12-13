@@ -42,6 +42,7 @@ from smarthome.agent.tool_contract import (
     UserMessage,
 )
 from smarthome.agent.tool_registry import (
+    DECLARE_INTENT,
     PROPOSE_TOOL,
     ToolContext,
     ToolRegistry,
@@ -88,6 +89,7 @@ class LoopOutcome:
     output_tokens: int | None = None
     model_version: str | None = None
     refused_calls: int = 0
+    intent_frame: dict[str, Any] | None = None
 
 
 @dataclass
@@ -132,6 +134,7 @@ def run_tool_loop(
     usage = _Usage()
     tool_names: list[str] = []
     seen: dict[str, int] = {}
+    intent_frame: dict[str, Any] | None = None
     tool_calls = 0
     refused = 0
 
@@ -178,6 +181,7 @@ def run_tool_loop(
                 )
                 return LoopOutcome(
                     status="text",
+                    intent_frame=intent_frame,
                     text=turn.text,
                     iterations=iteration,
                     tool_names=tuple(tool_names),
@@ -207,6 +211,7 @@ def run_tool_loop(
                     )
                     return LoopOutcome(
                         status="proposal",
+                        intent_frame=intent_frame,
                         proposal_json=json.dumps(dict(call.arguments), ensure_ascii=False),
                         iterations=iteration,
                         tool_names=tuple(tool_names),
@@ -225,7 +230,10 @@ def run_tool_loop(
             seen[key] = seen.get(key, 0) + 1
             if seen[key] > REPEAT_LIMIT:
                 return failed(LOOP_REPEATED_CALL, iteration)
-            results.append(registry.invoke(call, context))
+            result = registry.invoke(call, context)
+            if call.name == DECLARE_INTENT and result.ok:
+                intent_frame = dict(call.arguments)
+            results.append(result)
         transcript.append(AssistantTurn(turn))
         transcript.append(ToolResults(tuple(results)))
         refused += sum(1 for result in results if not result.ok)

@@ -38,6 +38,7 @@ from smarthome.agent.tool_contract import (
 )
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import Actor
+from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import DeviceType
 
 MAX_RESULT_CHARS = 4000
@@ -281,6 +282,89 @@ def _get_environment(context: ToolContext, arguments: Mapping[str, Any]) -> dict
     return {"readings": readings, "local_time": local_time, "timezone": "Asia/Ho_Chi_Minh"}
 
 
+def _declare_intent(context: ToolContext, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate an intent frame and return the devices it resolves to. Read-only: nothing runs."""
+    # Imported here: the planner imports this module.
+    from smarthome.agent.intent import IntentFrame  # noqa: PLC0415
+    from smarthome.agent.planner import snapshot  # noqa: PLC0415
+    from smarthome.agent.resolver import resolve, unknown_references  # noqa: PLC0415
+
+    frame = IntentFrame.model_validate(dict(arguments))
+    snap = snapshot(context.actor, context.control)
+    if unknown_references(frame, snap):
+        raise LookupError("unknown reference in intent")
+    resolution = resolve(frame, snap)
+    names = {device.id: device for device in snap.devices}
+    candidates = []
+    for device_id in resolution.candidates:
+        device = names[device_id]
+        candidates.append(
+            {
+                "device_id": device.id,
+                "name": device.name,
+                "room_id": device.room_id,
+                "type": device.type.value,
+            }
+        )
+    return {
+        "request_kind": frame.request_kind.value,
+        "candidates": candidates,
+        "left_out": [
+            {"device_id": left.device_id, "reason": left.reason} for left in resolution.left_out
+        ],
+        "reason": resolution.reason,
+    }
+
+
+DECLARE_INTENT = "declare_intent"
+_ROOM_IDS = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 1, "maxLength": 64},
+    "maxItems": 8,
+}
+_DECLARE_INTENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "request_kind": {
+            "type": "string",
+            "enum": ["command", "query", "advice", "unsupported", "unclear"],
+        },
+        "basis": {"type": "string", "enum": ["explicit", "inferred"]},
+        "goal": {"type": "string", "maxLength": 120},
+        "scope": {
+            "type": "object",
+            "properties": {
+                "room_ids": _ROOM_IDS,
+                "floor_ids": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 64},
+                    "maxItems": 4,
+                },
+                "device_types": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": [t.value for t in DeviceType]},
+                    "maxItems": 8,
+                },
+                "capability": {"type": "string", "enum": [c.value for c in CapabilityKind]},
+                "state": {"type": "string", "enum": ["any", "on", "off"]},
+                "exclude_device_ids": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 64},
+                    "maxItems": 16,
+                },
+                "exclude_room_ids": _ROOM_IDS,
+            },
+            "additionalProperties": False,
+        },
+        "conditional": {"type": "boolean"},
+        "self_reported_uncertainty": {"type": "string", "enum": ["none", "low", "high"]},
+        "clarification": {"type": "string", "maxLength": 200},
+    },
+    "required": ["request_kind", "basis"],
+    "additionalProperties": False,
+}
+
+
 def _propose_parameters() -> dict[str, Any]:
     return to_json_schema(proposal_response_schema())
 
@@ -334,6 +418,16 @@ def default_registry() -> ToolRegistry:
             "Read temperature and humidity sensors, optionally in one room, with the local time.",
             {"type": "object", "properties": {"room_id": _ROOM_ID}, "additionalProperties": False},
             _get_environment,
+        )
+    )
+    registry.register(
+        ToolDef(
+            DECLARE_INTENT,
+            "Declare what the request means: its kind, whether devices were named or inferred, the "
+            "scope, state conditions and exclusions. Returns the devices it resolves to. "
+            "Changes nothing.",
+            _DECLARE_INTENT_SCHEMA,
+            _declare_intent,
         )
     )
     registry.register(
