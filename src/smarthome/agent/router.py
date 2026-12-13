@@ -1285,8 +1285,17 @@ class _Router:
         state_selects = (
             reason == AMBIGUOUS_TARGET and _STATE_PREDICATE.search(self.text) is not None
         )
+        # ADR 0016, 17: several rooms match, but the signed context already holds a device of this
+        # type that the person may be pointing at. That is incomplete interpretation, not a genuine
+        # ambiguity, so the structured path reads the context. The rule uses only the device
+        # type and the context device list, never a word of the request.
+        contextual = (
+            reason == AMBIGUOUS_TARGET
+            and kind is not None
+            and any(d.type == kind for d in self.snap.devices if d.id in self.context.device_ids)
+        )
         return Decision(
-            "fallback" if reason == MISSING_TARGET or state_selects else "clarify",
+            "fallback" if reason == MISSING_TARGET or state_selects or contextual else "clarify",
             reason,
             questions=[question],
             context=context,

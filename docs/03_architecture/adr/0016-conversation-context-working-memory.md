@@ -409,6 +409,37 @@ Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng
 
 **Kiểm thử toàn bộ backend (đã chạy trên cây cuối).** 2269 đạt, 272 bỏ qua, 0 thất bại, mã thoát 0 (`c514_final_backend.log`). Lint và định dạng sạch. Kiểm thử tài liệu: 261 đạt (chạy trước khi thêm mục này; cần chạy lại sau khi lưu ADR).
 
+## 18. Checkpoint 6C.3, phần 4: điều phối đại từ (2026-12-13, một phần)
+
+**Quyết định (D-6C-R3).** Bộ định tuyến tất định không kết thúc yêu cầu chỉ vì ngữ cảnh chưa rõ. Khi nhiều phòng khớp nhưng phiên có sẵn một thiết bị cùng loại, yêu cầu chuyển sang đường mô hình có cấu trúc. Quy tắc chỉ dùng loại thiết bị và danh sách thiết bị trong ngữ cảnh đã ký, không đọc một từ nào của câu. Không thêm từ điển đại từ. Khi không có nhà cung cấp, người dùng nhận câu hỏi làm rõ trung thực, không có kế hoạch. Lệnh trực tiếp không đổi.
+
+**Kiểm thử qua tuyến (đã chạy; `tests/unit/test_reference_interpretation_6c.py`, 11/11 đạt).**
+
+- Đại từ với một thiết bị trong ngữ cảnh: đường `llm` được dùng, thiết bị được chọn đúng, kế hoạch cũ bị rút khi có khai báo thay thế.
+- Đại từ với nhiều thiết bị có thể: đường `llm` được dùng, mô hình hỏi lại, không có bước nào.
+- Không có nhà cung cấp: câu hỏi làm rõ hoặc trạng thái không khả dụng, không có kế hoạch, không có lệnh.
+- Thành viên mở khóa cửa: đường tất định xử lý; bước khóa cần chủ sở hữu duyệt, thành viên không duyệt được (403), không có lệnh.
+
+**Hai kỳ vọng kiểm thử đã đổi, có lý do.** Kiểm thử "đại từ không chọn thiết bị" (do tôi viết ở lượt trước) kỳ vọng hỏi lại, vì khi đó bộ định tuyến hỏi trước. Nay đại từ có một thiết bị trong ngữ cảnh nên mô hình được dùng và chọn đúng thiết bị; kỳ vọng được sửa thành "giải quyết qua mô hình". Kiểm thử thành viên trước đây kỳ vọng từ chối trong mô hình; nay yêu cầu đi đường tất định, nên kỳ vọng ghi rõ đường và kiểm tra cổng chủ sở hữu.
+
+**Chưa hoàn thành trong 6C.3 (không báo cáo là đạt).**
+
+- Điều chỉnh mơ hồ không kèm giá trị: chưa có xử lý đầy đủ; cổng xác nhận vẫn chặn (xem mục 17).
+- Đại từ với nhiều thiết bị có thể trong nhiều lượt: chỉ có một trường hợp kiểm thử.
+- Chuyển mục tiêu, hủy có ngữ nghĩa qua mô hình, thay đổi trạng thái giữa các lượt, và toàn bộ kịch bản AI-CTX-01 qua mô hình: chưa có kiểm thử riêng trong phần này.
+- Bản sửa cho nhiều bước và đánh giá theo năng lực: chưa làm.
+
+**Giới hạn cần ghi nhận (không đạt bảo đảm phân tán hoặc vật lý).**
+
+- Kiểm tra cơ sở tương đối và gửi lệnh gần nhau trong một tiến trình, nhưng khoảng cách tới cổng thiết bị chưa được bảo vệ.
+- Thay đổi trạng thái do chính thiết bị gây ra vẫn có thể xảy ra giữa kiểm tra và tác động.
+- Chưa có kiểm soát đồng thời đa tiến trình; PostgreSQL chưa được kiểm chứng.
+- Thứ tự lịch sử lệnh chỉ đảm bảo trong một tiến trình.
+- Đánh giá mô hình thật chưa có; mọi kết quả ở trên là nhà cung cấp kịch bản.
+- Kiểm chứng vật lý chưa có.
+
+**Kiểm thử toàn bộ backend (cây hiện tại).** 2272 đạt, 272 bỏ qua, 0 thất bại (`c515_full_backend.log`). Lint và định dạng sạch.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

@@ -160,19 +160,23 @@ def test_a_failed_replacement_does_not_restore_the_withdrawn_plan(
     assert _plan(client, first["plan_id"])["status"] == "rejected"
 
 
-def test_a_pronoun_without_a_device_asks_and_never_picks_one(client: TestClient) -> None:  # noqa: F811
-    """Safety case, not a success case. The pronoun is not resolved by the model here: the router
-    asks which device is meant, nothing is stored, and the earlier plan stays as it was."""
+def test_a_pronoun_with_one_device_in_context_is_resolved_by_the_model_path(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """The router defers a pronoun to the structured path when the signed context holds one device
+    of that type. The scripted model names that device, and the server checks it against the
+    home."""
     first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
-    before = _commands(client)
     second = _turn(
-        client, PRONOUN_ONLY, _reply([_set(LIGHT, "brightness", 40)], replaces=True), prior=first
+        client,
+        PRONOUN_ONLY,
+        _reply([_set(LIGHT, "brightness", 40)], replaces=True),
+        prior=first,
     )
-    assert second["status"] == "clarify"
-    assert second["can_run"] is False
-    assert second["steps"] == []
-    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
-    assert _commands(client) == before
+    assert second["route"] == "llm"
+    assert {step["device_id"] for step in second["steps"]} == {LIGHT}
+    assert second["withdrawn_plan_id"] == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
 
 
 def test_a_target_switch_to_another_device_leaves_the_first_plan_pending(
@@ -209,3 +213,68 @@ def test_ai_ctx_01_model_path_keeps_the_lock_out_of_the_living_room_request(
     assert LOCK not in steps
     assert steps <= {LIGHT, AC, "dev-living-tv", "dev-living-curtain"}
     assert _commands(client) == before  # nothing runs before confirmation
+
+
+MEMBER = {"x-dev-user": "user-member", "Origin": "https://home.example"}
+TWO_LIGHTS = "Bật đèn phòng khách và đèn phòng ngủ cho tôi, bạn xem nhé."
+
+
+def test_a_pronoun_with_several_plausible_devices_is_clarified_by_the_model(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    """Two lights in the context: the pronoun cannot pick one. The model path is reached and it
+    asks; it must not pick a device on its own."""
+    first = _turn(
+        client,
+        TWO_LIGHTS,
+        _reply([_set(LIGHT, "on_off", True), _set("dev-bedroom-light", "on_off", True)]),
+    )
+    assert first["can_run"] is True
+    second = _turn(
+        client,
+        "Cái đèn đó chỉnh lại 40 phần trăm giúp tôi nhé.",
+        json.dumps(
+            {
+                "status": "clarify",
+                "intent": "act",
+                "summary": "",
+                "steps": [],
+                "questions": ["Bạn muốn chỉnh đèn phòng khách hay đèn phòng ngủ?"],
+            }
+        ),
+        prior=first,
+    )
+    assert second["route"] == "llm"
+    assert second["status"] == "clarify"
+    assert second["steps"] == []
+    assert second["can_run"] is False
+
+
+def test_without_a_provider_a_pronoun_gets_an_honest_clarification_and_no_plan(
+    client: TestClient,  # noqa: F811
+) -> None:  # noqa: F811
+    first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
+    before = _commands(client)
+    client.app.state.planner_provider = None
+    second = _ask(client, PRONOUN_ONLY, prior=first)
+    assert second["status"] in {"clarify", "llm_unavailable"}
+    assert second["can_run"] is False
+    assert second["steps"] == []
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
+    assert _commands(client) == before
+
+
+def test_a_member_unlock_stays_owner_gated_and_sends_nothing(client: TestClient) -> None:  # noqa: F811
+    """Authorization is preserved. The deterministic router handles this request (route is not the
+    model path here). The lock step needs the owner's approval, so the member may store the plan but
+    cannot approve it, and no command is sent."""
+    before = _commands(client)
+    reply = _ask(client, "Mở khóa cửa trước giúp tôi.", headers=MEMBER)
+    assert reply["route"] == "deterministic"
+    assert reply["can_run"] is True and reply["status"] == "needs_confirmation"
+    assert all(step["policy_confirmation"] for step in reply["steps"])
+    approve = client.post(
+        f"{PLANS}/{reply['plan_id']}/approve", json={"digest": reply["digest"]}, headers=MEMBER
+    )
+    assert approve.status_code == 403
+    assert _commands(client) == before
