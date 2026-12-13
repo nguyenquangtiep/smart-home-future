@@ -207,3 +207,15 @@ Trợ lý giữ được ngữ cảnh hội thoại trong 30 phút (trượt the
 Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình duyệt đa lượt 28/28; trình duyệt sửa đại từ qua đường mô hình giả 18/18. Chi tiết và giới hạn: `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`.
 
 **Giới hạn chính.** Mọi kết quả đến từ kịch bản cố định hoặc bộ đóng thế, không phải mô hình thật. Mỗi khả năng hiện chỉ có một ca. Kho revision mới hoạt động trong một tiến trình. PostgreSQL và phần cứng vẫn là yêu cầu phát hành mở.
+
+## Cập nhật 2026-12-13: sở thích cá nhân rõ ràng (Phase 6D)
+
+**Trạng thái:** đã triển khai lõi cục bộ, **chưa chấp nhận cục bộ ở mức đầy đủ**. Lõi chỉ gồm sở thích nhiệt độ điều hòa do người dùng tự đặt. Học hành vi, sở thích suy luận và sở thích hộ gia đình chưa được triển khai.
+
+**Người dùng nhận được gì:** trong bảng "Sở thích của tôi" ở trang Trợ lý, người dùng đặt nhiệt độ điều hòa ưa thích. Khi yêu cầu làm mát không nêu nhiệt độ, trợ lý dùng giá trị đó. Sở thích có thể tắt, bật lại, sửa, xóa, hoặc tạm dừng việc lưu mới. Sở thích không cấp quyền, không bỏ qua xác nhận, và không gửi tới nhà cung cấp AI.
+
+**Kết quả đo:** bộ đánh giá cá nhân hóa 1.0.1 đạt 19/19 ca đánh giá, 1 ca cần PostgreSQL, 0 trên cả năm bộ đếm an toàn. Trình duyệt đạt 8/8 ở lần chạy hợp lệ. Vitest 623/623, TypeScript và build production đạt. Chi tiết: `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`.
+
+**Còn mở:** mô hình AI thật; PostgreSQL cho migration 0011, 0012 và 0013; đồng thời PostgreSQL; xóa tài khoản và quyền của chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI). Không có căn cứ tuyên bố tuân thủ pháp lý hay quyền riêng tư.
+
+**Chi tiết kỹ thuật:** ADR 0017, mục 8.

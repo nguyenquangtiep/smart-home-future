@@ -494,3 +494,20 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 **Chưa đạt hoặc còn mở:** toàn bộ triển khai 6D; quy trình xóa tài khoản; mọi yêu cầu phát hành đã ghi trước đó (mô hình thật, bộ giữ lại độc lập, PostgreSQL 0011 và 0012, đồng thời PostgreSQL, nhiều tiến trình, phần cứng).
 
+## Cập nhật 2026-12-13: Phase 6D, triển khai lõi sở thích cá nhân
+
+**Trạng thái:** lõi sở thích rõ ràng đã triển khai và commit cục bộ (`dc4a914`, `37a56c5`). Phase 6D **chưa chấp nhận cục bộ ở mức đầy đủ** và cần chủ dự án quyết định. Lõi chỉ gồm sở thích nhiệt độ điều hòa do người dùng tự đặt. Không có học hành vi, sở thích suy luận, hay sở thích hộ gia đình.
+
+**Đã làm:** kho sở thích có phiên bản và tách biệt theo người dùng và nhà; áp dụng tất định khi thiếu nhiệt độ; ghi nguồn và phiên bản vào kế hoạch; kiểm tra lại khi duyệt và thực thi; công tắc tạm dừng lưu; nhật ký không ghi giá trị; lưu giữ 365 ngày không hoạt động; xóa khi gỡ thành viên; bảng "Sở thích của tôi" trên trang Trợ lý.
+
+**Kết quả đo (2026-12-13):**
+
+- Kiểm thử backend đầy đủ: 2353 đạt, 0 thất bại, 273 bỏ qua, 1 xfail.
+- Kiểm thử đơn vị sở thích: 44 đạt, 1 bỏ qua (xóa khi gỡ thành viên, cần PostgreSQL).
+- Bộ đánh giá 1.0.1: 19/19 ca đánh giá đạt, 1 ca cần PostgreSQL, 0 trên cả năm bộ đếm an toàn.
+- Vitest 623/623; TypeScript và build production đạt; tài liệu 271/271.
+- Trình duyệt: 8/8 ở lần chạy hợp lệ (`phase6d-preferences-run3`).
+
+**Chưa đạt hoặc còn mở:** mô hình AI thật; bộ dữ liệu chưa được người đánh giá độc lập xem xét; PostgreSQL cho migration 0011, 0012 và 0013; đồng thời PostgreSQL; xóa khi gỡ thành viên trên PostgreSQL; xóa tài khoản và quyền của chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI). Không tuyên bố tuân thủ pháp lý hay quyền riêng tư.
+
+**Chi tiết:** `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`; ADR 0017, mục 8; `DECISION_REGISTER`, C-6D-2 đến C-6D-7.

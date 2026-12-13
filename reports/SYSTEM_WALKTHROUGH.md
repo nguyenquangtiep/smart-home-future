@@ -483,3 +483,33 @@ sequenceDiagram
 **Điều kiện quan trọng.** Kế hoạch B không được thực thi cho đến khi người dùng xác nhận riêng nó. Kế hoạch A không thể duyệt hay chạy sau khi bị rút. Phát lại token cũ bị từ chối bằng `CONTEXT_STALE`, không tạo kế hoạch và không gửi lệnh.
 
 Chi tiết và giới hạn: `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`; ADR 0016, mục 21 đến 23.
+
+## Cập nhật 2026-12-13: luồng sở thích cá nhân (Phase 6D)
+
+Sở thích được áp dụng trước khi kế hoạch qua kiểm soát quản trị. Đường nét đứt là nhánh không bao giờ nhận sở thích.
+
+```mermaid
+sequenceDiagram
+    participant U as Người dùng
+    participant API as API sở thích
+    participant ST as Kho sở thích
+    participant PL as Lập kế hoạch
+    participant G as Quản trị và xác nhận
+    U->>API: Đặt 22,5 °C với confirmed=true
+    API->>ST: Lưu theo phiên bản, ghi nhật ký không có giá trị
+    U->>PL: Thêm điều hòa phòng ngủ
+    PL->>ST: Đọc sở thích đang dùng
+    PL->>G: Kế hoạch có nguồn và phiên bản
+    G-->>U: Chờ xác nhận
+    U->>G: Duyệt
+    G->>ST: Kiểm tra lại sở thích trước khi lệnh chạy
+    G-->>U: Chặn nếu sở thích đã đổi, không gửi lệnh nào
+```
+
+**Điểm kiểm tra quan trọng:**
+
+- Khi tắt, xóa, hết hạn hoặc đổi giá trị, kế hoạch đang chờ không được duyệt. Kết quả là `PREFERENCE_CHANGED`.
+- Khi gỡ thành viên, dữ liệu sở thích của người đó trong nhà đó bị xóa. Kiểm chứng trên PostgreSQL vẫn mở.
+- Yêu cầu đi qua nhánh mô hình không nhận sở thích. Đây là quyết định có chủ đích.
+
+Bằng chứng: `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`.

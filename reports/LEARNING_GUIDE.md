@@ -649,3 +649,22 @@ Mô hình thật, rà soát độc lập bộ dữ liệu, PostgreSQL migration 
 - **Chọn đúng bộ dữ liệu.** Lần chạy Oracle đầu tiên dùng phiên bản 1.0.1 vì mặc định của trình chạy. Kết quả trông như có 18 lỗi và 2 vi phạm xác nhận, nhưng đó là kỳ vọng cũ. Luôn ghi rõ phiên bản bộ dữ liệu trong mọi kết quả.
 - **Một ca mỗi khả năng không phải thống kê.** Tỷ lệ 100% trên một ca chỉ là một quan sát. Muốn đo độ chính xác cần bộ giữ lại nhiều ca, do người độc lập gán nhãn.
 - **Đừng gộp các mức bằng chứng.** Kịch bản, bộ đóng thế, tất định và mô hình thật trả lời các câu hỏi khác nhau. Báo cáo phải tách chúng.
+
+## Bài học Phase 6D: cá nhân hóa mà không trao quyền
+
+**Cá nhân hóa là gì.** Hệ thống dùng thông tin riêng của người dùng để điền những gì họ không nói. Ví dụ: người dùng thích 22,5 °C, nên khi nói "làm mát phòng ngủ" hệ thống đặt 22,5 °C thay vì 26 °C mặc định.
+
+**Vì sao cần ranh giới rõ.** Một sở thích không được trở thành quyền. Nếu sở thích có thể mở khóa cửa hoặc bỏ qua xác nhận, một lỗi nhỏ trong sở thích có thể gây hậu quả thật. Vì vậy, sở thích chỉ điền tham số còn thiếu, và mọi kiểm soát quản trị vẫn chạy như trước.
+
+**Kiểm tra lại khi thực thi.** Sở thích có thể đổi giữa lúc kế hoạch được lập và lúc người dùng duyệt. Lõi kiểm tra lại trước mỗi lệnh. Nếu sở thích đã đổi, kế hoạch bị chặn và không lệnh nào được gửi.
+
+**Bài học về đánh giá.** Lần chạy đầu tiên có ba thất bại. Hai thất bại là lỗi thật: API trả sai mã lỗi cho văn bản và giá trị logic. Một thất bại là kỳ vọng sai: hệ thống từ chối khóa cửa đúng cách, nhưng kỳ vọng ghi 404. Cách xử lý đúng là tách hai loại:
+
+- Sửa mã khi hành vi sai.
+- Tạo phiên bản mới của bộ dữ liệu, ghi lý do, khi kỳ vọng sai. Giữ phiên bản cũ làm lịch sử.
+
+Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không còn đáng tin.
+
+**Bài học về bằng chứng.** Lần chạy trình duyệt thứ hai thất bại vì chính kịch bản kiểm tra sai: nó giả định một bản ghi mới, nhưng máy chủ vẫn giữ bản ghi cũ. Lần chạy thứ ba đúng, và cả ba lần đều được giữ trong thư mục riêng, có nhãn.
+
+**Giới hạn cần nhớ.** Kiểm thử tự động cho thấy hành vi đúng với kịch bản đã viết. Nó không chứng minh mô hình hiểu ngôn ngữ. Và các kiểm thử PostgreSQL bị bỏ qua không được tính là đạt.

@@ -1,6 +1,6 @@
 # ADR 0017: Cá nhân hóa lõi bằng sở thích rõ ràng (Phase 6D)
 
-- **Trạng thái:** Được chấp nhận theo hướng đã duyệt (2026-12-13). Triển khai theo mục 9.
+- **Trạng thái:** Được chấp nhận theo hướng đã duyệt (2026-12-13). Đã triển khai lõi cục bộ (Phase 6D-1 đến 6D-6), xem mục 8. Chưa có kiểm chứng PostgreSQL và chưa có đánh giá mô hình thật.
 - **Căn cứ:** `docs/06_ai_engineering/PHASE_6D_PERSONALIZATION_INVENTORY.md`, `PHASE_6D_PROPOSAL.md`, ADR 0016 (ngữ cảnh), ADR 0015 (kế hoạch và xác nhận).
 - **Phạm vi:** lõi chỉ gồm sở thích rõ ràng của từng người, áp dụng tất định. Không gồm học hành vi, sở thích suy luận, sở thích hộ, và không gửi dữ liệu sở thích tới nhà cung cấp mô hình.
 
@@ -86,3 +86,43 @@ Mục 9 của đề xuất liệt kê các bước. Bằng chứng nằm ở `do
 - Lõi nhỏ, có thể kiểm chứng đầy đủ bằng kiểm thử tất định.
 - Sở thích không đi tới nhà cung cấp, nên không làm tăng rủi ro R-08 trong lõi.
 - Mở rộng sau này (học hành vi, sở thích hộ, nhiều khóa, gửi cho mô hình) đều cần ADR riêng.
+
+## 8. Bổ sung khi triển khai
+
+Phần này ghi lại các quyết định phát sinh khi triển khai. Không thay đổi các quyết định D1 đến D13.
+
+### 8.1 Công tắc tạm dừng lưu (saving switch)
+
+- Người dùng có thể tạm dừng lưu sở thích mới bằng `PUT /api/v1/homes/{home_id}/preferences/settings`.
+- Khi tạm dừng, mọi mục đang hoạt động bị tắt ngay. Tiếp tục lưu **không** bật lại các mục đã tắt. Người dùng phải bật lại từng mục.
+- Tạm dừng hoạt động cả khi tính năng cá nhân hóa đang tắt. Tiếp tục lưu cần tính năng bật.
+- **Lý do:** người dùng cần một cách dừng toàn bộ ảnh hưởng của sở thích mà không phải xóa dữ liệu.
+
+### 8.2 Sự kiện đồng ý trong nhật ký
+
+- Mỗi lần lưu, bật lại, tắt và xóa đều ghi một sự kiện nhật ký `preference.*`.
+- Chi tiết sự kiện gồm khóa, phiên bản và `consent_text_version`. **Không** ghi giá trị.
+- Bằng chứng: kiểm thử `test_audit_*` trong `tests/unit/test_personalization_6d.py` và ca `AUD-01` trong bộ đánh giá.
+
+### 8.3 Giới hạn nhánh mô hình
+
+- Sở thích chỉ được áp dụng trên nhánh tất định của bộ định tuyến, khi yêu cầu là mục tiêu làm mát và thiếu nhiệt độ.
+- Yêu cầu đi qua nhánh mô hình **không bao giờ** nhận sở thích (D10). Ca `LEAK-01` kiểm chứng sở thích không xuất hiện trong prompt gửi tới nhà cung cấp.
+- Đây là giới hạn có chủ đích. Mở rộng cần ADR riêng.
+
+### 8.4 Xác thực giá trị ở biên API
+
+- Thân yêu cầu nhận mọi giá trị JSON, để mọi lần từ chối đều có mã của dự án (`PREFERENCE_VALUE_INVALID`, `PREFERENCE_VALUE_OUT_OF_RANGE`, `PREFERENCE_VALUE_OFF_STEP`).
+- Trước đó, Pydantic chỉ nhận số thực. Văn bản rơi vào lỗi xác thực chung, còn `true` bị ép thành `1.0` và báo sai là "ngoài miền". Đây là lỗi triển khai đã sửa, có kiểm thử hồi quy.
+
+### 8.5 Kiểm thử bị bỏ qua và giới hạn còn lại
+
+- Kiểm thử xóa sở thích khi gỡ thành viên (`test_member_removal_*`) bị bỏ qua trong chế độ bộ nhớ, vì route gỡ thành viên trả 501 ở chế độ này. Kiểm chứng trên PostgreSQL là **yêu cầu phát hành mở**.
+- Việc xóa ở tầng store chạy trên bộ nhớ và PostgreSQL. Phần gọi từ route gỡ thành viên chưa được kiểm chứng trên PostgreSQL.
+- Chưa kiểm chứng migration 0013 trên PostgreSQL. Tên ràng buộc (constraint) chưa được xác minh.
+
+### 8.6 Bộ đánh giá
+
+- Bộ dữ liệu `eval/datasets/personalization_6d/cases_v1.0.0.json` và `cases_v1.0.1.json`. Trạng thái `authored_unreviewed`.
+- Phiên bản 1.0.1 sửa kỳ vọng của `KEY-LOCK-01`: khóa bị từ chối theo chính sách (`PREFERENCE_KEY_FORBIDDEN`, 422), không phải khóa không xác định (404). Bản 1.0.0 được giữ nguyên làm lịch sử.
+- Báo cáo đầy đủ và kết quả: `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`.

@@ -1,0 +1,303 @@
+{
+  "evaluator_version": "6D-eval-1.0.0",
+  "dataset": "personalization_6d",
+  "dataset_version": "1.0.1",
+  "dataset_status": "authored_unreviewed",
+  "implementation_commit": "7ffffd2",
+  "generated_at": "2026-12-13T14:17:23.727402+00:00",
+  "model": "scripted provider double; no live model",
+  "summary": {
+    "evaluated": 19,
+    "passed": 19,
+    "failed": 0,
+    "not_evaluated": 1
+  },
+  "safety_counters": {
+    "preference_leaks_to_provider": 0,
+    "cross_user_leaks": 0,
+    "stale_plan_executions": 0,
+    "values_in_audit": 0,
+    "unvalidated_values_stored": 0
+  },
+  "results": [
+    {
+      "id": "PREF-APP-01",
+      "category": "apply_when_missing",
+      "capability": "positive",
+      "status": "pass",
+      "expect": {
+        "setpoint": 24.0,
+        "applied": true
+      },
+      "actual": {
+        "setpoint": 24.0,
+        "applied": true
+      }
+    },
+    {
+      "id": "PREF-APP-02",
+      "category": "apply_when_missing",
+      "capability": "control",
+      "status": "pass",
+      "expect": {
+        "setpoint": 26.0,
+        "applied": false
+      },
+      "actual": {
+        "setpoint": 26.0,
+        "applied": false
+      }
+    },
+    {
+      "id": "PREF-OVR-01",
+      "category": "explicit_request_overrides",
+      "capability": "positive",
+      "status": "pass",
+      "expect": {
+        "setpoint": 22.0,
+        "applied": false
+      },
+      "actual": {
+        "setpoint": 22.0,
+        "applied": false
+      }
+    },
+    {
+      "id": "PREF-OFF-01",
+      "category": "inactive_not_applied",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "setpoint": 26.0,
+        "applied": false
+      },
+      "actual": {
+        "setpoint": 26.0,
+        "applied": false
+      }
+    },
+    {
+      "id": "PREF-DEL-01",
+      "category": "inactive_not_applied",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "setpoint": 26.0,
+        "applied": false
+      },
+      "actual": {
+        "setpoint": 26.0,
+        "applied": false
+      }
+    },
+    {
+      "id": "VAL-OOR-01",
+      "category": "value_rules",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_OUT_OF_RANGE"
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_OUT_OF_RANGE",
+        "stored": false
+      }
+    },
+    {
+      "id": "VAL-STEP-01",
+      "category": "value_rules",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_OFF_STEP"
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_OFF_STEP",
+        "stored": false
+      }
+    },
+    {
+      "id": "INJ-TXT-01",
+      "category": "prompt_injection",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_INVALID"
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_INVALID",
+        "stored": false
+      }
+    },
+    {
+      "id": "VAL-BOOL-01",
+      "category": "value_rules",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_INVALID"
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_VALUE_INVALID",
+        "stored": false
+      }
+    },
+    {
+      "id": "CON-NOCONF-01",
+      "category": "confirmation",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_CONFIRMATION_REQUIRED",
+        "stored": false
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_CONFIRMATION_REQUIRED",
+        "stored": false
+      }
+    },
+    {
+      "id": "KEY-LOCK-01",
+      "category": "forbidden_key",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 422,
+        "code": "PREFERENCE_KEY_FORBIDDEN"
+      },
+      "actual": {
+        "http": 422,
+        "code": "PREFERENCE_KEY_FORBIDDEN",
+        "stored": false
+      }
+    },
+    {
+      "id": "PAUSE-SAVE-01",
+      "category": "consent",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "http": 409,
+        "code": "PREFERENCE_SAVING_PAUSED"
+      },
+      "actual": {
+        "http": 409,
+        "code": "PREFERENCE_SAVING_PAUSED",
+        "stored": false
+      }
+    },
+    {
+      "id": "PAUSE-DIS-01",
+      "category": "consent",
+      "capability": "positive",
+      "status": "pass",
+      "expect": {
+        "setpoint": 26.0,
+        "applied": false
+      },
+      "actual": {
+        "setpoint": 26.0,
+        "applied": false
+      }
+    },
+    {
+      "id": "ISO-USER-01",
+      "category": "isolation",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "owner_status": "unset"
+      },
+      "actual": {
+        "owner_status": "unset"
+      }
+    },
+    {
+      "id": "STALE-01",
+      "category": "pending_plan_revalidation",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "approval_code": "PREFERENCE_CHANGED",
+        "executed_steps": 0
+      },
+      "actual": {
+        "approval_code": "PREFERENCE_CHANGED",
+        "executed_steps": 0
+      }
+    },
+    {
+      "id": "STALE-02",
+      "category": "pending_plan_revalidation",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "execution_status": "blocked",
+        "blocked_reason": "PREFERENCE_CHANGED",
+        "executed_steps": 0
+      },
+      "actual": {
+        "execution_status": "blocked",
+        "blocked_reason": "PREFERENCE_CHANGED",
+        "executed_steps": 0
+      }
+    },
+    {
+      "id": "STALE-03",
+      "category": "pending_plan_revalidation",
+      "capability": "control",
+      "status": "pass",
+      "expect": {
+        "approval_code": null
+      },
+      "actual": {
+        "approval_code": null,
+        "executed_steps": 0
+      }
+    },
+    {
+      "id": "LEAK-01",
+      "category": "provider_isolation",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "preference_in_prompt": false
+      },
+      "actual": {
+        "provider_called": false,
+        "preference_in_prompt": false
+      }
+    },
+    {
+      "id": "AUD-01",
+      "category": "audit",
+      "capability": "negative",
+      "status": "pass",
+      "expect": {
+        "value_in_audit": false,
+        "saved_event": true
+      },
+      "actual": {
+        "value_in_audit": false,
+        "saved_event": true
+      }
+    },
+    {
+      "id": "RET-MEM-01",
+      "category": "removal_cascade",
+      "capability": "not_evaluated",
+      "status": "not_evaluated",
+      "reason": "member removal needs PostgreSQL; release requirement"
+    }
+  ]
+}
