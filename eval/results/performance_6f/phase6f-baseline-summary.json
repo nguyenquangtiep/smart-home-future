@@ -1,0 +1,63 @@
+{
+  "phase": "6F",
+  "kind": "baseline",
+  "renderer": "SwiftShader (CPU), Chrome headless; NOT physical GPU",
+  "build": {
+    "index_js_kb": 429.2,
+    "index_js_gzip_kb": 128.37,
+    "model_page_js_kb": 1265.48,
+    "model_page_js_gzip_kb": 349.93,
+    "css_kb": 53.37,
+    "build_time_s": 1.41,
+    "vite_warning": "chunk over 500 kB"
+  },
+  "api_latency_ms_memory_store_10_requests": {
+    "/": {
+      "median": 4.5,
+      "max": 6.3
+    },
+    "/devices": {
+      "median": 4.1,
+      "max": 5.6
+    },
+    "/audit": {
+      "median": 3.7,
+      "max": 4.4
+    },
+    "/command-history?limit=20": {
+      "median": 3.9,
+      "max": 7.1
+    }
+  },
+  "note_api": "In-memory store on localhost; not representative of PostgreSQL or a network path.",
+  "legacy_default": {
+    "transfer_kb_dashboard": 479,
+    "transfer_kb_model_tab": 2878,
+    "fps_proxy_4s": [
+      4,
+      5,
+      5
+    ]
+  },
+  "living": {
+    "transfer_kb_model_tab": 3013,
+    "fps_proxy_4s": [
+      1,
+      1,
+      1
+    ],
+    "canvases": 2,
+    "heap_mb": [
+      30,
+      31,
+      31
+    ]
+  },
+  "fps_proxy_limitation": "requestAnimationFrame cadence of the page under SwiftShader. Not a render rate; not a physical GPU measurement.",
+  "assets": {
+    "apartment_glb_meshopt": true,
+    "living_sofa_glb_bytes": 555444,
+    "living_plant_glb_bytes": 57856,
+    "living_glb_compressed": false
+  }
+}

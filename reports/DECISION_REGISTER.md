@@ -374,3 +374,4 @@ Quyết định kỹ thuật được ghi với lý do. Các câu hỏi sản ph
 | C-6E-3 | Thêm R-20 (cá nhân hóa) và R-21 (nhãn đánh giá bị hiểu nhầm) vào sổ rủi ro (Phase 6E-3) | **Đã duyệt và triển khai cục bộ** (`8fc1922`). Chủ sở hữu 06 và 09. | Bằng chứng: `AI_RISK_REGISTER.md`, mục 3 và 4. |
 | C-6E-4 | Loại quy đổi chi phí tiền tệ khỏi Phase 6E | **Đã duyệt: nằm ngoài Phase 6E.** Tái dùng quan sát độ trễ, token, hạn mức và nhật ký nhà cung cấp. | Không triển khai. |
 | C-6E-5 | Chấp nhận cục bộ Phase 6E (cổng tất định, kịch bản, truy vết) | **Đạt cục bộ** theo `PHASE_6E_RELEASE_GATE_REPORT.md`, mục 2. Đủ điều kiện phát hành sản xuất: **không** (13 yêu cầu chưa có bằng chứng). | Xem báo cáo cổng phát hành. |
+| C-6F-1 | Đề xuất hiệu năng và giao diện Phase 6F (P0 đến P3, chế độ Tự động) | **Chờ duyệt.** Chưa triển khai mã lõi. Cần quyết định: duyệt P0 đến P3; chọn hướng A hoặc B cho chế độ Tự động. | `PHASE_6F_PERFORMANCE_INVENTORY.md`, `PHASE_6F_PROPOSAL.md`. |

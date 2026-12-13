@@ -533,3 +533,11 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Chưa kiểm chứng:** PostgreSQL migration 0014; đo mô hình thật; người đánh giá độc lập.
 - **Vẫn mở (release blockers):** mô hình thật và tương tác nhà cung cấp; người đánh giá độc lập; PostgreSQL 0011 đến 0014 và đồng thời; kho revision đa tiến trình; xác thực base tương đối qua gateway; thay đổi trạng thái bên ngoài; GPU và di động; xóa tài khoản; R-08.
 - **Báo cáo:** `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`.
+
+## Cập nhật 2026-12-13: Phase 6F, kiểm kê hiệu năng và đề xuất (chờ duyệt)
+
+- **Đo nền (SwiftShader, không phải GPU thật):** gói tab Mô hình 1.265 kB; tải Living 3.013 kB; fps proxy 4 đến 5 (nhà mẫu cũ) và 1 (Living); hai thẻ `canvas` trong chế độ Living; API cục bộ trong bộ nhớ trung vị 3,7 đến 4,5 ms.
+- **Phát hiện:** khung vẽ nhà mẫu cũ vẫn giữ ngữ cảnh WebGL khi ở Living; tài sản Living chưa nén; chế độ Tự động dựa trên tín hiệu tĩnh.
+- **Đề xuất:** `docs/06_ai_engineering/PHASE_6F_PROPOSAL.md`, chờ duyệt. Chưa triển khai mã lõi.
+- **Blocker không đổi:** đo GPU thật; đo di động thật; Firefox và Safari; PostgreSQL; độ trễ xác nhận trên GPU thật; mục tiêu 30 fps chưa xác nhận.
+- **Bằng chứng:** `eval/results/performance_6f/`.
