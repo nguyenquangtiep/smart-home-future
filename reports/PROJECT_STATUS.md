@@ -241,6 +241,15 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - Lỗi WebSocket chỉ có ở bản phát triển (0 lỗi ở bản sản xuất).
 - Chưa đóng: chuyển phòng bằng nút khi đang chuyển động, tab ẩn, hình học theo từng mức chất lượng, chuyển động giảm ([mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Phase 5D chưa bắt đầu.
 
+## V6.1 Phase 5D hoàn tất có điều kiện và Phase 5E đang thực hiện (2026-12-13)
+
+- **Phase 5D:** chấp nhận cục bộ **có điều kiện** ([mục 18.25.7](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Màn hình tivi khi bật hiện khung cảnh được vẽ bằng mã (`c1298c0`); tắt vẫn tối, không rõ vẫn xám. Điều kiện mở C-5D-6: thân điều hòa phòng ngủ chính chưa xác minh trên hình ảnh, vì camera phòng không thấy bức tường đông.
+- **Trợ lý (tivi, quạt, hai điều hòa):** 13 ca chạy trên trang thật. Lần chạy đầu 12/13; ca còn lại lỗi do thiết lập kiểm thử, chạy lại riêng thì đạt. Bộ định tuyến xác định, không phải nhà cung cấp LLM. Thông báo chung cho lệnh không hỗ trợ chuyển Phase 6.
+- **Phase 5E (đang thực hiện):** đã sửa điểm đánh dấu tầng lầu nằm dưới sàn, có ảnh trước và sau (`9a9b4af`). Đã kiểm toán một phần ([mục 18.26.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)). Chưa làm: chất lượng (preset), ánh sáng phòng ngủ, ánh sáng và rèm theo giờ, cảnh nhiều thiết bị.
+- **Kiểm thử:** Vitest 598/598; `tsc`, build đạt; tài liệu 243/243. Pytest đầy đủ: 1909 đạt, 271 bỏ qua, 20 lỗi do thư mục tạm của Windows; ba tệp lỗi chạy lại đạt (102 đạt, 1 bỏ qua). `run_eval.py`: 60/61 theo kỳ vọng lịch sử, 61/61 theo chính sách hiện tại. Hội thoại mô phỏng: 54/57, ba ca đã biết (`indirect-02`, `indirect-03`, `multi-01`). Chưa chạy nhà cung cấp LLM thật.
+- **Lỗ hổng vận hành đã thấy lại:** thiếu `SMARTHOME_ALLOWED_ORIGINS` khiến realtime bị từ chối (403). Chỉ cấu hình khi chạy QA, không đổi mã ([C-5B-10](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+- **Không làm:** không push, merge hay deploy.
+
 ## V6.1 Phase 5C — đóng cục bộ và Phase 5D (2026-12-13)
 
 - Phase 5C được chấp nhận cục bộ sau năm kiểm chứng vòng đời còn lại ([mục 18.23](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

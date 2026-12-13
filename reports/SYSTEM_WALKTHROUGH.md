@@ -199,6 +199,12 @@ Lưu ý vận hành: máy chủ giới hạn 20 lần bắt tay WebSocket mỗi 
 
 Lớp trình bày ghi độ đóng đã vẽ vào một bản đồ chỉ-đọc. Bản đồ này có khi cảnh Living 3D được gắn (không cần `?stats=1`) và được kiểm thử trình duyệt dùng để so với giá trị xác nhận. Không có đường ghi ngược về trạng thái thiết bị ([mục 18.22.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
 
+## Điểm đánh dấu tầng lầu và màn hình tivi (Phase 5E, 2026-12-13)
+
+Điểm đánh dấu: hợp đồng thiết bị lưu độ cao theo tầng → `sceneMarkers` giữ độ cao đó → `markerScenePosition` cộng độ cao sàn của phòng từ `LIVING_HOME.floors` → `DeviceMarkers3D` đặt điểm đánh dấu trong cảnh. Bản đồ 2D chỉ dùng toạ độ ngang. Không có độ cao nào được viết cứng cho từng thiết bị ([mục 18.26.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
+Màn hình tivi: trạng thái đã xác nhận → `LivingAppliances3D` → khi bật, dùng khung cảnh từ `livingScreenContent.ts` (vẽ một lần, lưu lại); khi tắt, màu tối; khi không rõ, màu xám. Không gửi lệnh, không đổi trạng thái ([mục 18.25.2](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).
+
 ## Thiết bị hiển thị trong cảnh Living (Phase 5D, 2026-12-13)
 
 Luồng: trạng thái đã xác nhận của thiết bị → `applianceStates` (thuần, không ghi) → `LivingAppliances3D` (màn hình, cánh quạt, đèn trạng thái). Trạng thái không xác định không bao giờ được vẽ như tắt. Điểm gắn của tầng lầu được cộng độ cao tầng ở cảnh mới ([mục 18.24.3](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md)).

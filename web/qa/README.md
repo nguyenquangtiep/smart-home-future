@@ -55,3 +55,16 @@ python qa/phase5b-lighting-brightness.py ../docs/04_ui_ux_and_frontend/assets/v6
 ```
 
 Giới hạn: đo bằng SwiftShader (WebGL phần mềm), không phải GPU thật. Các số thời gian chờ là số đo trên máy này. Phiên đăng nhập vẫn là route giả lập phía trình duyệt; dữ liệu và lệnh đi qua API thật.
+
+## Phase 5E (V6.1)
+
+Chạy từ `web/` với API có `SMARTHOME_ALLOWED_ORIGINS=http://localhost:5173` (thiếu biến này, realtime bị từ chối với HTTP 403) và Vite ở cổng 5173. Mỗi lần chạy dùng `RUN_ID` mới; không ghi đè bằng chứng cũ.
+
+| Script | Mục đích | Kết quả ghi vào |
+|---|---|---|
+| `phase5e-markers.mjs` | Chụp khung tầng lầu và phòng làm việc (`SCENARIO=upper` hoặc `study`) để so sánh điểm đánh dấu trước và sau khi sửa | `phase5e-<RUN_ID>-<scenario>.*` |
+| `phase5e-television.mjs` | Tivi bật giữa trưa, bật ban đêm, tắt ban đêm qua lệnh thật | `phase5e-<RUN_ID>-tv.*` |
+| `phase5e-master-ac.mjs` | Điều hòa phòng ngủ chính tắt và bật làm mát, từ camera phòng. Thân máy không nằm trong khung (xem mục 18.25.3) | `phase5e-<RUN_ID>-master-ac.*` |
+| `phase5e-assistant-appliances.mjs` | 13 ca lệnh trợ lý cho tivi, quạt và hai điều hòa qua thẻ kế hoạch thật. `ONLY=key1,key2` chạy một phần | `phase5e-assistant-appliances-<RUN_ID>-run.json` |
+
+Lỗi chạy ghi vào `*-diagnostics.json` và ảnh kèm, không xóa. Đánh giá trợ lý dùng bộ định tuyến xác định, không phải nhà cung cấp LLM.

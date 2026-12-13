@@ -469,6 +469,16 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 - **Chọn đúng phần tử điều khiển.** `.first()` có thể trỏ vào điều hướng trùng tên; khoanh vùng theo thanh công cụ.
 - **Lỗi chỉ ở bản phát triển cần đối chứng với bản sản xuất** trước khi kết luận.
 
+## Bài học V6.1 (Phase 5E)
+
+- **Một quy tắc độ cao, một nơi.** Thân điều hòa và quạt đã cộng độ cao sàn, nhưng điểm đánh dấu thì không. Lỗi chỉ thấy khi so hai lớp với nhau. Cách sửa là một hàm chung đọc metadata tầng, không sửa từng thiết bị.
+- **Khung hình phải đưa được đối tượng vào.** Chụp khung phòng làm việc không thấy điểm đánh dấu không có nghĩa là điểm đánh dấu sai. Cần một khung nhìn khác hoặc so sánh điểm ảnh trên cùng một đường camera.
+- **Thiết lập kiểm thử phải đặt trạng thái xác định.** Nhiệt độ còn 24 °C từ lần chạy trước làm trợ lý đúng khi báo "đã ở đúng trạng thái", và ca kiểm thử bị coi là lỗi. Trước mỗi ca, đưa thiết bị về trạng thái đối lập với kỳ vọng.
+- **Trang trống không có `crypto.randomUUID`.** Lệnh REST từ trang `about:blank` lỗi trước khi trang kịp mở đúng địa chỉ. Mở trang ứng dụng trước khi gọi API.
+- **Đổi giữa bản đồ và màu phẳng cần tạo lại vật liệu.** Gắn `key` theo trạng thái để three.js dùng đúng bản đồ. Nếu thiếu, màn hình hiện màu trắng mà không có lỗi trên console.
+- **Bầu trời phải phủ toàn bộ canvas.** Khe đen ở đường chân trời là phần canvas chưa được vẽ, do sườn núi trũng xuống dưới đường chân trời.
+- **Chụp canvas, không chụp viewport.** Khung viewport cắt cảnh 3D ở 900 px và làm mất các điểm đánh dấu ở tầng lầu.
+
 ## Bài học V6.1 (Phase 5D)
 
 - **Kiểm tra vật thể trước khi thêm vật thể mới.** Thân điều hòa mới được đặt trong thân có sẵn, nên đèn trạng thái bị che và không thấy trên ảnh. Ảnh đo pixel cho thấy điều này; ảnh nhìn bằng mắt thì không. Cách sửa: dùng thân có sẵn làm chuẩn.

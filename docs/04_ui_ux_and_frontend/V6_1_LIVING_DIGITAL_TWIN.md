@@ -4602,11 +4602,11 @@ Thêm một điểm nhìn nội thất `wall` ("Tường tivi và điều hòa")
 
 ### 18.24.7 Giới hạn
 
-- Điều hòa phòng ngủ chính: thân máy và đèn trạng thái được cảnh vẽ, và màu theo chế độ được kiểm thử đơn vị. Chưa kiểm chứng hình ảnh trên trình duyệt, vì góc nhìn phòng ngủ chính ở tầm mắt không thấy bức tường đông. Ghi là chưa xác minh.
+- Điều hòa phòng ngủ chính: thân máy và đèn trạng thái được cảnh vẽ, và màu theo chế độ được kiểm thử đơn vị. Chưa kiểm chứng hình ảnh trên trình duyệt, vì góc nhìn phòng ngủ chính ở tầm mắt không thấy bức tường đông. Ghi là chưa xác minh. Cập nhật Phase 5E: vẫn chưa xác minh (mục 18.25.3).
 - Quạt: trạng thái quay và dừng đã kiểm chứng bằng pixel. Tốc độ quay không đo được trên SwiftShader.
-- Trợ lý và lệnh bằng ngôn ngữ tự nhiên cho tivi, quạt và điều hòa chưa được chạy trong phase này. Các lệnh trong kiểm chứng đi qua đường lệnh đã xác thực, không qua bộ định tuyến trợ lý.
+- Trợ lý và lệnh bằng ngôn ngữ tự nhiên cho tivi, quạt và điều hòa chưa được chạy trong phase này. Các lệnh trong kiểm chứng đi qua đường lệnh đã xác thực, không qua bộ định tuyến trợ lý. Cập nhật: đã chạy trong Phase 5E (mục 18.25.4).
 - Phần hiển thị không có kênh, phát lại, nhiệt độ trên thân máy, hay luồng gió. Các giá trị đó không được hỗ trợ hoặc không đo được.
-- Điểm đánh dấu (`DeviceMarkers3D`) đặt thiết bị tầng lầu theo độ cao tương đối, không cộng độ cao tầng. Đây là lỗi tiềm ẩn đã thấy trong mã. Chưa kiểm chứng trên hình ảnh. Không sửa trong Phase 5D vì nằm ngoài phạm vi; ghi để xử lý ở Phase 5E.
+- Điểm đánh dấu (`DeviceMarkers3D`) đặt thiết bị tầng lầu theo độ cao tương đối, không cộng độ cao tầng. Đây là lỗi tiềm ẩn đã thấy trong mã. Chưa kiểm chứng trên hình ảnh. Không sửa trong Phase 5D vì nằm ngoài phạm vi; ghi để xử lý ở Phase 5E. Cập nhật: đã sửa và kiểm chứng ở Phase 5E (mục 18.26.3).
 - Nhà mẫu (Legacy Home) không đổi: các thiết bị này chỉ được vẽ trong cảnh Living. `Apartment.tsx` đã có hình tivi và điều hòa riêng từ trước và không được chạm vào.
 
 ### 18.24.8 Kiểm thử
@@ -4620,3 +4620,194 @@ Thêm một điểm nhìn nội thất `wall` ("Tường tivi và điều hòa")
 ### 18.24.9 Quyết định và hồ sơ
 
 Quyết định C-5D-1 đến C-5D-4 nằm trong `reports/DECISION_REGISTER.md`. Các báo cáo trung tâm có mục ngắn về Phase 5D: `PROJECT_STATUS`, `PROJECT_SUMMARY`, `SYSTEM_WALKTHROUGH`, `LEARNING_GUIDE`.
+
+Phần hoàn tất Phase 5D và Phase 5E được ghi ở mục 18.25 và 18.26. Các giới hạn ở trên được cập nhật tương ứng.
+
+## 18.25 Hoàn tất Phase 5D: hình ảnh tivi, trợ lý và kiểm chứng điều hòa
+
+### 18.25.1 Tóm tắt điều hành
+
+Màn hình tivi khi đã xác nhận bật nay hiển thị một khung cảnh thiên nhiên được vẽ bằng mã, thay cho màu xanh phẳng. Màn hình tắt vẫn tối và trạng thái không xác định vẫn xám. Mười ba lệnh tiếng Việt cho tivi, quạt và hai điều hòa đã được chạy qua trang trợ lý thật. Lần chạy đầu đạt 12 trên 13 ca; ca còn lại lỗi do thiết lập kiểm thử, đã sửa và chạy lại riêng thì đạt. Điều hòa phòng ngủ chính chưa được xác minh bằng hình ảnh, vì góc nhìn hiện có không thấy thân máy. Đây là giới hạn đã ghi, không phải kết quả đạt. Phase 5D được chấp nhận cục bộ có điều kiện (mục 18.25.7).
+
+### 18.25.2 Màn hình tivi: khung cảnh được vẽ bằng mã
+
+**Đây là gì.** Một khung cảnh thiên nhiên (bầu trời, mặt trời, hai dải núi đồi và một hồ nước) được vẽ một lần lên canvas và lưu lại để dùng chung. Mã nằm trong `web/src/twin/livingScreenContent.ts`.
+
+**Vì sao cần.** Màu xanh phẳng không thể hiện trạng thái "đang bật có nội dung". Yêu cầu Phase 5D yêu cầu nội dung thực tế, nhưng không tải ảnh từ bên ngoài vì ba lý do: chưa có tệp có giấy phép đã kiểm chứng, tránh phụ thuộc mạng, và chưa đo được chi phí video trên trình duyệt. Cách vẽ bằng mã giống ngoại cảnh cửa sổ đã có (`livingExterior.ts`).
+
+**Cách hoạt động.**
+
+| Trạng thái đã xác nhận | Màn hình hiển thị | Ghi chú |
+|---|---|---|
+| Bật (`on`) | Khung cảnh được vẽ, màu trắng nhân với bản đồ | Đèn màn hình giữ nguyên cường độ 3 cd |
+| Tắt (`off`) | Màu tối `#06080f`, không có bản đồ | Giữ màu tối như yêu cầu |
+| Không xác định, cũ, ngoại tuyến (`unknown`) | Màu xám `#262b36`, không có bản đồ | Không bao giờ hiện như tắt |
+
+Khi chuyển giữa bản đồ và màu phẳng, vật liệu được tạo lại bằng `key` theo trạng thái. Nếu không, three.js không gắn bản đồ mới (xem lần chẩn đoán t2 bên dưới).
+
+**Vị trí trong hệ thống.** Chỉ đọc trạng thái đã xác nhận từ `LivingAppliances3D.tsx`. Không gửi lệnh, không đổi trạng thái.
+
+**Lịch sử chẩn đoán (giữ làm bằng chứng).**
+
+| Lần chạy | Kết quả | Nguyên nhân và cách xử lý |
+|---|---|---|
+| `t1` | Không đạt: màn hình không đổi | Trang không nhận realtime do thiếu `SMARTHOME_ALLOWED_ORIGINS`. Đã cấu hình khi chạy, không đổi mã |
+| `t2` | Màn hình trắng khi bật | Vật liệu không gắn bản đồ sau khi đổi trạng thái. Sửa bằng `key` theo trạng thái |
+| `t3` | Có một khe đen ở đường chân trời | Bầu trời chỉ phủ tới 62% chiều cao, còn khe hở khi sườn núi trũng xuống. Sửa bằng cách phủ toàn bộ canvas |
+| `t4` | Đạt (bằng chứng cuối) | Ảnh giữa trưa, ban đêm và sau khi tắt |
+
+**Bằng chứng.** `phase5e-t4-tv-1-on-midday.png`, `phase5e-t4-tv-2-on-night.png`, `phase5e-t4-tv-3-off-night.png`. Nội dung đọc đúng chiều (mặt trời ở góc phải trên, không bị lật ngược). Đây là kiểm tra bằng mắt, chưa đo pixel.
+
+**Giới hạn.**
+
+- Đây là hình vẽ, không phải ảnh chụp và không phải video. Không có kênh, âm lượng, phát lại; thiết bị không hỗ trợ các giá trị đó.
+- Nội dung không đổi theo giờ mô phỏng. Ban đêm chỉ đổi ánh sáng xung quanh.
+- Điểm đánh dấu thiết bị nằm đúng tâm màn hình và che một phần hình (xem mục 18.26.4).
+
+### 18.25.3 Điều hòa phòng ngủ chính: chưa xác minh hình ảnh
+
+**Đã làm.** Mở "Phòng ngủ chính" bằng camera ngang mắt của phòng, tắt rồi bật điều hòa ở chế độ làm mát, chụp khung 3D. Mã: `web/qa/phase5e-master-ac.mjs`.
+
+**Kết quả.** Ảnh `phase5e-m1-master-ac-1-off.png` và `phase5e-m1-master-ac-2-on-cool.png` cho thấy đúng phòng ngủ, giường, rèm và các điểm đánh dấu tầng lầu đã nằm đúng độ cao (mục 18.26.3). Thân điều hòa không nằm trong khung, vì điều hòa gắn trên bức tường đông và camera phòng nhìn về tâm phòng.
+
+**Vì sao không sửa ngay.** Camera xem nội thất hiện chỉ có điểm nhìn ở tầng trệt (`livingCamera.ts`), và kiểm thử ràng buộc mọi điểm nhìn nằm trong phòng khách. Thêm điểm nhìn cho tầng lầu cần quyết định về cách hiển thị tầng khi nhìn từ bên trong. Quyết định đó thuộc Phase 5E.
+
+**Trạng thái:** chưa xác minh hình ảnh. Trạng thái và màu chế độ được kiểm thử đơn vị (`livingAppliances.test.ts`).
+
+### 18.25.4 Trợ lý với tivi, quạt và điều hòa
+
+Các lệnh được gõ vào trang trợ lý thật. Khi trợ lý trả về thẻ kế hoạch, script bấm nút "Thực hiện" của chính thẻ đó. Sau đó script đọc giá trị xác nhận qua REST và kiểm tra luồng realtime có mang giá trị đó không. Mã: `web/qa/phase5e-assistant-appliances.mjs`.
+
+```mermaid
+flowchart LR
+  U[Người dùng gõ lệnh] --> R[Bộ định tuyến xác định]
+  R -->|kế hoạch| C[Thẻ kế hoạch: Được phép]
+  C -->|Thực hiện| G[Cổng quản trị và thực thi]
+  G --> V[Xác minh và trạng thái xác nhận]
+  V --> REST[REST: giá trị xác nhận]
+  V --> RT[Realtime: luồng sự kiện]
+  RT --> D[2D và 3D]
+  R -->|không hỗ trợ| X[Từ chối, không tạo kế hoạch]
+```
+
+| Ca | Lệnh | Kỳ vọng | Kết quả | Realtime |
+|---|---|---|---|---|
+| `tv-on` | Bật tivi phòng khách | Kế hoạch, bật | Đạt: tắt → bật | Không nhận được trong lần chạy này (`ap2`) |
+| `tv-off-paraphrase` | Làm ơn tắt cái tivi giúp mình | Kế hoạch, tắt | Đạt | Có |
+| `tv-volume-unsupported` | Tăng âm lượng tivi lên 20 | Từ chối | Đạt: không kế hoạch, không đổi | — |
+| `tv-channel-unsupported` | Chuyển tivi sang kênh VTV3 | Từ chối | Đạt | — |
+| `fan-on` | Bật quạt phòng làm việc | Kế hoạch, bật | Đạt | Có |
+| `fan-off` | Tắt quạt phòng làm việc | Kế hoạch, tắt | Đạt | Có |
+| `fan-speed-unsupported` | Đặt quạt phòng làm việc mức 3 | Từ chối | Đạt | — |
+| `ac-living-on` | Bật điều hòa phòng khách | Kế hoạch, bật | Đạt | Có |
+| `ac-master-on` | Mở máy lạnh phòng ngủ chính | Kế hoạch, bật | Đạt | Có |
+| `ac-master-off` | Tắt điều hòa phòng ngủ chính | Kế hoạch, tắt | Đạt | Có |
+| `ac-master-temp` | Đặt điều hòa phòng ngủ chính 24 độ | Kế hoạch, 24 °C | Lần `ap2` lỗi do thiết lập (nhiệt độ đã sẵn 24 °C, trợ lý báo "đã đúng, không gửi lệnh" là đúng). Lần `ap4` có thiết lập 22 °C: đạt, xác nhận 24 °C | Có |
+| `ac-ambiguous-room` | Bật điều hòa | Hỏi phòng nào | Đạt: "Bạn muốn bật điều hòa phòng nào?" | — |
+| `ac-heat-mode-unsupported` | Chuyển điều hòa phòng khách sang chế độ sưởi | Từ chối | Đạt: chế độ sưởi không có trong danh sách hỗ trợ | — |
+
+**Cách đọc.** "Đạt" nghĩa là kết quả khớp kỳ vọng và giá trị trên máy chủ đúng. Thẻ kế hoạch hiện "Được phép" và thời hạn hết hạn, nên bước phê duyệt và quản trị hiển thị với người dùng.
+
+**Từ chối và thất bại.** Lệnh bị từ chối không tạo kế hoạch và không đổi giá trị. Với lệnh không hỗ trợ, trợ lý trả lời chung: "Yêu cầu này cần trợ lý AI, hiện chưa bật." Thông điệp này không nói rõ lý do (ví dụ tivi không có âm lượng). Đây là giới hạn ghi cho Phase 6 (mục 18.26.4), không thêm luật cụm từ.
+
+**Ủy quyền và thất bại khi thực thi** không được kiểm trong trình duyệt ở phiên này. Các kiểm thử backend cô lập có sẵn (`tests/unit/test_policy.py`, `test_execution.py`, `test_approval_center.py`) đã chạy trong bộ kiểm thử đầy đủ và đạt (mục 18.25.6).
+
+**Phạm vi xác thực.** Đây là kiểm chứng bộ định tuyến xác định trên trang thật. Không phải kiểm chứng nhà cung cấp LLM bên ngoài. Mọi kết luận về chất lượng mô hình ngôn ngữ đều để lại cho Phase 6.
+
+### 18.25.5 Trạng thái xác nhận, không xác định, cũ và ngoại tuyến
+
+Quy tắc được kiểm trong `livingAppliances.test.ts` (11 kiểm thử): trạng thái cũ, không xác định, ngoại tuyến đều cho `unknown`; lệnh đang chờ không đổi trạng thái vẽ; góc quạt và màu chế độ đúng. Các điểm đánh dấu dùng cùng quy tắc (`markerStateOf`). Chưa có kiểm chứng trình duyệt riêng cho trạng thái cũ và ngoại tuyến; ghi là kiểm thử đơn vị.
+
+### 18.25.6 Kiểm thử và bằng chứng
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `npx vitest run` | 60 tệp, 598 kiểm thử, đạt (587 trước lượt này, cộng 7 kiểm thử điểm đánh dấu và 4 kiểm thử nội dung màn hình) |
+| `npx tsc --noEmit` | Đạt |
+| `npx vite build` | Đạt |
+| `python -m pytest` (đầy đủ) | 1909 đạt, 271 bỏ qua, 20 lỗi. Cả 20 lỗi do Windows không cho tạo thư mục tạm của pytest (`PermissionError`), không liên quan mã. Chạy lại ba tệp bị lỗi với `--basetemp` trỏ tới thư mục ghi được: 102 đạt, 1 bỏ qua |
+| `tests/unit/test_docs.py` | 243/243 đạt |
+| `eval/scripts/run_eval.py` | 60/61 theo kỳ vọng lịch sử; 61/61 theo chính sách V6 hiện tại (ca cũ được kiểm theo kỳ vọng hiện tại) |
+| `eval/scripts/run_conversation_eval.py --provider mocked` | 54/57. Ba ca lỗi là `indirect-02`, `indirect-03`, `multi-01`, đã ghi trong mục xác minh hội thoại (`docs/08_quality_assurance/V6_CONVERSATIONAL_VERIFICATION.md`). Bộ dữ liệu được ghim hash nên không đổi. Chưa chạy nhà cung cấp thật |
+
+**Bằng chứng đã giữ** (tiền tố `phase5e-`, trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/`): `t1` đến `t4` (tivi), `ap1` đến `ap4` (trợ lý; `ap1` có lỗi trình tự kiểm thử, `ap2` là lần chạy đầy đủ), `m1` (điều hòa phòng ngủ chính), `b1` và `a1` (điểm đánh dấu tầng lầu, mục 18.26.3). Các lần chạy lỗi được giữ và ghi rõ.
+
+### 18.25.7 Quyết định Phase 5D
+
+Phase 5D được chấp nhận cục bộ **có điều kiện**:
+
+- **Đạt:** màn hình tivi có nội dung khi bật, tối khi tắt, xám khi không rõ; quạt và điều hòa theo trạng thái đã xác nhận; mười ba lệnh trợ lý chạy qua trang thật; không có lệnh nào từ hiển thị; không đổi trạng thái khi không có lệnh.
+- **Chưa đạt:** xác minh hình ảnh thân điều hòa phòng ngủ chính (C-5D-6). Điều kiện này được mở lại cùng với góc nhìn tầng lầu ở Phase 5E.
+
+Chủ dự án có thể yêu cầu đóng điều kiện này trước khi coi Phase 5D hoàn tất hẳn.
+
+## 18.26 Phase 5E: kiểm toán và sửa điểm đánh dấu tầng lầu
+
+### 18.26.1 Tóm tắt điều hành
+
+Phase 5E mới ở giai đoạn đầu. Đã làm: sửa một lỗi trực quan đã xác nhận bằng ảnh trước và sau (điểm đánh dấu của thiết bị tầng lầu nằm dưới sàn 3,2 m), và kiểm toán một phần các thiết bị Living. Chưa làm: kiểm toán đầy đủ chất lượng, ánh sáng phòng ngủ, ánh sáng và rèm theo thời gian, cảnh có nhiều thiết bị. Trạng thái: **đang thực hiện**.
+
+### 18.26.2 Kiểm toán: bảng trạng thái
+
+| Khu vực | Trạng thái | Bằng chứng | Ghi chú |
+|---|---|---|---|
+| Điểm đánh dấu tầng lầu | Đã sửa, đã kiểm chứng ảnh | `b1` và `a1` | Mục 18.26.3 |
+| Tivi (hình ảnh, ngày và đêm, tắt) | Đã kiểm chứng ảnh | `t4` | Mục 18.25.2 |
+| Quạt trần | Đã có từ Phase 5D | Mục 18.24.5 | Không đo lại tốc độ; không có tốc độ |
+| Điều hòa phòng khách | Đã kiểm chứng trạng thái và đèn | Mục 18.24.5 | Ảnh thân máy có sẵn |
+| Điều hòa phòng ngủ chính | **Chưa xác minh hình ảnh** | `m1` | Camera không thấy thân máy |
+| Ánh sáng ban ngày, đêm và rèm | Không kiểm toán lại | Mục 18.20 và 18.22 | Để lại cho đợt sau |
+| Chất lượng (preset) | Không kiểm toán | — | Để lại cho đợt sau |
+| Ánh sáng phòng ngủ yếu | Đã ghi giới hạn từ Phase 5C | Mục 18.20.4 | Chưa đo lại |
+| Trạng thái kết nối | Đã xác nhận lỗi cấu hình | Mục 18.26.4 | Không đổi mã |
+| Nhà Legacy | Không kiểm toán | — | Không thuộc phạm vi Phase 5E này |
+
+### 18.26.3 Sửa điểm đánh dấu tầng lầu
+
+**Lỗi.** Hợp đồng thiết bị (`livingHomeContract.json`) lưu độ cao điểm đánh dấu theo tầng, ví dụ `lh-ac-master` ở độ cao 2,35 m. Cảnh 3D đặt điểm đánh dấu tại đúng số đó, không cộng độ cao sàn tầng lầu (3,2 m). Vì vậy điểm đánh dấu của mọi thiết bị tầng lầu nằm dưới sàn và bị che. Thân điều hòa, quạt và cảnh vẽ thiết bị (`LivingAppliances3D.tsx`) thì đã cộng đúng, nên lỗi chỉ nằm ở điểm đánh dấu.
+
+**Sửa.**
+
+- `houseModel.ts`: thêm `floorElevationOfRoom`, đọc độ cao sàn từ metadata tầng chuẩn (`LIVING_HOME.floors`).
+- `livingMarkers.ts`: thêm `markerScenePosition`, cộng độ cao sàn của phòng vào độ cao tương đối. Không hard-code độ cao từng thiết bị.
+- `LivingHouse3D.tsx`: điểm đánh dấu được đặt bằng `markerScenePosition`. Bản đồ 2D chỉ dùng toạ độ ngang nên không đổi.
+
+```mermaid
+flowchart LR
+  C[Hợp đồng: độ cao tương đối] --> M[sceneMarkers: giữ at]
+  M --> P[markerScenePosition]
+  F[LIVING_HOME.floors: elevation] --> P
+  P --> S[DeviceMarkers3D: vị trí cảnh]
+```
+
+**Thiết bị bị ảnh hưởng.** Theo hợp đồng, các thiết bị tầng lầu là `lh-ac-master`, `lh-fan-study`, `lh-light-master-bedside-a`, `lh-light-master-bedside-b`, `lh-light-master-ceiling`, `lh-light-bedroom2-bedside`, `lh-curtain-master`, `lh-curtain-bedroom2`. Kiểm thử đơn vị kiểm tra từng thiết bị hợp đồng nằm trên sàn của nó.
+
+**Kiểm chứng.** Cùng một đường camera, chụp khung 3D trước (`b1`) và sau (`a1`):
+
+- Trước sửa: khung tầng lầu không có điểm đánh dấu nào hiện ra trên các thiết bị tầng lầu.
+- Sau sửa: các điểm đánh dấu xanh xuất hiện ở các vị trí thiết bị tầng lầu. So sánh điểm ảnh cho thấy 197 điểm ảnh thay đổi, tất cả nằm trong một vùng nhỏ ở phần trên giữa khung; phần còn lại của khung giữ nguyên.
+- Khung phòng làm việc ở tầm mắt (`b1`, `a1`) không đưa quạt vào khung, nên không kiểm chứng được điểm đánh dấu quạt bằng khung này. Quạt được kiểm chứng trong khung tầng lầu.
+
+**Kiểm thử.** `livingMarkers.test.ts`: 7 kiểm thử (tầng trệt không đổi, tầng lầu cộng 3,2 m, toạ độ ngang không đổi, mọi thiết bị hợp đồng nằm trên sàn, các thiết bị tầng lầu được cộng đúng).
+
+### 18.26.4 Vấn đề đã thấy, chưa sửa
+
+| Mã | Vấn đề | Bằng chứng | Hướng xử lý |
+|---|---|---|---|
+| P5E-1 | Điểm đánh dấu tivi che giữa màn hình. Điểm nằm đúng vị trí thiết bị, nhưng che phần chính của hình ảnh | `t4` | Cần quy tắc hiển thị điểm đánh dấu trong đợt thiết kế đánh dấu. Không dời bằng hard-code |
+| P5E-2 | Không có góc nhìn thân điều hòa phòng ngủ chính. Camera phòng nhìn về tâm phòng | `m1` | Thêm điểm nhìn tầng lầu, quyết định cách hiển thị tầng khi nhìn từ bên trong |
+| P5E-3 | Thông báo chung khi lệnh không hỗ trợ không nói lý do | `ap2` | Phase 6: thông điệp theo năng lực của thiết bị, không thêm luật cụm từ |
+| P5E-4 | Trang QA mất realtime nếu thiếu `SMARTHOME_ALLOWED_ORIGINS`. Lỗi này đã thấy lại và được cấu hình khi chạy. Ghi lại theo C-5B-10 | `t1` | Chỉ là cấu hình chạy thử |
+| P5E-5 | Lệnh tivi đầu tiên trong `ap2` không có luồng realtime trong 5 giây. Trạng thái REST đúng | `ap2` | Có thể do giới hạn bắt tay WebSocket theo IP (C-5C-10). Chưa xác minh nguyên nhân |
+
+### 18.26.5 Kiểm thử và bằng chứng Phase 5E
+
+Kiểm thử trong mục 18.25.6 áp dụng cho cả Phase 5E. Thêm vào đó: 7 kiểm thử điểm đánh dấu và 4 kiểm thử nội dung màn hình. Bằng chứng nằm trong `docs/04_ui_ux_and_frontend/assets/v6-1-living/` với tiền tố `phase5e-`.
+
+**Ghi chú về lần chụp thử.** Hai lần chụp đầu tiên của chính phiên này (`m0`) chụp khung hình cắt, không đưa cả cảnh vào, và đã bị xóa trước khi commit. Lần chạy `t1` đến `t3` và `ap1` là chẩn đoán có lỗi đã biết, được giữ theo chính sách bằng chứng.
+
+### 18.26.6 Trạng thái
+
+- Đã đóng: sửa điểm đánh dấu tầng lầu (`9a9b4af`); nội dung màn hình tivi (`c1298c0`).
+- Đang mở: P5E-1 đến P5E-5 (mục 18.26.4), điều kiện C-5D-6, và phần kiểm toán còn lại (chất lượng, ánh sáng phòng ngủ, ánh sáng và rèm theo thời gian, cảnh nhiều thiết bị).
+- Phase 5E **chưa hoàn tất**.

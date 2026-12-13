@@ -98,6 +98,10 @@ Rèm phòng khách, phòng ngủ khách, phòng ngủ chính và phòng ngủ th
 
 Rèm đổi đích đúng giữa chuyển động, giữ đúng sau chuyển 2D/3D, chuyển nhà và chuyển tầng. Khách bị từ chối không đổi gì. Phase 5C chưa đóng; xem [mục 18.22](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
 
+## V6.1 Phase 5E (đang thực hiện) — điểm đánh dấu tầng lầu và màn hình tivi (2026-12-13)
+
+Điểm đánh dấu thiết bị tầng lầu được đặt đúng độ cao sàn, thay vì nằm dưới sàn và bị che. Màn hình tivi khi bật hiện một khung cảnh được vẽ bằng mã. Trợ lý chạy được các lệnh tivi, quạt và điều hòa trên trang thật. Phase 5E chưa hoàn tất; xem [mục 18.26](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
+
 ## V6.1 Phase 5D — tivi, quạt và điều hòa (2026-12-13)
 
 Ba nhóm thiết bị được thêm vào cảnh Living: màn hình tivi sáng khi bật, quạt quay khi bật và dừng khi tắt, đèn trạng thái điều hòa theo chế độ. Hiển thị chỉ đọc trạng thái đã xác nhận. Xem [mục 18.24](../docs/04_ui_ux_and_frontend/V6_1_LIVING_DIGITAL_TWIN.md).
