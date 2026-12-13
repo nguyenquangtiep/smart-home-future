@@ -289,3 +289,30 @@ sequenceDiagram
 - Một lỗi quota không được bắt trong vòng lặp; nếu bắt, người dùng sẽ thấy kế hoạch rỗng thay vì thông báo quota.
 
 **Giới hạn.** Giới hạn token kiểm tra trước mỗi lượt, nên một lượt có thể vượt một lần. Hạn mức cứng nằm ở quota.
+
+## Ý định, phân giải và xác nhận (Phase 6B, 2026-12-13)
+
+**Đọc phần này trước.** Trước Phase 6B, một kế hoạch do mô hình đề xuất chỉ chạy khi câu nói có động từ điều khiển trong danh sách cố định và nêu tên thiết bị. Từ Phase 6B, mô hình trước tiên khai một **khung ý định** qua công cụ chỉ đọc `declare_intent`. Máy chủ phân giải khung đó thành thiết bị cụ thể từ dữ liệu tươi của nhà, rồi cổng theo rủi ro quyết định bước nào chạy ngay, bước nào phải xác nhận. Sơ đồ đầy đủ nằm trong [ADR 0015](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md), mục 5.
+
+**Ví dụ thực tế trong nhà demo.** Người dùng nói "Trong nhà nóng quá, làm cho mát bớt đi":
+
+1. Mô hình gọi `declare_intent` với `basis=inferred`, phạm vi là các thiết bị có điều khiển bật tắt.
+2. Công cụ trả về các ứng viên và các thiết bị bị loại kèm lý do. Nếu đèn phòng khách đang tắt và trạng thái đáng tin, nó được ghi là "đã ở trạng thái yêu cầu", không bị coi là lỗi.
+3. Mô hình đề xuất kế hoạch. Mọi bước phải nằm trong tập ứng viên; bước ngoài tập bị từ chối.
+4. Vì yêu cầu là suy ra, kế hoạch **không chạy** mà được đề nghị xác nhận kèm thiết bị, giá trị và các thiết bị bị loại.
+
+**Các trường hợp phân biệt được.**
+
+| Tình huống | Câu trả lời của hệ thống |
+|---|---|
+| Nhà không có thiết bị điều khiển được việc đó | Nêu rõ là nhà chưa có thiết bị phù hợp (không nói "trợ lý AI đang tắt") |
+| Thiết bị chưa có trạng thái tươi | Không đoán; hỏi lại khi có trạng thái |
+| Mọi thiết bị đã ở trạng thái yêu cầu | Cho biết không cần thay đổi gì |
+| Yêu cầu có điều kiện ("khi trời tối…") | Chỉ là gợi ý; không chạy gì |
+| Yêu cầu gọi tên một thiết bị, đúng một thiết bị | Chạy qua chính sách hiện có |
+| Yêu cầu gọi tên hai thiết bị trở lên | Đề nghị xác nhận |
+| Yêu cầu liên quan đến khóa cửa | Không bao giờ chạy theo lời nói |
+
+**Điều không thay đổi.** Chính sách, phân quyền, kiểm tra trạng thái khi thực thi, nhật ký và luồng xác minh của `control/` đều giữ nguyên. Công cụ `declare_intent` không thay đổi thiết bị. Mô hình không có công cụ thực thi.
+
+**Giới hạn cần biết.** Phân giải và cổng là xác định, nên kiểm thử đáng tin ở mức này. Việc mô hình hiểu đúng câu nói tiếng Việt chưa được kiểm chứng với mô hình thật. Bộ định tuyến xác định vẫn trả lời trước với một số câu (điều kiện, loại trừ, một số truy vấn), nên các câu đó không tới mô hình.

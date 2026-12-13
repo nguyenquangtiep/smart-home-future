@@ -327,3 +327,40 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 **Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook, rồi chạy script có cờ xác nhận. Đồng thời quyết ba điểm của đề xuất 6B.
 
+## V6.1 Phase 6B — ý định ngữ nghĩa, phân giải và xác nhận theo rủi ro (cục bộ, 2026-12-13)
+
+**Quyết định kiến trúc.** [ADR 0015](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md), trạng thái *Accepted locally* ở mức hạ tầng và kiểm thử giả lập. Hiểu ngữ nghĩa thật vẫn **chưa kiểm chứng**.
+
+**Đã làm.**
+- Khung ý định `IntentFrame` (`agent/intent.py`), được khai qua công cụ chỉ đọc `declare_intent`. Khung bị từ chối nếu thừa trường hoặc có id không thuộc nhà.
+- Bộ phân giải xác định (`agent/resolver.py`): chọn theo phòng, tầng, loại, khả năng, loại trừ và trạng thái; chỉ đọc trạng thái tươi. Có lý do riêng cho đã đạt, chưa đủ dữ liệu, không khớp và không hỗ trợ.
+- Cổng theo rủi ro (`agent/gate.py`, `planner.py`): chạy ngay chỉ khi là lệnh rõ tên, đúng một thiết bị, không nhạy cảm, hoặc khi chấp nhận đúng đề nghị đã lưu. Suy ra, nhiều thiết bị và nhóm động luôn xác nhận. Khóa và cửa không chạy theo lời nói.
+- Tool mode không chạy kế hoạch thiếu khung hợp lệ.
+- Quyết định của chủ dự án được ghi ở C-6B-1 và C-6B-2. C-6A-18 đã được giải quyết.
+
+**Kiểm thử (mô hình giả lập có kịch bản, kiểm tra xác định).** `tests/unit/test_intent_resolution_6b.py`: 33 ca, đạt 33/33. Bao gồm: khung và id ngoài nhà; trạng thái cũ không được đọc là bật hoặc tắt; loại trừ bị giữ kể cả khi mô hình đề xuất; điều kiện chỉ là tư vấn; truy vấn không đổi gì; khả năng không hỗ trợ; yêu cầu không rõ được hỏi lại; khóa không chạy theo lời; khách không leo quyền; nhà khác không được chọn; kế hoạch không có khung không chạy; lệnh rõ tên một thiết bị chạy; hai thiết bị bị giữ; đề nghị đã chấp nhận chạy đúng; trạng thái thay đổi làm đề nghị không khớp.
+
+**Kết quả kiểm thử đầy đủ (chạy lại sau thay đổi cuối).**
+
+| Bộ kiểm thử | Kết quả | Ghi chú |
+|---|---|---|
+| Backend đầy đủ (`--basetemp` ghi được) | 2029 đạt, 271 bỏ qua, 0 thất bại, 0 lỗi | Bỏ qua: cần PostgreSQL hoặc chỉ chạy trên POSIX; **không tính là đạt** |
+| Tài liệu | 253 đạt | Tăng 2 so với 251 do ADR 0015 và tài liệu mới |
+| Đánh giá xác định | 61/61 theo chính sách hiện tại; 60/61 theo kỳ vọng lịch sử | Không sửa kỳ vọng |
+| Đánh giá hội thoại giả lập | 54/57 | Ba ca thất bại đã biết: `indirect-02`, `indirect-03`, `multi-01` |
+| Ruff check và format | Đạt | Trên `src`, `tests`, `eval/scripts` |
+
+Đối chiếu số lượng: 1994 (6A) → 2029 = +35 = 33 ca 6B + 2 ca tài liệu. Bằng chứng hội thoại giả lập: `eval/results/phase6b_mocked_conversation_2026-12-13.json`.
+
+**Không chạy lại.** Vitest và TypeScript không chạy lại vì không có thay đổi giao diện. Mốc gần nhất là Vitest 615/615 ở Phase 5E.
+
+**Chưa làm hoặc chưa kiểm chứng.**
+- Hiểu ngữ nghĩa thật với mô hình thật: **chưa kiểm chứng**. Không có khóa được ủy quyền. Yêu cầu này vẫn là yêu cầu phát hành.
+- Bộ đánh giá ngữ nghĩa riêng với cách nói tiếng Việt chưa thấy trước: **chưa có dữ liệu có nhãn**. Hiện chỉ có ca đơn vị.
+- Ba ca hội thoại giả lập vẫn thất bại. Mô hình giả lập của bộ đánh giá không phát khung nên 6B không thay đổi kết quả này.
+- Prompt injection trong kết quả công cụ: **chưa có kiểm thử riêng**.
+- Bộ định tuyến xác định trả lời trước với một số câu (điều kiện, loại trừ, truy vấn không có thiết bị, "KHÓA CỬA"). Hành vi có sẵn, không đổi.
+- Giao diện xác nhận riêng cho đề nghị suy ra: chưa có.
+
+**Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook để chạy bảy kịch bản với mô hình thật. Song song, xây bộ đánh giá ngữ nghĩa có nhãn. Chưa bắt đầu Phase 6C (bộ nhớ hội thoại) hay 6D (cá nhân hóa), theo yêu cầu.
+

@@ -514,3 +514,23 @@ Chi tiết và số liệu: [V6.1, mục 18.19](../docs/04_ui_ux_and_frontend/V6
 **Một bài kiểm thử yếu là một bài kiểm thử vô dụng.** Bản đầu của một kiểm thử chấp nhận ba trạng thái khác nhau. Khi sửa, kiểm thử đã ghi đúng kết quả thật: câu hỏi làm rõ, không có bước, không chạy. Hãy khẳng định kết quả cụ thể.
 
 **Ghi ADR trước khi sửa lõi.** Phase 6A đã vi phạm thứ tự này: một phần mã được viết trước ADR. Tài liệu ghi lại điều đó, không che giấu. Bài học: khi yêu cầu có thứ tự, hãy tạo ADR trước khi chạm vào tệp đầu tiên.
+
+## Bài học V6.1 (Phase 6B, 2026-12-13)
+
+**Thay cổng, đừng xóa cổng.** Cổng từ vựng cũ chặn các yêu cầu gián tiếp, nhưng cũng là lớp an toàn. Thay vì xóa, Phase 6B đặt một khung có cấu trúc và kiểm tra xác định ở chỗ đó. Kết quả giữ được an toàn và bỏ được điều kiện "phải nói đúng từ".
+
+**Dữ liệu tươi không phải là dữ liệu đúng.** Một giá trị cũ, chưa biết hoặc ngoại tuyến vẫn có thể được hiển thị như "bật" hoặc "tắt". Quy tắc đơn giản là chỉ đọc giá trị tươi. Khi thiết bị chưa rõ trạng thái, hệ thống hỏi lại, không kết luận "đã xong". Thiết bị chưa rõ có thể chính là thiết bị cần thay đổi.
+
+**Con số tự khai không phải là bằng chứng.** Mô hình có thể khai độ tự tin. Phase 6B ghi nhận con số đó để xem xét, nhưng không để nó quyết định gì. Quyết định dựa trên kiểm tra mà máy chủ tự làm.
+
+**Một kiểm thử yếu có thể che lỗi.** Một kiểm thử ghi "kết quả là không có hoặc không khớp" đã che trường hợp "đã ở trạng thái yêu cầu" trong nhà demo. Khi siết kỳ vọng, trường hợp này lộ ra và được xử lý riêng. Bài học: viết kỳ vọng cụ thể, và kiểm tra danh sách không rỗng trước khi khẳng định trên nó.
+
+**Review tìm được lỗ hổng mà kiểm thử chưa bắt.** Sau khi cổng đã chạy, rà soát mã phát hiện hai đường có thể chạy kế hoạch nhiều thiết bị: lệnh gọi tên hai thiết bị vẫn đi qua cổng từ vựng cũ, và kế hoạch thiếu khung vẫn rơi về cổng cũ. Cả hai được sửa, và có kiểm thử riêng. Bài học: sau khi thêm một lớp kiểm tra mới, rà lại mọi đường cũ có thể bỏ qua nó.
+
+**Trạng thái chưa biết không được gộp vào "không có".** Khi thiết bị chưa rõ trạng thái cùng với thiết bị đã tắt, kết quả ban đầu là "không khớp". Thiết bị chưa rõ có thể chính là thiết bị cần thay đổi, nên kết quả đúng là "chưa đủ dữ liệu" và hệ thống hỏi lại.
+
+**Dùng id thật khi kiểm thử phạm vi.** Một kiểm thử dùng `living-room` thay vì id thật `room-living` đã kiểm tra một phòng không tồn tại. Kết quả "không khớp" trông hợp lý nên dễ bị bỏ qua. Lấy id từ nhà demo, không đoán.
+
+**Tool mode phải chặn khi thiếu căn cứ.** Nếu mô hình bỏ qua bước khai ý định, đường cũ vẫn có thể chạy kế hoạch nhiều thiết bị. Phase 6B đặt quy tắc: trong tool mode, không có khung hợp lệ thì không chạy. Đây là ví dụ của việc đóng đường thoát khi thêm lớp mới.
+
+**Phân biệt đường xác định và đường mô hình.** Nhiều câu của kịch bản AI-CTX-01 được bộ định tuyến xác định trả lời trước, nên mô hình không được gọi. Kiểm thử ghi nhận điều này riêng, và đường mô hình được kiểm thử bằng `use_router=False`. Không ghi "mô hình đã xử lý đúng" khi thực ra mô hình chưa chạy.

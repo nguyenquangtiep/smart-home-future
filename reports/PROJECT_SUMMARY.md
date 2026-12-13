@@ -138,3 +138,15 @@ Phase 6A đã được kiểm kê và đề xuất ([tài liệu](../docs/06_ai_
 **Chưa kiểm chứng.** Mô hình thật. Mọi con số về chất lượng hiểu câu nói là từ kịch bản giả lập và không được xem là bằng chứng về mô hình thật.
 
 **Giới hạn đã biết.** Xem mục "Giới hạn còn lại" trong [báo cáo tiến độ](PROJECT_STATUS.md). Ba ca hội thoại đã biết vẫn thất bại. Không thêm cụm từ mới để đạt điểm.
+
+## V6.1 Phase 6B — ý định ngữ nghĩa, phân giải và xác nhận theo rủi ro (2026-12-13)
+
+**Đã có gì.** Cổng ý định chỉ cho chạy kế hoạch khi câu nói có động từ cố định và tên thiết bị đã được thay bằng ba lớp: khung ý định được mô hình khai qua công cụ chỉ đọc; bộ phân giải xác định chọn thiết bị từ dữ liệu tươi của nhà; cổng theo rủi ro quyết định chạy ngay hay đề nghị xác nhận. Chi tiết và quyết định nằm trong [ADR 0015](../docs/03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md).
+
+**Đúng với yêu cầu chủ dự án.** Xác nhận theo rủi ro, không theo số thiết bị. Yêu cầu suy ra luôn xác nhận. Nhiều thiết bị luôn xác nhận. Khóa và cửa không bao giờ chạy theo lời nói. Xác nhận gắn với đúng kế hoạch đã kiểm tra.
+
+**Chưa có.** Hiểu ngữ nghĩa thật với mô hình thật (không có khóa được ủy quyền). Bộ đánh giá ngữ nghĩa riêng với các cách nói tiếng Việt chưa thấy trước. Giao diện xác nhận riêng cho đề nghị suy ra. Điều kiện theo lịch hay cảnh. Ba ca hội thoại giả lập `indirect-02`, `indirect-03`, `multi-01` vẫn thất bại.
+
+**Kiểm thử và kết quả** được ghi trong [báo cáo tiến độ](PROJECT_STATUS.md), có tách riêng kiểm thử xác định, mô hình giả lập và mô hình thật.
+
+**Việc tiếp theo.** Chủ dự án đặt khóa cục bộ theo runbook để chạy bảy kịch bản với mô hình thật. Song song, xây bộ đánh giá ngữ nghĩa có nhãn các cách nói chưa thấy trước.

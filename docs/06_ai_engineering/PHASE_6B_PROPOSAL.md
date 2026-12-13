@@ -2,7 +2,9 @@
 
 > **Tóm tắt điều hành.** Phase 6A cho mô hình quyền đọc nhà và đề xuất kế hoạch, nhưng cổng ý định vẫn đòi hỏi câu nói phải nêu tên thiết bị bằng từ vựng cố định. Vì vậy các yêu cầu gián tiếp và đa thiết bị bị mất ngay tại cổng, dù mô hình đề xuất đúng. Phase 6B đề xuất thay cơ chế này bằng ba bước: mô hình diễn giải yêu cầu thành **khung ý định có cấu trúc** (không phải kế hoạch thiết bị); máy chủ **phân giải** khung đó thành tập thiết bị cụ thể dựa trên trạng thái và khả năng thật; người dùng **xác nhận tập đã phân giải** trước khi chạy. Quyền quyết định vẫn nằm ở luồng phê duyệt và kiểm tra hiện có. Không thêm cụm từ tiếng Việt nào.
 
-> **Trạng thái:** đề xuất, chưa triển khai. Chưa có kiểm chứng với mô hình thật.
+> **Trạng thái:** đã triển khai cục bộ ở mức hạ tầng và kiểm thử với mô hình giả lập, theo [ADR 0015](../03_architecture/adr/0015-semantic-intent-and-dynamic-planning.md). Hiểu ngữ nghĩa với mô hình thật **chưa kiểm chứng**. Tài liệu này giữ nguyên là bản đề xuất; phần triển khai thực tế nằm trong ADR và [trạng thái dự án](../../reports/PROJECT_STATUS.md).
+
+> **Đã thay đổi so với đề xuất:** (1) xác nhận theo rủi ro, không theo ngưỡng số thiết bị, theo quyết định của chủ dự án; (2) khung ý định được khai qua công cụ chỉ đọc `declare_intent`; (3) tool mode không chạy kế hoạch thiếu khung hợp lệ.
 
 ## 1. Vấn đề cần giải quyết (có bằng chứng)
 
