@@ -3,6 +3,7 @@
 // Colour alone never carries the state: every state also has a text label, used for the accessible name.
 
 import type { Vec3 } from "./livingPrimitives";
+import { floorElevationOfRoom, type HouseConfig } from "./houseModel";
 
 /**
  * Confirmed by the backend, pending, waiting for owner approval, denied by policy or permission, cancelled, expired,
@@ -33,6 +34,15 @@ export interface SceneMarker {
   stateLabel: string;
   /** The value the backend reported, for example "Bật" or "Đã khóa". A pending value is shown with its target. */
   valueLabel: string;
+}
+
+/**
+ * Where a marker is drawn in the scene. The contract stores its height relative to the floor of its room, so the
+ * floor elevation of that room is added here. The 2D plan uses only the horizontal position and does not call this.
+ */
+export function markerScenePosition(house: HouseConfig, marker: SceneMarker): Vec3 {
+  const [x, y, z] = marker.at;
+  return [x, y + floorElevationOfRoom(house, marker.roomId), z];
 }
 
 /** Every state, in the order the legend shows them. */

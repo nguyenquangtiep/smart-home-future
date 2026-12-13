@@ -1,0 +1,13 @@
+{
+  "runId": "a1",
+  "scenario": "upper",
+  "measuredAt": "2026-12-13T02:40:06.051Z",
+  "steps": [
+    {
+      "state": "upper-overview",
+      "image": "phase5e-a1-upper-1-upper-overview.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

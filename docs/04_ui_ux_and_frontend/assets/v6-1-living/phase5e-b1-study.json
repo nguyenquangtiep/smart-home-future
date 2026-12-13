@@ -1,0 +1,13 @@
+{
+  "runId": "b1",
+  "scenario": "study",
+  "measuredAt": "2026-12-13T02:38:07.946Z",
+  "steps": [
+    {
+      "state": "study-room",
+      "image": "phase5e-b1-study-1-study-room.png"
+    }
+  ],
+  "pageErrors": [],
+  "blocked": null
+}

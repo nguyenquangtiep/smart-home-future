@@ -25,7 +25,7 @@ import { LIGHT_SHADOW_MAP_SIZE, LivingLights3D } from "./LivingLights3D";
 import { LivingStats3D, statsRequested } from "./LivingStats3D";
 import { glazingFrame } from "./livingWindow";
 import { MATERIAL_SPECS } from "./livingMaterials";
-import { MARKER_COLOUR, type SceneMarker } from "./livingMarkers";
+import { MARKER_COLOUR, markerScenePosition, type SceneMarker } from "./livingMarkers";
 import { EXTERIOR_LAYERS, exteriorTexture } from "./livingExterior";
 import {
   FLOOR_THICKNESS,
@@ -107,7 +107,7 @@ interface Props {
 }
 
 /** One state marker per device. A click only reports the device id; the page decides what the click opens. */
-function DeviceMarkers3D({ markers, onSelect }: { markers: readonly SceneMarker[]; onSelect: ((deviceId: string) => void) | undefined }) {
+function DeviceMarkers3D({ house, markers, onSelect }: { house: HouseConfig; markers: readonly SceneMarker[]; onSelect: ((deviceId: string) => void) | undefined }) {
   return (
     <>
       {markers.map((marker) => {
@@ -115,7 +115,7 @@ function DeviceMarkers3D({ markers, onSelect }: { markers: readonly SceneMarker[
         return (
           <mesh
             key={marker.deviceId}
-            position={marker.at}
+            position={markerScenePosition(house, marker)}
             onClick={
               clickable
                 ? (event: ThreeEvent<MouseEvent>) => {
@@ -741,7 +741,7 @@ function Scene({
           <meshStandardMaterial vertexColors roughness={0.7} />
         </mesh>
       )}
-      <DeviceMarkers3D markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
+      <DeviceMarkers3D house={house} markers={(markers ?? []).filter((marker) => roomVisibleInView(house, marker.roomId, floorView))} onSelect={onSelectMarker} />
       <CurtainPresentationContext.Provider value={curtainPresentation}>
         <LivingFurniture3D house={house} floorIds={shown} inspectedRoomId={detailRoomId} quality={profile} curtainClosures={curtainClosures} />
       </CurtainPresentationContext.Provider>

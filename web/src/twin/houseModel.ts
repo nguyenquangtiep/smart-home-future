@@ -139,6 +139,16 @@ export function roomsOnFloor(house: HouseConfig, floorId: string): RoomDef[] {
 }
 
 /**
+ * Height of the floor that holds a room, from the canonical floor metadata. Device and attachment heights are stored
+ * relative to that floor, so a scene adds this value to them. An unknown room has no floor, so the result is 0.
+ */
+export function floorElevationOfRoom(house: HouseConfig, roomId: string): number {
+  const room = house.rooms.find((candidate) => candidate.id === roomId);
+  if (room === undefined) return 0;
+  return house.floors.find((floor) => floor.id === room.floorId)?.elevation ?? 0;
+}
+
+/**
  * Living Home: the V6.1 two-story demonstration house. It is a separate configuration, so the legacy
  * one-floor demo house (demo_home.py) is untouched. Its devices are not defined here: device
  * placement needs backend device identifiers, which is a separate step.
