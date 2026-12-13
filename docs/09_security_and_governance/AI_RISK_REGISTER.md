@@ -32,6 +32,8 @@ flowchart TB
         R11["R-11 Chính sách không có phiên bản"]
         R12["R-12 Mất trạng thái kết thúc lệnh"]
         R16["R-16 Hạn mức Google dùng chung"]
+        R20["R-20 Sở thích cá nhân bị dùng sai hoặc rò rỉ"]
+        R21["R-21 Nhãn đánh giá bị hiểu nhầm"]
     end
     subgraph MucThap["Mức còn lại Thấp"]
         R01["R-01 Thiết bị bịa"]
@@ -72,6 +74,8 @@ flowchart TB
 | R-17 | Khách dùng thử đọc, duyệt hoặc chạy kế hoạch của khách khác vì tài khoản demo dùng chung | TB | TB | Thấp | 09 Security | Đã rà soát (PostgreSQL cô lập) |
 | R-18 | Bộ định tuyến quy tắc (V5.0.3) hiểu sai câu tiếng Việt, hoặc biến một ý định cho tương lai thành kế hoạch chạy ngay | TB | TB | Thấp | 06 AI Engineering | Rà soát một phần: 34 lượt đánh giá có kịch bản, chưa có dữ liệu người dùng thật |
 | R-19 | Ngữ cảnh hội thoại do trình duyệt gửi lên bị giả mạo, phát lại sang phiên hoặc nhà khác, hoặc chứa chỉ dẫn độc hại | TB | Cao | Thấp | 09 Security, 06 AI Engineering | Đã rà soát (bộ nhớ và PostgreSQL cô lập) |
+| R-20 | Sở thích cá nhân bị dùng sai, bị rò rỉ sang nhà cung cấp, hoặc áp dụng cho kế hoạch đã cũ | TB | TB | TB | 09 Security, 05 Backend | Rà soát một phần: kiểm thử tất định và kịch bản; PostgreSQL và xóa khi gỡ thành viên chưa kiểm chứng |
+| R-21 | Nhãn "đã đánh giá" hoặc kết quả kịch bản bị hiểu nhầm là đã có người độc lập xem xét, hoặc là đo mô hình thật | Cao | TB | TB | 08 QA, 06 AI Engineering | Rà soát một phần: cổng và báo cáo tách nhãn; chưa có người đánh giá độc lập và chưa có đo mô hình thật |
 
 ## 4. Kiểm soát, giảm thiểu và bằng chứng
 
@@ -95,6 +99,8 @@ flowchart TB
 | R-16 | Ngân sách ứng dụng thấp hơn giới hạn Google, để dành 100 lần/ngày; ứng dụng không khởi động khi cấu hình vượt giới hạn; ngày hạn mức theo giờ Thái Bình Dương | Đối chiếu bảng điều khiển của Google sau khi bật; cập nhật giới hạn khi Google đổi | `test_budgets_above_the_provider_limits_are_refused`; `test_provider_day_is_the_pacific_calendar_day` |
 | R-18 | Định tuyến thận trọng: phủ định, mâu thuẫn, câu ghép và thiếu phòng thì hỏi lại hoặc chuyển cho AI; ý định tương lai chỉ là gợi ý không lưu, không chạy; đề xuất do quy tắc tạo đi qua cùng chính sách và cùng bước xác nhận | Thu thập câu người dùng thật (đã ẩn danh) để mở rộng bộ đánh giá | `test_intent_router.py`; `test_routing_eval.py`; `eval/results/routing_comparison_latest.json` |
 | R-19 | Ngữ cảnh có cấu trúc được ký HMAC theo nhà và phiên, kiểm tra lại với thiết bị thật của nhà; không có trường văn bản tự do; lượt hội thoại đáng ngờ bị bỏ khỏi prompt | Không | `test_forged_context_is_discarded`; `test_context_replayed_by_another_user_is_discarded`; PostgreSQL: `test_context_of_one_demo_session_is_refused_in_another` |
+| R-20 | Sở thích không vào prompt hay phản hồi công cụ; khóa đường đi bị cấm; sở thích tắt, hết hạn, đổi hoặc xóa chặn kế hoạch đang chờ; nhật ký không có giá trị; gia hạn chỉ qua thao tác của người dùng | Kiểm thử trên PostgreSQL cho lưu giữ, xóa khi gỡ thành viên và migration 0013 | `test_no_read_tool_response_carries_the_stored_preference`; `test_a_one_time_device_command_leaves_the_long_term_preference_unchanged`; `test_a_stale_preference_blocks_approval_and_the_plan_stays_pending`; `test_a_changed_value_blocks_execution_before_any_command`; ca `LEAK-01` |
+| R-21 | Bộ dữ liệu ghi trạng thái `authored_unreviewed`; cổng phát hành không nhận bằng chứng mô phỏng cho cổng mô hình thật; báo cáo tách nhãn tất định, kịch bản, mô phỏng và mô hình thật | Người đánh giá độc lập; đo mô hình thật theo bộ đã đóng băng | `test_mocked_evidence_cannot_satisfy_a_real_model_gate`; `test_the_committed_run_accepts_locally_and_is_not_release_eligible`; `test_the_committed_configuration_leaves_real_model_thresholds_unset` |
 | R-17 | Kế hoạch của phiên demo gắn với phiên (`session_binding`); phiên khác nhận 404; phiên demo không duyệt bước nhạy cảm; chỉ nhà giả lập | Không | `test_another_session_of_the_same_demo_account_cannot_touch_the_plan`; `test_demo_session_cannot_approve_a_sensitive_step`; `test_demo_ai_is_refused_when_the_home_is_not_simulator_only` |
 
 ## 5. Chuỗi kiểm soát đối với một yêu cầu

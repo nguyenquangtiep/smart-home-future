@@ -36,13 +36,14 @@ def test_committed_snapshot_matches_the_repository_sources() -> None:
     assert committed == expected, "run: python scripts/export_governance_evidence.py"
 
 
-def test_snapshot_has_nineteen_risks_and_twenty_four_controls() -> None:
+def test_snapshot_has_twenty_one_risks_and_twenty_four_controls() -> None:
     # V5.0.2 added R-15..R-17 and C-18..C-20 (AI quota and demo AI scope); V5.0.3 added
     # R-18, R-19 and C-21..C-24 (deterministic routing, signed context, advisory, request limit).
+    # Phase 6E added R-20 (personalization) and R-21 (review-label misreading). It added no C- controls.
     committed = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    assert len(committed["risks"]) == 19
+    assert len(committed["risks"]) == 21
     assert len(committed["controls"]) == 24
-    assert {risk["id"] for risk in committed["risks"]} == {f"R-{n:02d}" for n in range(1, 20)}
+    assert {risk["id"] for risk in committed["risks"]} == {f"R-{n:02d}" for n in range(1, 22)}
 
 
 @pytest.mark.parametrize(

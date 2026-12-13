@@ -7,7 +7,8 @@ const rawSnapshot = (): typeof snapshot => structuredClone(snapshot);
 describe("governance evidence snapshot", () => {
   it("holds the register and control counts the report describes", () => {
     // V5.0.2 added R-15..R-17 and C-18..C-20; V5.0.3 added R-18, R-19 and C-21..C-24.
-    expect(EVIDENCE.risks).toHaveLength(19);
+    // Phase 6E added R-20 and R-21 and no C- controls.
+    expect(EVIDENCE.risks).toHaveLength(21);
     expect(EVIDENCE.controls).toHaveLength(24);
   });
 

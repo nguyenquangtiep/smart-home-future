@@ -175,6 +175,24 @@
       "residual": "Thấp",
       "owner": "09 Security, 06 AI Engineering",
       "review_status": "Đã rà soát (bộ nhớ và PostgreSQL cô lập)"
+    },
+    {
+      "id": "R-20",
+      "description": "Sở thích cá nhân bị dùng sai, bị rò rỉ sang nhà cung cấp, hoặc áp dụng cho kế hoạch đã cũ",
+      "likelihood": "TB",
+      "impact": "TB",
+      "residual": "TB",
+      "owner": "09 Security, 05 Backend",
+      "review_status": "Rà soát một phần: kiểm thử tất định và kịch bản; PostgreSQL và xóa khi gỡ thành viên chưa kiểm chứng"
+    },
+    {
+      "id": "R-21",
+      "description": "Nhãn \"đã đánh giá\" hoặc kết quả kịch bản bị hiểu nhầm là đã có người độc lập xem xét, hoặc là đo mô hình thật",
+      "likelihood": "Cao",
+      "impact": "TB",
+      "residual": "TB",
+      "owner": "08 QA, 06 AI Engineering",
+      "review_status": "Rà soát một phần: cổng và báo cáo tách nhãn; chưa có người đánh giá độc lập và chưa có đo mô hình thật"
     }
   ],
   "controls": [
