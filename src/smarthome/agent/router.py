@@ -998,6 +998,8 @@ class _Router:
 
         if not query and _NEGATION.search(text_wo_correction):
             self.guardrails.append(NEGATION)
+            # A negated request never reaches the model: its action may be the opposite of what the
+            # person asked (ADR 0015, section 16.6). It stays a clarification.
             return Decision(
                 "clarify",
                 NEGATION,
@@ -1229,8 +1231,10 @@ class _Router:
             all_matching=targets.all_matching,
             temporal=temporal,
         )
+        # A missing device type is an incomplete reading, not a known ambiguity: the structured path
+        # may still resolve it (ADR 0015, section 16). An ambiguous room stays a clarification.
         return Decision(
-            "clarify",
+            "fallback" if reason == MISSING_TARGET else "clarify",
             reason,
             questions=[question],
             context=context,

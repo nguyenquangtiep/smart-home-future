@@ -16,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 
+from output_guard import write_evidence
 from smarthome.agent.graph import build_graph
 from smarthome.evaluation import (
     DEFAULT_DATASET,
@@ -48,7 +49,7 @@ def _run_regression(dataset: Path) -> bool:
     return bool(results) and passed == len(results)
 
 
-def _run_planning(dataset: Path, json_out: Path | None) -> bool:
+def _run_planning(dataset: Path, json_out: Path | None, allow_overwrite: bool = False) -> bool:
     results = run_planning_suite(load_planning_cases(dataset))
 
     superseded_ok = 0
@@ -73,9 +74,10 @@ def _run_planning(dataset: Path, json_out: Path | None) -> bool:
 
     summary = summarize_planning(results, dataset)
     if json_out is not None:
-        json_out.parent.mkdir(parents=True, exist_ok=True)
-        json_out.write_text(
-            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        write_evidence(
+            json_out,
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+            allow_overwrite=allow_overwrite,
         )
         print(f"wrote {json_out}")
     passed = summary["measured"]["passed"]
@@ -94,10 +96,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--planning-dataset", type=Path, default=PLANNING_DATASET)
     parser.add_argument("--json-out", type=Path, default=None)
+    parser.add_argument("--allow-overwrite", action="store_true")
     args = parser.parse_args(argv)
 
     regression_ok = _run_regression(args.dataset)
-    planning_ok = _run_planning(args.planning_dataset, args.json_out)
+    planning_ok = _run_planning(args.planning_dataset, args.json_out, args.allow_overwrite)
     return 0 if regression_ok and planning_ok else 1
 
 

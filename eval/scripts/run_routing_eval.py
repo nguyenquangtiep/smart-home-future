@@ -31,6 +31,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from output_guard import write_evidence
+
 ROOT = Path(__file__).resolve().parents[2]
 DATASET = ROOT / "eval" / "datasets" / "routing_vi.jsonl"
 CURRENT_POLICY = ROOT / "eval" / "datasets" / "routing_vi_current_policy.json"
@@ -363,7 +365,7 @@ def _apply_route_revisions(cases: list[dict[str, Any]]) -> None:
         raise SystemExit(f"stale route revisions, remove them: {sorted(stale)}")
 
 
-def run(mode: str, json_out: Path) -> int:
+def run(mode: str, json_out: Path, allow_overwrite: bool = False) -> int:
     import smarthome
 
     cases = [
@@ -382,8 +384,11 @@ def run(mode: str, json_out: Path) -> int:
         "summary": summary,
         "cases": results,
     }
-    json_out.parent.mkdir(parents=True, exist_ok=True)
-    json_out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_evidence(
+        json_out,
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        allow_overwrite=allow_overwrite,
+    )
     for case in results:
         for turn in case["turns"]:
             flag = "PASS" if turn["correct"] else "FAIL"
@@ -396,7 +401,7 @@ def run(mode: str, json_out: Path) -> int:
     return 0
 
 
-def combine(baseline: Path, updated: Path, json_out: Path) -> int:
+def combine(baseline: Path, updated: Path, json_out: Path, allow_overwrite: bool = False) -> int:
     base = json.loads(baseline.read_text(encoding="utf-8"))
     new = json.loads(updated.read_text(encoding="utf-8"))
     if base["dataset_sha256_lf"] != new["dataset_sha256_lf"]:
@@ -423,8 +428,11 @@ def combine(baseline: Path, updated: Path, json_out: Path) -> int:
             if not t["correct"]
         ],
     }
-    json_out.parent.mkdir(parents=True, exist_ok=True)
-    json_out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_evidence(
+        json_out,
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        allow_overwrite=allow_overwrite,
+    )
     print(f"wrote {json_out}")
     return 0
 
@@ -437,14 +445,16 @@ def main(argv: list[str] | None = None) -> int:
     run_parser = sub.add_parser("run")
     run_parser.add_argument("--mode", choices=("baseline", "updated"), required=True)
     run_parser.add_argument("--json-out", type=Path, required=True)
+    run_parser.add_argument("--allow-overwrite", action="store_true")
     combine_parser = sub.add_parser("combine")
     combine_parser.add_argument("baseline", type=Path)
     combine_parser.add_argument("updated", type=Path)
     combine_parser.add_argument("--json-out", type=Path, required=True)
+    combine_parser.add_argument("--allow-overwrite", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "run":
-        return run(args.mode, args.json_out)
-    return combine(args.baseline, args.updated, args.json_out)
+        return run(args.mode, args.json_out, args.allow_overwrite)
+    return combine(args.baseline, args.updated, args.json_out, args.allow_overwrite)
 
 
 if __name__ == "__main__":

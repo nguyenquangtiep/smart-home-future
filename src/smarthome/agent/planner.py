@@ -577,6 +577,17 @@ def plan_request(
     if decision is not None:
         applied.append(LLM_FALLBACK)
     if provider is None:
+        if decision is not None and decision.kind == "fallback" and decision.questions:
+            # The router could not finish reading the request but already knows the question to ask.
+            # Without a model that question is the safe answer (ADR 0015, section 16.2).
+            return finish(
+                PlanStatus.CLARIFY,
+                decision.questions[0],
+                questions=list(decision.questions),
+                route_name="deterministic",
+                decision=decision,
+                next_context=decision.context.model_copy(update={"plan_id": context.plan_id}),
+            )
         # Name the real cause: a partly read request is not an AI-off case (Phase 6B, ADR 0015).
         partial = decision is not None and decision.reason == PARTIAL_UNDERSTANDING
         return finish(

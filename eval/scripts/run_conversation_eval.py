@@ -38,6 +38,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from output_guard import write_evidence
+
 DATASET = Path(__file__).resolve().parents[1] / "datasets" / "conversation_vi_v6.jsonl"
 ORIGIN = "https://home.example"
 PLANS = "/api/v1/homes/home-demo/plans"
@@ -464,6 +466,7 @@ def main() -> int:
     parser.add_argument("--repo", default=".", help="root of the checkout to evaluate")
     parser.add_argument("--dataset", default=str(DATASET))
     parser.add_argument("--json-out", default=None)
+    parser.add_argument("--allow-overwrite", action="store_true")
     parser.add_argument("--provider", choices=["mocked", "gemini"], default="mocked")
     parser.add_argument(
         "--budget", type=int, default=MAX_REAL_BUDGET, help="max provider attempts (real)"
@@ -515,8 +518,10 @@ def main() -> int:
         )
     print(f"\nEvidence: {report['evidence_category']}. Counts: {report['counts']}")
     if args.json_out:
-        Path(args.json_out).write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        write_evidence(
+            Path(args.json_out),
+            json.dumps(report, ensure_ascii=False, indent=2),
+            allow_overwrite=args.allow_overwrite,
         )
     # Exit 0 only when every selected case was evaluated and passed. Budget-refused or
     # provider-failed cases, or failed checks, are not a successful evaluation.

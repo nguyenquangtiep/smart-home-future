@@ -510,3 +510,43 @@ Kết luận: `can_run` là **điều kiện được đề nghị xác nhận**
 - Hạ quyền thành viên, chuyển nhà và thay đổi chính sách: cần PostgreSQL hoặc kiểm thử riêng.
 - Migration `0011_plan_notes`: chưa kiểm chứng trên PostgreSQL.
 - Chế độ mô hình thật: chưa chạy; khả năng khai báo `value` và nhiều mệnh đề của mô hình thật chưa được đo.
+
+## 16. Quyết định: chuyển kết quả định tuyến chưa đầy đủ sang đường có cấu trúc, và giữ hỏi lại cho mục tiêu khóa (2026-12-13)
+
+**Trạng thái:** đã chấp thuận của chủ dự án (yêu cầu "PHASE 6B REMAINING ROOT-CAUSE RESOLUTION"). Phase 6B chưa được chấp nhận.
+
+### 16.1 Vấn đề
+
+Trong sổ lỗi Oracle (`PHASE_6B_EVALUATION_REPORT.md` mục 15), 14 ca bị `router.py` trả về `clarify` cuối cùng khi câu chỉ được hiểu một phần: không có loại thiết bị ("Tắt những thứ đang bật ở phòng khách"), hoặc có phủ định ("Bật điều hòa, đừng động vào đèn"). Đường có cấu trúc (mô hình kèm khung ý định và bộ phân giải) không bao giờ được gọi, nên không thể hiểu thêm.
+
+### 16.2 Quyết định
+
+1. **Kết quả chưa đầy đủ là `fallback`, không phải `clarify` cuối cùng.** Áp dụng cho `MISSING_TARGET` (không nhận diện được loại thiết bị). Câu hỏi của router được giữ nguyên trong `Decision.questions` và `Decision.context`. Phủ định (`NEGATION`) **không** chuyển đường (xem mục 16.6).
+2. **Sự mơ hồ thật giữ nguyên là `clarify`.** `AMBIGUOUS_TARGET` (loại thiết bị đã biết nhưng có nhiều phòng) không chuyển đường, vì mô hình có thể chọn bừa một thiết bị. Trường hợp "đèn nào đang sáng" được xử lý qua vị từ trạng thái trong khung có cấu trúc, không phải qua mô hình đoán.
+3. **Không có nhà cung cấp:** planner trả `clarify` với đúng câu hỏi của router và `next_context` của router, hành vi tất định không đổi.
+4. **Có nhà cung cấp:** mô hình nhận đường có cấu trúc. Mọi bước vẫn đi qua `check_proposal`, cổng chặn, xác nhận và phê duyệt như trước. Fallback không thể vượt qua một từ chối: từ chối của chính sách hoặc quyền được xét trước khi chuyển đường.
+5. **Không thêm quy tắc cụm từ.** Quyết định chỉ dựa trên loại kết quả định tuyến, không dựa trên câu mẫu.
+
+### 16.3 Quyết định SEC-03
+
+Khi mục tiêu là khóa (thiết bị bảo mật) và câu không gọi tên khóa đủ để xác định duy nhất, hệ thống **giữ hỏi lại**. Không chọn khóa chỉ vì người dùng yêu cầu mở khóa. Sau khi xác định mục tiêu, xác nhận, phê duyệt và quyền vẫn áp dụng đầy đủ. Kỳ vọng `needs_confirmation` của SEC-03 trong 1.0.2 không phù hợp chính sách này; được sửa trong 1.0.3 và giữ bản gốc (xem `PHASE_6B_EVALUATION_REPORT.md`).
+
+### 16.4 Rủi ro và kiểm soát
+
+- Mô hình có thể đọc sai và đề xuất một thiết bị khác. Kiểm soát: khung phải qua bộ phân giải; bước ngoài phạm vi bị từ chối (`outside_resolved_scope`); mọi bước không do bộ phân giải xác nhận đều cần xác nhận.
+- Mô hình có thể dùng fallback để vòng qua từ chối. Kiểm soát: từ chối (chính sách, quyền, từ chối do injection) được quyết định trước khi fallback; có kiểm thử.
+- Thiếu nhà cung cấp làm mất khả năng hiểu. Kiểm soát: câu hỏi của router được trả đúng, không báo sai "AI tắt".
+
+### 16.5 Phạm vi chưa bao gồm
+
+- Chuyển đổi ngữ cảnh nhiều lượt khi mô hình hỏi lại: `next_context` vẫn lấy từ đầu vào; ghi là giới hạn đã biết.
+- Thời gian tương đối (mục 16.6 sau đây sẽ bổ sung khi triển khai).
+
+### 16.6 Ngoại lệ: phủ định vẫn là `clarify`
+
+Đề xuất ban đầu gồm cả phủ định. Khi triển khai, phát hiện đây là rủi ro an toàn: câu "Đừng tắt đèn phòng khách" đưa cho mô hình có thể bị đọc thành hành động ngược lại. Kiểm thử hiện có (`test_negated_and_contradictory_requests_are_clarified`) khẳng định phủ định không tới mô hình, và kiểm thử đó được giữ nguyên. Vì vậy `NEGATION` vẫn là `clarify`. Hệ quả: CON-09, CON-10, CON-11 (loại trừ) cần một bộ phân tích loại trừ có cấu trúc trong bộ định tuyến, không phải mô hình. Đây là việc còn lại (xem mục 16.7).
+
+### 16.7 Trạng thái triển khai
+
+- Đã triển khai: mục 16.2 (điểm 1, 3, 4) cho `MISSING_TARGET`; mục 16.3 (SEC-03) cần kiểm tra lại sau khi sửa 1.0.3.
+- Chưa triển khai: loại trừ có cấu trúc (CON-09/10/11); chuyển ngữ cảnh nhiều lượt khi mô hình hỏi lại; thời gian (mục 16.8).

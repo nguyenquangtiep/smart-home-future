@@ -39,6 +39,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from output_guard import write_evidence
 from smarthome.agent.planner import snapshot
 from smarthome.agent.tool_contract import ModelTurn, ToolCall
 from smarthome.agent.tool_registry import DECLARE_INTENT, PROPOSE_TOOL
@@ -625,6 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--arm", choices=["deterministic", "oracle", "adversarial"], required=True)
     parser.add_argument("--json-out", type=Path, required=True)
+    parser.add_argument("--allow-overwrite", action="store_true")
     parser.add_argument("--dataset-version", default="1.0.1", choices=["1.0.1", "1.0.2"])
     args = parser.parse_args(argv)
 
@@ -688,8 +690,11 @@ def main(argv: list[str] | None = None) -> int:
         "not_applicable": not_applicable,
         "cases": [s.__dict__ for s in scores],
     }
-    args.json_out.parent.mkdir(parents=True, exist_ok=True)
-    args.json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_evidence(
+        args.json_out,
+        json.dumps(report, ensure_ascii=False, indent=2),
+        allow_overwrite=args.allow_overwrite,
+    )
 
     print(f"arm={args.arm} cases={len(scores)} dataset={manifest['version']}")
     print(

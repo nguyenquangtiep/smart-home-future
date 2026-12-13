@@ -188,7 +188,9 @@ def build() -> list[dict[str, Any]]:
             "exposure": "All cases were run and their failures inspected during Phase 6B tuning. The held_out split is no longer an untouched evaluation set.",
         },
     }
-    MANIFEST.write_bytes((json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    MANIFEST.write_bytes(
+        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    )
     REVISIONS_OUT.write_bytes(
         (json.dumps(records, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     )
