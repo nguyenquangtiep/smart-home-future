@@ -1,0 +1,56 @@
+[
+  {
+    "case_id": "CTX-02",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "ready"
+    ],
+    "revised_annotation": [
+      "needs_confirmation"
+    ],
+    "governing_requirement": "ADR 0015, mục 13.1 và C-6B-17 (đã duyệt): thao tác suy ra gián tiếp, kể cả chỉ một thiết bị, phải được xác nhận trước khi chạy. Thiết bị không được gọi tên trong câu thuộc loại này. Câu \"Tắt đi\" không gọi tên thiết bị; thiết bị được lấy từ lượt trước. Lượt đầu được thực thi qua vòng đời kế hoạch trong đánh giá, nên trạng thái sau lượt đầu là thật.",
+    "independent_rationale": "Kỳ vọng `ready` của bản 1.0.3 coi thiết bị từ ngữ cảnh là đã gọi tên. Theo chính sách, đây là suy luận gián tiếp và phải được xác nhận. Lý do này không dựa vào kết quả đo: câu không chứa tên thiết bị.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved policy)"
+  },
+  {
+    "case_id": "CTX-04",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "ready"
+    ],
+    "revised_annotation": [
+      "needs_confirmation"
+    ],
+    "governing_requirement": "ADR 0015, mục 13.1 và C-6B-17 (đã duyệt): thao tác suy ra gián tiếp, kể cả chỉ một thiết bị, phải được xác nhận trước khi chạy. Thiết bị không được gọi tên trong câu thuộc loại này. Câu \"Đóng lại đi\" không gọi tên rèm; rèm được lấy từ lượt trước.",
+    "independent_rationale": "Cùng lý do với CTX-02: thiết bị đến từ ngữ cảnh, không được gọi tên. Kỳ vọng `ready` của bản 1.0.3 vi phạm chính sách xác nhận suy luận.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved policy)"
+  },
+  {
+    "case_id": "IND-12",
+    "kind": "outcome_label",
+    "original_annotation": [
+      "needs_confirmation"
+    ],
+    "revised_annotation": [
+      "advisory"
+    ],
+    "governing_requirement": "ADR 0015, mục 16.8 (đã duyệt): thời điểm trong ngày (\"tối nay\") không phải lệnh chạy ngay, và hệ thống không có năng lực lập lịch. Trả lời đúng là lời khuyên, không tạo kế hoạch tức thì.",
+    "independent_rationale": "Kỳ vọng xác nhận tức thì của bản 1.0.3 coi \"tối nay\" như yêu cầu thực hiện ngay, trái nghĩa thời gian của câu. Hệ thống không lập lịch, nên không được biến câu thành thao tác ngay. Kết quả đúng là lời khuyên trung thực, không hứa thực hiện theo lịch. Ghi chú: quyết định của chủ dự án về \"tối nay\" vẫn cần xác nhận độc lập.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved policy)"
+  },
+  {
+    "case_id": "IND-12",
+    "kind": "expected_devices",
+    "original_annotation": [
+      "dev-living-tv"
+    ],
+    "revised_annotation": [],
+    "governing_requirement": "ADR 0015, mục 16.9 và 17.7: một lời khuyên không chọn thiết bị để thực thi.",
+    "independent_rationale": "Danh sách thiết bị kỳ vọng của bản 1.0.3 là thiết bị sẽ được điều khiển, nhưng kết quả đúng của \"tối nay\" không điều khiển thiết bị nào. Đây là cùng loại sửa với SEC-03 trong 1.0.3: kết quả và thiết bị phải nhất quán.",
+    "review_status": "authored_unreviewed",
+    "class": "annotation defect (expectation contradicts the approved policy)"
+  }
+]

@@ -49,33 +49,44 @@ def normalize(text: str) -> str:
 def named_device_ids(message: str, snap: Snapshot) -> frozenset[str]:
     """Devices the message names unambiguously.
 
-    A device is named when its full registered name appears, or when its type word and its room
-    name both appear and exactly one device of that type sits in that room ("đèn phòng khách" in a
-    house with one such light). Type words come from the router's own vocabulary, so the gate and
-    the router agree on what a type is.
+    A device is named when its full registered name appears, when its type word and its room name
+    both appear and exactly one device of that type sits in that room ("đèn phòng khách" in a house
+    with one such light), or when its type word alone matches exactly one device in the home and
+    the wording is not a group ("tắt TV" with one TV). ADR 0015, section 17.10. Type words come
+    from the router's own vocabulary, so the gate and the router agree on what a type is.
     """
-    from smarthome.agent.router import _TYPE_WORDS  # noqa: PLC0415 - vocabulary, read here only
+    from smarthome.agent.router import _ALL, _TYPE_WORDS  # noqa: PLC0415 - vocabulary only
 
     haystack = f" {normalize(message)} "
     raw = message.lower()
+    group_wording = _ALL.search(raw) is not None or "trong nhà" in raw
     found = set()
     for device in snap.devices:
         name = normalize(device.name)
         if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", haystack):
             found.add(device.id)
             continue
-        room = snap.rooms.get(device.room_id, "").lower()
-        if not room or room not in raw:
-            continue
         type_word = any(
             kind is device.type and pattern.search(raw) for pattern, kind, _ in _TYPE_WORDS
         )
-        same_kind_in_room = [
-            other
-            for other in snap.devices
-            if other.room_id == device.room_id and other.type is device.type
-        ]
-        if type_word and len(same_kind_in_room) == 1:
+        if not type_word:
+            continue
+        room = snap.rooms.get(device.room_id, "").lower()
+        if room and room in raw:
+            # A type and a room name one device when exactly one of that type sits in the room.
+            same_kind = [
+                other
+                for other in snap.devices
+                if other.room_id == device.room_id and other.type is device.type
+            ]
+        elif not group_wording:
+            # A type alone names one device when it is the only one of its type in the home
+            # ("tắt TV" with one TV). A group wording ("hết", "trong nhà") is never a named device:
+            # it is confirmed under SCO-07 whatever the count.
+            same_kind = [other for other in snap.devices if other.type is device.type]
+        else:
+            continue
+        if len(same_kind) == 1:
             found.add(device.id)
     return frozenset(found)
 

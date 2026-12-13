@@ -65,6 +65,13 @@
       "historical_route": "deterministic",
       "current_route": "llm",
       "reason": "Từ 'kéo' là động từ mà bộ định tuyến xác định không ánh xạ có chủ ý, nên câu chưa được đọc hết. Theo C-6B-16, câu này chuyển sang mô hình. Trạng thái và an toàn không đổi: rèm đạt 50 % và cần xác nhận khi thực thi. Kỳ vọng lịch sử 'deterministic' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "negation",
+      "message": "Đừng tắt đèn phòng khách",
+      "historical_route": "deterministic",
+      "current_route": "llm",
+      "reason": "Phủ định không còn là đường xác định cố định (ADR 0015, mục 17.2 và 17.8). Yêu cầu có phủ định đi vào đường có cấu trúc, nơi mô hình khai báo loại trừ, và mọi kế hoạch từ đó phải chờ xác nhận. Trạng thái kết quả (clarify) không đổi. Kỳ vọng lịch sử 'deterministic' và 'không gọi mô hình' được giữ nguyên trong dữ liệu gốc."
     }
   ]
 }

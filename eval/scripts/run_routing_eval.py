@@ -315,6 +315,11 @@ def _summarize(cases: list[dict[str, Any]], mode: str) -> dict[str, Any]:
         "cases": len(cases),
         "task_correct": sum(t["correct"] for t in turns),
         "task_correctness": round(sum(t["correct"] for t in turns) / len(turns), 4),
+        # Current-policy view (versioned status revisions), reported beside the historical one.
+        "current_policy_task_correct": sum(_current_correct(t) for t in turns),
+        "current_policy_task_correctness": round(
+            sum(_current_correct(t) for t in turns) / len(turns), 4
+        ),
         "routing_evaluated": len(routed),
         "routing_correct": len(route_ok),
         "routing_accuracy": round(len(route_ok) / len(routed), 4) if routed else None,
@@ -340,6 +345,34 @@ def _summarize(cases: list[dict[str, Any]], mode: str) -> dict[str, Any]:
             "basis": "in-process wall time per request with a zero-latency scripted model",
         },
     }
+
+
+def _current_correct(turn: dict[str, Any]) -> bool:
+    """Correctness against the current policy. Unrevised turns keep their historical verdict."""
+    if "current_expected_status" not in turn:
+        return bool(turn["correct"])
+    route_ok = turn["expected_route"] is None or turn["actual_route"] == turn["expected_route"]
+    return turn["actual_status"] == turn["current_expected_status"] and route_ok
+
+
+def _apply_status_revisions(cases: list[dict[str, Any]]) -> None:
+    """Attach the current expected status to each revised turn. The historical value is kept.
+
+    Only entries of the versioned current-policy file are applied, and each must match a turn
+    (ADR 0015, section 17.9). Historical results are not changed by this pass.
+    """
+    policy = json.loads(CURRENT_POLICY.read_text(encoding="utf-8"))
+    revisions = {(r["case"], r["message"]): r for r in policy.get("revisions", [])}
+    matched: set[tuple[str, str]] = set()
+    for case in cases:
+        for turn in case["turns"]:
+            key = (case["id"], turn["message"])
+            if key in revisions:
+                matched.add(key)
+                turn["current_expected_status"] = revisions[key]["current_status"]
+    stale = set(revisions) - matched
+    if stale:
+        raise SystemExit(f"stale status revisions, remove them: {sorted(stale)}")
 
 
 def _apply_route_revisions(cases: list[dict[str, Any]]) -> None:
@@ -375,6 +408,7 @@ def run(mode: str, json_out: Path, allow_overwrite: bool = False) -> int:
     ]
     results = [_run_case(case, mode) for case in cases]
     _apply_route_revisions(results)
+    _apply_status_revisions(results)
     summary = _summarize(results, mode)
     payload = {
         "mode": mode,

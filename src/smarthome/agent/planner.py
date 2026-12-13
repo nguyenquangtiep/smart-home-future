@@ -66,6 +66,7 @@ from smarthome.agent.router import (
     PARTIAL_UNDERSTANDING,
     TEMPORAL_ADVISORY,
     Decision,
+    has_negation,
     injection_suspected,
     is_handoff_phrase,
     route,
@@ -260,6 +261,9 @@ def _gate_blocks(
     when the person accepts the same offer the server holds (the existing rule). Without a frame,
     the wording gate applies as before.
     """
+    if has_negation(message):
+        # A negated request may name the opposite action (ADR 0015, section 17.2): always offered.
+        return True
     if intent is None:
         if intent_required:
             # Tool mode: a plan without a valid declared intent never runs (ADR 0015, section 4.3).
@@ -575,6 +579,7 @@ def plan_request(
         )
 
     if decision is not None:
+        applied.extend(decision.guardrails)
         applied.append(LLM_FALLBACK)
     if provider is None:
         if decision is not None and decision.kind == "fallback" and decision.questions:

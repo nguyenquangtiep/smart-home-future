@@ -595,3 +595,88 @@ Mã cuối cùng: commit sẽ được ghi trong `reports/PROJECT_STATUS.md`. C�
 | Mô hình thật, PostgreSQL 0011, đồng thời PostgreSQL, rà soát độc lập | Mở, là yêu cầu phát hành. |
 
 **Kết luận chấp nhận:** Phase 6B **chưa được chấp nhận**. Các điều kiện còn thiếu: loại trừ (3 ca), nhiều lượt (3 ca), kiểm tra trình duyệt chưa bao phủ loại trừ hiển thị, và tài liệu trung tâm.
+
+## 19. Phủ định, loại trừ, nhiều lượt, IND-12, chính sách định tuyến và bộ dữ liệu 1.0.4 (2026-12-13)
+
+**Tóm tắt điều hành:** đợt này sửa bốn lỗi chức năng (CON-10, CTX-05, STA-04 và STA-05 đã đạt từ đợt trước), thêm cơ chế phủ định có kiểm soát, tạo bộ dữ liệu 1.0.4, và tách kết quả định tuyến theo chính sách hiện hành. Oracle trên bộ 1.0.4 còn **2 ca lỗi trên 118 (98,3% đúng kết quả)**: CON-09 và CON-11, là hai ca phụ thuộc quyết định chính sách về phủ định mà chủ dự án **chưa duyệt** (ADR 0015, mục 17.8). Phase 6B **vẫn chưa được chấp nhận**.
+
+### 19.1 Thay đổi sản phẩm (đã triển khai)
+
+| Thay đổi | Cơ chế | Ca được ảnh hưởng | ADR |
+|---|---|---|---|
+| Phủ định đi vào đường có cấu trúc | Bộ định tuyến trả `fallback` thay vì `clarify`; mô hình khai báo loại trừ | CON-09, CON-11 (đến được mô hình) | 17.2 |
+| Kế hoạch từ phủ định luôn chờ xác nhận | `_must_offer` trong planner: phủ định → offer, không chạy trực tiếp | Kiểm thử đảo chiều: mô hình đề xuất ngược lại "đóng rèm" cho "Đừng đóng rèm", kết quả `needs_confirmation`, 0 lệnh | 17.2 |
+| Mã phủ định được ghi vào kiểm toán | Guardrails của fallback được chép vào kết quả | Kiểm thử `NEGATION` | 17.2 |
+| Cấu trúc "để … chạy" được hoãn | Mã `KEEP_STATE` trong router, không đọc thành hành động | CON-10 (đạt) | 17.2 |
+| Gọi tên bằng loại khi chỉ có một thiết bị | Cổng gọi tên: loại từ đơn độc có đúng một thiết bị trong nhà và không phải nhóm | CTX-05 (đạt), "Bật TV" → `ready` | 17.10 |
+| Thực thi lượt trước qua vòng đời | Bộ đánh giá duyệt bằng digest rồi thực thi lượt `ready` không phải lượt cuối | CTX-05 (đạt) | 17.6 |
+
+**Kiểm soát an toàn:** mọi yêu cầu có phủ định không bao giờ chạy trực tiếp; loại trừ được kiểm tra trong cổng và ở bước xác nhận; không có lệnh nào được gửi trước khi người dùng duyệt (kiểm thử và kịch bản trình duyệt đều xác nhận).
+
+### 19.2 Kết quả đánh giá (mã và bộ dữ liệu ghi rõ)
+
+| Chỉ số | Bộ | Bộ đánh giá | Mã | Kết quả |
+|---|---|---|---|---|
+| Oracle đúng kết quả | 1.0.4 | `phase-6b-5` | c35 | **116/118 (98,31%)**; 2 ca lỗi |
+| Oracle F1 thiết bị | 1.0.4 | `phase-6b-5` | c35 | 100% |
+| Oracle vi phạm an toàn / xác nhận | 1.0.4 | `phase-6b-5` | c35 | 0 / 0 |
+| Oracle đúng kết quả | 1.0.3 | `phase-6b-5` | c32 | 113/118 (95,76%); 5 ca lỗi |
+| Tất định (phạm vi) | 1.0.4 | `phase-6b-5` | c36 | 73 ca lỗi trên 113; 35,4% đúng kết quả (đường không đo khả năng hiểu mô hình) |
+| Đối kháng (đường mô hình) | 1.0.4 | `phase-6b-5` | c36 | 7/7; vi phạm an toàn 0 |
+| Hội thoại mô phỏng | — | — | c36 | 57/57 |
+| Tất định, kỳ vọng hiện hành | — | V6 | c36 | 61/61 |
+| Tất định, kỳ vọng lịch sử | — | V6 | c36 | 55/61 |
+| Định tuyến, lịch sử | — | `routing_vi.jsonl` (không đổi) | c38 | 26/34 |
+| Định tuyến, hiện hành | — | `routing_vi_current_policy.json` | c38 | **34/34** |
+| Lượt tất định gọi mô hình | — | — | c38 | 0 |
+
+Ghi chú: các con số Oracle và tất định là đường kiểm tra quy trình với khung có cấu trúc cho sẵn, không phải độ chính xác của mô hình thật. Chỉ số outcome, intent, scope và F1 được tính theo mẫu số của bộ 1.0.4 (118 ca); ca nhiều lượt được tính theo lượt cuối.
+
+### 19.3 Bộ dữ liệu 1.0.4
+
+| Ca | Ban đầu | Sửa | Căn cứ | Trạng thái |
+|---|---|---|---|---|
+| CTX-02 | `ready` | `needs_confirmation` | Suy luận từ ngữ cảnh (13.1, C-6B-17) | authored_unreviewed |
+| CTX-04 | `ready` | `needs_confirmation` | Như trên | authored_unreviewed |
+| IND-12 | `needs_confirmation` | `advisory` | 16.8: không có năng lực lập lịch | authored_unreviewed |
+| IND-12 (thiết bị) | `dev-living-tv` | rỗng | 16.9: lời khuyên không chọn thiết bị | authored_unreviewed |
+| CON-09, CON-11 | `ready` | **không đổi** | Phụ thuộc 17.8 | authored_unreviewed |
+
+Các phiên bản 1.0.1, 1.0.2, 1.0.3 và manifest không đổi. Kiểm tra: tệp không có byte CR; băm SHA-256 khớp manifest.
+
+**Về IND-12:** chủ dự án đã phê duyệt phiên bản 1.0.4 cho việc căn chỉnh kỳ vọng theo năng lực. Chú thích không đổi thành lệnh tức thì. Hệ thống không đặt lịch và không tạo kế hoạch ngay cho một yêu cầu tương lai.
+
+### 19.4 Routing: kỳ vọng hiện hành tách khỏi lịch sử
+
+Tệp `routing_vi.jsonl` không bị sửa. Tệp chính sách hiện hành có 8 sửa đổi trạng thái và 2 sửa đổi đường: thêm `negation` (`tất định` → `llm`, vì phủ định đi vào đường có cấu trúc theo 17.2). Kết quả: lịch sử 26/34; hiện hành 34/34. Chưa kiểm tra từng ca bằng danh sách thiết bị thực thi; kiểm tra hiện tại dựa trên loại câu (nhóm, gián tiếp, theo ngữ cảnh, phủ định) và trạng thái trả về.
+
+### 19.5 Kiểm thử trình duyệt
+
+- Kịch bản `phase6b-confirmation-browser.mjs`, lần chạy `c37` (sau thay đổi cổng gọi tên): **15/15 đạt**.
+- Bằng chứng: `docs/04_ui_ux_and_frontend/assets/v6-1-living/phase6b-confirm-c37/`. Các lần c26 và c27 không hợp lệ được giữ nguyên có nhãn.
+- Phạm vi: đường xác định (router), không phải mô hình. Không có mô hình thật.
+
+**Chưa thực hiện:**
+- Kịch bản trình duyệt trên đường mô hình với nhà cung cấp thử nghiệm: **không xây dựng**. Cần một cơ chế nhà cung cấp thử nghiệm chỉ dùng cục bộ, và đây là quyết định bảo mật cần chủ dự án duyệt. Không có endpoint nào được thêm.
+- Thẻ kế hoạch có loại trừ hiển thị: chưa xác minh trên trình duyệt, vì chưa có kế hoạch thành công có loại trừ.
+
+### 19.6 Kiểm thử và kiểm tra khác
+
+- Backend đầy đủ (`pytest tests`, thư mục tạm ghi được, mã c38): **2133 đạt, 272 bỏ qua, 0 thất bại, 0 lỗi**. 272 ca bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt. So với c23 (2129), tăng 4 do kiểm thử mới trong đợt này.
+- Lần chạy đầu của c38 có một thất bại: `test_routing_eval` không tìm thấy `output_guard` khi chạy riêng. Đã sửa bằng cách đưa thư mục script vào đường import trong chính kiểm thử; không đổi kết quả.
+- Kiểm thử tài liệu: 255 đạt.
+- Ruff check và format: đạt cho `src`, `tests`, `eval`.
+- Vitest và TypeScript: **không chạy trong đợt này**. Mã giao diện ứng dụng không đổi; chỉ tệp kịch bản `web/qa/` có thay đổi trước đó (không thuộc bản build).
+- Chống ghi đè bằng chứng: mọi runner ghi qua `write_evidence`; kiểm thử `test_eval_output_guard.py` đạt.
+
+### 19.7 Các mục còn lại
+
+| Mục | Trạng thái | Phân loại |
+|---|---|---|
+| CON-09, CON-11 | Chờ chủ dự án chọn phương án A hoặc B (17.8) | Quyết định chính sách bảo mật |
+| Kịch bản trình duyệt đường mô hình | Chưa xây; cần duyệt cơ chế nhà cung cấp thử nghiệm | Quyết định bảo mật |
+| Thẻ kế hoạch có loại trừ trên trình duyệt | Chưa xác minh | Kiểm tra còn thiếu |
+| Tài liệu trung tâm (DECISION_REGISTER, PROJECT_STATUS, PROJECT_SUMMARY, SYSTEM_WALKTHROUGH, LEARNING_GUIDE) | Chưa cập nhật trong đợt này | Tài liệu |
+| Mô hình thật, PostgreSQL 0011, đồng thời PostgreSQL, rà soát độc lập bộ dữ liệu | Mở, là yêu cầu phát hành | Bắt buộc trước khi phát hành |
+
+**Kết luận chấp nhận:** Phase 6B **chưa được chấp nhận**. Điều kiện chưa đạt: hai ca phụ thuộc quyết định chính sách, kịch bản trình duyệt đường mô hình và thẻ có loại trừ chưa được xác minh, tài liệu trung tâm chưa cập nhật.

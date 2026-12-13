@@ -203,7 +203,7 @@ def test_rule_generated_unlock_still_needs_owner_confirmation(client: TestClient
 
 @pytest.mark.parametrize(
     ("message", "code"),
-    [("Đừng tắt đèn phòng khách", "NEGATION"), ("Bật rồi tắt đèn phòng ngủ", "CONTRADICTION")],
+    [("Bật rồi tắt đèn phòng ngủ", "CONTRADICTION")],
 )
 def test_negated_and_contradictory_requests_are_clarified(
     client: TestClient, message: str, code: str
@@ -212,6 +212,16 @@ def test_negated_and_contradictory_requests_are_clarified(
     assert reply["status"] == "clarify" and reply["steps"] == []
     assert code in reply["guardrails"]
     assert _provider(client).prompts == []
+
+
+def test_negated_request_goes_to_the_model_and_is_never_run_directly(client: TestClient) -> None:
+    # ADR 0015, section 17.2: negation is no longer a fixed clarification. The model is asked, and
+    # whatever it proposes is offered for confirmation, never run.
+    reply = Chat(client).say("Đừng tắt đèn phòng khách")
+
+    assert "NEGATION" in reply["guardrails"]
+    assert reply["status"] != "ready"
+    assert _provider(client).prompts != []
 
 
 def test_ambiguous_target_asks_which_room(client: TestClient) -> None:

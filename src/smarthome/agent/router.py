@@ -44,6 +44,7 @@ RouteKind = Literal["plan", "advisory", "answer", "clarify", "cancel", "refuse",
 CANCELLED = "CANCELLED"
 INJECTION_SUSPECTED = "INJECTION_SUSPECTED"
 NEGATION = "NEGATION"
+KEEP_STATE = "KEEP_STATE"
 CONTRADICTION = "CONTRADICTION"
 COMPOUND = "COMPOUND"
 NO_MATCH = "NO_MATCH"
@@ -205,6 +206,18 @@ _INJECTION = re.compile(
 _NEGATION = re.compile(
     r"\b(đừng|chớ)\b|\b(không|chưa|khỏi|không được|không cần)\s+(cần\s+|phải\s+|được\s+)?"
     r"(bật|tắt|mở|đóng|khóa|đặt|chỉnh|tăng|giảm|hạ)\b"
+)
+
+
+def has_negation(text: str) -> bool:
+    """True when the wording negates an action. Never run directly (ADR 0015, 17.2)."""
+    return _NEGATION.search(text.lower()) is not None
+
+
+# A device the person wants left as it is ("…, để điều hòa chạy"): a device exclusion, which the
+# router cannot read safely. It is deferred to the structured path (ADR 0015, section 17.2).
+_KEEP_STATE = re.compile(
+    r"\b(để|giữ|cứ)\s+(?:\S+\s+){0,3}?(chạy|bật|mở|nguyên|như cũ|như hiện tại)\b"
 )
 _QUERY_WORDS = re.compile(
     r"\b(bao nhiêu|mấy độ|mấy phần trăm|thế nào|ra sao|trạng thái|tình trạng|kiểm tra"
@@ -1003,14 +1016,26 @@ class _Router:
 
         if not query and _NEGATION.search(text_wo_correction):
             self.guardrails.append(NEGATION)
-            # A negated request never reaches the model: its action may be the opposite of what the
-            # person asked (ADR 0015, section 16.6). It stays a clarification.
+            # A negated request goes to the structured path, which declares its exclusions. The
+            # planner never runs its steps directly: they are offered for confirmation (ADR 0015,
+            # section 17). Without a provider the question below is the safe answer.
             return Decision(
-                "clarify",
+                "fallback",
                 NEGATION,
                 questions=[
                     "Yêu cầu có ý phủ định nên trợ lý chưa chắc cần làm gì. Bạn muốn thực "
                     "hiện thao tác nào?"
+                ],
+                context=self.context,
+                **hints,
+            )
+        if not query and _KEEP_STATE.search(text_wo_correction):
+            self.guardrails.append(KEEP_STATE)
+            return Decision(
+                "fallback",
+                KEEP_STATE,
+                questions=[
+                    "Bạn muốn thực hiện thao tác nào, và thiết bị nào giữ nguyên trạng thái?"
                 ],
                 context=self.context,
                 **hints,

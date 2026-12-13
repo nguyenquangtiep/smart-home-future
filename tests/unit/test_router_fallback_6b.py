@@ -2,8 +2,9 @@
 
 A request whose device type the router cannot read is an incomplete reading, not a final answer.
 With a provider it reaches the model, and every proposal still passes the shared checks. Without a
-provider the router's own question is returned. Genuine ambiguity and negation stay clarifications
-and never reach the model. These tests go through the normal planning endpoint with routing on.
+provider the router's own question is returned. Genuine ambiguity stays a clarification. A negated
+request reaches the model, and its proposal is only offered for confirmation. These tests go
+through the normal planning endpoint with routing on.
 """
 
 import json
@@ -108,13 +109,23 @@ def test_genuine_ambiguity_is_still_a_clarification_and_never_reaches_the_model(
     assert _provider(with_model).prompts == []
 
 
-def test_negation_is_still_a_clarification_and_never_reaches_the_model(
+def test_negation_reaches_the_model_but_its_opposite_action_is_only_offered(
     with_model: TestClient,
 ) -> None:
+    # The scripted model proposes closing the curtain, the opposite of "Đừng đóng rèm". The planner
+    # must offer it for confirmation and send no command (ADR 0015, section 17.2).
     reply = Chat(with_model).say("Đừng đóng rèm phòng khách")
 
+    assert _provider(with_model).prompts != []
+    assert reply["status"] == "needs_confirmation"
+    assert _commands(with_model) == []
+
+
+def test_negation_without_a_provider_asks_and_sends_nothing(no_provider: TestClient) -> None:
+    reply = Chat(no_provider).say("Đừng đóng rèm phòng khách")
+
     assert reply["status"] == "clarify" and reply["steps"] == []
-    assert _provider(with_model).prompts == []
+    assert _commands(no_provider) == []
 
 
 def test_the_context_of_the_routers_question_survives_into_the_next_turn(
@@ -143,3 +154,34 @@ def test_an_ambiguous_room_without_a_state_predicate_is_still_a_clarification(
 
     assert reply["status"] == "clarify"
     assert _provider(with_model).prompts == []
+
+
+def test_keep_state_wording_is_deferred_and_asks_without_a_provider(
+    no_provider: TestClient,
+) -> None:
+    # "để điều hòa chạy" is a device exclusion the router cannot read: it asks, and sends nothing
+    # (ADR 0015, section 17.2).
+    reply = Chat(no_provider).say("Tắt đèn phòng ngủ nhưng để điều hòa chạy")
+
+    assert reply["status"] == "clarify" and reply["steps"] == []
+    assert "KEEP_STATE" in reply["guardrails"]
+    assert _commands(no_provider) == []
+
+
+def test_keep_state_wording_reaches_the_model_and_sends_nothing(with_model: TestClient) -> None:
+    reply = Chat(with_model).say("Tắt đèn phòng ngủ nhưng để điều hòa chạy")
+
+    assert _provider(with_model).prompts != []
+    assert "KEEP_STATE" in reply["guardrails"]
+    assert _commands(with_model) == []
+
+
+def test_a_type_that_names_one_device_in_the_home_is_a_direct_command(
+    no_provider: TestClient,
+) -> None:
+    # Explicit and unambiguous ("tắt TV", one TV): the existing direct-command policy applies
+    # (ADR 0015, section 17.10).
+    reply = Chat(no_provider).say("Bật TV")
+
+    assert reply["status"] == "ready", reply
+    assert _commands(no_provider) == []

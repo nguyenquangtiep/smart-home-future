@@ -7,6 +7,7 @@ from the same dataset. Numbers measure routing and controls, not the quality of 
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,9 @@ RESULTS = REPO_ROOT / "eval" / "results" / "routing_comparison_latest.json"
 
 
 def _module():  # type: ignore[no-untyped-def]
+    # The runner imports its sibling output_guard by name, as when it runs as a script.
+    if str(SCRIPT.parent) not in sys.path:
+        sys.path.insert(0, str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("run_routing_eval", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

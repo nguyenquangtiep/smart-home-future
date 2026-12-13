@@ -1,0 +1,21 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.4",
+  "file": "cases_v1.0.4.jsonl",
+  "sha256": "d9647898e54eac48641119b2e1325db757694b4c4352acf01e2b47971b83a6b5",
+  "cases": 120,
+  "revised_cases": [
+    "CTX-02",
+    "CTX-04",
+    "IND-12"
+  ],
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant; no independent human review",
+  "previous_version": "1.0.3",
+  "changelog": {
+    "1.0.4": "CTX-02, CTX-04: expected outcome changed to needs_confirmation (context-inferred device, approved policy). IND-12: expected outcome changed to advisory (no scheduling capability). CON-09 and CON-11 are not changed: their revision depends on the negation policy, which is open (ADR 0015, section 17.8). Versions 1.0.1, 1.0.2 and 1.0.3 kept unchanged.",
+    "exposure": "All cases were run and their failures inspected during Phase 6B tuning. The held_out split is no longer an untouched evaluation set."
+  }
+}

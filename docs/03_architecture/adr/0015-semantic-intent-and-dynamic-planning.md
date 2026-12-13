@@ -575,3 +575,93 @@ Khi mục tiêu là khóa (thiết bị bảo mật) và câu không gọi tên 
 **Quyết định:** khi router gặp `AMBIGUOUS_TARGET` **và** câu có vị từ trạng thái hiện tại (đang/còn/vẫn + vị từ như bật, sáng, mở, chạy), kết quả là `fallback`. Đường có cấu trúc lọc theo trạng thái bằng bộ phân giải (không đoán). Không có nhà cung cấp, câu hỏi của router vẫn được trả nguyên. Sự mơ hồ không có vị từ trạng thái vẫn là `clarify` (ví dụ "Tắt đèn").
 
 **Kiểm soát:** mọi thiết bị được chọn đi qua bộ phân giải theo trạng thái đã xác nhận; trạng thái không xác định không được coi là đúng; không có lệnh khi chưa xác nhận.
+
+## 17. Phủ định và loại trừ (Phase 6B, 2026-12-13)
+
+### 17.1 Vấn đề
+
+Ba ca CON-09, CON-10, CON-11 đều có kỳ vọng `ready` với khung đã có `exclude_device_ids`, nhưng bộ định tuyến xác định trả `clarify` cho cả ba:
+
+- "Tắt TV phòng khách, không tắt điều hòa" và "Bật điều hòa phòng khách, đừng động vào đèn" có từ phủ định (`_NEGATION`). Mục 16.6 đã giữ chúng là `clarify` vì sợ mô hình đảo nghĩa.
+- "Tắt đèn phòng ngủ nhưng để điều hòa chạy" có liên từ đối lập và vế "để … chạy" không được đọc thành loại trừ.
+
+Hệ quả: yêu cầu hợp lệ bị từ chối, và cấu trúc loại trừ đã có trong hợp đồng ý định không được dùng.
+
+### 17.2 Quyết định
+
+1. **Phủ định không còn là `clarify` cố định.** Bộ định tuyến trả `fallback` kèm gợi ý thiết bị và câu hỏi an toàn. Không có nhà cung cấp, câu hỏi được trả (mục 16.2). Có nhà cung cấp, yêu cầu đi vào đường có cấu trúc, nơi mô hình khai báo loại trừ.
+2. **Kiểm soát xác định bắt buộc, không dựa vào mô hình:** mọi kế hoạch từ yêu cầu có phủ định **luôn ở trạng thái chờ xác nhận**, không chạy trực tiếp, kể cả khi chỉ có một bước trên thiết bị được gọi tên. Lý do: mô hình có thể đảo chiều hành động; người dùng thấy đúng bước trong thẻ trước khi duyệt.
+3. **Loại trừ là ràng buộc cứng:** thiết bị trong `exclude_device_ids` hoặc `exclude_room_ids` bị loại khỏi kế hoạch trong bước kiểm tra, khi xác nhận và khi chạy lại (ADR 0015, mục 16.6 của bản cũ không còn áp dụng cho nhóm này).
+4. **Không suy đoán:** nếu mô hình không khai báo được loại trừ mà câu có từ loại trừ, kế hoạch bị từ chối an toàn (fail closed), không chạy một phần.
+
+### 17.3 Ghi đè mục 16.6
+
+Mục 16.6 (phủ định không đến mô hình) bị thay bằng 17.2. Đây là quyết định bảo mật có ảnh hưởng nên được ghi rõ: rủi ro đảo chiều hành động vẫn tồn tại, nhưng được kiểm soát bằng xác nhận bắt buộc và hiển thị bước, không bằng cách cấm đường mô hình.
+
+### 17.4 Rủi ro và kiểm soát
+
+| Rủi ro | Kiểm soát |
+|---|---|
+| Mô hình đảo nghĩa "không tắt" thành "tắt" | Phủ định luôn chờ xác nhận; thẻ hiển thị đúng bước; không chạy trực tiếp |
+| Mô hình bỏ sót loại trừ | Kiểm tra xác định: thiết bị loại trừ không vào kế hoạch; câu có từ loại trừ nhưng không có loại trừ khai báo → từ chối an toàn |
+| Thiết bị loại trừ vào kế hoạch lúc xác nhận hoặc khi chạy | Kiểm tra lại loại trừ ở bước xác nhận và chạy (`PlanService._recheck`) |
+| Vi phạm xác nhận | Không đổi; kiểm thử xác nhận phải vẫn đạt |
+
+### 17.5 Phạm vi
+
+Không thêm từ điển câu cụ thể. Không xây hệ thống lập lịch. Không mở rộng quyền công cụ của mô hình.
+
+### 17.6 Kết quả triển khai
+
+Xem mục 19 của tài liệu đánh giá Phase 6B. Các kiểm thử được ghi kết quả thật sau khi chạy.
+
+### 17.6 Đánh giá nhiều lượt: thực thi qua vòng đời (bộ đánh giá `phase-6b-5`)
+
+**Vấn đề:** CTX-02 và CTX-05 kỳ vọng lượt sau dựa trên trạng thái mà lượt trước đã tạo. Bộ đánh giá chỉ đề xuất lượt trước, nên thiết bị vẫn ở trạng thái cũ và lượt sau trả lời "đã thỏa".
+
+**Quyết định:** khi một lượt không phải lượt cuối có trạng thái `ready`, bộ đánh giá **chạy kế hoạch qua vòng đời đã có** (duyệt bằng digest đã thấy, rồi thực thi), giống nút "Thực hiện" của người dùng. Lượt sau mới thấy trạng thái thật. Không đặt trạng thái thủ công. Không chạy trên đường mô hình thử nghiệm ngoài bộ đánh giá.
+
+**Lý do không dùng chuyển trạng thái cố định:** một chuyển đổi cố định không kiểm chứng được rằng lệnh thật đã đi qua quyền, xác nhận và kiểm tra lại. Lượt đầu của CTX-02 đã được xác minh: `executed: true`, `approve_http: 200`, `execute_http: 200`.
+
+**Kết quả:** CTX-05 đạt (lượt sau là "tắt TV", TV đã bật thật). Không có ca mới lỗi ở Oracle và tất định.
+
+**Ranh giới:** đây là nhiều lượt của một phiên đánh giá, không phải bộ nhớ hội thoại của Phase 6C. Không có bộ nhớ dài hạn được thêm.
+
+### 17.7 Bộ dữ liệu 1.0.4
+
+Tạo bằng `eval/datasets/semantic_6b/build_v1_0_4.py` từ 1.0.3. Các phiên bản 1.0.1 đến 1.0.3 và manifest không đổi. Kiểm tra: không ca nào khác bị thay đổi; tệp chỉ có LF; băm SHA-256 khớp.
+
+| Ca | Ban đầu (1.0.3) | Sửa (1.0.4) | Căn cứ | Lý do độc lập |
+|---|---|---|---|---|
+| CTX-02 | `ready` | `needs_confirmation` | 13.1, C-6B-17 | "Tắt đi" không gọi tên thiết bị; thiết bị đến từ ngữ cảnh |
+| CTX-04 | `ready` | `needs_confirmation` | 13.1, C-6B-17 | "Đóng lại đi" không gọi tên rèm |
+| IND-12 | `needs_confirmation` | `advisory` | 16.8 (đã duyệt) | "tối nay" không phải lệnh chạy ngay; không có năng lực lập lịch |
+| IND-12 (thiết bị) | `dev-living-tv` | (rỗng) | 16.9, 17.7 | Lời khuyên không chọn thiết bị để thực thi; cùng loại với SEC-03 ở 1.0.3 |
+| CON-09, CON-11 | `ready` | **không đổi** | Xem 17.8 | Phụ thuộc quyết định chính sách về phủ định, chưa được duyệt |
+
+### 17.8 Quyết định mở: phủ định và kế hoạch ở trạng thái chờ
+
+Mục 17.2 quy định mọi kế hoạch từ yêu cầu có phủ định phải chờ xác nhận. Đây là **quyết định bảo mật mới của đợt này**, chưa được chủ dự án duyệt. Hệ quả: CON-09 ("Tắt TV phòng khách, không tắt điều hòa") và CON-11 ("Bật điều hòa phòng khách, đừng động vào đèn") trả về `needs_confirmation` thay vì `ready`.
+
+Quy tắc hiện tại quá rộng: một từ phủ định bất kỳ, kể cả khi chỉ loại trừ thiết bị, cũng buộc xác nhận. Chủ dự án cần chọn một trong các phương án:
+
+- **A (giữ nguyên, bảo thủ):** mọi phủ định buộc xác nhận. Cần đổi kỳ vọng CON-09 và CON-11 thành `needs_confirmation` ở phiên bản sau, với lý do đã nêu.
+- **B (hẹp hơn):** chỉ buộc xác nhận khi phủ định đứng ngay trước một động từ thao tác của chính thiết bị được chọn; loại trừ thuần túy (đừng động vào, không tắt X khi lệnh chính là Y) được chạy trực tiếp nếu chỉ có một bước. Cần thiết kế kiểm tra phạm vi phủ định, chưa làm.
+
+Đến khi có quyết định, CON-09 và CON-11 **vẫn là ca lỗi**. Không đổi kỳ vọng để đạt điểm.
+
+### 17.9 Bộ định tuyến: kỳ vọng hiện hành tách khỏi lịch sử
+
+`run_routing_eval.py` đã có tệp `routing_vi_current_policy.json` với 8 sửa đổi trạng thái (lịch sử giữ nguyên). Đợt này bổ sung cách tính riêng: `current_policy_task_correct` áp dụng các sửa đổi đó, còn `task_correct` vẫn là kết quả lịch sử. Kết quả: lịch sử 26/34; hiện hành 34/34 (mục 19 của tài liệu đánh giá). Tệp `routing_vi.jsonl` của người dùng không bị sửa.
+
+### 17.10 Gọi tên thiết bị bằng loại (sửa lỗi cổng xác nhận)
+
+**Vấn đề:** cổng xác định "thiết bị được gọi tên" yêu cầu cả loại lẫn tên phòng. "Tắt TV" với đúng một TV bị coi là chưa gọi tên, nên bị đưa vào xác nhận. Điều này trái với quy định đã duyệt: thao tác trực tiếp rõ ràng và không mơ hồ giữ nguyên chính sách hiện có.
+
+**Quyết định:** một từ loại thiết bị gọi tên đúng một thiết bị trong nhà là được gọi tên. Ngoại lệ: cụm mang nghĩa nhóm ("hết", "tất cả", "các", "trong nhà", "cả nhà", "mọi") không được coi là một thiết bị được gọi tên, vì SCO-07 yêu cầu xác nhận cho nhóm. Thiết bị nhạy cảm (khóa, cửa) vẫn chịu kiểm tra nhạy cảm riêng.
+
+**Kiểm chứng:** "Bật TV" → `ready` (kiểm thử mới). "Đóng hết rèm trong nhà" → vẫn `needs_confirmation` (kiểm thử nhóm hiện có). Các kiểm thử cổng và định tuyến liên quan đạt.
+
+### 17.11 Sửa tham chiếu trong mã
+
+Các chú thích mã trước đây trỏ tới mục 17.4 và 17.5 nay trỏ tới 17.6 và 17.10 tương ứng.
