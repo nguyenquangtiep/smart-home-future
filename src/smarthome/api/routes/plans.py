@@ -302,7 +302,7 @@ async def create_plan(
         return result
     try:
         stored = await request.app.state.plans.register(
-            actor, result.plan_id, _to_plan_steps(result.steps)
+            actor, result.plan_id, _to_plan_steps(result.steps), list(result.details)
         )
     except PlanError as exc:
         raise _plan_error(exc) from None

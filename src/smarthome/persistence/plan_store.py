@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 from smarthome.control.plans import PlanStatus, PlanStep, PlanStepResult, StoredPlan
 from smarthome.persistence.pgconn import Conn, PgConnection
 
-PLAN_SCHEMA_VERSION = 7  # 0007 added plans.session_binding
+PLAN_SCHEMA_VERSION = 8  # 0007 added plans.session_binding; 0011 added plans.plan_notes
 
 
 def _in_range(at: datetime, since: datetime | None, until: datetime | None) -> bool:
@@ -101,6 +101,7 @@ def _plan_from_row(row: dict[str, Any]) -> StoredPlan:
         finished_at=row["finished_at"],
         blocked_reason=row["blocked_reason"],
         session_binding=row["session_binding"],
+        notes=list(row["plan_notes"] or []),
     )
 
 
@@ -142,6 +143,7 @@ class PostgresPlanStore:
             plan.digest,
             Jsonb([result.model_dump(mode="json") for result in plan.results]),
             plan.session_binding,
+            Jsonb(list(plan.notes)),
         )
         await self._pg.run(lambda conn: conn.execute(_INSERT_SQL, params))
 
@@ -197,7 +199,7 @@ class PostgresPlanStore:
 _COLUMNS = (
     "id, home_id, status, created_by, created_at, expires_at, steps, digest, results, "
     "approved_by, approved_at, rejected_at, executed_at, finished_at, blocked_reason, "
-    "session_binding"
+    "session_binding, plan_notes"
 )
 _SELECT_SQL = f"SELECT {_COLUMNS} FROM plans WHERE home_id = %s AND id = %s"
 _LIVE_SQL = (
@@ -206,8 +208,8 @@ _LIVE_SQL = (
 )
 _INSERT_SQL = """
 INSERT INTO plans (id, home_id, status, created_by, created_at, expires_at, steps, digest, results,
-                   session_binding)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   session_binding, plan_notes)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 _UPDATE_IF_SQL = """
 UPDATE plans

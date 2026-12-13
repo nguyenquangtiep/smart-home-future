@@ -153,6 +153,10 @@ class PlanStepResult(BaseModel):
     reason: str | None = None
 
 
+MAX_PLAN_NOTES = 12
+MAX_NOTE_CHARS = 240
+
+
 class StoredPlan(BaseModel):
     id: str
     home_id: str
@@ -163,6 +167,9 @@ class StoredPlan(BaseModel):
     steps: list[PlanStep]
     digest: str
     results: list[PlanStepResult] = []
+    # Human-readable lines the person sees before approving: exclusions, conditions, current states
+    # and warnings. They are part of the digest, so approval covers them.
+    notes: list[str] = Field(default_factory=list, max_length=MAX_PLAN_NOTES)
     approved_by: str | None = None
     approved_at: datetime | None = None
     rejected_at: datetime | None = None
@@ -192,7 +199,12 @@ def session_binding(actor: Actor) -> str | None:
 
 
 def plan_digest(
-    plan_id: str, home_id: str, created_by: str, expires_at: datetime, steps: list[PlanStep]
+    plan_id: str,
+    home_id: str,
+    created_by: str,
+    expires_at: datetime,
+    steps: list[PlanStep],
+    notes: list[str] | None = None,
 ) -> str:
     """Digest of everything an approval covers: who, where, until when, and each action.
 
@@ -214,6 +226,10 @@ def plan_digest(
             for step in steps
         ],
     }
+    if notes:
+        # ADR 0015, 13.1: exclusions, conditions and current states the person approves are bound
+        # too. Without notes the payload is unchanged, so digests of earlier plans stay valid.
+        payload["notes"] = list(notes)
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -283,10 +299,13 @@ class PlanService:
 
     # ---- creation and reading ----------------------------------------------------------
 
-    async def register(self, actor: Actor, plan_id: str, steps: list[PlanStep]) -> StoredPlan:
-        """Store a plan that passed the planning checks. Its steps can no longer be edited."""
+    async def register(
+        self, actor: Actor, plan_id: str, steps: list[PlanStep], notes: list[str] | None = None
+    ) -> StoredPlan:
+        """Store a plan that passed the planning checks. Its steps and notes cannot be edited."""
         if not 1 <= len(steps) <= MAX_STEPS:
             raise PlanError("INVALID_PLAN", f"kế hoạch cần từ 1 đến {MAX_STEPS} bước", 422)
+        kept = [note[:MAX_NOTE_CHARS] for note in (notes or [])][:MAX_PLAN_NOTES]
         now = self._control.now()
         expires_at = now + PLAN_TTL
         plan = StoredPlan(
@@ -297,7 +316,10 @@ class PlanService:
             created_at=now,
             expires_at=expires_at,
             steps=list(steps),
-            digest=plan_digest(plan_id, actor.home_id, actor.user_id, expires_at, list(steps)),
+            notes=kept,
+            digest=plan_digest(
+                plan_id, actor.home_id, actor.user_id, expires_at, list(steps), kept
+            ),
             results=[PlanStepResult(position=i) for i in range(1, len(steps) + 1)],
             session_binding=session_binding(actor),
         )
@@ -479,7 +501,9 @@ class PlanService:
 
     def _recheck(self, actor: Actor, plan: StoredPlan) -> list[str]:
         """Digest and policy checks against the current home, immediately before running."""
-        expected = plan_digest(plan.id, plan.home_id, plan.created_by, plan.expires_at, plan.steps)
+        expected = plan_digest(
+            plan.id, plan.home_id, plan.created_by, plan.expires_at, plan.steps, plan.notes
+        )
         if expected != plan.digest:
             return ["PLAN_MODIFIED"]
         problems: list[str] = []

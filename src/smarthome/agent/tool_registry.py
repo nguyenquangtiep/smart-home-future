@@ -287,13 +287,13 @@ def _declare_intent(context: ToolContext, arguments: Mapping[str, Any]) -> dict[
     # Imported here: the planner imports this module.
     from smarthome.agent.intent import IntentFrame  # noqa: PLC0415
     from smarthome.agent.planner import snapshot  # noqa: PLC0415
-    from smarthome.agent.resolver import resolve, unknown_references  # noqa: PLC0415
+    from smarthome.agent.resolver import resolve_all, unknown_references  # noqa: PLC0415
 
     frame = IntentFrame.model_validate(dict(arguments))
     snap = snapshot(context.actor, context.control)
     if unknown_references(frame, snap):
         raise LookupError("unknown reference in intent")
-    resolution = resolve(frame, snap)
+    resolution = resolve_all(frame, snap)
     names = {device.id: device for device in snap.devices}
     candidates = []
     for device_id in resolution.candidates:
@@ -321,6 +321,27 @@ _ROOM_IDS = {
     "type": "array",
     "items": {"type": "string", "minLength": 1, "maxLength": 64},
     "maxItems": 8,
+}
+_CLAUSE_SCOPE: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "room_ids": _ROOM_IDS,
+        "floor_ids": {"type": "array", "items": {"type": "string", "maxLength": 64}, "maxItems": 4},
+        "device_types": {
+            "type": "array",
+            "items": {"type": "string", "enum": [t.value for t in DeviceType]},
+            "maxItems": 8,
+        },
+        "capability": {"type": "string", "enum": [c.value for c in CapabilityKind]},
+        "state": {"type": "string", "enum": ["any", "on", "off"]},
+        "exclude_device_ids": {
+            "type": "array",
+            "items": {"type": "string", "maxLength": 64},
+            "maxItems": 16,
+        },
+        "exclude_room_ids": _ROOM_IDS,
+    },
+    "additionalProperties": False,
 }
 _DECLARE_INTENT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -359,6 +380,19 @@ _DECLARE_INTENT_SCHEMA: dict[str, Any] = {
         "conditional": {"type": "boolean"},
         "self_reported_uncertainty": {"type": "string", "enum": ["none", "low", "high"]},
         "clarification": {"type": "string", "maxLength": 200},
+        # ADR 0015, 13.2: optional clauses, each resolved with its own scope. Omit for one scope.
+        "clauses": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "goal": {"type": "string", "maxLength": 120},
+                    "scope": _CLAUSE_SCOPE,
+                },
+                "additionalProperties": False,
+            },
+        },
     },
     "required": ["request_kind", "basis"],
     "additionalProperties": False,

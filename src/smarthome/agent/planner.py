@@ -30,9 +30,17 @@ from pydantic import ValidationError
 from smarthome.agent import eligibility
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext
 from smarthome.agent.conversation import Turn, neutralize, render
-from smarthome.agent.gate import apply_frame, is_explicit_single_command, may_run_now
+from smarthome.agent.gate import (
+    FrameOutcome,
+    apply_frame,
+    exclusion_unverified,
+    is_explicit_single_command,
+    is_sensitive,
+    may_run_now,
+    named_device_ids,
+)
 from smarthome.agent.grounding import household_context, serialize
-from smarthome.agent.intent import IntentFrame
+from smarthome.agent.intent import IntentFrame, StateCondition
 from smarthome.agent.interactions import (
     INVALID_OUTPUT_CODE,
     NO_PROVIDER_CODE,
@@ -51,7 +59,7 @@ from smarthome.agent.plan import (
     check_proposal,
 )
 from smarthome.agent.recommend import Snapshot, floor_phrases
-from smarthome.agent.resolver import resolve
+from smarthome.agent.resolver import resolve_all
 from smarthome.agent.router import (
     ADVICE_REQUEST,
     NO_MATCH,
@@ -68,6 +76,7 @@ from smarthome.agent.vi_text import temporal_label
 from smarthome.control.execution import ControlService
 from smarthome.control.policy import POLICY_VERSION, Actor, Outcome
 from smarthome.core.logging import get_logger
+from smarthome.domain.capabilities import CapabilityKind
 
 logger = get_logger("agent.planner")
 
@@ -356,6 +365,42 @@ def _fallback_question(context: ConversationContext) -> str:
     if context.room_id:
         return "Bạn muốn điều chỉnh thiết bị nào trong phòng này?"
     return "Bạn muốn điều chỉnh thiết bị nào, ở phòng nào?"
+
+
+def _unnamed_sensitive(steps: list[CheckedStep], snap: Snapshot, message: str) -> bool:
+    """True when a step touches a lock or door that the wording does not name."""
+    named = named_device_ids(message, snap)
+    devices = {device.id: device for device in snap.devices}
+    for step in steps:
+        device = devices.get(step.device_id)
+        if device is None or step.device_id in named:
+            continue
+        if is_sensitive(device, step.capability):
+            return True
+    return False
+
+
+def _pending_notes(
+    steps: list[CheckedStep], snap: Snapshot, intent: IntentFrame | None
+) -> list[str]:
+    """Lines the person reads before approving a pending plan (ADR 0015, 13.1): the current state of
+    each device and any state condition the intent declares. Unconfirmed states are said so."""
+    devices = {device.id: device for device in snap.devices}
+    notes: list[str] = []
+    for step in steps:
+        device = devices.get(step.device_id)
+        if device is None:
+            continue
+        value, fresh = snap.reading(device, CapabilityKind.ON_OFF)
+        if fresh and isinstance(value, bool):
+            state = "đang bật" if value else "đang tắt"
+            notes.append(f"{device.name}: hiện {state}.")
+        else:
+            notes.append(f"{device.name}: chưa xác nhận trạng thái, có thể không đúng.")
+    if intent is not None and intent.scope.state is not StateCondition.ANY:
+        wanted = "bật" if intent.scope.state is StateCondition.ON else "tắt"
+        notes.append(f"Điều kiện: chỉ áp dụng cho thiết bị đang {wanted}.")
+    return notes
 
 
 def plan_request(
@@ -652,7 +697,17 @@ def plan_request(
     if intent is not None:
         # Phase 6B (ADR 0015): the server resolves the declared intent against live data and keeps
         # every step inside the resolved set. Exclusions and state conditions are enforced here.
-        framed = apply_frame(intent, resolve(intent, snap), snap, steps)
+        if exclusion_unverified(message, intent):
+            # ADR 0015, 13.3: an exclusion word without a declared exclusion fails closed.
+            # This runs before any outcome, even "already satisfied", is decided from the frame.
+            framed = FrameOutcome(
+                PlanStatus.CLARIFY,
+                [],
+                ["Bạn muốn loại trừ thiết bị hoặc phòng nào khỏi yêu cầu này?"],
+                [],
+            )
+        else:
+            framed = apply_frame(intent, resolve_all(intent, snap), snap, steps)
         applied.append(INTENT_FRAMED)
         notes = framed.notes
         steps = framed.steps
@@ -687,15 +742,54 @@ def plan_request(
         # the steps are dropped and the reply offers the same checked steps as a question.
         applied.append(ELIGIBILITY_BLOCKED)
         offered = eligibility.offer_from(steps)
-        questions = (
-            [f"Bạn có muốn {eligibility.describe(steps)} không?"]
-            if offered
-            else [_fallback_question(context)]
-        )
+        # An acceptance ("Ừ, làm đi") never creates the first offer: the person has not seen these
+        # steps, so the reply asks again instead (ADR 0015, sections 4.3 and 13.1).
+        unseen_acceptance = eligibility.is_acceptance(message)
+        if not offered or unseen_acceptance or _unnamed_sensitive(steps, snap, message):
+            # A lock or door the person did not name is never offered, not even as a pending plan.
+            # Such a step is the shape of an injected or misread request (ADR 0015 section 4.3).
+            offered = []
+            return finish(
+                PlanStatus.CLARIFY,
+                "Tôi chưa thực hiện gì.",
+                questions=[_fallback_question(context)],
+                notes=notes,
+                route_name="llm",
+                llm=provider,
+                completion=completion,
+                decision=decision,
+                next_context=ConversationContext(room_id=context.room_id),
+            )
+        # ADR 0015 section 13.1: the checked steps come back as a pending plan that needs
+        # confirmation. The plan is stored through the existing lifecycle, with its digest and
+        # expiry, and nothing runs before the person approves it. The steps are shown to the person.
+        # A step whose state already holds is not an action to approve (ADR 0015, 6B satisfied-02).
+        # It stays in the notes as a satisfied state and is never shown as a pending change.
+        pending = [
+            step.model_copy(update={"outcome": "require_confirmation"})
+            if step.outcome == "allow"
+            else step
+            for step in steps
+            if not step.already_satisfied
+        ]
+        if not pending:
+            return finish(
+                PlanStatus.ANSWERED,
+                ALREADY_SATISFIED_SUMMARY,
+                questions=[],
+                notes=_satisfied_notes(steps),
+                route_name="llm",
+                llm=provider,
+                completion=completion,
+                decision=decision,
+                next_context=ConversationContext(room_id=context.room_id),
+            )
+        notes = [*notes, *_pending_notes(pending, snap, intent)]
         return finish(
-            PlanStatus.CLARIFY,
-            "Tôi chưa thực hiện gì.",
-            questions=questions,
+            PlanStatus.NEEDS_CONFIRMATION,
+            "Tôi chưa thực hiện gì. Hãy xem các thao tác dưới đây và xác nhận nếu đúng.",
+            steps=pending,
+            questions=[f"Bạn có muốn {eligibility.describe(steps)} không?"],
             notes=notes,
             route_name="llm",
             llm=provider,

@@ -17,6 +17,7 @@ from smarthome.domain.models import DeviceType
 MAX_SCOPE_ITEMS = 8
 MAX_GOAL_CHARS = 120
 MAX_CLARIFICATION_CHARS = 200
+MAX_CLAUSES = 6  # ADR 0015, 13.2: a request may hold several clauses, each with its own scope
 
 
 class RequestKind(StrEnum):
@@ -50,6 +51,19 @@ class Scope(BaseModel):
     exclude_room_ids: list[str] = Field(default_factory=list, max_length=MAX_SCOPE_ITEMS)
 
 
+class Clause(BaseModel):
+    """One part of a request with its own goal and scope (ADR 0015, 13.2).
+
+    A clause's scope replaces the request-wide scope for that part. Request-wide exclusions still
+    apply to every clause, so an exclusion stated once is never lost.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    goal: str = Field(default="", max_length=MAX_GOAL_CHARS)
+    scope: Scope = Field(default_factory=Scope)
+
+
 class IntentFrame(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -61,3 +75,5 @@ class IntentFrame(BaseModel):
     # Self-declared by the model. Recorded for review; it never decides anything.
     self_reported_uncertainty: Literal["none", "low", "high"] = "none"
     clarification: str | None = Field(default=None, max_length=MAX_CLARIFICATION_CHARS)
+    # Empty for a single-scope request. When set, each clause is resolved and covered separately.
+    clauses: list[Clause] = Field(default_factory=list, max_length=MAX_CLAUSES)

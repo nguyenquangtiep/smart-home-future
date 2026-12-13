@@ -202,4 +202,38 @@ def apply_frame(
             checked.append(_deny(step, left[step.device_id]))
         else:
             checked.append(_deny(step, "outside_resolved_scope"))
+    for part in resolution.clauses:
+        # Coverage (ADR 0015, 13.2): every clause that has devices needs an allowed step of its own.
+        # A missing step is a silent drop, so the request is not run; the person is asked instead.
+        covered = any(
+            step.outcome == "allow" and step.device_id in part.candidate_set for step in checked
+        )
+        if part.candidates and not covered:
+            question = (
+                "Tôi chưa đề xuất đủ thao tác cho mọi phần bạn nêu. Bạn nhắc lại phần còn thiếu"
+                " giúp tôi nhé?"
+            )
+            return FrameOutcome(PlanStatus.CLARIFY, [], [question], notes)
     return FrameOutcome(None, checked, [], notes)
+
+
+_EXCLUSION_WORDS = ("không", "trừ", "đừng", "chớ")
+_EXCLUSION_WORD = re.compile(
+    r"(?<!\w)(?:" + "|".join(unicodedata.normalize("NFC", w) for w in _EXCLUSION_WORDS) + r")(?!\w)"
+)
+
+
+def exclusion_unverified(message: str, frame: IntentFrame) -> bool:
+    """True when the wording contains an exclusion word but the frame declares no exclusion.
+
+    The wording alone never decides an exclusion (ADR 0015, 13.3). It is a trigger: the request then
+    fails closed and asks which devices are meant to be left out. The declared exclusions are the
+    only thing enforced.
+    """
+    text = unicodedata.normalize("NFC", message).lower()
+    if not _EXCLUSION_WORD.search(text):
+        return False
+    declared = bool(frame.scope.exclude_device_ids or frame.scope.exclude_room_ids) or any(
+        clause.scope.exclude_device_ids or clause.scope.exclude_room_ids for clause in frame.clauses
+    )
+    return not declared

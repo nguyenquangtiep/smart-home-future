@@ -10,9 +10,9 @@ unknown, offline or
 pending value is never read as "on" or "off"; the device is left out with ``state_not_confirmed``.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from smarthome.agent.intent import IntentFrame, RequestKind, StateCondition
+from smarthome.agent.intent import Clause, IntentFrame, RequestKind, StateCondition
 from smarthome.agent.recommend import Snapshot
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device
@@ -54,7 +54,9 @@ class Left:
 class Resolution:
     candidates: tuple[str, ...]
     left_out: tuple[Left, ...]
-    reason: str | None  # set when nothing can be proposed: NO_MATCH or UNSUPPORTED_CAPABILITY
+    reason: str | None  # set when nothing can be proposed, or when a clause could not be resolved
+    # One resolution per clause of a multi-clause request (ADR 0015, 13.2). Empty otherwise.
+    clauses: tuple["Resolution", ...] = field(default=())
 
     @property
     def candidate_set(self) -> frozenset[str]:
@@ -71,6 +73,10 @@ def unknown_references(frame: IntentFrame, snap: Snapshot) -> list[str]:
     problems += [f"room:{x}" for x in scope.room_ids + scope.exclude_room_ids if x not in rooms]
     problems += [f"floor:{x}" for x in scope.floor_ids if x not in floors]
     problems += [f"device:{x}" for x in scope.exclude_device_ids if x not in devices]
+    for clause in frame.clauses:
+        problems += unknown_references(
+            IntentFrame(request_kind=frame.request_kind, scope=clause.scope), snap
+        )
     return problems
 
 
@@ -144,3 +150,42 @@ def resolve(frame: IntentFrame, snap: Snapshot) -> Resolution:
     if not candidates:
         return Resolution(candidates=(), left_out=tuple(left_out), reason=_empty_reason(left_out))
     return Resolution(candidates=tuple(candidates), left_out=tuple(left_out), reason=None)
+
+
+def _clause_frame(frame: IntentFrame, clause: Clause) -> IntentFrame:
+    """The single-scope frame for one clause. Request-wide exclusions join the clause's own."""
+    scope = clause.scope.model_copy(
+        update={
+            "exclude_device_ids": sorted(
+                {*clause.scope.exclude_device_ids, *frame.scope.exclude_device_ids}
+            ),
+            "exclude_room_ids": sorted(
+                {*clause.scope.exclude_room_ids, *frame.scope.exclude_room_ids}
+            ),
+        }
+    )
+    return IntentFrame(request_kind=frame.request_kind, scope=scope, basis=frame.basis)
+
+
+def resolve_all(frame: IntentFrame, snap: Snapshot) -> Resolution:
+    """Resolve a request, clause by clause when it has clauses (ADR 0015, 13.2).
+
+    A clause that cannot be grounded (no match, unconfirmed state, unsupported capability) sets the
+    reason for the whole request. The other clauses' devices are still listed, but the caller must
+    not run them as if the request were fully understood.
+    """
+    if not frame.clauses:
+        return resolve(frame, snap)
+    parts = tuple(resolve(_clause_frame(frame, clause), snap) for clause in frame.clauses)
+    candidates = tuple(dict.fromkeys(d for part in parts for d in part.candidates))
+    left_out = tuple(dict.fromkeys(item for part in parts for item in part.left_out))
+    failed = [part.reason for part in parts if part.reason not in (None, ALREADY_SATISFIED)]
+    if failed:
+        reason: str | None = failed[0]
+    elif candidates:
+        reason = None
+    elif all(part.reason == ALREADY_SATISFIED for part in parts):
+        reason = ALREADY_SATISFIED
+    else:
+        reason = NO_MATCH
+    return Resolution(candidates=candidates, left_out=left_out, reason=reason, clauses=parts)
