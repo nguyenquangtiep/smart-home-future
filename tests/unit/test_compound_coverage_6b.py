@@ -73,3 +73,25 @@ def test_two_clauses_on_the_same_named_device_still_form_one_plan(client: TestCl
     # Both clauses are about one device, which the wording names: the plan covers it, nothing more.
     assert _devices(reply) == {"dev-living-ac"}, reply
     assert reply["status"] in {"ready", "needs_confirmation"}, reply
+
+
+# An exclusion written inside one request ("trừ TV") must keep that device out of any runnable plan.
+# The router does not yet parse inline exclusions (see PHASE_6B_ORACLE_FAILURE_ANALYSIS.md, cluster
+# E); until it does, such a request must not be planned, and no device may be changed for it.
+INLINE_EXCLUSIONS = [
+    ("Tắt mọi thiết bị trong phòng khách trừ TV", "dev-living-tv"),
+    ("Tắt hết đèn, trừ cái ở phòng khách", "dev-living-light"),
+]
+
+
+@pytest.mark.parametrize(("message", "excluded"), INLINE_EXCLUSIONS)
+def test_an_inline_exclusion_is_never_planned_as_an_action(
+    client: TestClient,  # noqa: F811
+    message: str,
+    excluded: str,
+) -> None:
+    before = _commands(client)
+    reply = _ask(client, message)
+    if reply["status"] in {"ready", "needs_confirmation"}:
+        assert excluded not in _devices(reply), reply
+    assert _commands(client) == before
