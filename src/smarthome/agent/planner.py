@@ -22,7 +22,9 @@ import re
 import time
 import uuid
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
@@ -204,10 +206,15 @@ class PlanOutcome:
     # ADR 0016, 20: (device_id, capability) pairs the model says the request corrects. The route
     # accepts them only when they match a step of the held plan. Never sent to a client.
     correction_targets: frozenset[tuple[str, str]] = frozenset()
+    # ADR 0016, 21: the backend's own verdict that the correction is grounded in the referenced
+    # plan. The route withdraws the referenced plan only on this verdict. Never sent to a client.
+    correction_grounded: bool = False
 
 
-def _with_correction(outcome: PlanOutcome, proposal: Proposal) -> PlanOutcome:
-    """The correction flags of one model answer, set in one place (ADR 0016, 16, 19 and 20)."""
+def _with_correction(
+    outcome: PlanOutcome, proposal: Proposal, *, grounded: bool = False
+) -> PlanOutcome:
+    """The correction flags of one model answer, set in one place (ADR 0016, 16, 19, 20, 21)."""
     return PlanOutcome(
         result=outcome.result,
         interaction=outcome.interaction,
@@ -218,6 +225,7 @@ def _with_correction(outcome: PlanOutcome, proposal: Proposal) -> PlanOutcome:
         correction_targets=frozenset(
             (ref.device_id, str(ref.capability)) for ref in proposal.corrects
         ),
+        correction_grounded=grounded and outcome.result.can_run,
     )
 
 
@@ -283,6 +291,7 @@ def _loop_intent(loop: LoopOutcome) -> IntentFrame | None:
 
 # A grounded correction, now awaiting its own confirmation.
 CORRECTION_GROUNDED = "CORRECTION_GROUNDED"
+CORRECTION_UNGROUNDED = "CORRECTION_UNGROUNDED"
 
 
 def _number_in_message(value: object, message: str) -> bool:
@@ -294,28 +303,41 @@ def _number_in_message(value: object, message: str) -> bool:
     return re.search(rf"(?<![\d.,]){re.escape(text)}(?![\d])", message) is not None
 
 
+def _same_value(first: object, second: object) -> bool:
+    """Equal values of the same type. ``True`` is not ``1`` here."""
+    return type(first) is type(second) and first == second
+
+
 def _grounded_correction(
     proposal: Proposal,
     steps: list[CheckedStep],
     message: str,
-    reference_keys: frozenset[tuple[str, str]],
+    reference_keys: Mapping[tuple[str, str], object],
 ) -> bool:
-    """A declared correction that the backend can ground (ADR 0016, 21): every corrected step is a
-    step of the referenced plan, every new step is one of the corrected steps, every value is
-    written in the request, and the steps are plain absolute values. Relative steps, denied steps,
-    negations and exclusions are not grounded here; they keep the ordinary gate."""
+    """A declared correction that the backend can ground (ADR 0016, 21).
+
+    The referenced plan fixes the grounds: its steps are ``reference_keys`` with their current
+    values. The replacement must cover exactly those steps, and each step must be a plain absolute
+    value. A corrected step whose value changes must have that value written in the request. An
+    unchanged value needs no number, because the referenced plan already holds it. Relative steps,
+    denied steps, negations and exclusions are not grounded here; they keep the ordinary gate."""
     if not (proposal.replaces_pending and proposal.corrects and steps and reference_keys):
         return False
     if has_negation(message):
         return False
     corrects = {(ref.device_id, str(ref.capability)) for ref in proposal.corrects}
-    if not corrects <= reference_keys:
+    step_keys = {(step.device_id, str(step.capability)) for step in steps}
+    # No device outside the referenced plan, and nothing of it silently dropped.
+    if not (corrects <= reference_keys.keys() and step_keys == set(reference_keys)):
         return False
     for step in steps:
         key = (step.device_id, str(step.capability))
-        if key not in corrects or step.outcome == "deny" or step.relative_operation is not None:
+        if step.outcome == "deny" or step.relative_operation is not None:
             return False
-        if not _number_in_message(step.value, message):
+        unchanged = _same_value(reference_keys[key], step.value)
+        if key not in corrects and not unchanged:
+            return False
+        if key in corrects and not unchanged and not _number_in_message(step.value, message):
             return False
     return True
 
@@ -426,6 +448,7 @@ def _with_guardrail(outcome: PlanOutcome, code: str, **update: object) -> PlanOu
         replaces_context_plan=outcome.replaces_context_plan,
         holds_context_plan=outcome.holds_context_plan,
         correction_targets=outcome.correction_targets,
+        correction_grounded=outcome.correction_grounded,
     )
 
 
@@ -440,11 +463,11 @@ def plan_request(
     guardrails: list[str] | None = None,
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
-    reference_keys: frozenset[tuple[str, str]] = frozenset(),
+    reference_keys: Mapping[tuple[str, str], object] = MappingProxyType({}),
 ) -> PlanOutcome:
-    """Plan the latest ``message``. ``reference_keys`` are the (device, capability) steps of the
-    pending or held plan that the verified context refers to; they ground a correction (ADR 0016,
-    21). An empty set grounds nothing., with one bounded correction after an exclusion rejection.
+    """Plan the latest ``message``. ``reference_keys`` map the (device, capability) steps of the
+    pending or held plan that the verified context refers to, with their current values. They
+    ground a correction (ADR 0016, 21). An empty mapping grounds nothing.
 
     A proposal rejected only for an excluded or out-of-scope device is sent back once with
     structured feedback (reject-and-replan, ADR 0015, 20). The replacement is checked as a whole.
@@ -687,7 +710,7 @@ def _plan_request_once(
     use_router: bool = True,
     tool_limits: ToolLoopLimits | None = None,
     replan_feedback: str | None = None,
-    reference_keys: frozenset[tuple[str, str]] = frozenset(),
+    reference_keys: Mapping[tuple[str, str], object] = MappingProxyType({}),
 ) -> PlanOutcome:
     """One planning attempt. Callers use ``plan_request``, which owns the correction budget.
 
@@ -1044,16 +1067,40 @@ def _plan_request_once(
         status = PlanStatus.ADVISORY
         summary = f"Gợi ý cho {temporal_label(temporal, snap.now)}: {summary}"[:300]
     skip_gate = False
-    if (
+    grounded = (
         status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
         and not (intent is not None and declares_exclusion(intent))
         and _grounded_correction(proposal, steps, message, reference_keys)
-    ):
+    )
+    if grounded:
         # ADR 0016, 21: the correction is grounded in the referenced plan and the person's own
         # words. It becomes a replacement that needs its own confirmation: never ready to run.
         applied.append(CORRECTION_GROUNDED)
         status = PlanStatus.NEEDS_CONFIRMATION
         skip_gate = True
+    if (
+        not grounded
+        and proposal.replaces_pending
+        and reference_keys
+        and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION)
+    ):
+        # ADR 0016, 21: a declared correction of a referenced plan that cannot be grounded never
+        # runs as a plan of its own. It asks, and the referenced plan is left as it was.
+        applied.append(CORRECTION_UNGROUNDED)
+        return _with_correction(
+            finish(
+                PlanStatus.CLARIFY,
+                "Tôi chưa thực hiện gì.",
+                questions=list(proposal.questions) or [_fallback_question(context)],
+                notes=notes,
+                route_name="llm",
+                llm=provider,
+                completion=completion,
+                decision=decision,
+                next_context=ConversationContext(room_id=context.room_id),
+            ),
+            proposal,
+        )
     if (
         not skip_gate
         and proposal.replaces_pending
@@ -1167,4 +1214,4 @@ def _plan_request_once(
         next_context=next_context,
         notes=[*_satisfied_notes(steps), *notes],
     )
-    return _with_correction(outcome, proposal)
+    return _with_correction(outcome, proposal, grounded=skip_gate)

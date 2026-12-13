@@ -230,13 +230,14 @@ def test_a_planning_call_that_outlives_the_lifetime_returns_no_context(
     assert _commands(client) == commands_before
 
 
-def test_a_failed_request_after_consumption_cannot_revive_the_offer(
+def test_a_failed_request_releases_its_revision_and_a_newer_turn_still_supersedes_the_token(
     client: TestClient,
     clock: FakeClock,
     monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
-    """The revision was consumed, then planning failed. The old token must not work again, so the
-    offer it carried cannot be accepted. The person starts again with a plain request."""
+    """Planning failed after the revision was claimed. The claim is released (ADR 0016, 22), so the
+    same token can be presented again, and the failure sends no command. A newer accepted turn still
+    makes the old token stale: a release never restores a conversation that has moved on."""
     from smarthome.api.routes import plans as plans_route
 
     first = _send(client, "Bật đèn phòng khách giúp tôi.")
@@ -246,10 +247,15 @@ def test_a_failed_request_after_consumption_cannot_revive_the_offer(
         raise RuntimeError("planner failed")
 
     monkeypatch.setattr(plans_route, "plan_request", broken)
+    commands_before = _commands(client)
     with pytest.raises(RuntimeError):
         _send(client, "Ừ, làm đi.", prior=first)
     monkeypatch.setattr(plans_route, "plan_request", real)
-    commands_before = _commands(client)
+    assert _commands(client) == commands_before
     retry = _send(client, "Ừ, làm đi.", prior=first)
-    assert CONTEXT_STALE in _codes(retry)
+    assert CONTEXT_STALE not in _codes(retry), "the released token must work again"
+    newer = _send(client, "Thôi, hủy đi.", prior=retry)
+    assert CONTEXT_STALE not in _codes(newer)
+    stale = _send(client, "Ừ, làm đi.", prior=retry)
+    assert CONTEXT_STALE in _codes(stale), "a newer turn must supersede the earlier token"
     assert _commands(client) == commands_before

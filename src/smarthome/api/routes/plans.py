@@ -27,6 +27,7 @@ membership, simulator behaviour or passwords (``refuse_demo_session``).
 
 import hashlib
 import time
+from collections.abc import Mapping
 from typing import Annotated
 
 from anyio import from_thread
@@ -241,18 +242,22 @@ def _check_rate(actor: Actor, request: Request) -> None:
 
 def _verified_context(
     body: "PlanRequest", actor: Actor, control: ControlService, request: Request
-) -> tuple[ConversationContext, list[str]]:
-    """The client's context if it was issued to this household and session, re-grounded."""
+) -> tuple[ConversationContext, list[str], tuple[str, int] | None]:
+    """The client's context if it was issued to this household and session, re-grounded.
+
+    The third value is the revision this request claimed, ``(conversation_id, revision)``, or None
+    when nothing was claimed. A claim can be released if the request fails before it changes state.
+    """
     if body.context is None:
-        return EMPTY_CONTEXT, []
+        return EMPTY_CONTEXT, [], None
     status = _signer(request).status(
         body.context, body.context_token, actor.home_id, _binding(actor)
     )
     if status is ContextStatus.EXPIRED:
         # A lapsed context is dropped whole: its offer and plan reference are no longer usable.
-        return EMPTY_CONTEXT, [CONTEXT_EXPIRED]
+        return EMPTY_CONTEXT, [CONTEXT_EXPIRED], None
     if status is not ContextStatus.VALID:
-        return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+        return EMPTY_CONTEXT, [CONTEXT_REJECTED], None
     if body.context.conversation_id is not None:
         # Single use: this request moves the conversation to the next revision, atomically. A
         # delayed, replayed or concurrent request that presents the same revision gets STALE.
@@ -260,16 +265,29 @@ def _verified_context(
             _scope(actor), body.context.conversation_id, body.context.revision or 0
         )
         if claim is ContextStatus.STALE:
-            return EMPTY_CONTEXT, [CONTEXT_STALE]
+            return EMPTY_CONTEXT, [CONTEXT_STALE], None
         if claim is not ContextStatus.VALID or body.context.revision is None:
-            return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+            return EMPTY_CONTEXT, [CONTEXT_REJECTED], None
+        claimed = (body.context.conversation_id, body.context.revision)
     elif body.context.offer:
         # An offer exists only inside a conversation the server can track.
-        return EMPTY_CONTEXT, [CONTEXT_REJECTED]
+        return EMPTY_CONTEXT, [CONTEXT_REJECTED], None
+    else:
+        claimed = None
     devices = control.home_devices(actor.home_id)
     rooms = {room.id for room in control.home(actor.home_id).rooms}
     cleaned, dropped = ground(body.context, {d.id for d in devices}, rooms)
-    return cleaned, [CONTEXT_REGROUNDED] if dropped else []
+    return cleaned, [CONTEXT_REGROUNDED] if dropped else [], claimed
+
+
+def _release_claim(request: Request, actor: Actor, claimed: tuple[str, int] | None) -> None:
+    """Give back a revision claimed for a request that failed before planning produced anything.
+
+    Nothing was offered, sent or withdrawn, so the same context can be presented again. The
+    conversation that has since moved on is left alone (ContextRevisionStore.release)."""
+    if claimed is not None:
+        conversation_id, revision = claimed
+        _store(request).release(_scope(actor), conversation_id, revision)
 
 
 def _plan_error(exc: PlanError) -> HTTPException:
@@ -337,14 +355,14 @@ async def _settle_pending(
         if (
             outcome.holds_context_plan
             and old.status is StoredPlanStatus.PENDING_APPROVAL
-            and _grounded(old, outcome)
+            and _names_plan(old, outcome)
         ):
             return await _hold(request, actor, old, result)
         return result
     if old.status not in LIVE_PLAN_STATUSES:
         return result
     if outcome.replaces_context_plan:
-        if not _grounded(old, outcome):
+        if not _replaces_plan(old, outcome):
             return _clarify(result, CORRECTION_UNCLEAR_QUESTION)
         try:
             await plans.reject(actor, old.id)
@@ -371,29 +389,35 @@ async def _hold(request: Request, actor: Actor, old: StoredPlan, result: PlanRes
     return _with_held_reference(result, old)
 
 
-def _grounded(old: StoredPlan, outcome: PlanOutcome) -> bool:
-    """A correction counts only when every corrected step is a step of the referenced plan (ADR
-    0016, 20, 21). The model cannot point at a device outside that plan, and a declaration alone
-    is not enough. Shared devices never count."""
+def _names_plan(old: StoredPlan, outcome: PlanOutcome) -> bool:
+    """The correction points at the referenced plan: every corrected step is one of its steps (ADR
+    0016, 20). A declaration alone is not enough, and shared devices never count. This is enough to
+    hold the plan and ask, but not to withdraw it."""
     keys = {(step.device_id, str(step.capability)) for step in old.steps}
     targets = outcome.correction_targets
     return bool(targets) and targets <= keys
 
 
+def _replaces_plan(old: StoredPlan, outcome: PlanOutcome) -> bool:
+    """A replacement may withdraw the old plan only when the planner verified it (ADR 0016, 21):
+    the values were written in the request and the steps cover the referenced plan exactly."""
+    return outcome.correction_grounded and _names_plan(old, outcome)
+
+
 async def _reference_keys(
     request: Request, actor: Actor, plan_ref: str | None
-) -> frozenset[tuple[str, str]]:
-    """The steps of the referenced plan, when it can still be corrected (ADR 0016, 21). Nothing is
-    grounded from a plan that has started, was rejected or expired."""
+) -> Mapping[tuple[str, str], object]:
+    """The steps of the referenced plan with their current values, when it can still be corrected
+    (ADR 0016, 21). Nothing is grounded from a plan that has started, was rejected or expired."""
     if plan_ref is None:
-        return frozenset()
+        return {}
     try:
         old = await request.app.state.plans.get(actor, plan_ref)
     except PlanError:
-        return frozenset()
+        return {}
     if old.status not in (StoredPlanStatus.PENDING_APPROVAL, StoredPlanStatus.AWAITING_REPLACEMENT):
-        return frozenset()
-    return frozenset((step.device_id, str(step.capability)) for step in old.steps)
+        return {}
+    return {(step.device_id, str(step.capability)): step.value for step in old.steps}
 
 
 async def _settle_held(
@@ -413,7 +437,7 @@ async def _settle_held(
             return _with_held_reference(_clarify(result, CORRECTION_UNCLEAR_QUESTION), old)
         # An independent request on other devices may coexist; the held plan stays held.
         return result
-    if not _grounded(old, outcome):
+    if not _replaces_plan(old, outcome):
         return _with_held_reference(_clarify(result, CORRECTION_UNCLEAR_QUESTION), old)
     covered = {(s.device_id, str(s.capability)) for s in result.steps}
     covered |= outcome.correction_targets
@@ -493,7 +517,7 @@ async def create_plan(
     _require_member(actor)
     _allow_demo_simulator_only(actor, control)
     _check_rate(actor, request)
-    context, guardrails = _verified_context(body, actor, control, request)
+    context, guardrails, claimed = _verified_context(body, actor, control, request)
     provider = request.app.state.planner_provider
     settings = request.app.state.settings
     # The steps of the plan the verified context refers to: the only grounds for a correction.
@@ -522,11 +546,17 @@ async def create_plan(
             )
         )
     except QuotaExceededError as denied:
+        _release_claim(request, actor, claimed)
         raise quota_exceeded(denied) from None
     except QuotaUnavailableError:
+        _release_claim(request, actor, claimed)
         raise quota_unavailable() from None
     except RequestTooLargeError:
+        _release_claim(request, actor, claimed)
         raise request_too_large() from None
+    except Exception:
+        _release_claim(request, actor, claimed)
+        raise
     result = outcome.result
     if result.status is not PlanStatus.CANCELLED:
         result = await _settle_pending(request, actor, context.plan_id, outcome)

@@ -516,6 +516,42 @@ Các kiểm thử này dùng nhà cung cấp kịch bản. Chúng kiểm chứng
 
 **Chưa hoàn thành trong 6C.3.** Lời sửa đa thiết bị bằng đại từ có nhiều kế hoạch, và lời sửa nhiều bước đồng thời (positive). Chưa cập nhật sổ quyết định và bốn báo cáo trung tâm. Chưa bắt đầu 6C.4 (trình duyệt) và 6C.5 (đánh giá có chỉ số).
 
+## 22. Chốt checkpoint 6C.3: nhả lượt đã nhận, căn cứ theo giá trị và xác minh kế hoạch thay thế (2026-12-13)
+
+**Vấn đề được phát hiện.** Bài kiểm thử đua `test_context_concurrency_6c` đỏ ngẫu nhiên, khoảng 1 trên 3 lần chạy, cả trên mã đã cam kết trước đó (3 trên 6 lần). Phân tích ba yêu cầu đồng thời cho thấy hai nguyên nhân tách biệt:
+
+1. **Giả định sai trong kiểm thử.** Trợ giúp gửi yêu cầu khẳng định mọi phản hồi là HTTP 200. Hạn mức đồng thời theo tài khoản (`quota.concurrency`, ADR 0016, 19 và quota AI) được thiết kế để từ chối yêu cầu thứ hai khi yêu cầu thứ nhất còn đang chạy mô hình. Từ chối 429 là kết quả hợp lệ, không phải lỗi máy chủ. Kiểm thử đã phân loại nhầm kết quả hợp lệ thành lỗi. Hạn mức không được nới lỏng.
+2. **Lỗ hổng khôi phục thật trong sản phẩm.** `_verified_context` nhận lượt (tiêu thụ revision một lần) trước khi lập kế hoạch. Nếu hạn mức từ chối trong lúc lập kế hoạch, phản hồi 429 được trả về nhưng revision đã bị tiêu thụ. Token cũ thành `CONTEXT_STALE` mãi mãi, và người dùng không có cách nào tiếp tục hội thoại. Không có lệnh nào được gửi, nên đây không phải lỗ hổng an toàn, nhưng là lỗi khôi phục đã được yêu cầu trong kế hoạch 6C.2 (mục 6: khôi phục an toàn khi revision đã tiêu thụ nhưng yêu cầu thất bại).
+
+**Quyết định 22.1: nhả revision có điều kiện.** `ContextRevisionStore.release` khôi phục revision đã nhận chỉ khi hội thoại vẫn đúng một bước sau nó. Nếu một lượt hợp lệ sau đó đã vượt qua, việc nhả không làm gì. Route nhả lượt khi lập kế hoạch thất bại trước khi có kết quả: hạn mức từ chối, ledger hạn mức không sẵn sàng, yêu cầu quá lớn hoặc lỗi không mong đợi. Không có thiết bị, kế hoạch nào bị thay đổi trong các đường này, nên token được trả lại an toàn. Lỗi xảy ra sau khi đã có tác động lên vòng đời (ví dụ đăng ký kế hoạch thất bại sau khi kế hoạch cũ đã bị rút) vẫn giữ hành vi cũ và là giới hạn đã ghi nhận.
+
+**Quyết định 22.2: căn cứ thay thế theo giá trị.** Phát hiện thứ hai là một mâu thuẫn nội bộ: lộ trình kiểm tra khóa thiết bị, còn bộ lập kế hoạch kiểm tra giá trị. Hệ quả: tuyến đường có thể rút kế hoạch cũ trong khi bộ lập kế hoạch đã từ chối căn cứ thay thế. Đã sửa như sau:
+
+- Bộ lập kế hoạch nhận các bước của kế hoạch được tham chiếu kèm giá trị hiện tại, và cho kết quả căn cứ (`correction_grounded`) là nguồn duy nhất. Tuyến đường chỉ rút kế hoạch cũ khi có kết quả này.
+- Căn cứ yêu cầu: các bước sửa phải đúng là tập bước của kế hoạch được tham chiếu, không thiếu, không thêm thiết bị ngoài; mọi bước không đổi giá trị so với kế hoạch cũ không cần số trong câu; mọi bước đổi giá trị phải có giá trị được viết trong yêu cầu.
+- Một lời sửa có tham chiếu nhưng chưa căn cứ được không chạy như kế hoạch riêng: hệ thống hỏi lại và không rút kế hoạch cũ (`CORRECTION_UNGROUNDED`).
+- Tuyến đường giữ quy tắc "nêu tên kế hoạch" (ADR 0016, 20) để giữ kế hoạch ở trạng thái `awaiting_replacement`, và chỉ dùng kết quả căn cứ để rút kế hoạch cũ. Hai quyết định tách bạch: giữ và hỏi cần tham chiếu; rút cần căn cứ đầy đủ.
+
+**Kiểm thử thay đổi có chủ đích.** Ba kiểm thử được điều chỉnh, lý do được ghi tại chỗ:
+
+- `test_a_failed_request_after_consumption_cannot_revive_the_offer` đổi thành `test_a_failed_request_releases_its_revision_and_a_newer_turn_still_supersedes_the_token`. Quy tắc cũ (token chết vĩnh viễn sau lỗi) bị thay bằng quy tắc khôi phục đã được phê duyệt. Bất biến an toàn được giữ: không lệnh nào được gửi, và một lượt mới hơn vẫn làm token cũ thành `CONTEXT_STALE`.
+- `test_an_air_conditioner_vague_correction_is_held_...` chấp nhận một trong hai đường từ chối (`CORRECTION_UNGROUNDED` hoặc `ELIGIBILITY_BLOCKED`), và thêm khẳng định không có bước nào được đề xuất.
+- `test_a_partial_...` và các kiểm thử giữ kế hoạch không đổi.
+
+**Kiểm thử bổ sung.** Kiểm thử đơn vị cho `release` (lùi đúng một bước, không lùi khi đã có lượt sau). Hai kiểm thử khôi phục qua tuyến đường (hạn mức và ledger không sẵn sàng). Đột biến xác minh: khi tắt lệnh nhả, hai kiểm thử khôi phục đỏ; khi bật lại, xanh. Kiểm thử đua chạy 8 lần liên tiếp, 8 lần xanh. Đây là bằng chứng ổn định, không phải chứng minh tuyệt đối, vì kết quả đua phụ thuộc thời gian.
+
+**Hai kịch bản chính có căn cứ.** Thay thế hai thiết bị bằng đại từ (`multi_device_pronoun`) và sửa nhiều bước khi cả hai bước đều được sửa (`multi_step_correction`) đều đi qua tuyến đường với bộ định tuyến bật, cho `needs_confirmation`, rút kế hoạch cũ chỉ sau khi kế hoạch mới được lưu, không gửi lệnh trước khi duyệt. Hai kịch bản phủ định: đổi trạng thái bật/tắt không có số (không căn cứ, kế hoạch cũ giữ nguyên), và kế hoạch thay thế làm mất bước của thiết bị khác (không căn cứ, kế hoạch cũ giữ nguyên).
+
+**Kết quả kiểm thử.** Toàn bộ backend (`tests`): 2298 đạt, 272 bỏ qua, 0 thất bại, 0 lỗi, với thư mục tạm có thể ghi. Ruff check và format trên `src tests eval`: đạt. Kiểm thử tài liệu: 261 đạt. Sổ quyết định và các báo cáo trung tâm chưa được cập nhật cho checkpoint này tại thời điểm viết mục này; việc đó được thực hiện ở bước tài liệu tiếp theo.
+
+**Giới hạn còn lại (không che giấu).**
+
+- Căn cứ dựa vào mô hình khai báo `corrects` đúng. Chưa kiểm chứng với mô hình thật; mọi kết quả ở đây là từ nhà cung cấp kịch bản.
+- Bước không đổi giá trị được coi là căn cứ vì giá trị đã có trong kế hoạch được tham chiếu. Nếu người dùng nói "tắt" mà mô hình lại trả giá trị cũ, kế hoạch thay thế vẫn phải được duyệt lại và người dùng sẽ thấy giá trị đó trước khi duyệt; đây là lớp bảo vệ còn lại.
+- Lỗi sau khi đã có tác động vòng đời vẫn không nhả revision. Điều này chấp nhận được có chủ đích, và cần kiểm tra đa tiến trình sau này.
+- Quy tắc nhả chỉ có hiệu lực trong một tiến trình. Kho revision chia sẻ và đa tiến trình, cùng với bảo đảm đồng thời trên PostgreSQL, vẫn là yêu cầu phát hành mở.
+- Nhiều lượt đồng thời vẫn có thể bị từ chối bởi hạn mức; đây là hành vi đúng, không phải lỗi.
+
 ## 9. Kết quả
 
 Đo ngày 2026-12-13 trên mã sau commit `52e9320` cộng thay đổi của Phase 6C (chưa commit tại thời điểm đo).

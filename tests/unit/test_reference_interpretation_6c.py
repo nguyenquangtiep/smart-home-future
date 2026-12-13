@@ -123,7 +123,9 @@ def test_a_conflicting_plan_without_a_declared_correction_asks_and_stores_nothin
     assert _plan(client, first["plan_id"])["status"] == "pending_approval"
 
 
-def test_a_compatible_duplicate_with_the_same_value_may_coexist(client: TestClient) -> None:  # noqa: F811
+def test_a_compatible_duplicate_with_the_same_value_may_coexist(
+    client: TestClient,  # noqa: F811
+) -> None:
     first = _pending_ac(client)
     second = _turn(
         client,
@@ -135,7 +137,9 @@ def test_a_compatible_duplicate_with_the_same_value_may_coexist(client: TestClie
     assert _plan(client, first["plan_id"])["status"] == "pending_approval"
 
 
-def test_a_declared_correction_with_no_shared_device_keeps_the_old_plan(client: TestClient) -> None:  # noqa: F811
+def test_a_declared_correction_with_no_shared_device_keeps_the_old_plan(
+    client: TestClient,  # noqa: F811
+) -> None:
     first = _pending_ac(client)
     second = _turn(
         client,
@@ -290,7 +294,9 @@ def test_without_a_provider_a_pronoun_gets_an_honest_clarification_and_no_plan(
     assert _commands(client) == before
 
 
-def test_a_member_unlock_stays_owner_gated_and_sends_nothing(client: TestClient) -> None:  # noqa: F811
+def test_a_member_unlock_stays_owner_gated_and_sends_nothing(
+    client: TestClient,  # noqa: F811
+) -> None:
     """Authorization is preserved. The deterministic router handles this request (route is not the
     model path here). The lock step needs the owner's approval, so the member may store the plan but
     cannot approve it, and no command is sent."""
@@ -342,7 +348,9 @@ def _held_pair(client: TestClient) -> tuple[dict, dict]:  # noqa: F811
     return first, second
 
 
-def test_a_vague_correction_holds_the_offered_plan_and_sends_nothing(client: TestClient) -> None:  # noqa: F811
+def test_a_vague_correction_holds_the_offered_plan_and_sends_nothing(
+    client: TestClient,  # noqa: F811
+) -> None:
     before = _commands(client)
     first, second = _held_pair(client)
     assert second["route"] == "llm"
@@ -356,7 +364,9 @@ def test_a_vague_correction_holds_the_offered_plan_and_sends_nothing(client: Tes
     assert _commands(client) == before
 
 
-def test_a_held_plan_cannot_be_approved_or_run_through_the_api(client: TestClient) -> None:  # noqa: F811
+def test_a_held_plan_cannot_be_approved_or_run_through_the_api(
+    client: TestClient,  # noqa: F811
+) -> None:
     first, _second = _held_pair(client)
     before = _commands(client)
     approve = client.post(
@@ -449,7 +459,9 @@ def test_a_completion_that_drops_an_unaffected_step_asks_and_keeps_the_hold(
     assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
 
 
-def test_a_changed_device_state_between_turns_does_not_change_the_hold(client: TestClient) -> None:  # noqa: F811
+def test_a_changed_device_state_between_turns_does_not_change_the_hold(
+    client: TestClient,  # noqa: F811
+) -> None:
     """The device changes outside the conversation between two turns. The held plan keeps its own
     content and expiry, and the state change sends no command."""
     from smarthome.domain.capabilities import CapabilityKind  # noqa: PLC0415
@@ -463,7 +475,9 @@ def test_a_changed_device_state_between_turns_does_not_change_the_hold(client: T
     assert _plan(client, first["plan_id"])["digest"] == first["digest"]
 
 
-def test_a_semantic_cancellation_withdraws_only_the_held_plan(client: TestClient) -> None:  # noqa: F811
+def test_a_semantic_cancellation_withdraws_only_the_held_plan(
+    client: TestClient,  # noqa: F811
+) -> None:
     """The air-conditioner plan is created first and stays independent. The light plan is then
     held by a correction its context refers to. A cancellation in the next turn withdraws the held
     plan only; the independent plan remains pending."""
@@ -537,14 +551,18 @@ def test_a_failed_replacement_keeps_the_held_plan_non_executable(
     assert approve.status_code == 409
 
 
-def test_cancelling_a_held_plan_withdraws_it(client: TestClient) -> None:  # noqa: F811
+def test_cancelling_a_held_plan_withdraws_it(
+    client: TestClient,  # noqa: F811
+) -> None:
     first, _second = _held_pair(client)
     response = client.post(f"{PLANS}/{first['plan_id']}/reject", json={}, headers=OWNER)
     assert response.status_code == 200, response.text
     assert _plan(client, first["plan_id"])["status"] == "rejected"
 
 
-def test_an_unrelated_runnable_turn_leaves_the_held_plan_held(client: TestClient) -> None:  # noqa: F811
+def test_an_unrelated_runnable_turn_leaves_the_held_plan_held(
+    client: TestClient,  # noqa: F811
+) -> None:
     first, second = _held_pair(client)
     other = _turn(
         client,
@@ -557,7 +575,9 @@ def test_an_unrelated_runnable_turn_leaves_the_held_plan_held(client: TestClient
     assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
 
 
-def test_a_correction_without_a_plan_to_refer_to_holds_nothing(client: TestClient) -> None:  # noqa: F811
+def test_a_correction_without_a_plan_to_refer_to_holds_nothing(
+    client: TestClient,  # noqa: F811
+) -> None:
     reply = _turn(
         client,
         VAGUE_CORRECTION,
@@ -593,7 +613,9 @@ def test_a_held_plan_expires_on_its_own_time_and_stays_non_executable(  # noqa: 
     assert _commands(client) == before
 
 
-def test_a_shared_device_without_a_correction_asks_and_keeps_the_hold(client: TestClient) -> None:  # noqa: F811
+def test_a_shared_device_without_a_correction_asks_and_keeps_the_hold(
+    client: TestClient,  # noqa: F811
+) -> None:
     """Same device and capability as the held plan, no grounded correction. Shared devices are a
     conflict indicator only (ADR 0016, 21): the reply asks whether this replaces the plan, nothing
     is withdrawn, and the held plan stays held."""
@@ -611,7 +633,9 @@ def test_a_shared_device_without_a_correction_asks_and_keeps_the_hold(client: Te
     assert _commands(client) == before
 
 
-def test_separate_devices_coexist_with_a_held_plan(client: TestClient) -> None:  # noqa: F811
+def test_separate_devices_coexist_with_a_held_plan(
+    client: TestClient,  # noqa: F811
+) -> None:
     """Independent compatible requests on other devices may coexist with a held plan."""
     first, second = _held_pair(client)
     other = _turn(
@@ -644,7 +668,9 @@ def test_a_declaration_naming_another_device_cannot_hold_the_offered_plan(
     assert _plan(client, first["plan_id"])["status"] == "pending_approval"
 
 
-def test_a_member_cannot_hold_an_owners_plan_with_a_model_declaration(client: TestClient) -> None:  # noqa: F811
+def test_a_member_cannot_hold_an_owners_plan_with_a_model_declaration(
+    client: TestClient,  # noqa: F811
+) -> None:
     """The context is bound to the actor who received it. Presented by another person, it is
     rejected before the model's declaration is considered, so no plan is held."""
     first = _turn(client, LIGHT_WORDING, _reply([_set(LIGHT, "brightness", 60)]))
@@ -716,8 +742,124 @@ def test_an_air_conditioner_vague_correction_is_held_and_its_invented_value_not_
         prior=first,
     )
     assert reply["route"] == "llm"
-    assert "ELIGIBILITY_BLOCKED" in reply["guardrails"], "the gate must be the path exercised"
+    # ADR 0016, 21: an ungrounded declared correction of a referenced plan is refused before the
+    # eligibility gate runs. Either refusal is correct here; what matters is that nothing is
+    # offered.
+    assert {"CORRECTION_UNGROUNDED", "ELIGIBILITY_BLOCKED"} & set(reply["guardrails"])
     assert reply["can_run"] is False
+    assert reply["steps"] == [], "the invented value must not be offered"
     assert reply["held_plan_id"] == first["plan_id"]
     assert reply["questions"], "the reply asks a targeted question"
     assert _plan(client, first["plan_id"])["status"] == "awaiting_replacement"
+
+
+TWO_DEVICE_PLAN = "Bật điều hòa phòng khách và chỉnh đèn phòng khách 60 phần trăm giúp tôi."
+
+
+def _two_device_plan(client: TestClient) -> dict:  # noqa: F811
+    return _turn(
+        client,
+        TWO_DEVICE_PLAN,
+        _reply([_set(LIGHT, "brightness", 60), _set(AC, "on_off", True)]),
+    )
+
+
+def test_a_multi_device_pronoun_completion_replaces_the_whole_plan_after_confirmation(
+    client: TestClient,  # noqa: F811
+) -> None:
+    """Positive: one pronoun refers to a two-device plan and the completion corrects both steps,
+    with the new value written in the request. The replacement covers both devices, needs its own
+    approval, and the old plan is withdrawn only once the replacement is stored."""
+    first = _two_device_plan(client)
+    before = _commands(client)
+    reply = _turn(
+        client,
+        "Hai cái đó chỉnh lại giúp tôi: đèn 40 phần trăm, điều hòa vẫn bật.",
+        _reply(
+            [_set(LIGHT, "brightness", 40), _set(AC, "on_off", True)],
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness"), _corr(AC, "on_off")],
+        ),
+        prior=first,
+    )
+    assert reply["route"] == "llm"
+    assert reply["status"] == "needs_confirmation" and reply["can_run"] is True
+    assert "CORRECTION_GROUNDED" in reply["guardrails"]
+    assert {step["device_id"] for step in reply["steps"]} == {LIGHT, AC}
+    assert reply["withdrawn_plan_id"] == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+    assert _commands(client) == before, "the replacement must not run before approval"
+    approve = client.post(
+        f"{PLANS}/{reply['plan_id']}/approve", json={"digest": reply["digest"]}, headers=OWNER
+    )
+    assert approve.status_code == 200, approve.text
+
+
+def test_a_multi_step_correction_that_corrects_both_steps_is_grounded(
+    client: TestClient,  # noqa: F811
+) -> None:
+    """Positive: an explicit two-step correction names both steps of the referenced plan, so each is
+    grounded and the replacement keeps both. Neither step can be replaced without the other being
+    covered: the corrects list must match the plan's steps exactly."""
+    first = _two_device_plan(client)
+    reply = _turn(
+        client,
+        "Đèn phòng khách chỉnh lại 40 phần trăm và điều hòa phòng khách vẫn bật giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40), _set(AC, "on_off", True)],
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness"), _corr(AC, "on_off")],
+        ),
+        prior=first,
+    )
+    assert reply["status"] == "needs_confirmation" and reply["can_run"] is True
+    assert "CORRECTION_GROUNDED" in reply["guardrails"]
+    assert reply["withdrawn_plan_id"] == first["plan_id"]
+    assert _plan(client, first["plan_id"])["status"] == "rejected"
+
+
+def test_a_changed_on_off_value_without_a_written_value_is_not_replaced(
+    client: TestClient,  # noqa: F811
+) -> None:
+    """Negative: the replacement changes the air conditioner's on/off value. A changed value must be
+    written in the request, and "bật" or "tắt" is not a number, so the correction is not grounded.
+    The planner asks, the referenced plan is not withdrawn, and nothing is sent."""
+    first = _two_device_plan(client)
+    before = _commands(client)
+    reply = _turn(
+        client,
+        "Đèn phòng khách chỉnh lại 40 phần trăm và tắt điều hòa phòng khách giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40), _set(AC, "on_off", False)],
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness"), _corr(AC, "on_off")],
+        ),
+        prior=first,
+    )
+    assert "CORRECTION_GROUNDED" not in reply["guardrails"]
+    assert reply.get("withdrawn_plan_id") is None
+    assert reply["steps"] == []
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"
+    assert _commands(client) == before
+
+
+def test_a_live_replacement_that_drops_the_other_device_keeps_the_old_plan(
+    client: TestClient,  # noqa: F811
+) -> None:
+    """Negative: the replacement corrects only the light and silently drops the air conditioner
+    step of the referenced plan. Nothing may be dropped without the person being asked: the
+    replacement is not grounded, so the old plan stays pending and nothing is withdrawn."""
+    first = _two_device_plan(client)
+    reply = _turn(
+        client,
+        "Đèn phòng khách chỉnh lại 40 phần trăm giúp tôi.",
+        _reply(
+            [_set(LIGHT, "brightness", 40)],
+            replaces=True,
+            corrects=[_corr(LIGHT, "brightness")],
+        ),
+        prior=first,
+    )
+    assert "CORRECTION_GROUNDED" not in reply["guardrails"]
+    assert reply.get("withdrawn_plan_id") is None
+    assert _plan(client, first["plan_id"])["status"] == "pending_approval"

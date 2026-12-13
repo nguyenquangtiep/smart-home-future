@@ -24,7 +24,9 @@ from tests.unit.test_context_working_memory_6c import (
 from tests.unit.test_conversational_contract import ORIGIN
 from tests.unit.test_conversational_contract import client as _contract_client
 
+from smarthome.agent.context import ContextRevisionStore, ContextStatus
 from smarthome.agent.planner import CONTEXT_STALE
+from smarthome.agent.quota import QuotaExceededError, QuotaScope, QuotaUnavailableError
 from smarthome.demo_home import HOME_ID
 
 client = _contract_client
@@ -119,12 +121,30 @@ def test_a_request_delayed_in_planning_cannot_be_overtaken_into_a_second_plan(
     assert CONTEXT_STALE in _codes(retry)
 
 
+async def _race(app: Any, requests: list[dict[str, Any]]) -> list[tuple[int, dict[str, Any]]]:
+    """Concurrent requests through the real route. A refusal is an outcome, not an error."""
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=ORIGIN, headers=OWNER) as http:
+        responses = await asyncio.gather(*(http.post(PLAN_PATH, json=body) for body in requests))
+    return [(r.status_code, r.json()) for r in responses]
+
+
 def test_a_correction_and_a_cancellation_that_race_an_accepted_turn_are_refused(
     client: TestClient,
 ) -> None:  # noqa: F811
+    """Three requests share one token. The safety invariants, which do not depend on arrival order:
+
+    - at most one request is accepted (its reply is not CONTEXT_STALE);
+    - every other request is refused, either as CONTEXT_STALE or by the per-account concurrency
+      quota (429). Nothing else is a valid outcome, and no request produces a server error;
+    - a refusal sends no command;
+    - when no request was accepted, the same token still works afterwards: a quota refusal gives
+      its revision back, and a stale refusal never consumed one.
+    """
     prior = _prepare(client)
-    accepted, correction, cancel = client.portal.call(
-        _post_all,
+    commands_before = _commands(client)
+    outcomes = client.portal.call(
+        _race,
         client.app,
         [
             _body("Ừ, làm đi.", prior),
@@ -132,6 +152,74 @@ def test_a_correction_and_a_cancellation_that_race_an_accepted_turn_are_refused(
             _body("Thôi, hủy đi.", prior),
         ],
     )
-    # Exactly one of the three was accepted; the other two carried the same, now superseded token.
-    accepted_count = sum(CONTEXT_STALE not in _codes(r) for r in (accepted, correction, cancel))
-    assert accepted_count == 1
+    assert all(status in (200, 429) for status, _ in outcomes), outcomes
+    for status, body in outcomes:
+        if status == 429:
+            assert body["detail"]["scope"] == "concurrency"
+    accepted = [
+        body for status, body in outcomes if status == 200 and CONTEXT_STALE not in _codes(body)
+    ]
+    stale = [body for status, body in outcomes if status == 200 and CONTEXT_STALE in _codes(body)]
+    assert len(accepted) <= 1
+    assert len(accepted) + len(stale) + sum(s == 429 for s, _ in outcomes) == len(outcomes)
+    assert _commands(client) == commands_before
+    if not accepted:
+        retry = client.portal.call(_post_all, client.app, [_body("Ừ, làm đi.", prior)])[0]
+        assert CONTEXT_STALE not in _codes(retry), "a refused race must leave the token usable"
+
+
+def test_a_release_restores_only_the_revision_it_claimed() -> None:
+    """Store level: a release moves the conversation back exactly one step, and does nothing once a
+    later turn has claimed the next revision (ADR 0016, 22)."""
+    clock = FakeClock(1000.0)
+    store = ContextRevisionStore(ttl_s=1800, clock=clock)
+    scope = ("home", "binding")
+    conversation_id, revision, _turn = store.open(scope)
+    assert store.consume(scope, conversation_id, revision) is ContextStatus.VALID
+    assert store.release(scope, conversation_id, revision) is True
+    assert store.current(scope, conversation_id) == (revision, 1)
+    assert store.consume(scope, conversation_id, revision) is ContextStatus.VALID
+    assert store.consume(scope, conversation_id, revision + 1) is ContextStatus.VALID
+    assert store.release(scope, conversation_id, revision) is False, (
+        "a later turn must not be undone"
+    )
+    assert store.current(scope, conversation_id) == (revision + 2, 3)
+
+
+def _refused_then_retried(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """The first planning attempt fails with ``error``; the same token is then presented again."""
+    from smarthome.api.routes import plans as plans_route  # noqa: PLC0415
+
+    prior = _prepare(client)
+    commands_before = _commands(client)
+    real = plans_route.plan_request
+    calls: list[int] = []
+
+    def refuse_once(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise error
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(plans_route, "plan_request", refuse_once)
+    first = client.portal.call(_race, client.app, [_body("Ừ, làm đi.", prior)])[0]
+    assert first[0] != 200, first
+    retry = client.portal.call(_post_all, client.app, [_body("Ừ, làm đi.", prior)])[0]
+    assert CONTEXT_STALE not in _codes(retry), "the refused request must leave its token usable"
+    assert _commands(client) == commands_before
+
+
+def test_a_quota_refusal_gives_the_revision_back_so_the_same_token_recovers(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:  # noqa: F811
+    _refused_then_retried(
+        client, monkeypatch, QuotaExceededError(QuotaScope.CONCURRENCY, retry_after_s=5)
+    )
+
+
+def test_an_unavailable_quota_ledger_gives_the_revision_back_too(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:  # noqa: F811
+    _refused_then_retried(client, monkeypatch, QuotaUnavailableError())

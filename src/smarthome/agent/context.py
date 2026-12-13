@@ -141,6 +141,22 @@ class ContextRevisionStore:
             self._records[(*scope, conversation_id)] = successor
             return ContextStatus.VALID
 
+    def release(self, scope: tuple[str, str], conversation_id: str, claimed_revision: int) -> bool:
+        """Undo the claim ``consume`` made for a request that failed before it changed anything.
+
+        The claimed revision is restored only if the conversation is still exactly one step past
+        it. A later accepted turn has moved the conversation further, so the release does nothing
+        and can never overtake that turn (ADR 0016, 22). Returns whether the claim was restored.
+        """
+        with self._lock:
+            self._prune(self._clock())
+            key = (*scope, conversation_id)
+            record = self._records.get(key)
+            if record is None or record.revision != claimed_revision + 1:
+                return False
+            self._records[key] = _Record(claimed_revision, record.turn_id - 1, record.last_seen)
+            return True
+
     def current(self, scope: tuple[str, str], conversation_id: str) -> tuple[int, int] | None:
         with self._lock:
             # A record past the lifetime is gone, exactly as for consume: it must not be read.
