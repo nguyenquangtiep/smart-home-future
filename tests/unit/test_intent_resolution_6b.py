@@ -798,3 +798,13 @@ def test_tool_mode_plan_without_a_declared_intent_never_runs(
     outcome = _run(control, provider, f"Bật {light.name} giúp tôi", use_router=False)
     assert outcome.result.can_run is False
     assert _command_count(client) == before
+
+
+def test_type_and_room_name_one_device_as_an_explicit_mention(control: Any) -> None:
+    from smarthome.agent.gate import named_device_ids
+
+    snap = _snap(control)
+    assert named_device_ids("Bật đèn phòng khách", snap) == {"dev-living-light"}
+    assert named_device_ids("Tắt TV phòng khách", snap) == {"dev-living-tv"}
+    # A type that is not in the room names nothing, so the request stays inferred.
+    assert named_device_ids("Bật quạt phòng khách", snap) == frozenset()

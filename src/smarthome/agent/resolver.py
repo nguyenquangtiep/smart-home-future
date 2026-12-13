@@ -97,7 +97,9 @@ def _empty_reason(left_out: list[Left]) -> str:
     # An unconfirmed device might be the one that needs the change, so it blocks a safe answer.
     if STATE_NOT_CONFIRMED in reasons:
         return INSUFFICIENT_DATA
-    if reasons == {STATE_MISMATCH}:
+    # An excluded device is set aside on purpose. The rest already in the requested
+    # state is then an answer, not a missing device.
+    if reasons - {EXCLUDED} == {STATE_MISMATCH}:
         return ALREADY_SATISFIED
     return NO_MATCH
 
@@ -125,6 +127,13 @@ def resolve(frame: IntentFrame, snap: Snapshot) -> Resolution:
                 continue
         if device.id in scope.exclude_device_ids or device.room_id in scope.exclude_room_ids:
             left_out.append(Left(device.id, EXCLUDED))
+            continue
+        if (
+            scope.state is not StateCondition.ANY
+            and device.capability(_PREDICATE_CAPABILITY) is None
+        ):
+            # A sensor, curtain or lock has no on/off state to filter on. It is not a candidate for
+            # "on" or "off", but it is not unconfirmed either, so it does not block the request.
             continue
         reason = _state_ok(snap, device, scope.state)
         if reason is not None:

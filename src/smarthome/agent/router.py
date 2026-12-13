@@ -17,6 +17,7 @@ enabled). The router never decides whether something is allowed: every executabl
 produces goes through ``check_proposal`` and the policy, exactly like a model proposal.
 """
 
+import functools
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -52,6 +53,9 @@ STATE_UNKNOWN = "STATE_UNKNOWN"
 TEMPORAL_ADVISORY = "TEMPORAL_ADVISORY"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
 ALREADY_SATISFIED = "ALREADY_SATISFIED"
+# The request has words the router cannot read. Any plan or no-op answer built from the rest could
+# silently drop part of it, so the model path decides instead (Phase 6B, ADR 0015 section 4.8).
+PARTIAL_UNDERSTANDING = "PARTIAL_UNDERSTANDING"
 ADVICE_REQUEST = "ADVICE_REQUEST"
 # The person does it themselves or later: the words name a device but do not ask for an action now.
 HANDOFF_REQUEST = "HANDOFF_REQUEST"
@@ -121,6 +125,22 @@ _ACTIONS: list[tuple[str, re.Pattern[str]]] = [
 ]
 _SET_VERB = re.compile(r"\b(đặt|chỉnh|cài|để|cho)\b")
 _STATE_PREFIX = re.compile(r"(đang|đã|có đang|còn|vẫn|có)\s*$")
+# Words that carry no device meaning on their own: connectors, politeness, pronouns and state
+# markers. Anything else left over after the router's own vocabulary is "unexplained". The list is
+# general Vietnamese function words; it contains no request phrase.
+# Words that carry no action, target or value. They are stored in the same normalized form the
+# guard compares against, so every entry is normalized once at import (vi_text.normalize moves
+# some tone marks, e.g. "hoàn" -> "hòan").
+_FUNCTION_WORD_FORMS = frozenset(
+    {
+        "và", "rồi", "thì", "mà", "với", "hoặc", "của", "ở", "trong", "nhà", "tôi", "mình", "em",
+        "anh", "chị", "bạn", "giúp", "cho", "hộ", "làm", "ơn", "xin", "ạ", "nhé", "nha", "đi",
+        "này", "đó", "kia", "thiết", "bị", "đang", "đã", "có", "còn", "vẫn", "là", "nữa", "luôn",
+        "giùm", "các", "cái", "chiếc", "một", "hết", "cả", "tất", "mọi", "nếu", "khi", "lại",
+        "hoàn", "toàn",
+    }
+)  # fmt: skip
+_FUNCTION_WORDS = frozenset(normalize(word) for word in _FUNCTION_WORD_FORMS)
 _CONFLICTS = [
     {"on", "off"},
     {"open", "close"},
@@ -549,6 +569,27 @@ def _names(devices: list[Device]) -> str:
 # ---- the router -----------------------------------------------------------------------------
 
 
+# Words the router reads by plain string checks ("độ sáng", "nhiệt độ", "mức"). They are value
+# vocabulary, so a request using them is not "unexplained".
+_VALUE_WORDS = re.compile(
+    r"\b(độ sáng|nhiệt độ|mức|độ|phần trăm|chế độ|tốc độ|tiết kiệm điện|sáng|tối|mát|ấm|lạnh)\b"
+)
+
+
+@functools.cache
+def _vocabulary_patterns() -> tuple[re.Pattern[str], ...]:
+    """Every compiled pattern this module uses to read a request, except the excluded ones."""
+    found: list[re.Pattern[str]] = [_VALUE_WORDS]
+    for name, value in list(globals().items()):
+        if name.startswith("_") and isinstance(value, re.Pattern) and name != "_INJECTION":
+            found.append(value)
+        elif name.startswith("_") and isinstance(value, list):
+            for item in value:
+                if isinstance(item, tuple) and item and isinstance(item[0], re.Pattern):
+                    found.append(item[0])
+    return tuple(found)
+
+
 class _Router:
     def __init__(self, message: str, context: ConversationContext, snap: Snapshot) -> None:
         self.raw = message
@@ -646,7 +687,50 @@ class _Router:
         if decision.kind == "fallback":
             # The model may answer a future request with a plan: the planner makes it advisory.
             decision.temporal = temporal
+        elif self._is_partial(decision, body):
+            self.guardrails.append(PARTIAL_UNDERSTANDING)
+            decision = Decision(
+                "fallback",
+                PARTIAL_UNDERSTANDING,
+                temporal=temporal,
+                room_ids=decision.room_ids,
+                device_types=decision.device_types,
+            )
         return self._done(decision)
+
+    def _is_partial(self, decision: Decision, body: str) -> bool:
+        """True when a plan or a no-op answer does not account for every word of the request.
+
+        Queries are exempt: their answer is the reading itself, not a claim that a change is done.
+        """
+        if decision.kind == "plan":
+            guarded = True
+        else:
+            guarded = decision.kind == "answer" and decision.reason != "STATUS_QUERY"
+        return guarded and bool(self._unexplained(body))
+
+    def _unexplained(self, body: str) -> list[str]:
+        """Words left after removing everything the router's own vocabulary explains.
+
+        The vocabulary is read from this module's compiled patterns, so a new router pattern is
+        explained automatically. ``_ADJUST_VERB`` is excluded on purpose: it lists verbs ("kéo",
+        "chỉnh") that the router does not map to an action, so they must count as unexplained.
+        """
+        text = body.lower()
+        names = sorted(
+            {d.name.lower() for d in self.snap.devices}
+            | {n.lower() for n in self.snap.rooms.values()},
+            key=len,
+            reverse=True,
+        )
+        patterns: list[re.Pattern[str]] = [re.compile(re.escape(name)) for name in names if name]
+        patterns += [pattern for _, pattern in _ACTIONS]
+        patterns += [pattern for pattern, _, _ in _TYPE_WORDS]
+        patterns += [value for value in _vocabulary_patterns() if value is not _ADJUST_VERB]
+        for pattern in patterns:
+            text = pattern.sub(" ", text)
+        words = re.findall(r"[^\W\d_]+", text)
+        return [word for word in words if word not in _FUNCTION_WORDS]
 
     def _done(self, decision: Decision) -> Decision:
         decision.guardrails = sorted(set(decision.guardrails) | set(self.guardrails))

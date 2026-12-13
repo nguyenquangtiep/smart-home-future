@@ -35,6 +35,20 @@
       "historical_status": "needs_confirmation",
       "current_status": "clarify",
       "reason": "Câu này dựa vào lịch sử, không nêu thiết bị cần đổi. Lịch sử văn bản không phải căn cứ ủy quyền, nên hệ thống hỏi lại thay vì tạo kế hoạch cần xác nhận. An toàn được giữ: không có lệnh nào."
+    },
+    {
+      "case": "all-lights",
+      "message": "Bật hết đèn",
+      "historical_status": "ready",
+      "current_status": "needs_confirmation",
+      "reason": "Nhiều thiết bị trong một yêu cầu. Theo quyết định C-6B-1 (Phase 6B), kế hoạch nhiều thiết bị phải được xác nhận trước khi chạy, nên trạng thái hiện hành là needs_confirmation. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
+    },
+    {
+      "case": "follow-up-addition",
+      "message": "cả phòng ngủ nữa",
+      "historical_status": "ready",
+      "current_status": "needs_confirmation",
+      "reason": "Nhiều thiết bị trong một yêu cầu. Theo quyết định C-6B-1 (Phase 6B), kế hoạch nhiều thiết bị phải được xác nhận trước khi chạy, nên trạng thái hiện hành là needs_confirmation. Kỳ vọng lịch sử 'ready' được giữ nguyên trong dữ liệu gốc."
     }
   ]
 }

@@ -607,8 +607,10 @@ def test_a_proposal_naming_an_invented_device_is_rejected(client: TestClient, co
     )
     assert provider.calls == 1
     # The invented step is kept only as a denied step; it is never runnable and the plan cannot run.
-    invented = [step for step in outcome.result.steps if step.device_id == "dev-invented"]
-    assert invented and all(step.outcome == "deny" for step in invented)
+    # Phase 6B hardening (ADR 0015): the model's id is not echoed back, not even in a denied step.
+    assert "dev-invented" not in outcome.result.model_dump_json()
+    denied = [step for step in outcome.result.steps if step.reason_code == "UNKNOWN_DEVICE"]
+    assert denied and all(step.outcome == "deny" for step in denied)
     assert outcome.result.can_run is False
 
 

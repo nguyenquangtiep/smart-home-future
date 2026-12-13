@@ -163,6 +163,9 @@ UNKNOWN_DEVICE_MESSAGE = "Không tìm thấy thiết bị này trong nhà của 
 DUPLICATE_STEP_MESSAGE = "Bước này lặp lại một thao tác đã có trong kế hoạch."
 
 
+UNKNOWN_DEVICE_ID = "unknown-device"  # a placeholder: the model's id is never shown
+
+
 def _deny(step: ProposedStep, device_name: str | None, code: str, message: str) -> CheckedStep:
     return CheckedStep(
         device_id=step.device_id,
@@ -212,7 +215,9 @@ def check_proposal(
     for step in proposal.steps:
         device = by_id.get(step.device_id)
         if device is None:
-            checked.append(_deny(step, None, "UNKNOWN_DEVICE", UNKNOWN_DEVICE_MESSAGE))
+            # The id may come from another home or from nowhere: it is never echoed back.
+            hidden = step.model_copy(update={"device_id": UNKNOWN_DEVICE_ID})
+            checked.append(_deny(hidden, None, "UNKNOWN_DEVICE", UNKNOWN_DEVICE_MESSAGE))
             continue
         key = (step.device_id, step.capability)
         if key in seen:

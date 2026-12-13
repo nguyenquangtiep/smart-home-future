@@ -30,7 +30,7 @@ from pydantic import ValidationError
 from smarthome.agent import eligibility
 from smarthome.agent.context import EMPTY_CONTEXT, ConversationContext
 from smarthome.agent.conversation import Turn, neutralize, render
-from smarthome.agent.gate import apply_frame, may_run_now
+from smarthome.agent.gate import apply_frame, is_multi_device, may_run_now
 from smarthome.agent.grounding import household_context, serialize
 from smarthome.agent.intent import IntentFrame
 from smarthome.agent.interactions import (
@@ -55,6 +55,7 @@ from smarthome.agent.resolver import resolve
 from smarthome.agent.router import (
     ADVICE_REQUEST,
     NO_MATCH,
+    PARTIAL_UNDERSTANDING,
     TEMPORAL_ADVISORY,
     Decision,
     is_handoff_phrase,
@@ -220,6 +221,7 @@ def _user_prompt(
 
 TOOL_LOOP_CODE_PREFIX = "tool_loop_"
 INTENT_FRAMED = "INTENT_FRAMED"
+MULTI_DEVICE_CONFIRMATION = "MULTI_DEVICE_CONFIRMATION"  # ADR 0015 C-6B-1
 UNSUPPORTED_SUMMARY = "Nhà này chưa có thiết bị điều khiển được việc bạn nêu."
 
 
@@ -502,6 +504,12 @@ def plan_request(
                 decision.proposal, actor, list(snap.devices), snap.views
             )
             status = PlanStatus.ADVISORY if decision.kind == "advisory" else checked_status
+            if status is PlanStatus.READY and is_multi_device(steps):
+                # Phase 6B (ADR 0015, C-6B-1): a plan that changes several devices is confirmed even
+                # when each step is allowed. A single device keeps the existing policy; an unnamed
+                # single-device group is a documented limit, not yet covered here.
+                status = PlanStatus.NEEDS_CONFIRMATION
+                applied.append(MULTI_DEVICE_CONFIRMATION)
         assert status is not None
         summary = decision.summary
         if status is PlanStatus.ANSWERED and steps:
@@ -520,10 +528,17 @@ def plan_request(
     if decision is not None:
         applied.append(LLM_FALLBACK)
     if provider is None:
+        # Name the real cause: a partly read request is not an AI-off case (Phase 6B, ADR 0015).
+        partial = decision is not None and decision.reason == PARTIAL_UNDERSTANDING
         return finish(
             PlanStatus.LLM_UNAVAILABLE,
-            "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ “Bật đèn "
-            "phòng khách” hoặc “Đèn phòng ngủ đang bật không?”.",
+            (
+                "Tôi chưa hiểu hết yêu cầu này nên chưa thể đề xuất an toàn. Hãy nói từng thao "
+                "tác ngắn, ví dụ “Đóng rèm phòng khách” hoặc “Tắt TV”."
+                if partial
+                else "Yêu cầu này cần trợ lý AI, hiện chưa bật. Hãy thử câu lệnh ngắn, ví dụ "
+                "“Bật đèn phòng khách” hoặc “Đèn phòng ngủ đang bật không?”."
+            ),
             route_name="llm",
             error_code=NO_PROVIDER_CODE,
             decision=decision,
@@ -644,11 +659,8 @@ def plan_request(
         if framed.status is not None:
             status = framed.status
             questions = framed.questions
-        elif steps and status in (
-            PlanStatus.READY,
-            PlanStatus.NEEDS_CONFIRMATION,
-            PlanStatus.REJECTED,
-        ):
+        elif steps and status in (PlanStatus.READY, PlanStatus.NEEDS_CONFIRMATION):
+            # A denied proposal (REJECTED) is never rescued by a regenerated plan (ADR 0015, 4.5).
             status = _plan_status(steps)
     if status is PlanStatus.CLARIFY and not questions:
         questions = [_fallback_question(context)]

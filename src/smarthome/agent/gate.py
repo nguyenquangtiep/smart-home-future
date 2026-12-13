@@ -46,14 +46,42 @@ def normalize(text: str) -> str:
 
 
 def named_device_ids(message: str, snap: Snapshot) -> frozenset[str]:
-    """Devices whose full registered name appears in the message as whole words."""
+    """Devices the message names unambiguously.
+
+    A device is named when its full registered name appears, or when its type word and its room
+    name both appear and exactly one device of that type sits in that room ("đèn phòng khách" in a
+    house with one such light). Type words come from the router's own vocabulary, so the gate and
+    the router agree on what a type is.
+    """
+    from smarthome.agent.router import _TYPE_WORDS  # noqa: PLC0415 - vocabulary, read here only
+
     haystack = f" {normalize(message)} "
+    raw = message.lower()
     found = set()
     for device in snap.devices:
         name = normalize(device.name)
         if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", haystack):
             found.add(device.id)
+            continue
+        room = snap.rooms.get(device.room_id, "").lower()
+        if not room or room not in raw:
+            continue
+        type_word = any(
+            kind is device.type and pattern.search(raw) for pattern, kind, _ in _TYPE_WORDS
+        )
+        same_kind_in_room = [
+            other
+            for other in snap.devices
+            if other.room_id == device.room_id and other.type is device.type
+        ]
+        if type_word and len(same_kind_in_room) == 1:
+            found.add(device.id)
     return frozenset(found)
+
+
+def is_multi_device(steps: list[CheckedStep]) -> bool:
+    """True when the plan changes more than one device (ADR 0015, C-6B-1)."""
+    return len({step.device_id for step in steps}) > 1
 
 
 def is_sensitive(device: Device, capability: CapabilityKind) -> bool:
