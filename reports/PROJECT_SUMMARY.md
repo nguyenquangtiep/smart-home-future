@@ -219,3 +219,9 @@ Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình du
 **Còn mở:** mô hình AI thật; PostgreSQL cho migration 0011, 0012 và 0013; đồng thời PostgreSQL; xóa tài khoản và quyền của chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI). Không có căn cứ tuyên bố tuân thủ pháp lý hay quyền riêng tư.
 
 **Chi tiết kỹ thuật:** ADR 0017, mục 8.
+
+## Cập nhật 2026-12-13: Phase 6D chấp nhận cục bộ; đề xuất Phase 6E
+
+**Phase 6D:** được chấp nhận cục bộ ở mức tất định và kịch bản, xem `PHASE_6D_EVALUATION_REPORT.md`, mục 9. Không có kết luận về mô hình thật hay tuân thủ pháp lý.
+
+**Phase 6E:** đã chuẩn bị kiểm kê và đề xuất quản trị AI. Đề xuất giữ phạm vi nhỏ: cổng phát hành có máy kiểm, truy vết băm prompt và phiên bản bộ dữ liệu, nhật ký thay đổi bộ dữ liệu, và cập nhật rủi ro. Chưa triển khai mã; chờ chủ dự án duyệt bốn quyết định (`PHASE_6E_PROPOSAL.md`, mục 8).

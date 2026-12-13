@@ -522,4 +522,4 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 
 **Yêu cầu phát hành vẫn mở:** mô hình AI thật; đánh giá độc lập bộ dữ liệu; PostgreSQL cho migration 0011, 0012, 0013 và đồng thời; kho revision đa tiến trình; xác thực base tương đối qua gateway; thay đổi trạng thái thiết bị bên ngoài trong lúc thực thi; phần cứng GPU và di động; xóa tài khoản và quyền chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI).
 
-**Tiếp theo:** đề xuất Phase 6E (quản trị và đánh giá AI) đã được chuẩn bị để duyệt; chưa triển khai.
+**Tiếp theo:** đề xuất Phase 6E (quản trị và đánh giá AI) đã được chuẩn bị, xem `docs/06_ai_engineering/PHASE_6E_PROPOSAL.md`. Chưa triển khai; chờ bốn quyết định của chủ dự án.
