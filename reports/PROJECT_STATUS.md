@@ -523,3 +523,13 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 **Yêu cầu phát hành vẫn mở:** mô hình AI thật; đánh giá độc lập bộ dữ liệu; PostgreSQL cho migration 0011, 0012, 0013 và đồng thời; kho revision đa tiến trình; xác thực base tương đối qua gateway; thay đổi trạng thái thiết bị bên ngoài trong lúc thực thi; phần cứng GPU và di động; xóa tài khoản và quyền chủ thể dữ liệu; R-08 (DPA với nhà cung cấp AI).
 
 **Tiếp theo:** đề xuất Phase 6E (quản trị và đánh giá AI) đã được chuẩn bị, xem `docs/06_ai_engineering/PHASE_6E_PROPOSAL.md`. Chưa triển khai; chờ bốn quyết định của chủ dự án.
+
+## Cập nhật 2026-12-13: Phase 6E chấp nhận cục bộ
+
+- **Triển khai:** dấu vân tay prompt, phiên bản bộ dữ liệu không giả tạo, migration 0014, cổng phát hành có máy kiểm (`eval/release_gates.json`, `eval/scripts/release_gate.py`), R-20 và R-21, hai kiểm thử động của Phase 6D.
+- **Cổng:** 23 PASS, 0 FAIL, 13 UNVERIFIED (toàn bộ là yêu cầu phát hành). Chấp nhận cục bộ: đạt. Đủ điều kiện phát hành sản xuất: không.
+- **Kiểm thử:** backend đầy đủ 2394 đạt, 0 thất bại, 273 bỏ qua (PostgreSQL), 1 xfail (lịch sử), mã thoát 0. Vitest 623/623. Kiểm thử tài liệu 279/279.
+- **Lỗi đã sửa:** ảnh chụp quản trị còn kỳ vọng 19 rủi ro; đã cập nhật lên 21 và tạo lại ảnh chụp bằng bộ xuất.
+- **Chưa kiểm chứng:** PostgreSQL migration 0014; đo mô hình thật; người đánh giá độc lập.
+- **Vẫn mở (release blockers):** mô hình thật và tương tác nhà cung cấp; người đánh giá độc lập; PostgreSQL 0011 đến 0014 và đồng thời; kho revision đa tiến trình; xác thực base tương đối qua gateway; thay đổi trạng thái bên ngoài; GPU và di động; xóa tài khoản; R-08.
+- **Báo cáo:** `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`.

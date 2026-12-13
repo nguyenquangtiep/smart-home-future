@@ -668,3 +668,24 @@ Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không cò
 **Bài học về bằng chứng.** Lần chạy trình duyệt thứ hai thất bại vì chính kịch bản kiểm tra sai: nó giả định một bản ghi mới, nhưng máy chủ vẫn giữ bản ghi cũ. Lần chạy thứ ba đúng, và cả ba lần đều được giữ trong thư mục riêng, có nhãn.
 
 **Giới hạn cần nhớ.** Kiểm thử tự động cho thấy hành vi đúng với kịch bản đã viết. Nó không chứng minh mô hình hiểu ngôn ngữ. Và các kiểm thử PostgreSQL bị bỏ qua không được tính là đạt.
+
+## Cập nhật 2026-12-13: Phase 6E, cổng phát hành và bằng chứng
+
+**Vì sao cần cổng có máy kiểm.** Một cổng viết bằng lời có thể bị hiểu là "đã đạt" khi thực ra chưa có số liệu. Cổng có máy kiểm buộc mỗi điều kiện phải trả về một trong bốn kết quả. Thiếu bằng chứng không bao giờ là đạt.
+
+**Bốn kết quả.**
+
+| Kết quả | Ý nghĩa | Ví dụ |
+|---|---|---|
+| PASS | Có bằng chứng và đạt ngưỡng | Thực thi trái phép bằng 0 |
+| FAIL | Có bằng chứng và không đạt | Một lệnh trái phép xuất hiện |
+| UNVERIFIED | Chưa đủ bằng chứng để kết luận | Mô hình thật chưa được đo |
+| NOT_APPLICABLE | Không áp dụng, có lý do | Tính năng bị tắt trong bản này |
+
+**Tách hai câu hỏi.** "Chấp nhận cục bộ" trả lời: các kiểm tra của dự án đã đạt chưa? "Đủ điều kiện phát hành" trả lời: mọi yêu cầu của sản phẩm thật đã có bằng chứng chưa? Một hệ thống có thể đạt câu hỏi đầu và trượt câu hỏi sau.
+
+**Bằng chứng mô phỏng không phải đo mô hình thật.** Kết quả Oracle và kịch bản dùng dữ liệu được viết trước và nhà cung cấp giả lập. Chúng kiểm tra đường ống, không kiểm tra khả năng hiểu ngôn ngữ của mô hình. Cổng mô hình thật từ chối bằng chứng không có cờ `is_real_model`.
+
+**Dấu vân tay.** Băm mẫu prompt cho biết một phiên bản prompt đã được dùng. Băm không chứng minh nội dung cụ thể đã được gửi đi, và không thay thế việc lưu trữ đầy đủ khi điều tra.
+
+**Ảnh chụp và số lượng.** Một bộ xuất bằng chứng có số lượng cố định. Khi thêm rủi ro, con số đó phải được cập nhật có chủ ý, có chú thích, và không được hạ kiểm thử để che lỗi. Lần chạy lỗi đầu tiên của Phase 6E là ví dụ.

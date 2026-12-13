@@ -225,3 +225,13 @@ Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình du
 **Phase 6D:** được chấp nhận cục bộ ở mức tất định và kịch bản, xem `PHASE_6D_EVALUATION_REPORT.md`, mục 9. Không có kết luận về mô hình thật hay tuân thủ pháp lý.
 
 **Phase 6E:** đã chuẩn bị kiểm kê và đề xuất quản trị AI. Đề xuất giữ phạm vi nhỏ: cổng phát hành có máy kiểm, truy vết băm prompt và phiên bản bộ dữ liệu, nhật ký thay đổi bộ dữ liệu, và cập nhật rủi ro. Chưa triển khai mã; chờ chủ dự án duyệt bốn quyết định (`PHASE_6E_PROPOSAL.md`, mục 8).
+
+## Cập nhật 2026-12-13: Phase 6E triển khai và chấp nhận cục bộ
+
+**Đã làm:** dấu vân tay prompt và phiên bản bộ dữ liệu trong bản ghi tương tác (migration 0014); cổng phát hành có máy kiểm với 36 cổng; rủi ro R-20 và R-21; đóng hai khoảng trống bằng chứng của Phase 6D.
+
+**Kết quả cổng:** 23 PASS, 0 FAIL, 13 UNVERIFIED. Chấp nhận cục bộ: đạt. Đủ điều kiện phát hành sản xuất: không.
+
+**Không đo:** mô hình AI thật; người đánh giá độc lập; PostgreSQL cho migration 0011 đến 0014 và đồng thời; phần cứng GPU và di động; xóa tài khoản; R-08.
+
+**Chi tiết:** `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`; ADR 0018.

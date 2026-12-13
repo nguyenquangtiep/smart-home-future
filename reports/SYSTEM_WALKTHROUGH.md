@@ -513,3 +513,19 @@ sequenceDiagram
 - Yêu cầu đi qua nhánh mô hình không nhận sở thích. Đây là quyết định có chủ đích.
 
 Bằng chứng: `docs/06_ai_engineering/PHASE_6D_EVALUATION_REPORT.md`.
+
+## Cập nhật 2026-12-13: luồng cổng phát hành và truy vết prompt (Phase 6E)
+
+Mỗi yêu cầu đi qua nhánh mô hình được ghi một dấu vân tay băm của mẫu prompt. Dấu vân tay không chứa nội dung yêu cầu.
+
+```mermaid
+flowchart LR
+    Req[Yêu cầu nhánh mô hình] --> Fp[Băm mẫu prompt và schema công cụ]
+    Fp --> Rec[Bản ghi tương tác với prompt_fingerprint]
+    Rec --> Gate[Cổng phát hành đọc bằng chứng]
+    Gate --> Out[PASS FAIL UNVERIFIED hoặc NOT_APPLICABLE]
+```
+
+Cổng phát hành không chạy lại đánh giá. Nó đọc các tệp kết quả đã ghi và so với ngưỡng trong `eval/release_gates.json`. Thiếu bằng chứng, thiếu ngưỡng hoặc bằng chứng mô phỏng cho cổng mô hình thật đều cho UNVERIFIED, không bao giờ PASS.
+
+Hai khoảng trống của Phase 6D đã được kiểm thử động: sở thích không xuất hiện trong phản hồi công cụ đọc, và lệnh một lần không thay đổi sở thích dài hạn.

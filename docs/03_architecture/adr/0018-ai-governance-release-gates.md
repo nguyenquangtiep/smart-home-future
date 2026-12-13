@@ -1,6 +1,6 @@
 # ADR 0018: Quản trị AI, cổng phát hành có máy kiểm và truy vết phiên bản (Phase 6E)
 
-- **Trạng thái:** Được chấp nhận theo hướng đã duyệt (2026-12-13). Triển khai cục bộ theo mục 9. Chưa kiểm chứng trên PostgreSQL, chưa có đánh giá mô hình thật.
+- **Trạng thái:** Được chấp nhận theo hướng đã duyệt (2026-12-13). Đã triển khai cục bộ theo mục 9. Chưa kiểm chứng trên PostgreSQL, chưa có đánh giá mô hình thật, chưa có người đánh giá độc lập.
 - **Căn cứ:** `docs/06_ai_engineering/PHASE_6E_GOVERNANCE_INVENTORY.md`, `PHASE_6E_PROPOSAL.md`, ADR 0014 (công cụ), ADR 0015 (kế hoạch và xác nhận), ADR 0017 (sở thích).
 - **Phạm vi:** bốn phần đã duyệt: (1) dấu vân tay prompt và phiên bản bộ dữ liệu trong bản ghi tương tác; (2) cổng phát hành có máy kiểm; (3) rủi ro R-20 và R-21; (4) quy đổi chi phí tiền tệ nằm ngoài phạm vi. Ngoài ra, đóng hai khoảng trống bằng chứng của Phase 6D.
 
@@ -73,7 +73,7 @@ Cổng là một bộ kiểm đọc `eval/release_gates.json` và các tệp k�
 
 - R-20: dữ liệu sở thích bị dùng sai, rò rỉ sang nhà cung cấp hoặc áp dụng cho kế hoạch cũ.
 - R-21: nhãn "đã đánh giá" hoặc kết quả đánh giá bị hiểu nhầm là đã có người độc lập xem xét, hoặc là đo mô hình thật.
-- Cả hai được ghi trong sổ rủi ro theo cùng cấu trúc các mục R-01 đến R-19.
+- Cả hai được thêm vào sổ rủi ro theo cùng cấu trúc các mục R-01 đến R-19 (bản đầy đủ: R-01 đến R-21).
 
 ### D8. Đóng khoảng trống Phase 6D
 
@@ -116,3 +116,18 @@ Xem `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`. Kiểm thử đơn
 ## 9. Trạng thái triển khai
 
 Mục này được cập nhật khi triển khai. Các phần chưa triển khai được ghi là chưa triển khai.
+
+## 9. Trạng thái triển khai
+
+| Quyết định | Trạng thái | Bằng chứng |
+|---|---|---|
+| D1 dấu vân tay prompt | Đã triển khai (commit `8d26324`) | `prompt_fingerprint.py`, `planner.py`, `test_governance_6e.py` |
+| D2 phiên bản bộ dữ liệu không giả tạo | Đã triển khai: cột nullable, luôn trống cho yêu cầu sản xuất | `test_governance_6e.py`; kết quả đánh giá ghi phiên bản |
+| D3 migration 0014 | Đã triển khai; **PostgreSQL chưa kiểm chứng** | `0014_ai_interaction_provenance.*.sql`; `AI_SCHEMA_VERSION = 14` |
+| D4 cổng phát hành có máy kiểm | Đã triển khai (commit `5c67a04`): 23 PASS, 0 FAIL, 13 UNVERIFIED | `eval/release_gates.json`, `eval/scripts/release_gate.py`, `test_release_gate.py` |
+| D5 hai trạng thái tách biệt | Đã triển khai: chấp nhận cục bộ đạt; đủ điều kiện phát hành không đạt | `PHASE_6E_RELEASE_GATE_REPORT.md`, mục 2 |
+| D6 bằng chứng không thay thế được nhau | Đã triển khai trong cổng: mô hình thật tách khỏi tất định, Oracle và kịch bản | Cổng `real_model` và kiểm thử mô phỏng không thỏa |
+| D7 rủi ro R-20 và R-21 | Đã triển khai (commit `8fc1922`) | `AI_RISK_REGISTER.md`; bộ xuất bằng chứng cập nhật |
+| D8 đóng hai khoảng trống 6D | Đã triển khai (commit `f0b25a2`) | `test_no_read_tool_response_carries_the_stored_preference`; `test_a_one_time_device_command_leaves_the_long_term_preference_unchanged` |
+
+Không triển khai: quy đổi chi phí tiền tệ (quyết định 4), và mọi đo mô hình thật.
