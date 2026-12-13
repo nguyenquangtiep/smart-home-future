@@ -389,6 +389,7 @@ _DECLARE_INTENT_SCHEMA: dict[str, Any] = {
                 "properties": {
                     "goal": {"type": "string", "maxLength": 120},
                     "scope": _CLAUSE_SCOPE,
+                    "value": {"type": "string", "maxLength": 32},
                 },
                 "additionalProperties": False,
             },

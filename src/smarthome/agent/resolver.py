@@ -12,10 +12,17 @@ pending value is never read as "on" or "off"; the device is left out with ``stat
 
 from dataclasses import dataclass, field
 
-from smarthome.agent.intent import Clause, IntentFrame, RequestKind, StateCondition
+from smarthome.agent.intent import (
+    Clause,
+    IntentFrame,
+    RequestKind,
+    StateCondition,
+    clause_wanted_value,
+)
 from smarthome.agent.recommend import Snapshot
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.models import Device
+from smarthome.domain.satisfaction import requested_state_holds
 
 OUT_OF_SCOPE = "outside_resolved_scope"
 EXCLUDED = "excluded_by_request"
@@ -57,6 +64,8 @@ class Resolution:
     reason: str | None  # set when nothing can be proposed, or when a clause could not be resolved
     # One resolution per clause of a multi-clause request (ADR 0015, 13.2). Empty otherwise.
     clauses: tuple["Resolution", ...] = field(default=())
+    # Candidates already in the clause's wanted state: they need no step (ADR 0015, 14.6).
+    satisfied: tuple[str, ...] = field(default=())
 
     @property
     def candidate_set(self) -> frozenset[str]:
@@ -176,7 +185,7 @@ def resolve_all(frame: IntentFrame, snap: Snapshot) -> Resolution:
     """
     if not frame.clauses:
         return resolve(frame, snap)
-    parts = tuple(resolve(_clause_frame(frame, clause), snap) for clause in frame.clauses)
+    parts = tuple(_resolve_clause(frame, clause, snap) for clause in frame.clauses)
     candidates = tuple(dict.fromkeys(d for part in parts for d in part.candidates))
     left_out = tuple(dict.fromkeys(item for part in parts for item in part.left_out))
     failed = [part.reason for part in parts if part.reason not in (None, ALREADY_SATISFIED)]
@@ -189,3 +198,23 @@ def resolve_all(frame: IntentFrame, snap: Snapshot) -> Resolution:
     else:
         reason = NO_MATCH
     return Resolution(candidates=candidates, left_out=left_out, reason=reason, clauses=parts)
+
+
+def _resolve_clause(frame: IntentFrame, clause: Clause, snap: Snapshot) -> Resolution:
+    part = resolve(_clause_frame(frame, clause), snap)
+    wanted = clause_wanted_value(clause.value)
+    capability = clause.scope.capability
+    if wanted is None or capability is None or not part.candidates:
+        return part
+    satisfied = tuple(
+        device_id
+        for device_id in part.candidates
+        if requested_state_holds(snap.views[device_id], capability, wanted)
+    )
+    return Resolution(
+        candidates=part.candidates,
+        left_out=part.left_out,
+        reason=part.reason,
+        clauses=part.clauses,
+        satisfied=satisfied,
+    )

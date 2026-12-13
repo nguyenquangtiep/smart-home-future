@@ -20,6 +20,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from smarthome.agent import eligibility
 from smarthome.agent.intent import Basis, IntentFrame, RequestKind
 from smarthome.agent.plan import CheckedStep, PlanStatus
 from smarthome.agent.recommend import Snapshot
@@ -205,9 +206,12 @@ def apply_frame(
     for part in resolution.clauses:
         # Coverage (ADR 0015, 13.2): every clause that has devices needs an allowed step of its own.
         # A missing step is a silent drop, so the request is not run; the person is asked instead.
+        # A step the person can accept covers the clause: an allowed step, or a sensitive one that
+        # waits for the owner's own confirmation (ADR 0015, 13.1). Satisfied devices need no step.
         covered = any(
-            step.outcome == "allow" and step.device_id in part.candidate_set for step in checked
-        )
+            step.outcome in eligibility.OFFERABLE_OUTCOMES and step.device_id in part.candidate_set
+            for step in checked
+        ) or set(part.candidates) <= set(part.satisfied)
         if part.candidates and not covered:
             question = (
                 "Tôi chưa đề xuất đủ thao tác cho mọi phần bạn nêu. Bạn nhắc lại phần còn thiếu"

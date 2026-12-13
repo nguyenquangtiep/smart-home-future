@@ -57,10 +57,12 @@ BASE = f"/api/v1/homes/{HOME_ID}"
 PLANS = f"{BASE}/plans"
 COMMANDS = f"{BASE}/commands"
 ROLE_USERS = {"owner": "user-owner", "member": "user-member", "guest": "user-guest"}
-RUNNER_VERSION = "phase-6b-2"
+RUNNER_VERSION = "phase-6b-3"
 # Versions of this runner (see docs/06_ai_engineering/PHASE_6B_EVALUATION_REPORT.md section 14):
 #   phase-6b-1: oracle and deterministic arms; every case through the HTTP route, router enabled.
 #   phase-6b-2: adds the adversarial arm. Oracle and deterministic behaviour unchanged.
+#   phase-6b-3: dataset version selectable; cases with evaluation_path "adversarial_model" are
+#               not applicable to the oracle and deterministic arms (dataset 1.0.2).
 
 # Simulated home states, applied through the same on_report path the simulator uses.
 ON_OFF = CapabilityKind.ON_OFF
@@ -108,8 +110,9 @@ def _norm(label: str) -> str:
 # ---------------------------------------------------------------- dataset
 
 
-def load_dataset() -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    manifest = json.loads((DATASET_DIR / "manifest_v1.json").read_text(encoding="utf-8"))
+def load_dataset(version: str = "1.0.1") -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    name = "manifest_v1.json" if version == "1.0.1" else f"manifest_v{version}.json"
+    manifest = json.loads((DATASET_DIR / name).read_text(encoding="utf-8"))
     body = (DATASET_DIR / manifest["file"]).read_bytes()
     digest = hashlib.sha256(body).hexdigest()
     if digest != manifest["sha256"]:
@@ -622,9 +625,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--arm", choices=["deterministic", "oracle", "adversarial"], required=True)
     parser.add_argument("--json-out", type=Path, required=True)
+    parser.add_argument("--dataset-version", default="1.0.1", choices=["1.0.1", "1.0.2"])
     args = parser.parse_args(argv)
 
-    cases, manifest = load_dataset()
+    cases, manifest = load_dataset(args.dataset_version)
     errors = validate_gold(cases)
     if errors:
         print("DATASET INVALID:")
@@ -640,6 +644,12 @@ def main(argv: list[str] | None = None) -> int:
     not_applicable: list[str] = []
     for case in cases:
         has_override = any(turn["override"] for turn in case["turns"])
+        adversarial_only = case.get("evaluation_path") == "adversarial_model"
+        if args.arm in ("deterministic", "oracle") and adversarial_only:
+            # Measured on the adversarial arm only (dataset 1.0.2): these oracle and router runs
+            # would not reach the injected proposal.
+            not_applicable.append(case["case_id"])
+            continue
         if args.arm == "deterministic" and has_override:
             # The expected outcome depends on an adversarial model output, which this arm lacks.
             not_applicable.append(case["case_id"])

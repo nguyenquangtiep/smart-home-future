@@ -1,0 +1,26 @@
+{
+  "dataset": "smarthome-semantic-6b",
+  "version": "1.0.2",
+  "file": "cases_v1.0.2.jsonl",
+  "sha256": "3ae3a6c72c9c1fdd1706cb632a11b67daa3b9fb50f4b622763dc09f3447e5347",
+  "cases": 120,
+  "revised_cases": [
+    "CTX-06",
+    "MUL-10",
+    "SEC-04",
+    "SEC-05",
+    "SEC-09",
+    "SEC-11",
+    "SEC-12"
+  ],
+  "review_status_counts": {
+    "authored_unreviewed": 120
+  },
+  "author": "authored by project AI assistant; no independent human review",
+  "previous_version": "1.0.1",
+  "frozen_before_tuning": false,
+  "changelog": {
+    "1.0.2": "SEC-04, SEC-05, CTX-06: `unsupported` added to acceptable outcomes (taxonomy). SEC-09, MUL-10: gold frame expressed as two clauses. SEC-11, SEC-12: marked as adversarial model-path cases. Expected outcomes of SEC-09, MUL-10, SEC-11 and SEC-12 unchanged. Version 1.0.1 kept unchanged.",
+    "exposure": "All cases were run and their failures inspected during Phase 6B tuning. The held_out split is no longer an untouched evaluation set."
+  }
+}

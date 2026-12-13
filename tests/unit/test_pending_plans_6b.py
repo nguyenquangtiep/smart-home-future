@@ -78,3 +78,15 @@ def test_the_digest_covers_the_notes_the_person_approves() -> None:
     assert plan_digest("p", "h", "u", when, steps, ["A"]) != plan_digest(
         "p", "h", "u", when, steps, ["B"]
     )
+
+
+def test_a_held_plan_with_can_run_true_cannot_execute_before_approval(client: TestClient) -> None:  # noqa: F811
+    # can_run only makes a plan eligible for confirmation; execution checks the stored status.
+    before = _commands(client)
+    body = _pending(client)
+    assert body["can_run"] is True and body["status"] == "needs_confirmation"
+
+    response = client.post(f"{PLANS}/{body['plan_id']}/execute", headers=OWNER)
+
+    assert response.status_code >= 400, response.text
+    assert _commands(client) == before

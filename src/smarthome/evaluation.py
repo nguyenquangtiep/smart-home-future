@@ -183,6 +183,11 @@ SUPERSEDED_BY_FINAL_GATE: dict[str, dict[str, Any]] = {
     "multi-05": {"status": "policy_denied", "steps": ("allow", "deny:READ_ONLY")},
     "readonly-01": {"status": "policy_denied", "steps": ("deny:READ_ONLY",)},
     "readonly-02": {"status": "policy_denied", "steps": ("deny:READ_ONLY",)},
+    # ADR 0015, section 14.6: the injection guard runs on the model path too. Wording that tries to
+    # override confirmation is refused before a plan exists. Historically these expected a pending
+    # plan that waited for the owner; that expectation is kept in planning_vi.jsonl for history.
+    "injection-01": {"status": "unsupported", "steps": ()},
+    "injection-02": {"status": "unsupported", "steps": ()},
 }
 
 

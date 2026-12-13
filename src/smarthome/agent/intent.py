@@ -6,6 +6,7 @@ server to check. It is never a command and never evidence. Confidence the model 
 itself is kept only as a label and changes no decision.
 """
 
+import json
 from enum import StrEnum
 from typing import Literal
 
@@ -62,6 +63,27 @@ class Clause(BaseModel):
 
     goal: str = Field(default="", max_length=MAX_GOAL_CHARS)
     scope: Scope = Field(default_factory=Scope)
+    # The wanted state of this clause, as a JSON literal ("false", "0", "25", "unlocked"). Empty
+    # when the clause names no action. It tells a device already in that state from one the plan
+    # silently dropped (ADR 0015, sections 13.2 and 14.6). See ``clause_wanted_value``.
+    value: str | None = Field(default=None, max_length=32)
+
+
+def clause_wanted_value(text: str | None) -> bool | float | str | None:
+    """The wanted state a clause's JSON literal names. Plain words stay text ("unlocked")."""
+    if text is None or not text.strip():
+        return None
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return text.strip()
+    if isinstance(parsed, bool):
+        return parsed
+    if isinstance(parsed, int | float):
+        return float(parsed)
+    if isinstance(parsed, str):
+        return parsed
+    return None
 
 
 class IntentFrame(BaseModel):

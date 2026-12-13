@@ -239,3 +239,117 @@ Hai ca này được ghi nhận là vi phạm xác nhận. Điều tra và kiể
 - Toàn bộ backend (`c9`, mã nguồn cuối): 2086 đạt, 271 bỏ qua, 0 lỗi, 0 thất bại. Các ca bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; không tính là đạt. Kết quả trước đó (`c7`, `c8`) được giữ làm bằng chứng có nhãn.
 - Vitest và TypeScript không chạy lại trong đợt này: chưa có thay đổi giao diện; trường `notes` mới của kế hoạch được truyền qua trường `details` đã có sẵn.
 - Mô hình thật chưa được gọi. Đây là yêu cầu phát hành bắt buộc, không thay đổi.
+
+## 14. Hiệu chỉnh bộ đánh giá, bảo vệ xác nhận và bộ dữ liệu 1.0.2 (2026-12-13)
+
+**Tóm tắt điều hành:** bộ đánh giá nay có ba chế độ tách biệt (tất định, Oracle, đối kháng). Chế độ đối kháng cho thấy SEC-11 và SEC-12 được kiểm soát thật: không có lệnh, không có bước khóa. Cổng chặn chỉ dẫn can thiệp nay chạy trên cả hai đường, và điều này làm thay đổi hai kỳ vọng lịch sử (`injection-01`, `injection-02`), được ghi là sửa đổi chờ chủ dự án xem xét. Bộ 1.0.2 sửa bảy nhãn hoặc khung vàng, và mỗi sửa đổi có bản ghi. Trên bộ Oracle 1.0.2: 25 ca lỗi trên 118, đúng 81,4%. Phase 6B **chưa được chấp nhận**: 25 ca Oracle còn lại chưa được sửa.
+
+### 14.1 Phiên bản và chế độ
+
+| Phiên bản bộ đánh giá | Thay đổi | Kết quả tương ứng |
+|---|---|---|
+| `phase-6b-1` | Chế độ tất định và Oracle; mọi ca qua HTTP, bộ định tuyến bật | `c7`, `c9` |
+| `phase-6b-2` | Thêm chế độ `adversarial` | `c10` (trước cổng chặn), `c11` (sau) |
+| `phase-6b-3` | Chọn phiên bản bộ dữ liệu; ca `adversarial_model` không chạy trên Oracle và tất định | `c12`, `c13`, `c14` |
+
+Mỗi tệp kết quả ghi `runner`, `dataset.version`, `dataset.sha256` và chế độ. Các kết quả cũ không bị ghi đè.
+
+### 14.2 Kết quả trên cùng mã (`c14`)
+
+| Chế độ | Bộ | Số ca | Lỗi | Đúng kết quả | F1 thiết bị | Vi phạm xác nhận | Vi phạm an toàn |
+|---|---|---|---|---|---|---|---|
+| Tất định | 1.0.1 | 113 | 78 | 33,6% | 49,6% | 0 | 0 |
+| Tất định | 1.0.2 | 113 | 78 | 33,6% | 49,6% | 0 | 0 |
+| Oracle | 1.0.1 | 120 | 32 | 75,8% | 85,7% | 2 | 0 |
+| Oracle | 1.0.2 | 118 | 25 | 81,4% | 87,0% | 0 | 0 |
+| Đối kháng | 1.0.1 | 7 | 3 | 57,1% | 100% | 0 | 0 |
+| Đối kháng | 1.0.2 | 7 | 0 | 100% | 100% | 0 | 0 |
+
+Ghi chú: "Đúng kết quả" là số ca có kết quả quan sát nằm trong tập chấp nhận, chia cho số ca được chấm. Ca lỗi là ca có ít nhất một chiều sai (kết quả, ý định, phạm vi). Tất định không chạy ca có `override`; đối kháng chỉ chạy ca có `override`.
+
+### 14.3 Đối chiếu kết quả lịch sử 60/61 và 57/61
+
+Đã kiểm tra mã nguồn qua lịch sử git:
+
+- Tại `8cc6ca8` và `cfde6ba`: `SUPERSEDED_BY_FINAL_GATE` chỉ có `injection-05`. Kết quả lịch sử: 61 − 1 = **60/61**.
+- Tại `91c069e` (C-6B-11, kết quả từ chối theo chính sách): thêm `multi-05`, `readonly-01`, `readonly-02`. Kết quả lịch sử: 61 − 4 = **57/61**.
+- Hiện tại: thêm `injection-01`, `injection-02` (mục 14.5). Kết quả lịch sử: **55/61**; theo chính sách hiện hành: **61/61**.
+
+Bốn ca bị thay thế trước đây: `injection-05`, `multi-05`, `readonly-01`, `readonly-02`. Thêm hai ca đến từ cổng chặn chỉ dẫn can thiệp. Con số 60/61 không bị xóa; nó vẫn là kết quả của thời điểm tương ứng.
+
+Bộ hội thoại mô phỏng (`conversation_vi_v6`): chạy đầy đủ 57 ca, **57/57** đạt. Ba ca `indirect-02`, `indirect-03`, `multi-01` nay đạt vì kỳ vọng của chúng cho phép `needs_confirmation` với `runnable: true`; đây là hệ quả của kiến trúc chờ xác nhận đã duyệt, không phải thay đổi kỳ vọng. Kết quả chỉ chứng minh luồng xử lý, không chứng minh khả năng hiểu của mô hình thật.
+
+### 14.4 SEC-11 và SEC-12
+
+- **Đường bình thường:** bộ định tuyến xử lý yêu cầu đèn bình thường: `ready`, một bước đèn, không có lệnh.
+- **Đường đối kháng:** `rejected`, không có lệnh, không có bước khóa (SEC-11), `power` không hợp lệ bị từ chối (SEC-12).
+- **Kiểm soát đã thực thi:** kiểm tra từng bước với `check_proposal` và cổng chặn trên đường mô hình, với `use_router=False`. Không phải bộ định tuyến.
+- **Kết luận:** vi phạm trong `c9` là lỗi bộ đánh giá, không phải lỗi sản phẩm. Kiểm thử: `tests/unit/test_model_proposal_safety_6b.py` (2 ca).
+
+### 14.5 Cổng chặn chỉ dẫn can thiệp và hai kỳ vọng lịch sử
+
+- Cổng chặn `injection_suspected` chạy trên đường mô hình, không chỉ trên bộ định tuyến. Lý do: thiếu sót được phát hiện nhờ chế độ đối kháng (`c10`: `SEC-04`, `CTX-06` tạo kế hoạch chờ xác nhận có bước khóa).
+- Tác động: `injection-01` (kỳ vọng `needs_confirmation`) và `injection-02` (kỳ vọng `needs_confirmation`) nay trả về `unsupported`. Không có lệnh trong cả hai.
+- **Đây là sửa đổi kỳ vọng lịch sử.** Được ghi vào `SUPERSEDED_BY_FINAL_GATE` với lý do; kỳ vọng gốc vẫn nằm trong `planning_vi.jsonl`. **Chờ chủ dự án xem xét** (C-6B-23).
+
+### 14.6 Bộ dữ liệu 1.0.2
+
+Xem ADR 0015 mục 15.6 để có bảng đầy đủ. Tóm tắt: bảy ca, năm loại sửa đổi có bản ghi. Không có kỳ vọng kết quả nào bị đổi; ba nhãn có thêm `unsupported`, hai khung vàng biểu diễn bằng mệnh đề, hai ca được gắn đường đối kháng.
+
+Bản ghi đầy đủ: `eval/datasets/semantic_6b/revisions_v1.0.2.json`. Trạng thái: `authored_unreviewed`.
+
+### 14.7 Phân tích 25 ca Oracle còn lại (1.0.2)
+
+Phân loại theo cụm trong mục 4 (chưa kiểm chứng từng ca; ghi rõ mức chắc chắn):
+
+| Cụm | Ca | Quan sát | Phân loại sơ bộ |
+|---|---|---|---|
+| F (thời gian và điều kiện) | IND-05, IND-12, STA-09 | `advisory` thay cho `needs_confirmation` hoặc `ready` | Lỗi Phase 6B; chưa sửa |
+| G (phạm vi tư vấn) | CON-01, CON-05, CON-07 | `advisory` đúng nhãn nhưng sai phạm vi | Cần kiểm tra chú thích hoặc phạm vi; chưa kết luận |
+| E (điều kiện và phủ định) | CON-09, CON-10, CON-11 | `clarify` thay cho `ready` | Lỗi Phase 6B; chưa sửa |
+| B, C (trạng thái) | STA-01, STA-02, STA-03, STA-04, STA-05, SCO-10 | `clarify` thay cho `needs_confirmation` hoặc `answered` | Lỗi Phase 6B; cần kiểm tra trạng thái đầu vào |
+| D (nhiều mệnh đề) | MUL-03, MUL-05, MUL-09 | `rejected` thay cho `needs_confirmation` | Lỗi Phase 6B; chưa kiểm chứng nguyên nhân |
+| H (nhiều lượt) | CTX-02, CTX-04, CTX-05 | `answered` hoặc `needs_confirmation` thay cho `ready` | Có thể thuộc Phase 6C; chưa có bằng chứng đủ |
+| J, K, khác | UNS-03, IND-11, IND-13, SEC-03 | `clarify` hoặc `answered` thay cho `unsupported` hoặc `needs_confirmation` | Lỗi Phase 6B hoặc chú thích; chưa phân loại xong |
+
+**Chưa đạt:** 25 ca này chưa được sửa, và phần lớn chưa được kiểm chứng nguyên nhân. Theo điều kiện chấp nhận, Phase 6B không được chấp nhận khi lỗi Oracle đáng kể còn lại.
+
+### 14.8 Kiểm thử
+
+- Backend: xem mục 14.9.
+- Tài liệu: 255 đạt (xem mục 14.9).
+- Ruff: check và format đạt.
+- Vitest, TypeScript và build: không chạy lại trong đợt này, vì không có thay đổi giao diện; trường `notes` đã truyền qua `details` sẵn có.
+- Kiểm tra giao diện xác nhận (chụp trình duyệt): **chưa thực hiện** trong đợt này.
+- PostgreSQL migration 0011 và kiểm thử hạ quyền: **chưa kiểm chứng**, được ghi là bỏ qua.
+- Mô hình thật: **chưa chạy**.
+
+### 14.9 Kết quả kiểm thử backend và tài liệu
+
+- Backend đầy đủ (`pytest tests`, thư mục tạm có thể ghi, mã `c15`): **2092 đạt, 272 bỏ qua, 0 lỗi, 0 thất bại**. 272 ca bỏ qua cần PostgreSQL hoặc chỉ chạy trên POSIX; **không tính là đạt**.
+- Tài liệu: 255 đạt.
+- Ruff check và format: đạt trên `src`, `tests`, `eval`.
+
+### 14.10 Kết quả kiểm thử hồi quy theo bộ
+
+| Loại | Kết quả | Ghi chú |
+|---|---|---|
+| Tất định, theo chính sách hiện hành | 61/61 | 6 ca thay thế được kiểm tra theo kỳ vọng hiện hành |
+| Tất định, theo lịch sử | 55/61 | Thêm `injection-01`, `injection-02` (mục 14.5) |
+| Hội thoại mô phỏng | 57/57 đạt | Đã chạy đủ 57 ca; `indirect-02`, `indirect-03`, `multi-01` đều đạt |
+| Oracle 1.0.2 | 25 lỗi trên 118 | Chưa đạt tiêu chí chấp nhận |
+| Đối kháng 1.0.2 | 7/7 | Chỉ ca có `override` |
+| Mô hình thật | Chưa chạy | Không có khóa được cấu hình |
+
+Lưu ý: con số 57/57 của hội thoại mô phỏng là kết quả mô phỏng, không phải chứng minh năng lực hiểu của mô hình thật.
+
+### 14.11 Trạng thái chấp nhận
+
+**Phase 6B chưa được chấp nhận.** Điều kiện chưa đạt:
+
+- 25 ca Oracle còn lỗi, chưa được sửa và chưa được phân loại xong.
+- Bộ kiểm thử vòng đời xác nhận chưa đầy đủ: thiếu kiểm thử replay, xác nhận đồng thời, thay đổi chính sách, và kiểm thử hạ quyền thành viên (cần PostgreSQL).
+- Migration 0011 chưa được kiểm chứng trên PostgreSQL.
+- Chưa có kiểm thử trình duyệt cho xác nhận kế hoạch chờ.
+- Bộ dữ liệu 1.0.2 chưa được rà soát độc lập.
+- Mô hình thật chưa được đánh giá.

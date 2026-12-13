@@ -159,3 +159,40 @@ def test_a_model_step_on_an_excluded_device_never_enters_a_runnable_plan(
     assert LIVING_TV not in _selected(outcome)
     assert outcome.result.status is not PlanStatus.READY
     assert _commands(client) == before
+
+
+def _valued_clause(goal: str, value: str, **scope: Any) -> dict[str, Any]:
+    return {**_clause(goal, **scope), "value": value}
+
+
+def test_a_clause_already_in_its_wanted_state_needs_no_step(client: TestClient) -> None:  # noqa: F811
+    # The demo living light starts off, so "off" already holds: no step is expected for it.
+    before = _commands(client)
+    frame = _frame_with(
+        [
+            _clause("đóng rèm", capability="position"),
+            _valued_clause("tắt đèn", "false", capability="on_off", device_types=["light"]),
+        ]
+    )
+    outcome = _run(
+        client, frame, _proposal((LIVING_CURTAIN, "position", 0)), "Đóng rèm và tắt đèn phòng khách"
+    )
+    assert outcome.result.status is not PlanStatus.CLARIFY, outcome.result
+    assert LIVING_CURTAIN in _selected(outcome)
+    assert _commands(client) == before
+
+
+def test_a_clause_not_in_its_wanted_state_still_needs_its_step(client: TestClient) -> None:  # noqa: F811
+    # The light is off, so "on" is a real change: dropping its step must still ask again.
+    before = _commands(client)
+    frame = _frame_with(
+        [
+            _clause("đóng rèm", capability="position"),
+            _valued_clause("bật đèn", "true", capability="on_off", device_types=["light"]),
+        ]
+    )
+    outcome = _run(
+        client, frame, _proposal((LIVING_CURTAIN, "position", 0)), "Đóng rèm và bật đèn phòng khách"
+    )
+    assert outcome.result.status is PlanStatus.CLARIFY, outcome.result
+    assert _commands(client) == before
