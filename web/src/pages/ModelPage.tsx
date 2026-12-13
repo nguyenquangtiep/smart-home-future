@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { INSPECTION_PRESET_ORDER, LIVING_CAMERA_PRESETS, type LivingCameraId } from "../twin/livingCamera";
 import { Maximize2, Minimize2, RotateCcw, ScanLine, Box, CircleDot } from "lucide-react";
 import { useHome } from "../home/HomeProvider";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { FloorPlan2D } from "../components/FloorPlan2D";
-import { HouseScene } from "../twin/HouseScene";
-import { LivingHouse3D } from "../twin/LivingHouse3D";
+// Each 3D scene is its own chunk, so a visitor who opens the Living house does not download the legacy scene, and the
+// reverse. The chunks load when their scene is first shown.
+const HouseScene = lazy(() => import("../twin/HouseScene").then((module) => ({ default: module.HouseScene })));
+const LivingHouse3D = lazy(() => import("../twin/LivingHouse3D").then((module) => ({ default: module.LivingHouse3D })));
 import { LivingPlan2D } from "../twin/LivingPlan2D";
 import { SceneBoundary } from "../twin/SceneBoundary";
 import { LegacyAssetNotice } from "../twin/Models";
@@ -504,53 +506,58 @@ export function ModelPage({
           </p>
         )}
 
-        {/* On a WebGL-capable browser the legacy canvas stays mounted, hidden in 2D and Living modes: unmounting it
-            while its labels are portalled into the canvas container breaks React's DOM bookkeeping. */}
+        {/* The legacy canvas is mounted only outside Living mode. Its labels are portalled into the canvas container, so
+            the whole container unmounts with the canvas. Phase 6F checked both directions in the browser: no page errors,
+            and label counts match the visible house (see eval/results/performance_6f/switch-check-*). */}
         {!living && <LegacyAssetNotice />}
-        {sceneAvailable && (
+        {sceneAvailable && !living && (
           <div
             className={`stage__canvas${showHotspots ? "" : " stage__canvas--clean"}`}
             role="region"
             aria-label="Mô hình 3D. Dùng chuột hoặc hai ngón tay để xoay và phóng to. Có thể chọn thiết bị bằng nút trên mô hình hoặc bằng sơ đồ 2D."
-            hidden={mode !== "3d" || living}
+            hidden={mode !== "3d"}
           >
             <SceneBoundary onFailure={() => setSceneFailed(true)}>
-              <HouseScene
-                home={home}
-                devices={devices}
-                selectedId={selectedId}
-                active={active && mode === "3d" && !living}
-                view={view}
-                viewToken={viewToken}
-                onSelect={selectDevice}
-                onFocusRoom={focusRoom}
-              />
+              <Suspense fallback={null}>
+                <HouseScene
+                  home={home}
+                  devices={devices}
+                  selectedId={selectedId}
+                  active={active && mode === "3d"}
+                  view={view}
+                  viewToken={viewToken}
+                  onSelect={selectDevice}
+                  onFocusRoom={focusRoom}
+                />
+              </Suspense>
             </SceneBoundary>
           </div>
         )}
         {living && mode === "3d" && sceneAvailable && (
           <div className="stage__canvas" role="region" aria-label="Mô hình 3D nhà Living. Dùng chuột hoặc hai ngón tay để xoay và phóng to.">
             <SceneBoundary onFailure={() => setSceneFailed(true)}>
-              <LivingHouse3D
-                floorView={floorView}
-                selectedRoomId={roomId}
-                onSelectRoom={chooseLivingRoom}
-                view={view}
-                viewToken={viewToken}
-                active={active}
-                preset={preset}
-                roomPose={roomPose}
-                inspectedRoomId={inspectRoomId}
-                quality={quality}
-                cutaway={cutaway}
-                markers={visibleMarkers}
-                onSelectMarker={liveHome ? selectDevice : undefined}
-                curtainClosures={curtainClosures}
-                simulatedHour={simulatedHour}
-                lighting={lighting}
-                appliances={appliances}
-                exteriorVisible={showExterior}
-              />
+              <Suspense fallback={null}>
+                <LivingHouse3D
+                  floorView={floorView}
+                  selectedRoomId={roomId}
+                  onSelectRoom={chooseLivingRoom}
+                  view={view}
+                  viewToken={viewToken}
+                  active={active}
+                  preset={preset}
+                  roomPose={roomPose}
+                  inspectedRoomId={inspectRoomId}
+                  quality={quality}
+                  cutaway={cutaway}
+                  markers={visibleMarkers}
+                  onSelectMarker={liveHome ? selectDevice : undefined}
+                  curtainClosures={curtainClosures}
+                  simulatedHour={simulatedHour}
+                  lighting={lighting}
+                  appliances={appliances}
+                  exteriorVisible={showExterior}
+                />
+              </Suspense>
             </SceneBoundary>
           </div>
         )}

@@ -38,6 +38,14 @@ function hotspotStatus(device: DeviceView): DisplayStatus {
 type OrbitControlsRef = ComponentRef<typeof OrbitControls>;
 
 /**
+ * The camera pose at the last rendered frame. The Living house unmounts this scene, so the pose is kept here and restored
+ * when the scene mounts again. Before the scene was unmounted in Living mode, its canvas kept the camera, and a return to
+ * this house showed the same view. Kept for the page session only.
+ */
+type RememberedPose = { position: Vec3; target: Vec3 };
+let rememberedPose: RememberedPose | null = null;
+
+/**
  * Applies the requested pose: snaps to it on the first frame, then eases toward each new pose
  * (a reset, a top view, a room focus) and stops once both camera and orbit target have arrived.
  */
@@ -57,11 +65,18 @@ function CameraRig({
   const size = useThree((state) => state.size);
   const aspect = size.height > 0 ? size.width / size.height : 1;
   const pose = useMemo<CameraPose>(() => poseFor(view, bounds, aspect, anchors), [view, bounds, aspect, anchors]);
-  const goalPosition = useRef(new Vector3(...pose.position));
-  const goalTarget = useRef(new Vector3(...pose.target));
+  // A mount after the scene was hidden by the Living house restores the last pose at once, with no easing.
+  const restored = useRef(rememberedPose !== null);
+  const goalPosition = useRef(new Vector3(...(rememberedPose?.position ?? pose.position)));
+  const goalTarget = useRef(new Vector3(...(rememberedPose?.target ?? pose.target)));
   const started = useRef(false);
-  const moving = useRef(true);
+  const moving = useRef(!restored.current);
+  const firstEffect = useRef(true);
   useEffect(() => {
+    if (firstEffect.current) {
+      firstEffect.current = false;
+      if (restored.current) return;
+    }
     goalPosition.current.set(...pose.position);
     goalTarget.current.set(...pose.target);
     moving.current = true;
@@ -76,14 +91,18 @@ function CameraRig({
       controls.update();
       return;
     }
-    if (!moving.current) return;
-    const k = 1 - Math.exp(-delta * 6);
-    state.camera.position.lerp(goalPosition.current, k);
-    controls.target.lerp(goalTarget.current, k);
-    controls.update();
-    const settled =
-      state.camera.position.distanceTo(goalPosition.current) < 0.01 && controls.target.distanceTo(goalTarget.current) < 0.01;
-    if (settled) moving.current = false;
+    if (moving.current) {
+      const k = 1 - Math.exp(-delta * 6);
+      state.camera.position.lerp(goalPosition.current, k);
+      controls.target.lerp(goalTarget.current, k);
+      controls.update();
+      const settled =
+        state.camera.position.distanceTo(goalPosition.current) < 0.01 && controls.target.distanceTo(goalTarget.current) < 0.01;
+      if (settled) moving.current = false;
+    }
+    const position = state.camera.position;
+    const target = controls.target;
+    rememberedPose = { position: [position.x, position.y, position.z], target: [target.x, target.y, target.z] };
   });
   return null;
 }
