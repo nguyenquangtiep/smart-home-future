@@ -483,3 +483,14 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 **Chi tiết:** `docs/06_ai_engineering/PHASE_6C_EVALUATION_REPORT.md`; ADR 0016, mục 23; `DECISION_REGISTER`, C-6C-6 đến C-6C-10.
 
 **Lưu ý:** Lần chạy 1.2.0 thất bại 9 kiểm tra và được giữ làm lịch sử; bộ 1.2.1 là bằng chứng hồi quy vì kỳ vọng được sửa sau khi thấy kết quả. Hai lần chạy trình duyệt xác nhận tất định bị lỗi do cấu hình máy chủ có bộ đóng thế; các thư mục đó được giữ có nhãn.
+
+## Cập nhật 2026-12-13: Phase 6D, kiểm kê và đề xuất (chờ duyệt)
+
+**Trạng thái:** Phase 6C được chấp nhận cục bộ ở mức tất định và kịch bản (không thay đổi). Phase 6D **chỉ có kiểm kê và đề xuất, chưa triển khai mã**. Đề xuất chờ duyệt năm quyết định (`DECISION_REGISTER`, C-6D-2 đến C-6D-5). Chưa push, merge hay deploy.
+
+**Đã làm:** `PHASE_6D_PERSONALIZATION_INVENTORY.md` (kiểm kê các thành phần hiện có: ngữ cảnh, tương tác AI, lịch sử lệnh, vai trò theo hộ, kiểm tra quản trị, lưu giữ) và `PHASE_6D_PROPOSAL.md` (lõi, hợp đồng dữ liệu, thứ tự ưu tiên, đồng ý, lưu giữ, xóa, lộ trình 6D-0 đến 6D-6, chỉ tiêu cục bộ).
+
+**Phát hiện chính:** không có kho sở thích dài hạn; mặc định nhiệt độ đang mã cứng (`recommend.py`); `plans` và `auth_events` chưa có chính sách lưu giữ; quyền của chủ dữ liệu chưa triển khai; chưa có thỏa thuận xử lý dữ liệu với nhà cung cấp AI (R-08).
+
+**Chưa đạt hoặc còn mở:** toàn bộ triển khai 6D; quy trình xóa tài khoản; mọi yêu cầu phát hành đã ghi trước đó (mô hình thật, bộ giữ lại độc lập, PostgreSQL 0011 và 0012, đồng thời PostgreSQL, nhiều tiến trình, phần cứng).
+
