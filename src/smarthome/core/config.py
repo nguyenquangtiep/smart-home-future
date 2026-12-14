@@ -131,10 +131,6 @@ class Settings(BaseSettings):
     # the environment is "staging" and SMARTHOME_DEMO_SEED_ENABLED=true (see persistence/seed.py).
     web_dist_dir: str | None = None
     demo_seed_enabled: bool = False
-    # Living Home (simulated two-storey demonstration, see living_home.py). Off by default, so no
-    # deployment gains it by accident. With no database this adds the simulated house to the
-    # in-memory configuration; with a database it must be provisioned with seed-living-home.
-    living_home_enabled: bool = False
     # Zero-downtime handover: when the database instance lock is held by another instance, wait
     # in standby (serve /health only) instead of refusing to start. Off by default, so a second
     # instance started by mistake still fails fast; the Render Blueprint turns it on.

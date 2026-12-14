@@ -25,27 +25,6 @@ export const WOOD_FLOOR_URLS: PbrUrls = {
   roughnessMap: `${BASE}textures/wood-floor-001/roughness.jpg`,
 };
 
-/**
- * Pale ash oak for the Living House floor. The colour map is a neutral offline variant of the CC0 light oak
- * above (grayscale and lifted, generated in headless Chrome; see ASSET_LICENSES.md). Normal and roughness maps
- * are the originals, so only the colour data changes.
- */
-export const LIVING_FLOOR_URLS: PbrUrls = {
-  map: `${BASE}textures/living/oak-pale/color.webp`,
-  normalMap: WOOD_FLOOR_URLS.normalMap,
-  roughnessMap: WOOD_FLOOR_URLS.roughnessMap,
-};
-
-/**
- * Woven linen for upholstery, cushions, rug and curtains. Offline variants of Poly Haven Rough Linen (CC0):
- * the colour map is grayscale (the source is blue), and all three maps are WebP.
- */
-export const LIVING_FABRIC_URLS: PbrUrls = {
-  map: `${BASE}textures/living/rough-linen/color-neutral.webp`,
-  normalMap: `${BASE}textures/living/rough-linen/normal.webp`,
-  roughnessMap: `${BASE}textures/living/rough-linen/roughness.webp`,
-};
-
 /** Interior plaster, ambientCG Plaster001 (CC0). */
 export const PLASTER_URLS: PbrUrls = {
   map: `${BASE}textures/plaster-001/color.jpg`,

@@ -61,6 +61,7 @@ from smarthome.api.security import COOKIE_NAME
 from smarthome.auth.service import AuthService, SessionAuthorization
 from smarthome.core.config import Settings
 from smarthome.core.logging import get_logger
+from smarthome.core.retired_homes import RETIRED_HOME_ID
 from smarthome.domain.capabilities import Role
 from smarthome.domain.models import Member
 from smarthome.domain.state import Clock, utc_now
@@ -984,6 +985,9 @@ async def authenticate_websocket(websocket: WebSocket) -> None:
         home_id = websocket.path_params.get("home_id")
         if not isinstance(home_id, str):
             raise HandshakeDenied("ROUTE_NOT_ALLOWED")
+        # A retired home answers like an unknown home, before any membership lookup.
+        if home_id == RETIRED_HOME_ID:
+            raise HandshakeDenied("NOT_FOUND")
         websocket.state.ws_authorization = await service.authenticate(websocket, home_id)
     except HandshakeDenied as denied:
         logger.info("WS_HANDSHAKE_DENIED reason=%s", denied.reason)

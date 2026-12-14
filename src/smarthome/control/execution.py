@@ -110,6 +110,7 @@ from smarthome.control.history import CommandHistoryPage, CommandHistoryQuery
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
 from smarthome.control.policy import Actor, CommandRequest, Outcome, Reason, binding_of
 from smarthome.core.logging import get_logger
+from smarthome.core.retired_homes import RETIRED_HOME_ID
 from smarthome.domain.capabilities import Capability, CapabilityKind, CommandValue
 from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, Home, Member
@@ -302,7 +303,10 @@ class ControlService:
     # ---- queries -------------------------------------------------------------------------
 
     async def member(self, home_id: str, user_id: str) -> Member | None:
-        """The user's current membership (looked up every call, never cached)."""
+        """The user's current membership (looked up every call, never cached). A retired home has
+        no active membership, whatever a stored row says."""
+        if home_id == RETIRED_HOME_ID:
+            return None
         return await self.membership.get(home_id, user_id)
 
     def home(self, home_id: str) -> Home:

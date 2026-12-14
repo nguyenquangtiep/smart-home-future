@@ -3,8 +3,6 @@ import { LogOut } from "lucide-react";
 import { SessionProvider, useSession } from "./auth/SessionContext";
 import { HomeProvider, useHome } from "./home/HomeProvider";
 import { ROLE_LABEL } from "./home/labels";
-import { activeSessionHome } from "./twin/livingDevices";
-import { useHouseChoice, type HouseChoice } from "./twin/housePreview";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 // The 3D page (three.js, React Three Fiber) is downloaded only when the person first opens it.
@@ -32,6 +30,17 @@ const CONNECTION_LABEL: Record<StreamState | "loading", string> = {
   incompatible: "Phiên bản không tương thích",
 };
 
+/** Home id of the retired Living Home feature. It is never offered as the active home, even when an account still lists it. */
+const RETIRED_HOME_ID = "home-living";
+
+/**
+ * The home a session opens: the first listed home that is not retired, in the order the session lists them. An account
+ * whose only membership is retired has no active home and sees the no-home state.
+ */
+function activeHome<T extends { id: string }>(homes: readonly T[]): T | undefined {
+  return homes.find((home) => home.id !== RETIRED_HOME_ID);
+}
+
 export function App() {
   return (
     <SessionProvider>
@@ -52,8 +61,6 @@ interface ShellNavigation {
 
 function Root() {
   const { state, expire } = useSession();
-  // The house choice decides the active home. Living Home becomes active only when the session lists it.
-  const [houseChoice, setHouseChoice] = useHouseChoice();
   // The page the person is on lives outside the home-keyed provider: a house switch changes the data, not the page.
   const [tab, setTab] = useState<Tab>("home");
   const [modelOpened, setModelOpened] = useState(false);
@@ -63,7 +70,7 @@ function Root() {
   if (state.status === "anonymous") return <LoginPage />;
 
   const { session } = state;
-  const home = activeSessionHome(session.homes, houseChoice === "living");
+  const home = activeHome(session.homes);
   if (home === undefined) {
     return <p className="page-note page-note--error" role="alert">Tài khoản chưa thuộc nhà nào.</p>;
   }
@@ -80,8 +87,6 @@ function Root() {
       <Shell
         userName={session.user.display_name}
         roleName={ROLE_LABEL[home.role]}
-        houseChoice={houseChoice}
-        onHouseChange={setHouseChoice}
         navigation={navigation}
       />
     </HomeProvider>
@@ -91,14 +96,10 @@ function Root() {
 function Shell({
   userName,
   roleName,
-  houseChoice,
-  onHouseChange,
   navigation,
 }: {
   userName: string;
   roleName: string;
-  houseChoice: HouseChoice;
-  onHouseChange: (choice: HouseChoice) => void;
   navigation: ShellNavigation;
 }) {
   const { home, role, connection, connectionReason } = useHome();
@@ -174,7 +175,7 @@ function Shell({
           {modelOpened && (
             <div hidden={tab !== "model"}>
               <Suspense fallback={<p className="page-note" role="status">Đang tải mô hình 3D…</p>}>
-                <ModelPage active={tab === "model"} houseChoice={houseChoice} onHouseChange={onHouseChange} />
+                <ModelPage active={tab === "model"} />
               </Suspense>
             </div>
           )}

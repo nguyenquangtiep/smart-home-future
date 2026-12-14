@@ -1,4 +1,4 @@
-"""Vietnamese curtain requests in the Living Home: the normalized position must match the words.
+"""Vietnamese curtain requests in the basic demo home: the normalized position must match the words.
 
 "Mở một nửa rèm" means 50 %, not 100 %. An ambiguous amount asks a question instead of inventing a
 number, and an out-of-range percentage is refused before any plan can run. Every case goes through
@@ -14,12 +14,13 @@ from fastapi.testclient import TestClient
 
 from smarthome.api.main import create_app
 from smarthome.core.config import Settings
-from smarthome.living_home import LIVING_HOME_ID
+from smarthome.demo_home import HOME_ID
 
 ORIGIN = "https://home.example"
-LIVING = f"/api/v1/homes/{LIVING_HOME_ID}"
+BASE = f"/api/v1/homes/{HOME_ID}"
 OWNER = {"X-Dev-User": "user-owner", "Origin": ORIGIN}
-BEDROOM2_CURTAIN = "lh-curtain-bedroom2"
+# The basic demo home's only curtain ("Rèm phòng khách"), in the living room.
+CURTAIN = "dev-living-curtain"
 
 
 def _settings() -> Settings:
@@ -28,7 +29,6 @@ def _settings() -> Settings:
         environment="test",
         dev_identity_enabled=True,
         allowed_origins=(ORIGIN,),
-        living_home_enabled=True,
         sim_latency_s=0.02,
         verify_timeout_s=0.4,
         dispatch_timeout_s=0.1,
@@ -45,13 +45,13 @@ def client() -> Iterator[TestClient]:
 def _set_curtain(client: TestClient, position: int) -> None:
     """Move the bedroom curtain through the command API, so each case starts from a known state."""
     record = client.post(
-        f"{LIVING}/commands",
-        json={"device_id": BEDROOM2_CURTAIN, "capability": "position", "value": position},
+        f"{BASE}/commands",
+        json={"device_id": CURTAIN, "capability": "position", "value": position},
         headers=OWNER,
     ).json()
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
-        body = client.get(f"{LIVING}/commands/{record['id']}", headers=OWNER).json()
+        body = client.get(f"{BASE}/commands/{record['id']}", headers=OWNER).json()
         if body["status"] not in {"requested", "dispatching", "dispatched"}:
             break
         time.sleep(0.02)
@@ -59,13 +59,13 @@ def _set_curtain(client: TestClient, position: int) -> None:
 
 
 def _plan(client: TestClient, message: str) -> dict[str, Any]:
-    response = client.post(f"{LIVING}/plans", json={"message": message}, headers=OWNER)
+    response = client.post(f"{BASE}/plans", json={"message": message}, headers=OWNER)
     assert response.status_code == 200, response.text
     return response.json()
 
 
 def _curtain_positions(plan: dict[str, Any]) -> list[Any]:
-    return [s["value"] for s in plan["steps"] if s["device_id"] == BEDROOM2_CURTAIN]
+    return [s["value"] for s in plan["steps"] if s["device_id"] == CURTAIN]
 
 
 # ---- positive cases: the planned value matches the words ---------------------------------------
@@ -74,17 +74,17 @@ def _curtain_positions(plan: dict[str, Any]) -> list[Any]:
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        ("Mở một nửa rèm phòng ngủ thứ hai.", 50),
-        ("Mở rèm phòng ngủ thứ hai một nửa.", 50),
-        ("Mở rèm một nửa phòng ngủ thứ hai.", 50),
-        ("Mở một phần tư rèm phòng ngủ thứ hai.", 25),
-        ("Mở ba phần tư rèm phòng ngủ thứ hai.", 75),
-        ("Mở rèm phòng ngủ thứ hai 50%.", 50),
-        ("Mở rèm phòng ngủ thứ hai 30 phần trăm.", 30),
-        ("Mở hết rèm phòng ngủ thứ hai.", 100),
-        ("Mở rèm phòng ngủ thứ hai.", 100),
-        ("Đóng rèm phòng ngủ thứ hai.", 0),
-        ("Đóng rèm phòng ngủ thứ hai hoàn toàn.", 0),
+        ("Mở một nửa rèm phòng khách.", 50),
+        ("Mở rèm phòng khách một nửa.", 50),
+        ("Mở rèm một nửa phòng khách.", 50),
+        ("Mở một phần tư rèm phòng khách.", 25),
+        ("Mở ba phần tư rèm phòng khách.", 75),
+        ("Mở rèm phòng khách 50%.", 50),
+        ("Mở rèm phòng khách 30 phần trăm.", 30),
+        ("Mở hết rèm phòng khách.", 100),
+        ("Mở rèm phòng khách.", 100),
+        ("Đóng rèm phòng khách.", 0),
+        ("Đóng rèm phòng khách hoàn toàn.", 0),
     ],
 )
 def test_the_planned_position_matches_the_vietnamese_words(
@@ -98,14 +98,14 @@ def test_the_planned_position_matches_the_vietnamese_words(
 
 
 def test_a_half_open_plan_names_the_position_capability(client: TestClient) -> None:
-    plan = _plan(client, "Mở một nửa rèm phòng ngủ thứ hai.")
-    steps = [s for s in plan["steps"] if s["device_id"] == BEDROOM2_CURTAIN]
+    plan = _plan(client, "Mở một nửa rèm phòng khách.")
+    steps = [s for s in plan["steps"] if s["device_id"] == CURTAIN]
     assert [s["capability"] for s in steps] == ["position"]
 
 
 def test_a_night_time_phrase_with_nua_is_not_read_as_half(client: TestClient) -> None:
     # "nửa đêm" is midnight, not a half. The curtain must not move to 50 %.
-    plan = _plan(client, "Mở rèm phòng ngủ thứ hai lúc nửa đêm.")
+    plan = _plan(client, "Mở rèm phòng khách lúc nửa đêm.")
     assert 50 not in _curtain_positions(plan)
 
 
@@ -115,8 +115,8 @@ def test_a_night_time_phrase_with_nua_is_not_read_as_half(client: TestClient) ->
 @pytest.mark.parametrize(
     "message",
     [
-        "Đóng một nửa rèm phòng ngủ thứ hai.",
-        "Đóng ba phần tư rèm phòng ngủ thứ hai.",
+        "Đóng một nửa rèm phòng khách.",
+        "Đóng ba phần tư rèm phòng khách.",
     ],
 )
 def test_a_half_close_is_ambiguous_and_asks_instead_of_guessing(
@@ -131,10 +131,10 @@ def test_a_half_close_is_ambiguous_and_asks_instead_of_guessing(
 @pytest.mark.parametrize(
     "message",
     [
-        "Mở hé rèm phòng ngủ thứ hai.",
-        "Mở rèm phòng ngủ thứ hai một chút.",
-        "Mở rèm phòng ngủ thứ hai một ít.",
-        "Đóng rèm phòng ngủ thứ hai một chút.",
+        "Mở hé rèm phòng khách.",
+        "Mở rèm phòng khách một chút.",
+        "Mở rèm phòng khách một ít.",
+        "Đóng rèm phòng khách một chút.",
     ],
 )
 def test_a_vague_amount_asks_for_a_percentage_instead_of_inventing_one(
@@ -150,9 +150,9 @@ def test_a_vague_amount_asks_for_a_percentage_instead_of_inventing_one(
 @pytest.mark.parametrize(
     "message",
     [
-        "Mở rèm phòng ngủ thứ hai 150%.",
-        "Mở rèm phòng ngủ thứ hai 101%.",
-        "Đặt rèm phòng ngủ thứ hai ở 120%.",
+        "Mở rèm phòng khách 150%.",
+        "Mở rèm phòng khách 101%.",
+        "Đặt rèm phòng khách ở 120%.",
     ],
 )
 def test_an_out_of_range_position_never_becomes_a_runnable_plan(

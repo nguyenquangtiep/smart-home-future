@@ -1,8 +1,5 @@
 # Phase 7A local review-and-run loop. Two independent modes; run one per invocation.
 #
-#   Browser       In-memory simulator, Living Home enabled explicitly, dev identity on loopback only,
-#                 one existing governance browser QA script, capped at 3 minutes (360 seconds with -M2Subset).
-#                 -M2Subset (opt-in) runs only ownerTurnsLightOn, guestDeniedLightCommand and timeChangeSendsNoCommand.
 #   FullPostgres  Isolated PostgreSQL 18 cluster in a fresh temp folder, bundled .venv pytest,
 #                 test DSN passed only through the pytest child environment, capped at 40 minutes.
 #   MemberPostgres Same isolated cluster, but pytest runs exactly two named member-regression tests
@@ -17,15 +14,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Browser', 'FullPostgres', 'MemberPostgres')]
+    [ValidateSet('FullPostgres', 'MemberPostgres')]
     [string]$Mode,
 
     [string]$PgBin = 'C:\Program Files\PostgreSQL\18\bin',
 
-    [int]$TimeoutMinutes = 40,
-
-    # Browser only: run the opt-in M-2 subset (owner precondition, guest denial, time changes) instead of all checks.
-    [switch]$M2Subset
+    [int]$TimeoutMinutes = 40
 )
 
 $ErrorActionPreference = 'Stop'
@@ -190,85 +184,6 @@ function Stop-OwnedTree {
     return ("{0}; children stopped={1} failed={2}; {3}" -f $rootResult, $killed, $failed, ($notes -join ' '))
 }
 
-function Wait-Http {
-    param([string]$Url, [int]$Seconds)
-    $deadline = (Get-Date).AddSeconds($Seconds)
-    while ((Get-Date) -lt $deadline) {
-        try {
-            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
-            if ($response.StatusCode -eq 200) { return $true }
-        }
-        catch { }
-        Start-Sleep -Seconds 1
-    }
-    return $false
-}
-
-function Test-HasProperty {
-    param($Object, [string]$Name)
-    return ($null -ne $Object -and ($Object.PSObject.Properties.Name -contains $Name))
-}
-
-function Test-GovernanceEvidence {
-    # Verdict comes from the recorded fields. A nonzero node exit is never overridden by green fields.
-    param([string]$JsonPath, $NodeExitCode, [switch]$Subset)
-    $reasons = New-Object System.Collections.ArrayList
-    $nodeFailed = $false
-    $preconditionMet = $true
-    if ($null -ne $NodeExitCode -and $NodeExitCode -ne 0) {
-        [void]$reasons.Add("node exit code $NodeExitCode")
-        $nodeFailed = $true
-    }
-    if (-not (Test-Path -LiteralPath $JsonPath)) {
-        [void]$reasons.Add('governance JSON not written')
-        return @{ verdict = 'INCONCLUSIVE'; reasons = @($reasons) }
-    }
-    $doc = Get-Content -LiteralPath $JsonPath -Raw | ConvertFrom-Json
-    if (@($doc.failures).Count -gt 0) { [void]$reasons.Add('failures recorded by the script') }
-
-    $guest = $doc.checks.guestDeniedLightCommand
-    if ($null -eq $guest) { [void]$reasons.Add('guest check missing') }
-    elseif ($guest.failed) { [void]$reasons.Add('guest check reported failed') }
-    else {
-        foreach ($name in @('backendSubmitHttpStatus', 'backendStatus', 'backendReasons', 'uiControlsShownToGuest', 'beforeOnOff', 'afterOnOff', 'markerAfterReload')) {
-            if (-not (Test-HasProperty -Object $guest -Name $name)) { [void]$reasons.Add("guest field missing: $name") }
-        }
-        if ($guest.backendSubmitHttpStatus -ne 403) { [void]$reasons.Add('guest submit HTTP status is not 403') }
-        if ($guest.backendStatus -ne 'rejected') { [void]$reasons.Add('guest command status is not rejected') }
-        if (-not ($guest.backendReasons -contains 'FORBIDDEN_ROLE')) { [void]$reasons.Add('FORBIDDEN_ROLE not in reasons') }
-        if ($guest.uiControlsShownToGuest -ne 0) { [void]$reasons.Add('guest drawer showed control buttons') }
-        if ($null -eq $guest.beforeOnOff -or $null -eq $guest.afterOnOff) { [void]$reasons.Add('device state not observed') }
-        elseif ($guest.beforeOnOff -ne $guest.afterOnOff) { [void]$reasons.Add('device state changed after denied command') }
-        if ($null -eq $guest.markerAfterReload) { [void]$reasons.Add('marker not visible after reload (not proof of denial)') }
-    }
-
-    $timeCheck = $doc.checks.timeChangeSendsNoCommand
-    if ($null -eq $timeCheck) { [void]$reasons.Add('time-change check missing') }
-    elseif ($timeCheck.failed) { [void]$reasons.Add('time-change check reported failed') }
-    else {
-        # Both command-ID properties must exist. An explicit null is allowed when no command existed.
-        foreach ($name in @('newestCommandBefore', 'newestCommandAfter', 'commandIdsBefore', 'commandIdsAfter', 'commandIdsUnchanged', 'deviceStatesUnchanged')) {
-            if (-not (Test-HasProperty -Object $timeCheck -Name $name)) { [void]$reasons.Add("time-change field missing: $name") }
-        }
-        if ($timeCheck.deviceStatesUnchanged -ne $true) { [void]$reasons.Add('device states changed during time changes') }
-        if ($timeCheck.newestCommandBefore -ne $timeCheck.newestCommandAfter) { [void]$reasons.Add('new command appeared during time changes') }
-        if ($timeCheck.commandIdsUnchanged -ne $true) { [void]$reasons.Add('command ID list changed during time changes') }
-    }
-
-    if ($Subset) {
-        # The guest checks are meaningful only if the owner first set the living ceiling light on.
-        $precondition = $doc.checks.ownerTurnsLightOn
-        if ($null -eq $precondition -or $precondition.failed -or $precondition.apiOnOff -ne $true) {
-            [void]$reasons.Add('precondition not met: owner did not set the living ceiling light on')
-            $preconditionMet = $false
-        }
-    }
-
-    if ($reasons.Count -eq 0) { return @{ verdict = 'PASS'; reasons = @() } }
-    if ($nodeFailed -or -not $preconditionMet) { return @{ verdict = 'INCONCLUSIVE'; reasons = @($reasons) } }
-    return @{ verdict = 'FAIL'; reasons = @($reasons) }
-}
-
 function Get-JunitSummary {
     # Counts every test case by category. Skips and xfails are reported separately from clean passes.
     param([string]$XmlPath)
@@ -355,109 +270,6 @@ if (-not (Test-Path -LiteralPath $venvPy)) {
     Save-Status -Stage 'blocked'
     Write-Output "BLOCKED: status at $statusPath"
     exit 2
-}
-
-# ---------------------------------------------------------------------------
-# Mode: Browser
-# ---------------------------------------------------------------------------
-if ($Mode -eq 'Browser') {
-    $viteJs = Join-Path $repo 'web\node_modules\vite\bin\vite.js'
-    $qaScript = Join-Path $repo 'web\qa\phase5b-governance.mjs'
-    $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
-    if (-not (Test-Path -LiteralPath $viteJs) -or -not (Test-Path -LiteralPath $qaScript) -or $null -eq $nodeCmd) {
-        $status.verdict = 'BLOCKED'
-        Add-Note 'vite, node or the governance QA script is missing'
-        Save-Status -Stage 'blocked'
-        Write-Output "BLOCKED: status at $statusPath"
-        exit 2
-    }
-
-    $apiPort = Get-FreeLoopbackPort
-    $vitePort = Get-FreeLoopbackPort
-    while ($vitePort -eq $apiPort) { $vitePort = Get-FreeLoopbackPort }
-    $browserOut = Join-Path $tempRoot 'browser-out'
-    New-Item -ItemType Directory -Path $browserOut | Out-Null
-    $details = [ordered]@{ apiPort = $apiPort; vitePort = $vitePort; artifacts = $browserOut; m2Subset = [bool]$M2Subset }
-    $status.details = $details
-    Save-Status -Stage 'ports-selected'
-
-    $serverEnv = @{
-        SMARTHOME_ENVIRONMENT          = 'local'
-        SMARTHOME_DEV_IDENTITY_ENABLED = 'true'
-        SMARTHOME_LIVING_HOME_ENABLED  = 'true'
-        SMARTHOME_ALLOWED_ORIGINS      = "http://127.0.0.1:$vitePort"
-        PYTHONDONTWRITEBYTECODE        = '1'
-    }
-    $api = $null
-    $vite = $null
-    $node = $null
-    try {
-        $api = Start-OwnedProcess -FilePath $venvPy `
-            -ArgumentList @('-m', 'uvicorn', 'smarthome.api.main:app', '--host', '127.0.0.1', '--port', "$apiPort") `
-            -WorkingDirectory $repo -EnvValues $serverEnv `
-            -StdOut (Join-Path $tempRoot 'api.log') -StdErr (Join-Path $tempRoot 'api.err.log')
-        Save-Status -Stage 'api-starting'
-        if (-not (Wait-Http -Url "http://127.0.0.1:$apiPort/health" -Seconds 60)) {
-            throw 'API did not answer /health within 60 seconds'
-        }
-
-        $vite = Start-OwnedProcess -FilePath $nodeCmd.Source `
-            -ArgumentList @($viteJs, '--host', '127.0.0.1', '--port', "$vitePort", '--strictPort') `
-            -WorkingDirectory (Join-Path $repo 'web') `
-            -EnvValues @{ SMARTHOME_API_URL = "http://127.0.0.1:$apiPort" } `
-            -StdOut (Join-Path $tempRoot 'vite.log') -StdErr (Join-Path $tempRoot 'vite.err.log')
-        Save-Status -Stage 'vite-starting'
-        if (-not (Wait-Http -Url "http://127.0.0.1:$vitePort/" -Seconds 60)) {
-            throw 'Vite did not serve the web app within 60 seconds'
-        }
-
-        Save-Status -Stage 'governance-running'
-        # GOVERNANCE_SUBSET is always set, empty by default, so an inherited value cannot change the default run.
-        $govEnv = @{
-            API_URL              = "http://127.0.0.1:$apiPort"
-            BASE_URL             = "http://127.0.0.1:$vitePort/"
-            OUT_DIR              = $browserOut
-            PHASE_PREFIX         = 'm2-governance'
-            GOVERNANCE_SUBSET    = ''
-        }
-        if ($M2Subset) { $govEnv['GOVERNANCE_SUBSET'] = 'm2' }
-        $node = Start-OwnedProcess -FilePath $nodeCmd.Source `
-            -ArgumentList @('qa/phase5b-governance.mjs') `
-            -WorkingDirectory (Join-Path $repo 'web') `
-            -EnvValues $govEnv `
-            -StdOut (Join-Path $tempRoot 'governance.log') -StdErr (Join-Path $tempRoot 'governance.err.log')
-
-        # Default cap is 3 minutes; the opt-in M-2 subset gets 6 minutes (360 seconds) for the simulated time changes.
-        $browserCapSeconds = if ($M2Subset) { 360 } else { 180 }
-        if (-not $node.WaitForExit($browserCapSeconds * 1000)) {
-            $details.governanceTimeout = Invoke-Cleanup -Name 'governance' -Action { Stop-OwnedTree -Proc $node }
-            $status.verdict = 'INCONCLUSIVE'
-            Add-Note ("governance script exceeded the {0}-second cap; its owned tree was stopped" -f $browserCapSeconds)
-        }
-        else {
-            $status.exit = $node.ExitCode
-            # A nonzero node exit is recorded and makes the verdict INCONCLUSIVE, whatever the fields show.
-            $evidence = Test-GovernanceEvidence -JsonPath (Join-Path $browserOut 'm2-governance-governance.json') -NodeExitCode $node.ExitCode -Subset:$M2Subset
-            $status.verdict = $evidence.verdict
-            $details.reasons = $evidence.reasons
-        }
-    }
-    catch {
-        Add-Note ("browser run stopped: " + $_.Exception.Message)
-        $status.verdict = 'INCONCLUSIVE'
-    }
-    finally {
-        # Each teardown step runs independently; a failed step never blocks the next one or the status write.
-        $cleanup = [ordered]@{}
-        $cleanup['node'] = Invoke-Cleanup -Name 'node' -Action { Stop-OwnedTree -Proc $node }
-        $cleanup['vite'] = Invoke-Cleanup -Name 'vite' -Action { Stop-OwnedTree -Proc $vite }
-        $cleanup['api'] = Invoke-Cleanup -Name 'api' -Action { Stop-OwnedTree -Proc $api }
-        $cleanup['logsRetained'] = $tempRoot
-        $status.cleanup = $cleanup
-        Invoke-Cleanup -Name 'status' -Action { Save-Status -Stage 'complete' } | Out-Null
-    }
-    Write-Output ("Browser verdict: {0}; status: {1}" -f $status.verdict, $statusPath)
-    if ($status.verdict -eq 'PASS') { exit 0 } else { exit 1 }
 }
 
 # ---------------------------------------------------------------------------

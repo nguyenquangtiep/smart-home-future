@@ -7,6 +7,11 @@
 > hoàn tất. Mỗi mục được gắn nhãn rõ: **đã có**, **đã triển khai và kiểm thử**, **chưa triển khai**, hoặc
 > **chưa xác minh**. Không mục nào được coi là đạt nếu chưa có bằng chứng.
 
+> **Lịch sử (đã lưu trữ).** Báo cáo này mô tả trạng thái trước khi gỡ tính năng Living Home. Mã nguồn Living
+> đã được gỡ khỏi nhánh `refactor/remove-living-home`, dựa trên commit `8bc9768`; có thể xem lại toàn bộ mã
+> cũ tại commit `8bc9768`. Đường dẫn, lệnh và số liệu dưới đây là ảnh chụp tại thời điểm viết, không còn khớp
+> với mã hiện tại.
+
 ## 1. Hiện trạng đã kiểm tra
 
 | Hạng mục | Kết quả khảo sát | Nguồn |

@@ -28,6 +28,7 @@ from smarthome.auth.service import (
     TooManyAttemptsError,
 )
 from smarthome.auth.store import HomeRole
+from smarthome.core.retired_homes import RETIRED_HOME_ID
 from smarthome.demo_home import HOME_ID
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -88,7 +89,11 @@ def _session_out(principal: Principal, homes: list[HomeRole], csrf: str) -> Sess
         user=UserOut(
             id=principal.user_id, email=principal.email, display_name=principal.display_name
         ),
-        homes=[HomeOut(id=h.home_id, name=h.name, role=h.role.value) for h in homes],
+        homes=[
+            HomeOut(id=h.home_id, name=h.name, role=h.role.value)
+            for h in homes
+            if h.home_id != RETIRED_HOME_ID
+        ],
         csrf_token=csrf,
     )
 

@@ -13,12 +13,10 @@ from fastapi.testclient import TestClient
 
 from smarthome.api.main import create_app
 from smarthome.core.config import Settings
-from smarthome.demo_home import HOME_ID as LEGACY_HOME_ID
-from smarthome.living_home import LIVING_HOME_ID
+from smarthome.demo_home import HOME_ID
 
 ORIGIN = "https://home.example"
-LIVING = f"/api/v1/homes/{LIVING_HOME_ID}"
-LEGACY = f"/api/v1/homes/{LEGACY_HOME_ID}"
+BASE = f"/api/v1/homes/{HOME_ID}"
 OWNER = {"X-Dev-User": "user-owner", "Origin": ORIGIN}
 
 
@@ -28,7 +26,6 @@ def _settings() -> Settings:
         environment="test",
         dev_identity_enabled=True,
         allowed_origins=(ORIGIN,),
-        living_home_enabled=True,
         sim_latency_s=0.02,
         verify_timeout_s=0.4,
         dispatch_timeout_s=0.1,
@@ -41,21 +38,18 @@ def client() -> Iterator[TestClient]:
         yield c
 
 
-def _plan(client: TestClient, message: str, base: str = LIVING) -> dict:
-    response = client.post(f"{base}/plans", json={"message": message}, headers=OWNER)
+def _plan(client: TestClient, message: str) -> dict:
+    response = client.post(f"{BASE}/plans", json={"message": message}, headers=OWNER)
     assert response.status_code == 200, response.text
     return response.json()
 
 
-@pytest.mark.parametrize("base", [LIVING, LEGACY], ids=["living-home", "legacy-home"])
 @pytest.mark.parametrize(
     "message",
     ["Bật máy giặt.", "Tắt máy sấy tóc.", "Bật máy giặt lúc 7 giờ."],
 )
-def test_an_unknown_device_kind_is_refused_by_name(
-    client: TestClient, message: str, base: str
-) -> None:
-    plan = _plan(client, message, base=base)
+def test_an_unknown_device_kind_is_refused_by_name(client: TestClient, message: str) -> None:
+    plan = _plan(client, message)
     assert plan["can_run"] is False
     assert plan["steps"] == []
     assert plan["status"] == "unsupported"
@@ -63,11 +57,13 @@ def test_an_unknown_device_kind_is_refused_by_name(
     assert "máy giặt" in plan["summary"] or "máy sấy tóc" in plan["summary"]
 
 
-def test_the_refusal_does_not_describe_another_home(client: TestClient) -> None:
+def test_the_refusal_does_not_describe_the_retired_home_or_other_homes(client: TestClient) -> None:
+    # The retired Living Home is no longer provisioned, so neither its name nor any home id may leak
+    # into a refusal. Cross-home refusal isolation with a second provisioned home is covered by the
+    # PostgreSQL-backed tests (see the migration report), not by this in-memory file.
     plan = _plan(client, "Bật máy giặt.")
     text = plan["summary"].lower()
     assert "home-" not in text
-    assert "nhà mẫu" not in text
     assert "nhà living" not in text
     assert "thiết bị của nhà" not in text
 
@@ -93,6 +89,6 @@ def test_requests_that_are_not_device_kinds_keep_their_routing(
 def test_a_known_device_is_still_planned_not_refused(client: TestClient) -> None:
     plan = _plan(client, "Bật đèn phòng khách.")
     assert plan["can_run"] is True
-    # The living room has a ceiling light and a floor lamp; both are living-room lights.
+    # The basic home's living room has exactly one light: "Đèn trần phòng khách" (dev-living-light).
     planned = {s["device_id"] for s in plan["steps"]}
-    assert planned and planned <= {"lh-light-living-ceiling", "lh-light-living-floor"}
+    assert planned == {"dev-living-light"}

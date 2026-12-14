@@ -20,6 +20,7 @@ from smarthome.control.execution import ControlService
 from smarthome.control.membership import MembershipSource, StaticMembershipSource
 from smarthome.core.config import Settings
 from smarthome.core.logging import get_logger
+from smarthome.core.retired_homes import RETIRED_HOME_ID
 from smarthome.demo_home import INITIAL_STATE, build_demo_config
 from smarthome.domain.capabilities import CapabilityKind
 from smarthome.domain.config import ConfigInvalidError
@@ -37,7 +38,6 @@ from smarthome.gateway.lifecycle import (
     GatewaySupervisor,
 )
 from smarthome.gateway.secrets import SettingsSecretResolver
-from smarthome.living_home import LIVING_INITIAL_STATE, build_living_config
 from smarthome.persistence.base import CommandStore
 from smarthome.persistence.config_store import (
     HomeConfigStore,
@@ -55,19 +55,12 @@ class StartupError(RuntimeError):
 
 
 def memory_configs(settings: Settings) -> list[HomeConfig]:
-    """Homes of an in-memory run (no database): the demo home, plus the simulated Living Home
-    only when SMARTHOME_LIVING_HOME_ENABLED is set."""
-    configs = [build_demo_config()[0]]
-    if settings.living_home_enabled:
-        configs.append(build_living_config()[0])
-    return configs
+    """Homes of an in-memory run (no database): the demo home only."""
+    return [build_demo_config()[0]]
 
 
 def memory_members(settings: Settings) -> list[Member]:
-    members = list(build_demo_config()[1])
-    if settings.living_home_enabled:
-        members += build_living_config()[1]
-    return members
+    return list(build_demo_config()[1])
 
 
 async def open_config_store(settings: Settings) -> HomeConfigStore:
@@ -79,9 +72,11 @@ async def open_config_store(settings: Settings) -> HomeConfigStore:
 
 async def load_configs(config_store: HomeConfigStore) -> list[HomeConfig]:
     try:
-        configs = await config_store.load_all()
+        stored = await config_store.load_all()
     except ConfigInvalidError as exc:
         raise StartupError(f"the stored home configuration is invalid: {exc}") from exc
+    # A retired home may still be stored; it is never active (see core/retired_homes.py).
+    configs = [config for config in stored if config.home.id != RETIRED_HOME_ID]
     if not configs:
         raise StartupError(
             "no home is configured in the database. Run "
@@ -164,7 +159,7 @@ def build_supervisor(
         secrets=SettingsSecretResolver.from_settings(settings),
         endpoints=EndpointPolicy.from_settings(settings),
         # Simulated initial state for simulated devices only; real gateways ignore it.
-        initial_state={**INITIAL_STATE, **LIVING_INITIAL_STATE},
+        initial_state=INITIAL_STATE,
         profiles=load_reliability_profiles(settings),
     )
     supervisor = GatewaySupervisor(

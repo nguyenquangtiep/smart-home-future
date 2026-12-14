@@ -37,27 +37,6 @@ export function launch(args = []) {
   });
 }
 
-/**
- * Session whose only home is the Living home (home-living). The backend data stays real; only the
- * /api/v1/auth/session stub is replaced, as in openSession.
- */
-export async function openLivingSession(browser, role, viewport, options = {}) {
-  const session = await openSession(browser, role, viewport, options);
-  const userId = ROLE_USER[role];
-  await session.context.route("**/api/v1/auth/session", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: userId, email: `${userId}@dev.invalid`, display_name: ROLE_NAME[role] },
-        homes: [{ id: "home-living", name: "Nhà Living (giả lập)", role: ROLE_NAME[role] }],
-        csrf_token: "dev-csrf",
-      }),
-    }),
-  );
-  return session;
-}
-
 /** Animation frames delivered in one 500 ms window; a starved main thread delivers about 1. */
 function framesInWindow(page, windowMs = 500) {
   return page.evaluate(

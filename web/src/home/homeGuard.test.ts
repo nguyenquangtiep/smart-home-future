@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CommandRecord, HomeResponse, HomeSummary } from "../api/types";
 import { belongsToHome, recordsForHome, responseForHome } from "./homeGuard";
 
-const LIVING = "home-living";
-const LEGACY = "home-demo";
+const OPEN = "home-demo";
+const OTHER = "home-other";
 
 function record(id: string, homeId: string): CommandRecord {
   return {
@@ -29,23 +29,23 @@ function homeResponse(homeId: string): HomeResponse {
 
 describe("stale-response guard", () => {
   it("accepts a command record only for the home that is open", () => {
-    expect(belongsToHome(record("cmd-1", LIVING), LIVING)).toBe(true);
-    expect(belongsToHome(record("cmd-2", LEGACY), LIVING)).toBe(false);
+    expect(belongsToHome(record("cmd-1", OPEN), OPEN)).toBe(true);
+    expect(belongsToHome(record("cmd-2", OTHER), OPEN)).toBe(false);
   });
 
   it("drops a delayed batch from the previous home and keeps the open home's records", () => {
-    const delayedFromLegacy = [record("old-1", LEGACY), record("old-2", LEGACY)];
-    const current = [record("new-1", LIVING)];
-    const merged = [...recordsForHome(delayedFromLegacy, LIVING), ...recordsForHome(current, LIVING)];
+    const delayedFromOther = [record("old-1", OTHER), record("old-2", OTHER)];
+    const current = [record("new-1", OPEN)];
+    const merged = [...recordsForHome(delayedFromOther, OPEN), ...recordsForHome(current, OPEN)];
     expect(merged.map((r) => r.id)).toEqual(["new-1"]);
   });
 
   it("refuses a home response whose payload names another home", () => {
-    expect(responseForHome(homeResponse(LEGACY), LIVING)).toBeNull();
+    expect(responseForHome(homeResponse(OTHER), OPEN)).toBeNull();
   });
 
   it("accepts the home response that matches the requested home", () => {
-    const response = homeResponse(LIVING);
-    expect(responseForHome(response, LIVING)).toBe(response);
+    const response = homeResponse(OPEN);
+    expect(responseForHome(response, OPEN)).toBe(response);
   });
 });

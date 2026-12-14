@@ -1,36 +1,42 @@
-"""Living Home through the real HTTP API (V6.1 Phase 4): authorization, isolation, verification,
-policy, approval, failure, audit, and the assistant using the same control pipeline.
+"""Basic home role behaviour over the HTTP API, and the retired Living Home is not provisioned.
 
-Runs in memory with the simulator only (no database), like the other API tests.
+The Living Home feature was removed. Its role checks now run against the basic demo home
+(``home-demo``) through the same HTTP API. In a fresh local/test runtime the retired home id must
+answer as an unknown home. Runs in memory with the simulator only (no database), like the other
+API tests.
 """
 
+import asyncio
 import time
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import WebSocketException
 from fastapi.testclient import TestClient
 
 from smarthome.api.main import create_app
+from smarthome.api.routes.auth import _session_out
+from smarthome.api.ws_security import STREAM_ROUTE, authenticate_websocket
+from smarthome.auth.service import Principal
+from smarthome.auth.store import HomeRole
+from smarthome.bootstrap import StartupError, load_configs
+from smarthome.control.execution import ControlService
+from smarthome.control.membership import StaticMembershipSource
 from smarthome.core.config import Settings
-from smarthome.demo_home import HOME_ID as LEGACY_HOME_ID
-from smarthome.living_home import LIVING_HOME_ID
+from smarthome.core.retired_homes import RETIRED_HOME_ID
+from smarthome.demo_home import HOME_ID, build_demo_config
+from smarthome.domain.capabilities import Role
+from smarthome.domain.models import HomeConfig, Member
 
 ORIGIN = "https://home.example"
-LIVING = f"/api/v1/homes/{LIVING_HOME_ID}"
-LEGACY = f"/api/v1/homes/{LEGACY_HOME_ID}"
+BASE = f"/api/v1/homes/{HOME_ID}"
+RETIRED_HOME = "/api/v1/homes/home-living"
 OWNER = {"X-Dev-User": "user-owner", "Origin": ORIGIN}
 MEMBER = {"X-Dev-User": "user-member", "Origin": ORIGIN}
 GUEST = {"X-Dev-User": "user-guest", "Origin": ORIGIN}
 STRANGER = {"X-Dev-User": "user-stranger", "Origin": ORIGIN}
-
-GROUND_LIGHTS = {
-    "lh-light-living-ceiling",
-    "lh-light-living-floor",
-    "lh-light-kitchen-ceiling",
-    "lh-light-dining-pendant",
-    "lh-light-guest-bedside",
-}
 
 
 def _settings(**overrides: Any) -> Settings:
@@ -39,7 +45,6 @@ def _settings(**overrides: Any) -> Settings:
         "environment": "test",
         "dev_identity_enabled": True,
         "allowed_origins": (ORIGIN,),
-        "living_home_enabled": True,
         "sim_latency_s": 0.02,
         "verify_timeout_s": 0.4,
         "dispatch_timeout_s": 0.1,
@@ -58,7 +63,7 @@ def _submit(
     client: TestClient, device_id: str, capability: str, value: Any, headers: dict[str, str]
 ) -> Any:
     return client.post(
-        f"{LIVING}/commands",
+        f"{BASE}/commands",
         json={"device_id": device_id, "capability": capability, "value": value},
         headers=headers,
     )
@@ -67,7 +72,7 @@ def _submit(
 def _wait(client: TestClient, command_id: str, headers: dict[str, str]) -> dict[str, Any]:
     deadline = time.monotonic() + 3
     while True:
-        body = client.get(f"{LIVING}/commands/{command_id}", headers=headers).json()
+        body = client.get(f"{BASE}/commands/{command_id}", headers=headers).json()
         if (
             body["status"] not in {"requested", "dispatching", "dispatched"}
             or time.monotonic() > deadline
@@ -77,7 +82,7 @@ def _wait(client: TestClient, command_id: str, headers: dict[str, str]) -> dict[
 
 
 def _device(client: TestClient, device_id: str, headers: dict[str, str] = OWNER) -> dict[str, Any]:
-    return client.get(f"{LIVING}/devices/{device_id}", headers=headers).json()
+    return client.get(f"{BASE}/devices/{device_id}", headers=headers).json()
 
 
 def _value(client: TestClient, device_id: str, kind: str) -> Any:
@@ -87,234 +92,177 @@ def _value(client: TestClient, device_id: str, kind: str) -> Any:
     raise AssertionError(f"{device_id} has no {kind}")
 
 
-# ---- visibility and identity ------------------------------------------------------------------
+# ---- basic home: visibility and identity ------------------------------------------------------
 
 
-def test_owner_sees_the_twenty_simulated_devices(client: TestClient) -> None:
-    devices = client.get(LIVING, headers=OWNER).json()["devices"]
-    assert len(devices) == 20
-    assert {d["gateway"] for d in devices} == {"gw-home-living"}
+def test_owner_sees_the_ten_basic_home_devices(client: TestClient) -> None:
+    devices = client.get(BASE, headers=OWNER).json()["devices"]
+    assert len(devices) == 10
+    assert {d["gateway"] for d in devices} == {"simulator"}
     assert {d["manufacturer"] for d in devices} == {"Simulator"}
 
 
-def test_the_two_homes_share_no_device(client: TestClient) -> None:
-    living_ids = {d["id"] for d in client.get(LIVING, headers=OWNER).json()["devices"]}
-    legacy_ids = {d["id"] for d in client.get(LEGACY, headers=OWNER).json()["devices"]}
-    assert len(legacy_ids) == 10
-    assert living_ids.isdisjoint(legacy_ids)
+def test_a_stranger_gets_404_for_the_basic_home(client: TestClient) -> None:
+    assert client.get(BASE, headers=STRANGER).status_code == 404
 
 
-def test_a_stranger_gets_404_for_the_living_home(client: TestClient) -> None:
-    assert client.get(LIVING, headers=STRANGER).status_code == 404
+# ---- basic home: roles, verified commands and authorization -----------------------------------
 
 
-# ---- verified commands, authorization and isolation -------------------------------------------
-
-
-def test_verified_light_command_changes_the_confirmed_state(client: TestClient) -> None:
-    record = _submit(client, "lh-light-living-ceiling", "on_off", True, MEMBER).json()
+def test_a_member_command_on_a_light_is_verified(client: TestClient) -> None:
+    record = _submit(client, "dev-living-light", "on_off", True, MEMBER).json()
     assert record["status"] in {"requested", "dispatching", "dispatched", "succeeded"}
     done = _wait(client, record["id"], MEMBER)
     assert done["status"] == "succeeded"
-    assert _value(client, "lh-light-living-ceiling", "on_off") is True
+    assert _value(client, "dev-living-light", "on_off") is True
 
 
 def test_a_guest_cannot_control_a_light(client: TestClient) -> None:
-    response = _submit(client, "lh-light-living-ceiling", "on_off", True, GUEST)
+    response = _submit(client, "dev-living-light", "on_off", True, GUEST)
     assert response.status_code == 403
     assert response.json()["reasons"][0]["code"] == "FORBIDDEN_ROLE"
-    assert _value(client, "lh-light-living-ceiling", "on_off") is False
+    assert _value(client, "dev-living-light", "on_off") is False
 
 
 def test_a_denied_command_is_recorded_with_its_actor_and_reason(client: TestClient) -> None:
     """Authorization feedback lives in the command record, not in the device state."""
-    denied = _submit(client, "lh-light-living-ceiling", "on_off", True, GUEST).json()
+    denied = _submit(client, "dev-living-light", "on_off", True, GUEST).json()
     assert denied["status"] == "rejected"
     assert denied["actor_id"] == "user-guest"
     assert denied["reasons"][0]["code"] == "FORBIDDEN_ROLE"
 
-    history = client.get(f"{LIVING}/commands", headers=OWNER).json()
+    history = client.get(f"{BASE}/commands", headers=OWNER).json()
     recorded = next(r for r in history if r["id"] == denied["id"])
     assert recorded["status"] == "rejected"
     assert recorded["actor_id"] == "user-guest"
     assert recorded["reasons"][0]["code"] == "FORBIDDEN_ROLE"
-    assert _value(client, "lh-light-living-ceiling", "on_off") is False
+    assert _value(client, "dev-living-light", "on_off") is False
 
 
 def test_a_guest_cannot_read_the_household_command_list(client: TestClient) -> None:
-    assert client.get(f"{LIVING}/commands", headers=GUEST).status_code == 403
-    assert client.get(f"{LIVING}/commands", headers=STRANGER).status_code == 404
+    assert client.get(f"{BASE}/commands", headers=GUEST).status_code == 403
+    assert client.get(f"{BASE}/commands", headers=STRANGER).status_code == 404
 
 
-def test_a_legacy_device_id_cannot_be_used_in_the_living_home(client: TestClient) -> None:
-    assert _submit(client, "dev-living-light", "on_off", True, OWNER).status_code == 404
-
-
-def test_a_living_device_id_cannot_be_used_in_the_legacy_home(client: TestClient) -> None:
-    response = client.post(
-        f"{LEGACY}/commands",
-        json={"device_id": "lh-light-living-ceiling", "capability": "on_off", "value": True},
-        headers=OWNER,
-    )
-    assert response.status_code == 404
-
-
-def test_legacy_devices_remain_unchanged_after_living_commands(client: TestClient) -> None:
-    _submit(client, "lh-light-living-ceiling", "on_off", True, OWNER)
-    legacy = client.get(f"{LEGACY}/devices/dev-living-light", headers=OWNER).json()
-    on_off = next(c for c in legacy["capabilities"] if c["kind"] == "on_off")
-    assert on_off["value"] is False
-
-
-def test_an_unsupported_capability_is_rejected(client: TestClient) -> None:
-    response = _submit(client, "lh-fan-study", "brightness", 50, OWNER)
-    assert response.status_code == 422
-    assert response.json()["reasons"][0]["code"] == "UNSUPPORTED_CAPABILITY"
-
-
-def test_an_out_of_range_value_is_rejected(client: TestClient) -> None:
-    response = _submit(client, "lh-ac-living", "target_temperature", 40, OWNER)
-    assert response.status_code == 422
-    assert response.json()["reasons"][0]["code"] == "INVALID_VALUE"
-
-
-def test_unlocking_the_front_door_needs_the_owner_and_changes_nothing_before(
-    client: TestClient,
-) -> None:
-    command = _submit(client, "lh-lock-front-door", "lock", "unlocked", MEMBER).json()
+def test_unlocking_the_front_door_needs_the_owner(client: TestClient) -> None:
+    command = _submit(client, "dev-front-lock", "lock", "unlocked", MEMBER).json()
     assert command["status"] == "awaiting_confirmation"
-    assert _value(client, "lh-lock-front-door", "lock") == "locked"
-    url = f"{LIVING}/commands/{command['id']}/confirmation"
+    assert _value(client, "dev-front-lock", "lock") == "locked"
+    url = f"{BASE}/commands/{command['id']}/confirmation"
     assert client.post(url, json={"approve": True}, headers=MEMBER).status_code == 403
-    assert _value(client, "lh-lock-front-door", "lock") == "locked"
+    assert _value(client, "dev-front-lock", "lock") == "locked"
     assert client.post(url, json={"approve": True}, headers=OWNER).status_code == 200
     assert _wait(client, command["id"], OWNER)["status"] == "succeeded"
-    assert _value(client, "lh-lock-front-door", "lock") == "unlocked"
-
-
-def test_an_owner_can_reject_an_unlock_and_the_lock_stays_locked(client: TestClient) -> None:
-    command = _submit(client, "lh-lock-front-door", "lock", "unlocked", MEMBER).json()
-    url = f"{LIVING}/commands/{command['id']}/confirmation"
-    assert client.post(url, json={"approve": False}, headers=OWNER).status_code == 200
-    assert _value(client, "lh-lock-front-door", "lock") == "locked"
-
-
-def test_an_offline_device_refuses_the_command_and_keeps_its_state(client: TestClient) -> None:
-    device = "lh-light-living-floor"
-    behaviour = f"{LIVING}/simulator/devices/{device}/behavior"
-    assert client.put(behaviour, json={"behavior": "offline"}, headers=OWNER).status_code == 204
-    response = _submit(client, device, "on_off", True, OWNER)
-    assert response.status_code == 409
-    assert response.json()["reasons"][0]["code"] == "DEVICE_OFFLINE"
-    assert _value(client, device, "on_off") is False
-
-
-def test_a_refused_gateway_call_is_reported_as_failed_not_succeeded(client: TestClient) -> None:
-    device = "lh-light-bedroom2-bedside"
-    behaviour = f"{LIVING}/simulator/devices/{device}/behavior"
-    assert client.put(behaviour, json={"behavior": "error"}, headers=OWNER).status_code == 204
-    record = _submit(client, device, "on_off", True, OWNER).json()
-    done = _wait(client, record["id"], OWNER)
-    assert done["status"] == "failed"
-    assert _value(client, device, "on_off") is False
-
-
-def test_a_silent_device_never_reports_success(client: TestClient) -> None:
-    device = "lh-tv-living"
-    behaviour = f"{LIVING}/simulator/devices/{device}/behavior"
-    assert client.put(behaviour, json={"behavior": "silent"}, headers=OWNER).status_code == 204
-    record = _submit(client, device, "on_off", True, OWNER).json()
-    done = _wait(client, record["id"], OWNER)
-    assert done["status"] in {"timed_out", "dispatched"}
-    assert done["status"] != "succeeded"
+    assert _value(client, "dev-front-lock", "lock") == "unlocked"
 
 
 def test_only_the_owner_may_change_simulated_behaviour(client: TestClient) -> None:
-    behaviour = f"{LIVING}/simulator/devices/lh-tv-living/behavior"
+    behaviour = f"{BASE}/simulator/devices/dev-living-tv/behavior"
     assert client.put(behaviour, json={"behavior": "offline"}, headers=MEMBER).status_code == 403
 
 
-# ---- audit and provenance ----------------------------------------------------------------------
+def test_only_the_owner_reads_the_audit_log(client: TestClient) -> None:
+    assert client.get(f"{BASE}/audit", headers=MEMBER).status_code == 403
+    assert client.get(f"{BASE}/audit", headers=OWNER).status_code == 200
 
 
-def test_audit_records_who_asked_for_what_and_how_it_ended(client: TestClient) -> None:
-    record = _submit(client, "lh-light-living-ceiling", "on_off", True, OWNER).json()
-    _wait(client, record["id"], OWNER)
-    events = client.get(f"{LIVING}/audit", headers=OWNER).json()
-    mine = [e for e in events if e.get("command_id") == record["id"]]
-    actions = {e["action"] for e in mine}
-    assert "command.requested" in actions
-    assert "command.succeeded" in actions
-    assert all(e["actor_id"] == "user-owner" for e in mine)
-    assert all(e["home_id"] == LIVING_HOME_ID for e in mine)
+# ---- retired Living Home: not provisioned in a fresh local/test runtime ----------------------
 
 
-def test_command_records_keep_actor_origin_and_device(client: TestClient) -> None:
-    record = _submit(client, "lh-light-living-ceiling", "on_off", True, OWNER).json()
-    done = _wait(client, record["id"], OWNER)
-    assert done["actor_id"] == "user-owner"
-    assert done["origin"] == "ui"
-    assert done["device_id"] == "lh-light-living-ceiling"
+def test_the_retired_living_home_is_not_provisioned(client: TestClient) -> None:
+    assert client.get(RETIRED_HOME, headers=OWNER).status_code == 404
+    assert client.get(f"{RETIRED_HOME}/devices", headers=OWNER).status_code == 404
+    command = {"device_id": "dev-living-light", "capability": "on_off", "value": True}
+    assert client.post(f"{RETIRED_HOME}/commands", json=command, headers=OWNER).status_code == 404
 
 
-# ---- assistant (same control pipeline) ---------------------------------------------------------
+def test_the_basic_home_carries_no_retired_home_data(client: TestClient) -> None:
+    response = client.get(BASE, headers=OWNER)
+    assert response.status_code == 200
+    assert "home-living" not in response.text
+    assert all(d["id"].startswith("dev-") for d in response.json()["devices"])
 
 
-def _plan(client: TestClient, message: str, base: str = LIVING) -> dict[str, Any]:
-    response = client.post(f"{base}/plans", json={"message": message}, headers=OWNER)
-    assert response.status_code == 200, response.text
-    return response.json()
+# ---- retained rows of the retired home are never active ---------------------------------------
 
 
-def test_the_assistant_plans_and_executes_a_television_command(client: TestClient) -> None:
-    plan = _plan(client, "Bật TV phòng khách.")
-    assert plan["can_run"] is True
-    assert [s["device_id"] for s in plan["steps"]] == ["lh-tv-living"]
-    # Every plan needs the owner's approval before it runs. Executing an unapproved plan is refused.
-    premature = client.post(f"{LIVING}/plans/{plan['plan_id']}/execute", headers=OWNER)
-    assert premature.status_code == 409
-    approved = client.post(
-        f"{LIVING}/plans/{plan['plan_id']}/approve", json={"digest": plan["digest"]}, headers=OWNER
+class _StoredRows:
+    """Fake stored rows, as a database written before the removal could still hold them."""
+
+    def __init__(self, configs: list[HomeConfig]) -> None:
+        self._configs = configs
+
+    async def load_all(self) -> list[HomeConfig]:
+        return list(self._configs)
+
+
+def _retired_config() -> HomeConfig:
+    demo, _ = build_demo_config()
+    home = demo.home.model_copy(update={"id": RETIRED_HOME_ID})
+    return HomeConfig(home=home, gateways=(), devices=())
+
+
+def test_a_retained_retired_home_is_not_loaded_as_active() -> None:
+    demo, _ = build_demo_config()
+    configs = asyncio.run(load_configs(_StoredRows([_retired_config(), demo])))
+    assert [config.home.id for config in configs] == [HOME_ID]
+
+
+def test_retained_retired_rows_alone_do_not_count_as_a_configured_home() -> None:
+    with pytest.raises(StartupError, match="no home is configured"):
+        asyncio.run(load_configs(_StoredRows([_retired_config()])))
+
+
+def test_a_retained_retired_membership_is_not_active_but_the_demo_membership_is() -> None:
+    owner = {"user_id": "user-owner", "display_name": "Chủ nhà", "role": Role.OWNER}
+    membership = StaticMembershipSource(
+        [
+            Member(home_id=RETIRED_HOME_ID, **owner),
+            Member(home_id=HOME_ID, **owner),
+        ]
     )
-    assert approved.status_code == 200, approved.text
-    executed = client.post(f"{LIVING}/plans/{plan['plan_id']}/execute", json={}, headers=OWNER)
-    assert executed.status_code == 200, executed.text
-    deadline = time.monotonic() + 3
-    while _value(client, "lh-tv-living", "on_off") is not True and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert _value(client, "lh-tv-living", "on_off") is True
+    control = ControlService(homes=[], members=[], devices=[], gateways={}, membership=membership)
+    assert asyncio.run(control.member(RETIRED_HOME_ID, "user-owner")) is None
+    assert asyncio.run(control.member(HOME_ID, "user-owner")) is not None
 
 
-def test_a_floor_scoped_command_reaches_only_the_ground_floor_lights(client: TestClient) -> None:
-    # Turn on one ground-floor light and one upper-floor light; only the ground one may be planned.
-    for device in ("lh-light-living-ceiling", "lh-light-master-ceiling"):
-        record = _submit(client, device, "on_off", True, OWNER).json()
-        assert _wait(client, record["id"], OWNER)["status"] == "succeeded"
-    plan = _plan(client, "Tắt tất cả đèn tầng trệt.")
-    planned = {s["device_id"] for s in plan["steps"] if not s.get("already_satisfied")}
-    assert planned == {"lh-light-living-ceiling"}
-    assert planned <= GROUND_LIGHTS
-    assert "lh-light-master-ceiling" not in {s["device_id"] for s in plan["steps"]}
+def test_the_session_response_omits_the_retired_home_and_keeps_the_demo_home() -> None:
+    principal = Principal(user_id="user-owner", email="owner@dev.invalid", display_name="Chủ nhà")
+    rows = [
+        HomeRole(home_id=RETIRED_HOME_ID, name="Nhà Living cũ", role=Role.OWNER),
+        HomeRole(home_id=HOME_ID, name="Nhà mẫu", role=Role.OWNER),
+    ]
+    body = _session_out(principal, rows, "csrf-test")
+    assert [home.id for home in body.homes] == [HOME_ID]
 
 
-def test_an_unknown_floor_plans_nothing(client: TestClient) -> None:
-    plan = _plan(client, "Tắt tất cả đèn tầng 3.")
-    assert plan["can_run"] is False
-    assert plan["steps"] == []
+class _RecordingGate:
+    """Stands in for the WebSocket authentication service: records every handshake it is asked to
+    authenticate. Membership lookups happen only inside that call."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    async def authenticate(self, websocket: Any, home_id: str) -> str:
+        self.calls.append(home_id)
+        return "authorization"
 
 
-def test_the_assistant_resolves_the_fan_and_the_second_bedroom_curtain(client: TestClient) -> None:
-    fan = _plan(client, "Bật quạt phòng làm việc.")
-    assert [s["device_id"] for s in fan["steps"]] == ["lh-fan-study"]
-    curtain = _plan(client, "Đóng rèm phòng ngủ thứ hai.")
-    assert [s["device_id"] for s in curtain["steps"]] == ["lh-curtain-bedroom2"]
+def _stream_handshake(home_id: str, gate: _RecordingGate) -> SimpleNamespace:
+    return SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(ws_auth=gate)),
+        scope={"route": SimpleNamespace(path=STREAM_ROUTE)},
+        path_params={"home_id": home_id},
+        state=SimpleNamespace(),
+    )
 
 
-def test_the_assistant_sets_the_master_air_conditioner_to_25_degrees(client: TestClient) -> None:
-    plan = _plan(client, "Đặt điều hòa phòng ngủ chính ở 25 độ.")
-    assert [(s["device_id"], s["value"]) for s in plan["steps"]] == [("lh-ac-master", 25)]
-
-
-def test_the_legacy_assistant_still_plans_the_legacy_device(client: TestClient) -> None:
-    plan = _plan(client, "Bật đèn phòng khách.", base=LEGACY)
-    assert {s["device_id"] for s in plan["steps"]} == {"dev-living-light"}
+def test_the_websocket_gate_refuses_the_retired_home_before_authentication() -> None:
+    gate = _RecordingGate()
+    with pytest.raises(WebSocketException) as refused:
+        asyncio.run(authenticate_websocket(_stream_handshake(RETIRED_HOME_ID, gate)))
+    assert refused.value.reason == "NOT_FOUND"
+    assert gate.calls == []
+    # Control: the same gate passes an ordinary home on to authentication.
+    asyncio.run(authenticate_websocket(_stream_handshake(HOME_ID, gate)))
+    assert gate.calls == [HOME_ID]
