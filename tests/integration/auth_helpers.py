@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -53,6 +53,7 @@ class Stack:
     dsn: str
     settings: Settings
     clock: FakeClock
+    _stores: list[PostgresAuthStore] = field(default_factory=list)
 
     def conn(self) -> Any:
         return connect(self.dsn)
@@ -62,7 +63,14 @@ class Stack:
             return conn.execute(sql, params or None).fetchall()  # type: ignore[arg-type]
 
     def new_store(self) -> PostgresAuthStore:
-        return run(PostgresAuthStore.open(self.dsn))
+        store = run(PostgresAuthStore.open(self.dsn))
+        self._stores.append(store)
+        return store
+
+    def close(self) -> None:
+        """Close every store this stack opened, so no connection outlives its test."""
+        while self._stores:
+            run(self._stores.pop().close())
 
     def new_service(self, store: PostgresAuthStore | None = None) -> AuthService:
         return AuthService(store or self.new_store(), self.settings, self.clock)
@@ -75,13 +83,19 @@ class Stack:
         home_id: str = HOME_ID,
     ) -> str:
         """Create a user with a membership directly (what the CLI and members API do)."""
-        store = self.new_store()
-        hashed = run(passwords.hash_password(password))
-        user_id = run(store.create_owner(home_id, email, email.split("@")[0], hashed, self.clock()))
-        if role != "owner":
-            with connect(self.dsn) as conn:
-                conn.execute("UPDATE memberships SET role = %s WHERE user_id = %s", (role, user_id))
-        run(store.close())
+        store = run(PostgresAuthStore.open(self.dsn))
+        try:
+            hashed = run(passwords.hash_password(password))
+            user_id = run(
+                store.create_owner(home_id, email, email.split("@")[0], hashed, self.clock())
+            )
+            if role != "owner":
+                with connect(self.dsn) as conn:
+                    conn.execute(
+                        "UPDATE memberships SET role = %s WHERE user_id = %s", (role, user_id)
+                    )
+        finally:
+            run(store.close())
         return user_id
 
 
@@ -93,7 +107,11 @@ def make_stack(dsn: str, **setting_overrides: object) -> Stack:
 
 @pytest.fixture
 def stack(pg_dsn: str) -> Iterator[Stack]:
-    yield make_stack(pg_dsn)
+    built = make_stack(pg_dsn)
+    try:
+        yield built
+    finally:
+        built.close()
 
 
 # ---- API-level helpers ----------------------------------------------------------------------

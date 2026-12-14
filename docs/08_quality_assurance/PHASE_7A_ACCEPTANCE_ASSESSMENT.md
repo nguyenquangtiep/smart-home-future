@@ -279,3 +279,48 @@ Không push, không merge, không triển khai, không mua dịch vụ, không s
 | D-7A-3 | Ba tiêu đề bảo mật | **Đã duyệt và đã triển khai trong mã**; chờ deploy |
 | D-7A-4 | Chạy lại tuần tự hai kiểm tra trình duyệt | **Đã thực hiện** trong giới hạn; kết quả: tái lập thất bại (mục 4) |
 | D-7A-5 | Chấp nhận Phase 7A | **Chờ chủ sở hữu.** Đề xuất: giữ "chưa chấp nhận" cho đến khi M-1 có bằng chứng và M-2 được giải quyết hoặc được chấp nhận là giới hạn đã biết |
+
+---
+
+## 13. Điểm dừng ngày 2026-12-14 (checkpoint, chưa hoàn tất)
+
+**Trạng thái:** Phase 7A vẫn **chờ chủ sở hữu chấp nhận** (D-7A-5). M-1 vẫn mở một phần. **Chưa có cổng PostgreSQL nào đạt.** Production vẫn `NOT_ELIGIBLE`.
+
+### 13.1 Đã làm ở điểm dừng này
+
+- **Nguyên nhân 3 lỗi dọn dẹp:** rò rỉ kết nối trong hạ tầng kiểm thử, không phải tiến trình lạ. `Stack.new_store()` mở `PostgresAuthStore` mà không đóng. `DROP DATABASE ... WITH (FORCE)` trước đây âm thầm kết thúc các kết nối đó nên lỗi bị che. Đã sửa: `Stack` ghi nhận store đã mở và đóng khi fixture kết thúc; `create_user` đóng store trong `finally`.
+- **Không kết thúc phiên nào khác:** thay `WITH (FORCE)` bằng `DROP DATABASE` thường, thử lại tối đa 30 giây khi gặp `object_in_use` (55006). Fixture kiểm tra kết nối còn mở của chính vai trò kiểm thử trước khi xóa, và báo tên kiểm thử bị rò.
+- **Lộ mật khẩu trong chẩn đoán:** `RedactedDsn` (lớp con của `str`) có `repr` là `'<postgres dsn redacted>'`, nên traceback không in mật khẩu. Đã kiểm tra: giá trị vẫn dùng được như chuỗi. Log nháp có mật khẩu đã được che.
+- **Nhóm bốn tệp chạy lại** (`test_auth_service`, `test_auth_api`, `test_s2_lifecycle_pg`, `test_startup`) sau sửa đổi: **94 đạt, 0 lỗi, exit 0**. Trước đó nhóm này có 2 lỗi dọn dẹp.
+- **Ca mới trên PostgreSQL** (`tests/integration/test_migrations_0013_0014_pg.py`): **11 đạt**. Gồm vòng lưu trữ qua khởi động lại cho preference (0013), tên ràng buộc `ai_interactions_prompt_fingerprint_check` và `ai_interactions_dataset_version_check` (0014), và từ chối khóa preference không hợp lệ.
+- **Công cụ bằng chứng cổng:** `eval/scripts/pg_gate_evidence.py` đọc JUnit XML từ một lần chạy thật và ghi `unresolved` (fail + error + skip). Báo cáo rỗng được tính là chưa giải quyết. Mới kiểm trên mẫu, chưa dùng cho cổng nào.
+- **Dọn dẹp:** xóa 1 cơ sở dữ liệu `smarthome_test_*` còn sót, sau khi kiểm tên và chủ sở hữu. Hiện còn 0. Bốn cơ sở dữ liệu khác không bị động tới.
+- **Dừng an toàn:** đã dừng tiến trình pytest và các monitor do phiên này khởi chạy. Không còn tiến trình kiểm thử hay observer nào chạy.
+
+### 13.2 Chưa hoàn tất
+
+- **Chạy toàn bộ backend có PostgreSQL sau sửa đổi:** đã dừng ở khoảng 13%, không có kết quả. Đây là lần chạy cuối còn cần.
+- **Hai cổng PostgreSQL vẫn UNVERIFIED.** Chưa có bằng chứng JUnit cho nhóm migration và nhóm đồng thời. `eval/release_gates.json` chưa đổi nguồn, chỉ số và ngưỡng.
+- **Ca bỏ qua còn lại:** `test_personalization_6d.py` (bỏ qua vô điều kiện, cần bản PostgreSQL), `test_confirmation_lifecycle_6b.py` (nhánh 501 cần cơ sở dữ liệu phát hành), `test_s2_09_profile_reload.py` (chỉ POSIX). Giữ nguyên.
+- **3 lỗi teardown lịch sử:** đã sửa nguyên nhân trong nhóm chạy lại; chưa xác nhận trong lần chạy đầy đủ.
+- **Trình duyệt (M-2):** chưa chạy lại; không có nguyên nhân mới để điều tra. Xác minh phân quyền khách ở mức API đã có: `test_a_guest_cannot_control_a_light` (403 `FORBIDDEN_ROLE`, trạng thái thiết bị không đổi) và `test_a_guest_cannot_read_the_household_command_list` (403). Thiếu marker trên trình duyệt **không** được coi là bằng chứng từ chối truy cập.
+- **Số lượng kiểm thử:** thu thập 2691 mục; con số cơ sở 2689 chưa giải thích.
+
+### 13.3 Lệnh tiếp tục
+
+Trước khi chạy: `SMARTHOME_TEST_DATABASE_URL` phải có mặt (không in giá trị). Đặt `SMARTHOME_REQUIRE_POSTGRES=1`.
+
+1. Chạy toàn bộ backend có PostgreSQL (kết quả cuối cùng):
+   `python -m pytest -q -rfEs -p no:cacheprovider --basetemp=<thư mục tạm riêng>`
+2. Bằng chứng migration 0011 đến 0014:
+   `python -m pytest tests/integration/test_migrations_0013_0014_pg.py tests/integration/test_plan_lifecycle_pg.py "tests/integration/test_ai_quota_pg.py::test_migration_0007_downgrades_and_upgrades_cleanly" --junitxml=<xml>`
+   rồi `python eval/scripts/pg_gate_evidence.py --junit <xml> --gate R-POSTGRES-MIGRATIONS --out eval/results/phase7a/postgres/migrations_0011_0014.json`
+3. Bằng chứng đồng thời: các ca `test_concurrent_reservations_from_two_instances_never_exceed_the_limit` (`test_ai_quota_pg.py`), `test_opposite_replacements_do_not_deadlock` (`test_plan_lifecycle_pg.py`), `test_instance_lock_is_released_by_close_and_not_before` (`test_s2_lifecycle_pg.py`), `test_two_processes_same_idempotency_key_dispatch_once` và `test_two_processes_confirming_same_command_dispatch_once` (`test_persistence.py`), ghi ra `eval/results/phase7a/postgres/concurrency_0011_0014.json` với gate `R-POSTGRES-CONCURRENCY`.
+4. Chỉ khi JSON có `unresolved = 0` và lần chạy không có lỗi, mới cập nhật `eval/release_gates.json` (`source`, `metric: "unresolved"`, `comparator: "=="`, `threshold: 0`), rồi chạy `eval/scripts/release_gate.py`.
+5. Sau mỗi lần dừng: liệt kê `smarthome_test_*` do `smart_home_tester` sở hữu, xóa đúng tên khớp mẫu. Không dùng `FORCE`.
+
+### 13.4 Không được nói
+
+- Không nói PostgreSQL đã đạt đầy đủ: chưa có lần chạy đầy đủ sau sửa đổi.
+- Không nói cổng PostgreSQL đã PASS.
+- Không nói phân quyền khách đã kiểm trên giao diện: M-2 còn mở.
