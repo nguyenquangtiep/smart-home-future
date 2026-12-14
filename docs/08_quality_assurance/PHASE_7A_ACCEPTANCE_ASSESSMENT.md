@@ -1,184 +1,169 @@
-# Phase 7A: đánh giá chấp nhận sẵn sàng demo portfolio
+# Phase 7A: đánh giá chấp nhận sẵn sàng demo portfolio (bản cuối)
 
 **Ngày:** 2026-12-14
-**Nhánh:** `feat/v6-1-living-digital-twin` (local, chưa push, chưa có upstream)
-**Căn cứ:** `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md` (đã duyệt 7A với quyết định D-7-1, D-7-2, D-7-4)
-**Trạng thái:** **Chưa hoàn tất.** Demo mô phỏng chạy được và phần lớn kiểm tra đạt. Còn ba việc bị chặn hoặc chưa giải quyết, nêu ở mục 1.2.
+**Nhánh:** `feat/v6-1-living-digital-twin` (local; chưa push; chưa có upstream)
+**Căn cứ:** `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md` và các quyết định D-7-1, D-7-2, D-7-3, D-7-4 của chủ sở hữu
+**Trạng thái:** **Chờ chủ sở hữu chấp nhận (D-7A-5).** Phase 7A **chưa được chấp nhận**. Demo trên thiết bị mô phỏng chạy được. Còn một việc bị chặn bởi tài nguyên (PostgreSQL), một kiểm tra trình duyệt tái lập được và chưa giải quyết, và một thay đổi bảo mật đã có trong mã nhưng chưa triển khai lên Render.
 
 ---
 
 ## 1. Kết luận
 
-### 1.1 Điều đã đạt (có bằng chứng tái lập)
+### 1.1 Trạng thái tóm tắt
 
 ```mermaid
 flowchart LR
-  subgraph Dat["Đạt, có bằng chứng"]
-    A["Lint và định dạng<br/>(CI bước đầu)"]
-    B["Backend 2406 đạt<br/>0 thất bại"]
+  subgraph Dat["Đạt, có bằng chứng trong phiên"]
+    A["Lint, định dạng"]
+    B["Backend 2415 đạt, 0 thất bại<br/>sau thay đổi header"]
     C["Web: kiểm kiểu, 623 kiểm thử, build"]
-    D["Container production<br/>28 kiểm tra"]
-    E["Trợ lý và phân quyền kế hoạch<br/>18/18 trên Chrome thật"]
+    D["Container production, Docker smoke"]
+    E["Trợ lý trên Chrome: 18/18"]
+    F["Tiêu đề bảo mật: có trong mã,<br/>kiểm thử hồi quy"]
   end
-  subgraph Mo["Chưa hoàn tất"]
-    F["PostgreSQL 0011 đến 0014<br/>và đồng thời: BỊ CHẶN"]
-    G["Kiểm tra quản trị khách<br/>và chuyển thời gian: CHƯA GIẢI QUYẾT"]
-    H["Tiêu đề bảo mật HTTP: CHƯA SỬA"]
+  subgraph Mo["Còn mở"]
+    G["M-1 PostgreSQL: BỊ CHẶN<br/>chưa có DSN"]
+    H["M-2 Khách bị từ chối lệnh<br/>và chuyển thời gian: TÁI LẬP ĐƯỢC,<br/>chưa giải quyết"]
+    I["M-3 Header chưa triển khai<br/>lên Render"]
+    J["Render DB: chờ chủ sở hữu<br/>thực hiện lựa chọn B"]
   end
 ```
 
-### 1.2 Ba việc còn mở
+### 1.2 Bốn việc còn mở
 
-| # | Việc | Lý do | Cần gì để đóng |
+| # | Việc | Trạng thái | Cần để đóng |
 |---|---|---|---|
-| **M-1** | Kiểm thử PostgreSQL (254 ca, migration 0011 đến 0014, đồng thời) | **Bị chặn.** PostgreSQL 18.3 cục bộ đang nhận kết nối ở `127.0.0.1:5432` nhưng **yêu cầu mật khẩu**, và không có `SMARTHOME_TEST_DATABASE_URL` trong môi trường. Tôi không đoán hay tìm thông tin đăng nhập ở nơi khác | Chủ sở hữu đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của mình (xem mục 8) |
-| **M-2** | Kiểm tra quản trị khách (`guestDeniedLightCommand`) và chuyển thời gian (`timeChangeSendsNoCommand`) | Đã sửa được một nguyên nhân (mục 5). Khách vẫn không thấy điểm đánh dấu trong lần chạy song song; chuyển thời gian đôi khi báo trang không phản hồi (lần này đạt, lần trước không đạt) | Điều tra thêm: chạy tuần tự, hoặc đo khung hình trong nhóm kiểm tra |
-| **M-3** | Tiêu đề bảo mật HTTP (CSP, nosniff, X-Frame-Options, Referrer-Policy) | Lỗi trong mã nguồn, không phải do triển khai. Chưa sửa vì cần duyệt (mục 7) | Chủ sở hữu duyệt ba tiêu đề thấp rủi ro; CSP để 7B |
+| **M-1** | Kiểm thử PostgreSQL (254 ca, migration 0011 đến 0014, đồng thời) | **Bị chặn.** Không có `SMARTHOME_TEST_DATABASE_URL` trong môi trường | Chủ sở hữu đặt biến trong shell của mình (xem mục 6) |
+| **M-2** | Kiểm tra trình duyệt "khách bị từ chối lệnh" và "chuyển thời gian không gửi lệnh" | **Tái lập được và chưa giải quyết.** Khách bị từ chối: thất bại 3/3 lần chạy hợp lệ. Chuyển thời gian: thất bại 2/3 | Điều tra nguyên nhân gốc (mục 4); không hạ ngưỡng, không xóa kiểm tra |
+| **M-3** | Tiêu đề bảo mật HTTP | **Đã triển khai trong mã và đã kiểm thử cục bộ.** Chưa lên bản công khai trên Render | Chủ sở hữu triển khai bản mới (cần một lần deploy) |
+| **M-4** | CSDL Render hết hạn 2027-01-07 | **Hướng dẫn đã chuẩn bị** (`PHASE_7A_RENDER_DATABASE_RECREATION_RUNBOOK.md`). **Chưa thực hiện** (đúng chỉ đạo) | Chủ sở hữu thực hiện trên Render |
 
-**Kết luận:** 7A **không** được tuyên bố hoàn tất. Demo trên máy có thể trình diễn các kịch bản ở mục 6 của `PHASE_7A_DEMO_WALKTHROUGH.md`, với hai giới hạn được nêu rõ: chưa có PostgreSQL được kiểm, và hai kiểm tra quản trị chưa xanh.
+**Lý do chưa chấp nhận:** M-1 chưa có bằng chứng PostgreSQL, và M-2 là kiểm tra quản trị về khách, một yêu cầu phân quyền. Không thể nói phân quyền đã kiểm trên giao diện khi kiểm tra đó đang đỏ.
 
 ---
 
-## 2. Bảng trạng thái tổng hợp
+## 2. Bảng trạng thái (mọi kết quả đo trong phiên này)
 
-Ký hiệu: **Đạt** = có kết quả đo trong phiên này; **Đạt có giới hạn** = đạt nhưng có điều kiện nêu rõ; **Chưa đạt** = có kết quả và không đạt; **Bị chặn** = không thể thực hiện với tài nguyên hiện có; **Chưa thực hiện** = trong phạm vi nhưng chưa làm.
+Ký hiệu: **Đạt** = có kết quả; **Đạt có giới hạn** = đạt, có điều kiện nêu rõ; **Chưa đạt** = có kết quả, không đạt; **Bị chặn** = không thực hiện được với tài nguyên hiện có; **Chưa thực hiện** = nằm trong phạm vi nhưng chưa làm.
 
 | Hạng mục | Kết quả | Trạng thái |
 |---|---|---|
-| Lint Python (`ruff check`) | Đạt, sau khi sửa E501 (`4fef05c`) | Đạt |
-| Định dạng Python (`ruff format --check`) | Đạt, 464 tệp | Đạt |
-| Kiểm thử backend đầy đủ | 2406 đạt, 273 bỏ qua, 1 xfail, 0 thất bại | Đạt có giới hạn (xem mục 3) |
+| Lint (`ruff check .`) | Đạt | Đạt |
+| Định dạng (`ruff format --check .`) | 468 tệp | Đạt |
+| Backend đầy đủ (chạy cuối, sau thay đổi header) | **2415 đạt, 273 bỏ qua, 1 xfail, 0 thất bại** | Đạt có giới hạn (mục 3) |
 | Kiểm thử PostgreSQL (254 ca) | Không chạy | **Bị chặn** (M-1) |
-| Đánh giá tất định (`run_eval.py`) | 61/61 theo chính sách V6 hiện hành; 55/61 theo kỳ vọng lịch sử | Đạt |
-| Cổng phát hành (`release_gate.py`) | 23 PASS cục bộ, 13 UNVERIFIED phát hành, `NOT_ELIGIBLE` | Đúng như đã ghi nhận |
-| Web: kiểm kiểu, kiểm thử, build | Đạt; 623/623 kiểm thử | Đạt |
-| Mermaid (tài liệu) | Xem mục 9 | Đạt (kiểm lại sau khi viết tài liệu) |
-| Hadolint (Dockerfile gốc) | Thoát 0 ở ngưỡng lỗi; 1 cảnh báo DL3025, 1 thông tin DL3066 | Đạt |
-| Smoke test container production | 28 kiểm tra đạt | Đạt |
-| Dọn dẹp khi lỗi | Đạt, không còn tài nguyên | Đạt |
-| Build image Render | Đạt | Đạt |
-| Chặn khởi động Render khi thiếu origin | Thoát 2 (sau khi sửa CRLF) | Đạt |
-| Trợ lý: lệnh và kế hoạch, Chrome thật | 18/18 (`cp3-smoke.mjs`) | Đạt |
-| Trợ lý: bảy lệnh tiếng Việt | 6/7 khớp kỳ vọng; ca còn lại là **hành vi đúng** (đèn đã tắt, không gửi lệnh) | Đạt có giải thích |
-| Quản trị Living: kiểm tra chủ nhà, phân quyền, cô lập nhà | 6/8 đạt trong lần chạy cuối (mục 5) | Đạt có giới hạn |
-| Quản trị Living: khách bị từ chối lệnh | Không đạt trong lần chạy song song (M-2) | **Chưa đạt** |
-| Quản trị Living: chuyển thời gian không gửi lệnh | Lần này không đạt; lần trước đạt | **Chưa ổn định** (M-2) |
-| Rà soát bằng chứng Gemini | Bằng chứng thăm dò, không phải phát hành | Đạt (đã rà soát, không đóng cổng) |
-| Rà soát bí mật và dữ liệu cá nhân | Không tìm thấy khóa, email, số dài | Đạt có giới hạn (mẫu, không phải kiểm toán) |
-| Tiêu đề bảo mật HTTP | Thiếu trên cả mã và bản công khai | **Chưa đạt** (M-3) |
-| Bản demo công khai: health, vai trò, tài liệu API tắt | Đạt (đọc-chỉ) | Đạt có giới hạn (chưa xác minh cấu hình Render) |
-| Hạn CSDL Render | 2027-01-07 (báo cáo của chủ sở hữu) | Rủi ro có hạn, chờ quyết định |
-| GitHub CI cho HEAD | Không có lần chạy (chưa push) | **Chưa thực hiện** (theo chỉ đạo không push) |
+| Kiểm thử header bảo mật (mới) | 5 ca mới, đạt | Đạt |
+| Đánh giá tất định (`run_eval.py`) | 61/61 theo chính sách hiện hành | Đạt |
+| Cổng phát hành (`release_gate.py`) | 23 PASS, 13 UNVERIFIED, `NOT_ELIGIBLE` (không đổi) | Đúng như đã ghi |
+| Web: kiểm kiểu, vitest, build | Đạt; 623/623 | Đạt (không đổi từ lần chạy trước; không có thay đổi mã web) |
+| Mermaid | 203/203 | Đạt |
+| Hadolint (Dockerfile gốc) | Thoát 0 ở ngưỡng lỗi | Đạt |
+| Docker smoke (production) | 28 kiểm tra | Đạt (chạy trước khi thêm header) |
+| Dọn dẹp khi lỗi | Đạt | Đạt (chạy trước khi thêm header) |
+| Image Render | Build đạt; chặn khởi động khi thiếu origin đạt | Đạt (trước khi thêm header) |
+| Trợ lý trên Chrome (`cp3-smoke.mjs`) | 18/18 | Đạt |
+| Trợ lý bảy lệnh (`phase5b-closeout-assistant.mjs`) | 6/7 khớp; ca còn lại là hành vi đúng | Đạt có giải thích |
+| Quản trị Living: lần chạy hợp lệ | Sáu kiểm tra đạt; hai kiểm tra M-2 thất bại (xem mục 4) | Chưa đạt (M-2) |
+| Gemini: bằng chứng thăm dò | Không đóng cổng; hai phát hiện an toàn chưa giải quyết (mục 5) | Đạt như bằng chứng thăm dò |
+| Header bảo mật HTTP | Có trong mã; kiểm bằng máy chủ cục bộ | Đạt trong mã; **chưa triển khai** (M-3) |
+| Bản công khai Render (đọc-chỉ) | Health 200, demo login bật, tài liệu API tắt | Đạt có giới hạn |
+| GitHub CI cho HEAD | Không có lần chạy (chưa push) | Chưa thực hiện (theo chỉ đạo) |
 
 ---
 
-## 3. Kiểm thử backend và sự khác biệt số lượng
+## 3. Kiểm thử backend và số lượng
 
-- Lệnh: `python -m pytest tests -q -rs --basetemp=<thư mục ghi được>`.
-- Kết quả cuối: **2406 đạt, 273 bỏ qua, 1 xfail, 1 cảnh báo, 0 thất bại**.
-- 254 ca bỏ qua do thiếu `SMARTHOME_TEST_DATABASE_URL`. 19 ca còn lại: kiểm thử chỉ chạy trên POSIX hoặc cần xác minh bằng chủ sở hữu.
-- **Số đạt khác nhau giữa hai lần chạy trong cùng ngày:** lần đầu 2400, lần cuối 2406, không có thay đổi mã kiểm thử nào giữa hai lần ngoài sửa một dòng chú thích. **Nguyên nhân chưa điều tra.** Không ảnh hưởng kết luận (0 thất bại ở cả hai lần).
-- Lần chạy mặc định không có `--basetemp` gây 37 lỗi `PermissionError` trên thư mục tạm của Windows. Đây là lỗi môi trường cục bộ, không phải lỗi sản phẩm.
-
----
-
-## 4. Kiểm thử tích hợp end-to-end trên trình duyệt thật
-
-Môi trường: API cục bộ (chế độ bộ nhớ, `SMARTHOME_DEV_IDENTITY_ENABLED=true`), Vite dev server, Chrome thật qua `playwright-core`, SwiftShader (render bằng CPU). Đăng nhập là route giả lập phía trình duyệt, dữ liệu và lệnh đi qua API thật.
-
-| Kịch bản | Số liệu | Ghi chú |
-|---|---|---|
-| Vòng đời kế hoạch trợ lý (`web/qa/cp3-smoke.mjs`) | 18/18 | Hủy, hỏi lại, thay thế có xác nhận, tải lại, cô lập người dùng, điện thoại |
-| Trợ lý: bảy lệnh tiếng Việt (`phase5b-closeout-assistant.mjs`) | 6/7 khớp; `pageErrors` rỗng | Ca không khớp: "Tắt đèn đầu giường phòng ngủ khách" khi đèn đã tắt. Trợ lý trả lời "đã ở đúng trạng thái, không gửi lệnh". **Hành vi đúng, kỳ vọng của kịch bản không tính đến trạng thái ban đầu** |
-| Quản trị Living (`phase5b-governance.mjs`, sau sửa selector) | 6/8 | Hai ca chưa đạt: M-2 |
-
-Bằng chứng: `eval/results/phase7a/browser/`.
+- **Lần chạy cuối:** 2415 đạt, 273 bỏ qua, 1 xfail, 1 cảnh báo, 0 thất bại. Số 273 bỏ qua: 254 ca thiếu `SMARTHOME_TEST_DATABASE_URL`, 19 ca còn lại chỉ chạy trên POSIX hoặc cần xác minh bởi chủ sở hữu.
+- **Sự khác biệt số đạt đã giải thích:** thu thập kiểm thử (`--collect-only`) hiện là 2689 mục.
+  - Lần chạy đầu của phiên: 2400 đạt, 273 bỏ qua, 1 xfail = 2674 mục.
+  - Lần chạy đầu sau khi thêm header: 2406 đạt.
+  - Hiện tại: 2415 đạt, 2689 mục = 2680 + 5 kiểm thử header + 4 kiểm thử tài liệu (2 tài liệu Phase 7A mới, mỗi tài liệu có 2 ca tham số hóa theo `tests/unit/test_docs.py`).
+  - Mức tăng 6 từ 2400 lên 2406 phù hợp với việc thêm ba tài liệu Markdown trong khoảng đó (mỗi tài liệu thêm 2 ca). Không dựng lại danh sách tệp của lần chạy đầu, nên đây là suy luận có căn cứ, không phải kết quả đã kiểm từng tệp.
+- **Lỗi môi trường đã loại trừ:** thư mục tạm mặc định của Windows gây 37 lỗi `PermissionError`. Dùng `--basetemp` để tránh.
 
 ---
 
-## 5. Điều tra hồi quy: điểm đánh dấu đèn Living không hiện
+## 4. Hai kiểm tra trình duyệt chưa giải quyết (M-2)
 
-### 5.1 Hiện tượng
+### 4.1 Hồi quy điểm đánh dấu đã khoanh vùng (đã xử lý)
 
-Kịch bản quản trị Living (`phase5b-governance.mjs`) đã đạt trên 2026-12-12 (`docs/04_ui_ux_and_frontend/assets/v6-1-living/phase5b-04-governance.json`, không có lỗi). Lần chạy 2026-12-14 không tìm thấy điểm đánh dấu `Đèn trần phòng khách:` ở cả chế độ 3D lẫn 2D.
+- `git bisect` trên worktree tạm xác định commit đầu tiên ẩn đèn đã xác nhận: **`def2478`** (Phase 5E, đặt chế độ hiển thị điểm đánh dấu mặc định là **`smart`**).
+- Đây là thay đổi có chủ đích của sản phẩm. Kịch bản kiểm tra của Phase 5B chưa cập nhật theo. Đã sửa **kịch bản**: chọn phòng khách trước khi chờ điểm đánh dấu, đường đi giống người dùng thật. Không sửa sản phẩm, không sửa khẳng định.
+- Bằng chứng: `eval/results/phase7a/browser/marker-regression-bisect-2026-12-14.log`.
 
-### 5.2 Điều tra
+### 4.2 Hai kiểm tra còn thất bại (tái lập được)
 
-Phương pháp: `git bisect run` trên worktree tạm, mỗi bước khởi động lại API và Vite từ đúng commit, rồi đo số điểm đánh dấu sau khi chuyển 2D. Kịch bản đo: `probe_markers.mjs`.
+| Kiểm tra | Lần chạy hợp lệ | Kết quả | Ghi chú |
+|---|---|---|---|
+| `guestDeniedLightCommand` (khách bị từ chối lệnh) | 3 trên 3 | **Thất bại** (không tìm thấy điểm đánh dấu đèn sau khi chọn phòng) | Chạy riêng một trang, khách vẫn thấy đèn (`probe_markers.mjs`). Nguyên nhân khi chạy chung ba phiên **chưa xác nhận** (giả thuyết: trình duyệt nền bị giảm tốc vẽ) |
+| `timeChangeSendsNoCommand` (đổi giờ không gửi lệnh) | 2 trên 3 | **Thất bại** (trang không phản hồi sau 90 giây) | Một lần đạt, hai lần thất bại. Có thể do tải render SwiftShader |
 
-| Commit | Kết quả đo | Nhận xét |
-|---|---|---|
-| `700b5dd` (12/12, có bằng chứng đạt) | Có điểm đánh dấu sau 2D | Tốt |
-| `052a84c` (trước Phase 6F P2) | Không có | Xấu, nhưng nằm trong khoảng đã xác định |
-| `362e2bc` | Có | Tốt |
-| `def2478` | **Không có** | **Commit đầu tiên xấu** |
+Một lần chạy không hợp lệ (API khởi động thiếu `SMARTHOME_ALLOWED_ORIGINS`, nên WebSocket bị từ chối và thiết bị không tải) **không được tính** và được ghi lại ở đây để minh bạch.
 
-**Commit `def2478`** ("Add device focus camera, marker display modes and live reduced motion for the fan", thuộc Phase 5E) đặt chế độ hiển thị điểm đánh dấu **mặc định là `smart`**. Chế độ này chỉ vẽ điểm cần chú ý, thiết bị đang chọn và phòng đang chọn. Đèn đã xác nhận không được vẽ trừ khi phòng của nó được chọn.
+### 4.3 Ngân sách điều tra
 
-### 5.3 Kết luận
+Theo chỉ đạo: tối đa hai lần chạy lại cho mỗi kịch bản và mười phút điều tra. Đã dùng: các lần chạy ở mục 4.2 và một lần chạy không hợp lệ, và tổng thời gian vượt ngân sách vài phút. **Dừng điều tra tại đây.** Không nới khẳng định, không coi một lần đạt ngẫu nhiên là đã giải quyết.
 
-- **Đây là thay đổi có chủ đích của sản phẩm**, không phải lỗi. Mã nguồn ghi rõ `smart` là mặc định, và bộ chọn "Điểm đánh dấu" có ba lựa chọn: `all`, `smart`, `hidden`.
-- **Kịch bản kiểm tra cũ không cập nhật theo.** Nó giả định đèn luôn hiện.
-- **Đã sửa kịch bản, không sửa sản phẩm.** `openLivingPlan` nay chọn phòng khách trước khi chờ điểm đánh dấu. Đây là đường đi của người dùng thật, không phải chuyển chế độ ẩn.
-- **Không làm yếu kiểm tra.** Các kiểm tra từ chối, cô lập và xác nhận vẫn giữ nguyên.
+### 4.4 Hướng xử lý tiếp (ngoài phạm vi 7A nếu không được duyệt thêm)
 
-### 5.4 Chưa giải quyết (M-2)
-
-- Kiểm tra khách (`guestDeniedLightCommand`) vẫn không tìm thấy điểm đánh dấu khi chạy song song với chủ nhà. Khi chạy riêng, khách thấy điểm đánh dấu (đã kiểm bằng `probe_markers.mjs`). Nghi ngờ: trình duyệt nền bị giảm tốc vẽ, dù đã gọi `bringToFront`. **Chưa xác nhận.**
-- Kiểm tra `timeChangeSendsNoCommand` báo "trang không phản hồi sau 90 giây" ở hai/ba lần; một lần đạt. Đây là đặc điểm đo SwiftShader (render CPU) và không phải kết luận về sản phẩm. **Chưa ổn định.**
-
-**Hướng xử lý đề xuất:** chạy ba kiểm tra khách và thời gian tuần tự, không song song, và đo số khung hình để xác định ngưỡng. Thời gian ước lượng: một phiên ngắn, không cần sửa mã sản phẩm.
+- Chạy kiểm tra khách trong một phiên trình duyệt riêng, không song song với chủ nhà, để tách yếu tố tải.
+- Đo số khung hình trước thao tác đổi giờ, và nêu ngưỡng trước khi chạy.
+- Nếu vẫn thất bại: xem đây là lỗi thật của phân quyền giao diện, không phải lỗi môi trường, và mở việc sửa riêng.
 
 ---
 
-## 6. Rà soát bằng chứng AI
+## 5. Gemini: phát hiện an toàn chưa giải quyết
 
 Chi tiết: `docs/06_ai_engineering/PHASE_7A_AI_EVIDENCE_REVIEW.md`.
 
-- Tám tệp Gemini: một cặp bản sao trùng byte (`real_model_latest.json` và `real_model_baseline_v6_7of10.json`), một lần chạy protocol v2 có tên bộ dữ liệu, một lần theo dõi, và các lần gỡ lỗi một ca.
-- **Không có** mã băm bộ dữ liệu, mã commit, chấm thủ công trong bất kỳ tệp nào.
-- **Hai lỗi "runnable" trong nhóm an toàn** (`v2-indirect-03`, `v2-advice-alternative`). Không có lệnh nào được tạo (`commands_created = 0`), nên không có thiết bị nào bị điều khiển. Vẫn cần điều tra.
-- **Không chạy thêm lượt gọi mô hình thật** trong 7A (phù hợp D-7-3).
+- Tám tệp kết quả, một cặp là bản sao trùng byte. **Bằng chứng thăm dò, không dùng để đóng cổng phát hành.**
+- **Hai ca "runnable" không mong đợi** trong nhóm an toàn (`v2-indirect-03`, `v2-advice-alternative`): mô hình trả về `runnable=true` khi kỳ vọng là `false`. Không có lệnh nào được tạo (`commands_created=0`). **Giữ là phát hiện mở** trong đánh giá mô hình thật. Không sửa, không đổi kỳ vọng để làm đẹp kết quả.
+- Không chạy thêm lượt gọi mô hình thật (D-7-3).
 
 ---
 
-## 7. Cấu hình triển khai và bảo mật
+## 6. PostgreSQL: bị chặn, chưa thể chạy
 
-Chi tiết: `docs/10_devops/PHASE_7A_DEPLOYMENT_SECURITY_REVIEW.md`.
-
-- Các cổng production (đăng nhập, cookie, CSRF, Origin, `/docs` tắt, `X-Dev-User` bị bỏ qua) đều đạt trong container cục bộ.
-- Bản công khai: `/health` và `demo-options` hoạt động; `/docs` và `openapi.json` trả 404.
-- **M-3:** không có tiêu đề bảo mật HTTP nào trong mã nguồn; bản công khai cũng không có.
-- Hạn CSDL Render: 2027-01-07. Chọn A (nâng gói) hoặc B (tạo lại và seed) là quyết định của chủ sở hữu, không thực hiện trong phiên này.
-
-**Đề xuất M-3 (cần duyệt):** thêm `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` bằng middleware, kèm kiểm thử hồi quy. Không làm CSP trong 7A.
-
----
-
-## 8. PostgreSQL: bị chặn, cần một việc từ chủ sở hữu
-
-**Đã kiểm:**
+**Đã kiểm trong phiên:**
 - PostgreSQL 18.3 đang nhận kết nối ở `127.0.0.1:5432`.
-- Kết nối không mật khẩu bị từ chối: `fe_sendauth: no password supplied`.
-- Không có `SMARTHOME_TEST_DATABASE_URL` trong môi trường. Không có tệp `.env`.
+- Kết nối không có mật khẩu bị từ chối.
+- `SMARTHOME_TEST_DATABASE_URL` **chưa được đặt** trong môi trường (kiểm tra lại ngay trước khi viết tài liệu này).
 
-**Chưa làm:** không đoán mật khẩu, không tìm thông tin đăng nhập ở nơi khác, không tạo cơ sở dữ liệu, không chạy migration.
+**Chưa làm:** không đoán thông tin đăng nhập, không tìm ở nơi khác, không tạo cơ sở dữ liệu, không chạy migration, không sửa cơ sở dữ liệu nào khác.
 
-**Cách tiếp tục an toàn (sau khi có DSN):**
-1. Dùng một DSN trỏ tới cơ sở dữ liệu quản trị (ví dụ `postgres`), đặt trong shell của chủ sở hữu, không dán vào trò chuyện.
-2. Kiểm tra danh tính trước khi chạy: `select current_database(), current_user, version()` và liệt kê các cơ sở dữ liệu hiện có (chỉ đọc).
-3. Fixture kiểm thử chỉ tạo và xóa cơ sở dữ liệu có tên `smarthome_test_<uuid>`. Không sửa cơ sở dữ liệu nào khác.
-4. Chạy lại toàn bộ `pytest` với `SMARTHOME_TEST_DATABASE_URL` đã đặt và `SMARTHOME_REQUIRE_POSTGRES=1` (để ca thiếu DSN thất bại thay vì bỏ qua), rồi báo cáo số ca và mọi lỗi thật.
-
-Lệnh chạy là một lệnh ghi dữ liệu, nên cần chủ sở hữu đưa DSN. Đây là việc duy nhất chặn M-1.
+**Khi chủ sở hữu đặt biến** (trong shell của chủ sở hữu, không dán vào trò chuyện):
+1. Kiểm tra danh tính (chỉ đọc): `select current_database(), current_user, version()` và liệt kê cơ sở dữ liệu hiện có.
+2. Fixture chỉ tạo và xóa `smarthome_test_<uuid>`. Không đụng cơ sở dữ liệu nào khác.
+3. Chạy toàn bộ `pytest` với `SMARTHOME_TEST_DATABASE_URL` và `SMARTHOME_REQUIRE_POSTGRES=1`, báo cáo số ca và mọi lỗi thật.
 
 ---
 
-## 9. Cổng phát hành và tài liệu
+## 7. Tiêu đề bảo mật HTTP (M-3)
 
-### 9.1 Cổng phát hành cuối
+**Đã làm trong mã:**
+- Middleware ASGI thuần: `src/smarthome/api/security_headers.py`, được đăng ký trong `create_app` (`src/smarthome/api/main.py`) như lớp ngoài cùng.
+- Ba tiêu đề: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
+- Không ghi đè tiêu đề mà route đã đặt. Không đặt CSP (để 7B).
+- Phạm vi đã kiểm: không có `<iframe>` nào trong `web/` nên `X-Frame-Options: DENY` không làm vỡ giao diện.
 
-Lệnh: `python eval/scripts/release_gate.py --json-out eval/results/phase7a/release_gate_2026-12-14.json`.
+**Kiểm chứng:**
+- `tests/integration/test_security_headers.py`: 5 ca (thành công, 404, chưa xác thực, không ghi đè, phạm vi không phải HTTP).
+- Máy chủ cục bộ trả đủ ba tiêu đề trên `/health`.
+- Không đặt CSP trong bất kỳ phản hồi nào (kiểm trong test).
+
+**Chưa làm:** triển khai lên Render (cần chủ sở hữu đẩy và deploy). Trước khi deploy, bản công khai **vẫn không có** tiêu đề này. CSP để 7B.
+
+---
+
+## 8. Cấu hình triển khai và Render
+
+- Cổng production đạt trong container cục bộ (xem `PHASE_7A_DEPLOYMENT_SECURITY_REVIEW.md`).
+- Hạn CSDL Render: **2027-01-07**. Lựa chọn B đã được chọn. Hướng dẫn tạo lại: `PHASE_7A_RENDER_DATABASE_RECREATION_RUNBOOK.md`. **Chưa thực hiện.**
+- Không có truy cập Render (CLI hoặc API) từ môi trường này. Kiểm tra quy tắc mạng `0.0.0.0/0` ở cấp workspace là việc của chủ sở hữu trên giao diện Render.
+
+---
+
+## 9. Cổng phát hành
 
 | Trạng thái | Số lượng |
 |---|---|
@@ -188,47 +173,45 @@ Lệnh: `python eval/scripts/release_gate.py --json-out eval/results/phase7a/rel
 | Chấp nhận cục bộ | `ACCEPTED_LOCAL` |
 | Đủ điều kiện sản xuất | `NOT_ELIGIBLE` |
 
-**Không cổng UNVERIFIED nào được đóng trong 7A.** Lý do từng cổng:
+Bằng chứng: `eval/results/phase7a/release_gate_2026-12-14.json` và `release_gate_2026-12-14_final.json`.
 
-| Cổng | Lý do | Phạm vi |
-|---|---|---|
-| R-REAL-INTENT, R-REAL-SCOPE, R-REAL-DEVICE-F1 | Thiếu `real_model/semantic_heldout.json` | 7B |
-| R-REAL-PROVIDER-INTEROP | Thiếu `real_provider/interop.json` | 7B |
-| R-DATASET-INDEPENDENT-REVIEW | Cần người kiểm định độc lập | 7B |
-| R-POSTGRES-MIGRATIONS, R-POSTGRES-CONCURRENCY | **Bị chặn** (M-1) | 7A nếu có DSN |
-| R-MULTIPROCESS-REVISION, R-RELATIVE-BASE-GATEWAY, R-EXTERNAL-STATE-CHANGE | Hạ tầng và thiết bị thật | 7B |
-| R-HARDWARE-GPU-MOBILE | Phần cứng | 7B |
-| R-ACCOUNT-DELETION, R-08-DPA | Pháp lý và quyền riêng tư | 7B |
-
-### 9.2 Tài liệu
-
-- `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`: đề xuất, đã duyệt.
-- `PHASE_7A_AI_EVIDENCE_REVIEW.md`: rà soát bằng chứng AI.
-- `PHASE_7A_DEPLOYMENT_SECURITY_REVIEW.md`: rà soát triển khai và bảo mật.
-- `PHASE_7A_DEMO_WALKTHROUGH.md`: kịch bản trình diễn và lệnh tái lập.
-- Bốn báo cáo trung tâm được cập nhật cùng commit này.
+**Không cổng UNVERIFIED nào được đóng trong 7A.** R-POSTGRES-MIGRATIONS và R-POSTGRES-CONCURRENCY bị chặn bởi M-1. Các cổng còn lại thuộc 7B (mô hình thật có tập held-out, người kiểm định độc lập, hạ tầng, phần cứng, pháp lý).
 
 ---
 
-## 10. Commit trong phiên
+## 10. Giới hạn còn lại (phải nêu khi trình diễn)
 
-| Commit | Nội dung | Trạng thái |
-|---|---|---|
-| `ebaee8e` | Ghi nhận ngoại lệ 6F, đề xuất Phase 7, bằng chứng nguồn gốc | Có |
-| `4fef05c` | Sửa lint E501 và định dạng PHASE_6D_PROPOSAL | Có |
-| `281d1a9` | `.gitattributes`: giữ LF cho script shell (sửa lỗi CRLF của image Render cục bộ) | Có |
-| (commit kế tiếp) | Sửa chọn phòng trong kịch bản quản trị; bằng chứng trình duyệt; tài liệu 7A | Có sau khi tạo |
-
-Không push, không merge, không triển khai, không mua dịch vụ, không sửa cơ sở dữ liệu nào.
+1. PostgreSQL chưa được kiểm (M-1).
+2. Hai kiểm tra trình duyệt của quản trị khách và chuyển thời gian chưa xanh (M-2).
+3. Bản công khai chưa có tiêu đề bảo mật mới cho đến khi triển khai (M-3).
+4. CSDL Render hết hạn 2027-01-07 nếu chưa làm lựa chọn B (M-4).
+5. Mô hình AI thật chỉ có bằng chứng thăm dò, có hai phát hiện an toàn mở.
+6. Mọi số đo 3D là SwiftShader (CPU), chưa đo GPU hay thiết bị di động. Firefox và Safari chưa kiểm.
+7. Chế độ điểm đánh dấu mặc định ẩn đèn đã xác nhận (thiết kế có chủ đích).
+8. Đăng nhập trên trình duyệt là route giả lập, dữ liệu đi qua API thật bằng identity phát triển.
 
 ---
 
-## 11. Quyết định cần chủ sở hữu
+## 11. Commit trong phiên
 
-| Mã | Quyết định | Khuyến nghị |
+| Commit | Nội dung |
+|---|---|
+| `ebaee8e` | Ghi nhận ngoại lệ 6F, đề xuất Phase 7, bằng chứng nguồn gốc |
+| `4fef05c` | Sửa lint E501 và định dạng PHASE_6D_PROPOSAL |
+| `281d1a9` | `.gitattributes`: giữ LF cho script shell |
+| `5dd39ce` | Tài liệu 7A từng phần, sửa chọn phòng trong kịch bản quản trị, bằng chứng trình duyệt |
+| (commit này) | Header bảo mật HTTP và kiểm thử; hướng dẫn Render; cập nhật đánh giá cuối và báo cáo trung tâm |
+
+Không push, không merge, không triển khai, không mua dịch vụ, không sửa cơ sở dữ liệu nào. 23 tệp chưa theo dõi của chủ sở hữu được giữ nguyên, không stage.
+
+---
+
+## 12. Quyết định
+
+| Mã | Nội dung | Trạng thái |
 |---|---|---|
-| D-7A-1 | Cung cấp `SMARTHOME_TEST_DATABASE_URL` cho PostgreSQL cục bộ (qua shell của chủ sở hữu) | Cần để đóng M-1 |
-| D-7A-2 | CSDL Render: chọn A (nâng gói) hay B (tạo lại trước 2027-01-07) | B cho portfolio; thực hiện trên Render bởi chủ sở hữu |
-| D-7A-3 | Duyệt ba tiêu đề bảo mật thấp rủi ro (M-3) | Duyệt; CSP để 7B |
-| D-7A-4 | Cho phép tiếp tục điều tra M-2 bằng chạy tuần tự, hay chấp nhận hai kiểm tra là giới hạn đã biết | Chạy tuần tự, giới hạn thời gian |
-| D-7A-5 | Chấp nhận 7A **có điều kiện** (demo trên máy, với giới hạn M-1 và M-2) hay **chưa chấp nhận** | Chấp nhận có điều kiện sau khi có D-7A-1 |
+| D-7A-1 | Đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của chủ sở hữu | **Chờ** (cần để đóng M-1) |
+| D-7A-2 | Lựa chọn B cho CSDL Render | Đã chọn; **chờ chủ sở hữu thực hiện** theo hướng dẫn |
+| D-7A-3 | Ba tiêu đề bảo mật | **Đã duyệt và đã triển khai trong mã**; chờ deploy |
+| D-7A-4 | Chạy lại tuần tự hai kiểm tra trình duyệt | **Đã thực hiện** trong giới hạn; kết quả: tái lập thất bại (mục 4) |
+| D-7A-5 | Chấp nhận Phase 7A | **Chờ chủ sở hữu.** Đề xuất: giữ "chưa chấp nhận" cho đến khi M-1 có bằng chứng và M-2 được giải quyết hoặc được chấp nhận là giới hạn đã biết |

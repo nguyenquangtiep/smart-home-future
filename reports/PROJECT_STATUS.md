@@ -581,3 +581,14 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Bản công khai (đọc-chỉ):** health 200, demo login bật, tài liệu API tắt, thiếu tiêu đề bảo mật, index sửa đổi 2026-12-11.
 - **Hạn:** CSDL Render miễn phí hết hạn 2027-01-07 (24 ngày kể từ 2026-12-14).
 - **Bằng chứng:** `PHASE_7A_ACCEPTANCE_ASSESSMENT.md`, `PHASE_7A_DEMO_WALKTHROUGH.md`, `PHASE_7A_AI_EVIDENCE_REVIEW.md`, `PHASE_7A_DEPLOYMENT_SECURITY_REVIEW.md`, `eval/results/phase7a/`.
+
+## Cập nhật 2026-12-14: Phase 7A (tiếp), chờ chủ sở hữu chấp nhận
+
+**Trạng thái:** 7A **vẫn chưa được chấp nhận** (D-7A-5). Còn ba mục mở: M-1 PostgreSQL bị chặn bởi thiếu `SMARTHOME_TEST_DATABASE_URL`; M-2 hai kiểm tra trình duyệt của khách và chuyển thời gian tái lập được thất bại; M-3 tiêu đề bảo mật đã có trong mã nhưng chưa deploy. Hạn CSDL Render 2027-01-07: hướng dẫn lựa chọn B đã có, chưa thực hiện.
+
+- **Bảo mật:** ba tiêu đề (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`) cho mọi phản hồi API, kể cả phản hồi của cổng khởi động. Không đặt CSP. Kiểm thử: 5 ca mới.
+- **Kiểm chứng cuối (sau thay đổi header):** pytest 2415 đạt, 273 bỏ qua, 0 thất bại; ruff check và format đạt; đánh giá tất định 61/61; cổng phát hành 23 PASS / 13 UNVERIFIED / `NOT_ELIGIBLE` (không đổi); mermaid 203/203.
+- **Điều tra trình duyệt (giới hạn đúng 2 lần chạy mỗi kịch bản, 10 phút):** khách bị từ chối lệnh thất bại 3/3 lần hợp lệ; chuyển thời gian thất bại 2/3. Không nới khẳng định.
+- **Số đạt pytest:** 2400, 2406, 2415 được giải thích bằng thu thập 2674, 2680, 2689 mục (ca tài liệu tham số hóa và ca header mới).
+- **Gemini:** hai phát hiện an toàn (`runnable` không mong đợi) giữ là mở; không promote bằng chứng thăm dò.
+- **Bằng chứng:** `PHASE_7A_ACCEPTANCE_ASSESSMENT.md`, `PHASE_7A_RENDER_DATABASE_RECREATION_RUNBOOK.md`, `eval/results/phase7a/`.

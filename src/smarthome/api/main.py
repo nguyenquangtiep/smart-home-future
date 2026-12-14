@@ -33,6 +33,7 @@ from smarthome.api.routes import (
 )
 from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
+from smarthome.api.security_headers import SecurityHeaders
 from smarthome.api.standby import StartupGate
 from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsAuthService
 from smarthome.auth import passwords
@@ -411,6 +412,8 @@ def create_app(
         return response
 
     app.add_middleware(StartupGate)
+    # Added last so it is the outermost layer and also marks responses from the startup gate.
+    app.add_middleware(SecurityHeaders)
     app.include_router(health.router)
     app.include_router(agent.router)
     app.include_router(ai_interactions.router)

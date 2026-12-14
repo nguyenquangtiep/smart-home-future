@@ -247,3 +247,7 @@ Chủ sở hữu chấp nhận Phase 6F cục bộ với năm ngoại lệ ghi r
 ## Cập nhật 2026-12-14: Phase 7A (demo portfolio), triển khai một phần
 
 Demo trên thiết bị mô phỏng chạy được: nhà Living 2D và 3D, trợ lý tiếng Việt đề xuất và xác nhận lệnh, quản trị và nhật ký. Container production đạt 28 kiểm tra. Chưa hoàn tất vì ba việc mở: PostgreSQL chưa được kiểm (không có mật khẩu cục bộ), hai kiểm tra quản trị khách và chuyển thời gian chưa ổn định trên trình duyệt, và thiếu tiêu đề bảo mật HTTP. Mô hình AI thật chưa được xác nhận. Chi tiết và giới hạn: `docs/08_quality_assurance/PHASE_7A_ACCEPTANCE_ASSESSMENT.md`. Cảnh báo: CSDL miễn phí trên Render hết hạn 2027-01-07.
+
+## Cập nhật 2026-12-14: Phase 7A, bản cuối chờ chấp nhận
+
+Bản demo trên thiết bị mô phỏng có thêm ba tiêu đề bảo mật HTTP trong mã, đã kiểm thử, chưa lên bản công khai. Vẫn chưa chấp nhận 7A vì PostgreSQL chưa được kiểm (thiếu DSN), và hai kiểm tra trình duyệt của khách và chuyển thời gian tái lập được thất bại. Hướng dẫn tạo lại CSDL Render theo lựa chọn B đã có; chưa thực hiện. Chi tiết: `docs/08_quality_assurance/PHASE_7A_ACCEPTANCE_ASSESSMENT.md`.

@@ -726,3 +726,8 @@ Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không cò
 - **Không đoán thông tin đăng nhập.** Máy chủ PostgreSQL cục bộ đang chạy, nhưng việc dùng nó cần DSN do chủ sở hữu cung cấp. Đoán mật khẩu là truy cập không được phép.
 - **CRLF làm hỏng script shell trong container.** Trên Windows, `core.autocrlf` ghi CRLF vào `start.sh`, và shebang thất bại. Quy tắc `*.sh eol=lf` giải quyết, và nên kiểm lại bằng cách build image.
 - **Kiểm tra song song có thể làm sai kết quả.** Trình duyệt nền bị giảm tốc vẽ. Ghi lại cả kết quả lần chạy đơn lẻ lẫn lần chạy song song.
+
+## Bài học Phase 7A (tiếp): kiểm tra cấu hình trước khi kết luận
+
+- **Một lần chạy sai cấu hình không phải là bằng chứng.** Khởi động API thiếu `SMARTHOME_ALLOWED_ORIGINS` làm mọi thiết bị biến mất trên giao diện. Lần chạy đó được ghi là không hợp lệ và không được tính vào ngân sách điều tra.
+- **Middleware cấp ASGI bao được cả phản hồi của cổng khởi động.** Middleware dạng decorator không bao phản hồi do lớp đứng trước trả về (ví dụ 503 khi đang khởi động). Đăng ký lớp ngoài cùng khắc phục điều này.

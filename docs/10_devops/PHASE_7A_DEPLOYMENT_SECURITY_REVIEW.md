@@ -130,7 +130,7 @@ Theo quyết định D-7-2, không tạo lại, xóa, nâng cấp hay mua gói n
 
 ### 5.3 Đề xuất sửa
 
-- **Trong 7A (đề xuất, chờ duyệt):** thêm middleware đặt ba tiêu đề thấp rủi ro: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`. Có kiểm thử hồi quy. Không thay đổi hành vi nghiệp vụ.
+- **Đã thực hiện trong 7A (D-7A-3 đã duyệt):** middleware `src/smarthome/api/security_headers.py` đặt ba tiêu đề thấp rủi ro, có kiểm thử trong `tests/integration/test_security_headers.py`. Chưa lên bản công khai cho đến khi chủ sở hữu triển khai. Nội dung gốc của đề xuất: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`. Có kiểm thử hồi quy. Không thay đổi hành vi nghiệp vụ.
 - **Không làm trong 7A:** CSP. Cần kiểm kê toàn bộ nguồn script và style của giao diện 3D trước; đưa CSP chưa kiểm sẽ làm vỡ scene. Ghi là **việc mở cho 7B**.
 
 Lý do để không làm ngay trong phiên này: đề xuất này nằm trong nhóm "thay đổi nhỏ có thể chấp nhận", nhưng phiên này đang xử lý một hồi quy giao diện đã phát hiện (xem báo cáo 7A). Ưu tiên sửa hồi quy trước.
@@ -152,6 +152,6 @@ Lý do để không làm ngay trong phiên này: đề xuất này nằm trong n
 |---|---|---|---|
 | 1 | Quyết định A hoặc B cho CSDL (mục 4.1) | Chủ sở hữu | Chờ |
 | 2 | Xác nhận quy tắc mạng CSDL trên Render (`0.0.0.0/0` ở workspace) | Chủ sở hữu, có truy cập Render | Chờ |
-| 3 | Duyệt thêm ba tiêu đề bảo mật thấp rủi ro (mục 5.3) | Chủ sở hữu | Chờ |
+| 3 | Duyệt thêm ba tiêu đề bảo mật thấp rủi ro (mục 5.3) | Chủ sở hữu | Đã duyệt và đã làm trong mã; chờ deploy |
 | 4 | Lập kiểm kê CSP cho 7B | Phát triển | Mở, không thuộc 7A |
 | 5 | Xác nhận phiên bản đang chạy trên Render so với HEAD | Chủ sở hữu, có truy cập Render | Chờ |
