@@ -3,3 +3,6 @@
 eval/datasets/semantic_6b/** text eol=lf
 # Line endings of this file stay LF on every checkout.
 .gitattributes text eol=lf
+
+# Shell scripts run inside Linux containers and Bash: keep LF on every checkout, or the shebang fails.
+*.sh text eol=lf
