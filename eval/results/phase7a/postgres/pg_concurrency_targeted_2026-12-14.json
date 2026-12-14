@@ -1,0 +1,12 @@
+{
+  "gate": "R-POSTGRES-CONCURRENCY",
+  "counts": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 0,
+    "unresolved": 0
+  },
+  "unresolved": 0
+}

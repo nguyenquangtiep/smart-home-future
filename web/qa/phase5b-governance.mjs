@@ -20,12 +20,20 @@ const LIVING_CEILING = "Đèn trần phòng khách";
 const LIVING_DEVICE = "lh-light-living-ceiling";
 const LEGACY_DEVICE = "dev-bedroom-light";
 const NON_MEMBER = "user-nobody";
+// Opt-in subset for the M-2 browser evidence. Empty (default) runs every check exactly as before.
+const SUBSET = process.env.GOVERNANCE_SUBSET ?? "";
+if (SUBSET !== "" && SUBSET !== "m2") throw new Error(`GOVERNANCE_SUBSET must be empty or "m2", got "${SUBSET}"`);
+const subsetChecks = SUBSET === "m2" ? new Set(["ownerTurnsLightOn", "guestDeniedLightCommand", "timeChangeSendsNoCommand"]) : null;
 mkdirSync(OUT_DIR, { recursive: true });
 
-const result = { measuredAt: new Date().toISOString(), environment: "Chromium with SwiftShader; API is the local dev backend", checks: {}, failures: [], notRunInBrowser: [] };
+const result = { measuredAt: new Date().toISOString(), environment: "Chromium with SwiftShader; API is the local dev backend", subset: SUBSET || "full", checks: {}, failures: [], notRunInBrowser: [] };
 const browser = await launch();
 
 async function step(name, fn) {
+  if (subsetChecks && !subsetChecks.has(name)) {
+    result.checks[name] = { notRunInSubset: SUBSET };
+    return;
+  }
   try {
     result.checks[name] = await fn();
   } catch (error) {
@@ -124,14 +132,9 @@ try {
       final = await (await apiCall(guest, "user-guest", "GET", `/api/v1/homes/home-living/commands/${record.id}`)).json();
     }
     const after = deviceOn(await devicesOf(guest, "user-guest", "home-living"), LIVING_DEVICE);
-    await guest.page.reload({ waitUntil: "networkidle" });
-    await guest.page.waitForSelector(".device-card", { timeout: 30000 });
-    await guest.page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
-    await guest.page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
-    await waitForResponsivePage(guest.page);
-    const toggle = guest.page.locator("button.button:has-text('Sơ đồ 2D')");
-    if ((await toggle.count()) > 0) await toggle.first().click();
-    await markerOf(guest.page, LIVING_CEILING).waitFor({ timeout: 20000 });
+    // Same supported path as the owner steps: openLivingPlan selects the living room, which shows the marker.
+    // The marker wait stays inside openLivingPlan (20 s), so a missing marker still fails this step as a UI failure.
+    await openLivingPlan(guest.page);
     const markerAfterReload = await labelOf(guest.page, LIVING_CEILING);
     await guest.page.screenshot({ path: `${OUT_DIR}/${PREFIX}-S2-guest-denied-label.png` });
     return {
@@ -189,7 +192,16 @@ try {
     await owner.page.waitForTimeout(1500);
     const commandsAfter = await newestCommands(owner, "user-owner", "home-living");
     const statesAfter = JSON.stringify((await devicesOf(owner, "user-owner", "home-living")).map((d) => [d.id, d.capabilities.map((c) => [c.kind, c.value, c.status])]));
-    return { newestCommandBefore: commandsBefore[0]?.id ?? null, newestCommandAfter: commandsAfter[0]?.id ?? null, deviceStatesUnchanged: statesBefore === statesAfter };
+    const idsBefore = commandsBefore.map((c) => c.id);
+    const idsAfter = commandsAfter.map((c) => c.id);
+    return {
+      newestCommandBefore: commandsBefore[0]?.id ?? null,
+      newestCommandAfter: commandsAfter[0]?.id ?? null,
+      commandIdsBefore: idsBefore,
+      commandIdsAfter: idsAfter,
+      commandIdsUnchanged: JSON.stringify(idsBefore) === JSON.stringify(idsAfter),
+      deviceStatesUnchanged: statesBefore === statesAfter,
+    };
   });
 
   // 6. S7 unauthorized access: no identity, and a user with no membership in the Living home.

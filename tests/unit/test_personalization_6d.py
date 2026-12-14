@@ -7,6 +7,7 @@ here: preferences never reach the model (D10), which is itself asserted.
 import asyncio
 import json
 import math
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -504,10 +505,25 @@ def test_disable_then_enable_round_trips_without_erasing_the_value(client: TestC
     assert on.json()["value"] == 22.5
 
 
-@pytest.mark.skip(
-    reason="member removal needs PostgreSQL in this repository; verify on the release database"
-)
-def test_removing_a_member_deletes_their_preference_for_that_home(client: TestClient) -> None:
+@pytest.fixture
+def pg_client(pg_dsn: str) -> Iterator[TestClient]:
+    """The personalisation app of ``client``, on a fresh migrated PostgreSQL database.
+
+    Member removal and the stored preference run on PostgreSQL here. The synthetic demo home and
+    its three demo members are seeded first. Without PostgreSQL, ``pg_dsn`` skips this test; with
+    SMARTHOME_REQUIRE_POSTGRES=1 it fails instead.
+    """
+    from smarthome.api.main import create_app
+    from smarthome.persistence.seed import seed_demo
+
+    settings = _settings(ai_personalization_enabled=True, database_url=pg_dsn)
+    asyncio.run(seed_demo(settings))
+    with TestClient(create_app(settings), base_url=ORIGIN) as c:
+        yield c
+
+
+def test_removing_a_member_deletes_their_preference_for_that_home(pg_client: TestClient) -> None:
+    client = pg_client  # PostgreSQL-backed app; the assertions below are unchanged
     client.put(f"{PREFS}/{COMFORT_KEY}", json={"value": 24.0, "confirmed": True}, headers=MEMBER)
     removed = client.delete(f"{MEMBERS}/user-member", headers=OWNER)
     assert removed.status_code == 204
