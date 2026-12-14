@@ -1,0 +1,68 @@
+{
+ "measuredAt": "2026-12-14T03:11:27.616Z",
+ "environment": "Chromium with SwiftShader; API is the local dev backend",
+ "checks": {
+  "ownerTurnsLightOn": {
+   "markerLabel": "Đèn trần phòng khách: Đã xác nhận (mô phỏng). Bật",
+   "apiOnOff": true,
+   "apiStatus": "simulated"
+  },
+  "guestDeniedLightCommand": {
+   "failed": true
+  },
+  "confirmedStatePreserved": {
+   "apiOnOff": true,
+   "apiStatus": "simulated",
+   "cardLabel": "Đèn trần phòng khách, Phòng khách. Mở chi tiết"
+  },
+  "pendingOperationObserved": {
+   "observedLabels": [
+    "Đèn trần phòng khách: Không được phép. Bật",
+    "Đèn trần phòng khách: Đang chờ xác minh. Bật",
+    "Đèn trần phòng khách: Đang chờ xác minh. Bật → Tắt"
+   ],
+   "note": "The pending label shows only if the sample catches the in-flight window; the simulator answers in about 0.3 s."
+  },
+  "timeChangeSendsNoCommand": {
+   "failed": true
+  },
+  "unauthorizedAccess": {
+   "anonymousDevices": 401,
+   "nonMemberDevices": 404,
+   "nonMemberCommand": 404
+  },
+  "nonMemberBrowserIsolation": {
+   "livingDeviceNamesVisible": 0,
+   "notFoundMessageVisible": true
+  },
+  "crossHomeIsolation": {
+   "livingDeviceThroughLegacyHome": 404,
+   "legacyDeviceThroughLivingHome": 404,
+   "legacyHomeContainsLivingIds": false,
+   "livingHomeContainsLegacyIds": false
+  }
+ },
+ "failures": [
+  {
+   "check": "guestDeniedLightCommand",
+   "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+  },
+  {
+   "check": "timeChangeSendsNoCommand",
+   "error": "page not responsive after 90000 ms; recent samples [{\"frames\":1,\"draws\":null},{\"frames\":1,\"draws\":null},{\"frames\":3,\"draws\":null},{\"frames\":2,\"draws\":null},{\"frames\":2,\"draws\":null},{\"frames\":2,\"draws\":null}]"
+  }
+ ],
+ "notRunInBrowser": [
+  {
+   "check": "failedExecution",
+   "reason": "needs a simulator ERROR behaviour, which the live stack cannot set without a debug endpoint",
+   "coveredBy": "tests/unit/test_execution.py, tests/unit/test_reliability_simulator.py"
+  },
+  {
+   "check": "silentConfirmation",
+   "reason": "needs a simulator SILENT behaviour (lost confirmation), same limit",
+   "coveredBy": "tests/unit/test_reliability_simulator.py"
+  }
+ ]
+}
+failures: 2

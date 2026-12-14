@@ -1,0 +1,27 @@
+import { launch, openLivingSession, BASE } from "file:///C:/Users/Admin/Desktop/AI20k%20Vinuni/Build%20Phase/smart-home-future/web/qa/lib.mjs";
+const browser = await launch();
+const session = await openLivingSession(browser, "owner");
+const page = session.page;
+const errors = [];
+await page.goto(BASE, { waitUntil: "networkidle" });
+await page.waitForSelector(".device-card", { timeout: 30000 });
+await page.getByRole("button", { name: /Mô hình 3D/ }).first().click();
+await page.locator(".stage__canvas canvas").first().waitFor({ state: "attached", timeout: 30000 });
+await page.waitForTimeout(4000);
+page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(m.type() + ": " + m.text().slice(0, 160)); });
+page.on("pageerror", (e) => errors.push("pageerror: " + String(e.message).slice(0, 160)));
+const count = (sel) => page.locator(sel).count();
+console.log("after open: canvases", await count(".stage__canvas canvas"), "| marker ceiling", await count('[aria-label^="Đèn trần phòng khách:"]'), "| any aria Đèn", await count('[aria-label^="Đèn"]'));
+const toggle = page.locator("button.button:has-text('Sơ đồ 2D')");
+console.log("2D toggle present:", await toggle.count());
+if (await toggle.count()) { await toggle.first().click(); await page.waitForTimeout(1500); }
+console.log("after 2D: marker ceiling", await count('[aria-label^="Đèn trần phòng khách:"]'), "| any aria Đèn", await count('[aria-label^="Đèn"]'), "| hotspot-like buttons", await count('[aria-label*="Đèn"]'));
+console.log("errors:", JSON.stringify(errors.slice(0, 8), null, 1));
+const labels = await page.$$eval("[aria-label]", (els) => els.map((e) => e.getAttribute("aria-label")).filter((l) => l && l.includes("Đèn")).slice(0, 12));
+console.log("labels now (2D):", JSON.stringify(labels));
+console.log("device-cards:", await count(".device-card"));
+const txt = await page.evaluate(() => document.body.innerText);
+console.log("body has Đèn trần phòng khách:", txt.includes("Đèn trần phòng khách"), "| count", txt.split("Đèn trần phòng khách").length - 1);
+console.log("marker-like classes:", JSON.stringify(await page.$$eval("[class*=marker],[class*=hotspot],[class*=pin]", (els) => [...new Set(els.map((e) => e.className.toString().slice(0,60)))].slice(0,10))));
+console.log("buttons sample:", JSON.stringify(await page.$$eval("button", (els) => els.map((e) => (e.getAttribute("aria-label")||e.innerText||"").slice(0,40)).filter(Boolean).slice(0,40))));
+await browser.close();

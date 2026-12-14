@@ -1,0 +1,16 @@
+{
+  "label": "guestDeniedLightCommand-outsider",
+  "takenAt": "2026-12-14T03:13:55.319Z",
+  "url": "about:blank",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 10,
+    "limitMB": 3586
+  },
+  "scroll": {
+    "y": 0,
+    "height": 900,
+    "viewport": 900
+  },
+  "renderer": null
+}

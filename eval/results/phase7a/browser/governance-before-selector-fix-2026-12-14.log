@@ -1,0 +1,69 @@
+{
+ "measuredAt": "2026-12-14T02:38:02.418Z",
+ "environment": "Chromium with SwiftShader; API is the local dev backend",
+ "checks": {
+  "ownerTurnsLightOn": {
+   "failed": true
+  },
+  "guestDeniedLightCommand": {
+   "failed": true
+  },
+  "confirmedStatePreserved": {
+   "apiOnOff": false,
+   "apiStatus": "simulated",
+   "cardLabel": "Đèn trần phòng khách, Phòng khách. Mở chi tiết"
+  },
+  "pendingOperationObserved": {
+   "failed": true
+  },
+  "timeChangeSendsNoCommand": {
+   "failed": true
+  },
+  "unauthorizedAccess": {
+   "anonymousDevices": 401,
+   "nonMemberDevices": 404,
+   "nonMemberCommand": 404
+  },
+  "nonMemberBrowserIsolation": {
+   "livingDeviceNamesVisible": 0,
+   "notFoundMessageVisible": true
+  },
+  "crossHomeIsolation": {
+   "livingDeviceThroughLegacyHome": 404,
+   "legacyDeviceThroughLivingHome": 404,
+   "legacyHomeContainsLivingIds": false,
+   "livingHomeContainsLegacyIds": false
+  }
+ },
+ "failures": [
+  {
+   "check": "ownerTurnsLightOn",
+   "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+  },
+  {
+   "check": "guestDeniedLightCommand",
+   "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+  },
+  {
+   "check": "pendingOperationObserved",
+   "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+  },
+  {
+   "check": "timeChangeSendsNoCommand",
+   "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label^=\"Đèn trần phòng khách:\"]').first() to be visible\u001b[22m\n"
+  }
+ ],
+ "notRunInBrowser": [
+  {
+   "check": "failedExecution",
+   "reason": "needs a simulator ERROR behaviour, which the live stack cannot set without a debug endpoint",
+   "coveredBy": "tests/unit/test_execution.py, tests/unit/test_reliability_simulator.py"
+  },
+  {
+   "check": "silentConfirmation",
+   "reason": "needs a simulator SILENT behaviour (lost confirmation), same limit",
+   "coveredBy": "tests/unit/test_reliability_simulator.py"
+  }
+ ]
+}
+failures: 4

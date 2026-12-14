@@ -243,3 +243,7 @@ Phase 6F đo đúng hiệu năng Mô hình 3D và giảm tải không cần thi�
 ## Cập nhật 2026-12-14: Phase 7 đề xuất
 
 Chủ sở hữu chấp nhận Phase 6F cục bộ với năm ngoại lệ ghi rõ, không tính là đạt. Phase 7 đã có đề xuất chia hai phần. **7A** là sẵn sàng demo portfolio trên thiết bị mô phỏng, có thể làm trong phạm vi hiện tại sau khi chủ sở hữu duyệt. **7B** là sẵn sàng sản xuất, cần đóng 13 cổng chưa xác minh (thiết bị thật, mô hình AI thật có tập đánh giá độc lập, PostgreSQL, pháp lý). Đề xuất: `docs/08_quality_assurance/PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`. Chưa triển khai.
+
+## Cập nhật 2026-12-14: Phase 7A (demo portfolio), triển khai một phần
+
+Demo trên thiết bị mô phỏng chạy được: nhà Living 2D và 3D, trợ lý tiếng Việt đề xuất và xác nhận lệnh, quản trị và nhật ký. Container production đạt 28 kiểm tra. Chưa hoàn tất vì ba việc mở: PostgreSQL chưa được kiểm (không có mật khẩu cục bộ), hai kiểm tra quản trị khách và chuyển thời gian chưa ổn định trên trình duyệt, và thiếu tiêu đề bảo mật HTTP. Mô hình AI thật chưa được xác nhận. Chi tiết và giới hạn: `docs/08_quality_assurance/PHASE_7A_ACCEPTANCE_ASSESSMENT.md`. Cảnh báo: CSDL miễn phí trên Render hết hạn 2027-01-07.

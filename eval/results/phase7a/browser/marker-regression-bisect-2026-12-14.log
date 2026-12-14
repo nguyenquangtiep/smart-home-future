@@ -1,0 +1,72 @@
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+57a3060
+after 2D: marker ceiling 0 | any aria Đèn 0 | hotspot-like buttons 0
+Bisecting: 28 revisions left to test after this (roughly 5 steps)
+[362e2bcbe7d088bd4abbdd4846d1111dfc159fdd] Accept Phase 5C locally after rendered lifecycle checks
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+362e2bc
+after 2D: marker ceiling 1 | any aria Đèn 9 | hotspot-like buttons 9
+Bisecting: 14 revisions left to test after this (roughly 4 steps)
+[62f66a3ced06278800c71924f29b28ece61bf8a0] Accept Phase 5E locally and propose the Phase 6A AI architecture
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+62f66a3
+after 2D: marker ceiling 0 | any aria Đèn 0 | hotspot-like buttons 0
+Bisecting: 6 revisions left to test after this (roughly 3 steps)
+[365989fe25284d9fc48d11efb563a5a26829ca34] Record Phase 5E focus, marker, audit, scenario and fan evidence
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+365989f
+after 2D: marker ceiling 0 | any aria Đèn 0 | hotspot-like buttons 0
+Bisecting: 3 revisions left to test after this (roughly 2 steps)
+[9a9b4af907de85e3fe9f64d8287680e6017e8cfd] Place device markers at their room's floor elevation
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+9a9b4af
+after 2D: marker ceiling 1 | any aria Đèn 9 | hotspot-like buttons 9
+Bisecting: 1 revision left to test after this (roughly 1 step)
+[9f173fd78fa2d35611ed741b18f1275a0effcbc7] Record Phase 5D conditional acceptance and the Phase 5E audit
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+9f173fd
+after 2D: marker ceiling 1 | any aria Đèn 9 | hotspot-like buttons 9
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[def2478b73edbff569067cf82c01b4728ac3158f] Add device focus camera, marker display modes and live reduced motion for the fan
+running 'C:/Users/Admin/AppData/Local/Temp/claude/s/986226982364/scratchpad/bisect_probe.sh'
+def2478
+after 2D: marker ceiling 0 | any aria Đèn 0 | hotspot-like buttons 0
+def2478b73edbff569067cf82c01b4728ac3158f is the first 'bad' commit
+commit def2478b73edbff569067cf82c01b4728ac3158f
+Author: nguyenquangtiep <nguyenquangtiep175@gmail.com>
+Date:   Sun Dec 13 10:39:51 2026 +0700
+
+    Add device focus camera, marker display modes and live reduced motion for the fan
+    
+    Adds a shared device-focus camera pose derived from room and device geometry,
+    three marker display modes (all, smart by default, hidden) shared by the scene
+    and the plan, a count of attention markers that stays visible in every mode,
+    and a cutaway rule that keeps the wall carrying the look-at point. The ceiling
+    fan now follows live changes to the reduced-motion setting.
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
+ web/qa/phase5e-device-focus.mjs          |  88 +++++++++++++++++++++
+ web/qa/phase5e-fan-render.mjs            |  65 +++++++++++++++
+ web/qa/phase5e-integrated.mjs            | 132 +++++++++++++++++++++++++++++++
+ web/qa/phase5e-marker-modes.mjs          |  74 +++++++++++++++++
+ web/qa/phase5e-room-audit.mjs            |  73 +++++++++++++++++
+ web/src/pages/ModelPage.tsx              |  81 +++++++++++++++++--
+ web/src/twin/LivingAppliances3D.tsx      |  12 +--
+ web/src/twin/livingCurtainMotion.ts      |  17 ++++
+ web/src/twin/livingCutaway.test.ts       |  15 ++++
+ web/src/twin/livingCutaway.ts            |   4 +
+ web/src/twin/livingDeviceFocus.test.ts   |  55 +++++++++++++
+ web/src/twin/livingMarkerDisplay.test.ts |  37 +++++++++
+ web/src/twin/livingMarkers.ts            |  56 ++++++++++++-
+ web/src/twin/livingRoomCamera.ts         |  51 ++++++++++++
+ 14 files changed, 748 insertions(+), 12 deletions(-)
+ create mode 100644 web/qa/phase5e-device-focus.mjs
+ create mode 100644 web/qa/phase5e-fan-render.mjs
+ create mode 100644 web/qa/phase5e-integrated.mjs
+ create mode 100644 web/qa/phase5e-marker-modes.mjs
+ create mode 100644 web/qa/phase5e-room-audit.mjs
+ create mode 100644 web/src/twin/livingDeviceFocus.test.ts
+ create mode 100644 web/src/twin/livingMarkerDisplay.test.ts
+bisect found first 'bad' commit
+DONE

@@ -63,6 +63,10 @@ async function openLivingPlan(page) {
   const toggle = page.locator("button.button:has-text('Sơ đồ 2D')");
   if ((await toggle.count()) > 0) {
     await toggle.first().click();
+    await waitForResponsivePage(page);
+    // Since Phase 5E the default marker mode is "smart": a confirmed light shows only when its room is selected.
+    // Selecting the living room is the product path, so the check does not depend on a hidden mode switch.
+    await page.getByRole("button", { name: "Phòng khách", exact: true }).first().click();
     await markerOf(page, LIVING_CEILING).waitFor({ timeout: 20000 });
   }
 }
@@ -102,6 +106,8 @@ try {
   // 2. S2 policy denial. The guest drawer offers no control (UI check). A guest command sent to the backend anyway
   //    must be rejected by policy (FORBIDDEN_ROLE) and must leave the confirmed state unchanged.
   await step("guestDeniedLightCommand", async () => {
+    // Sessions open in parallel; a background tab can throttle rendering, so the guest page is brought forward first.
+    await guest.page.bringToFront();
     await openLivingPlan(guest.page);
     await markerOf(guest.page, LIVING_CEILING).click();
     await guest.page.waitForSelector(".drawer", { timeout: 10000 });

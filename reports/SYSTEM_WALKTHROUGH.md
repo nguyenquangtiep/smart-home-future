@@ -573,3 +573,22 @@ flowchart LR
 - **Hiện trạng (2026-12-14):** 23 PASS cục bộ; 13 UNVERIFIED phát hành; sản xuất `NOT_ELIGIBLE`.
 - **Vì sao không đổi thành đạt:** bằng chứng mô hình thật hiện có nằm sai đường dẫn so với cổng và không có tập held-out, nên máy ghi UNVERIFIED là đúng.
 - **Bằng chứng:** `eval/release_gates.json`, `eval/scripts/release_gate.py`, `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`, `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md` mục 3.
+
+## Luồng kiểm tra trước khi trình diễn (Phase 7A, 2026-12-14)
+
+Mỗi bước phải đạt trước bước sau. Mục "Chưa xong" ghi rõ những gì còn mở.
+
+```mermaid
+flowchart TD
+  A["Lint và định dạng<br/>ruff"] --> B["Backend<br/>pytest"]
+  B --> C["Web<br/>kiểm kiểu, vitest, build"]
+  C --> D["Đánh giá tất định<br/>run_eval"]
+  D --> E["Container<br/>hadolint, smoke, cleanup"]
+  E --> F["Trình duyệt thật<br/>trợ lý, quản trị"]
+  F --> G["Cổng phát hành<br/>release_gate"]
+  B -.->|Chưa xong: 254 ca PostgreSQL| H["Bị chặn: thiếu DSN"]
+  F -.->|Chưa xong: khách và chuyển thời gian| I["Điều tra tiếp"]
+```
+
+- **Bằng chứng:** `PHASE_7A_ACCEPTANCE_ASSESSMENT.md` mục 2 và 4; `eval/results/phase7a/`.
+- **Chưa xong:** M-1, M-2, M-3 (cùng tài liệu, mục 1.2).

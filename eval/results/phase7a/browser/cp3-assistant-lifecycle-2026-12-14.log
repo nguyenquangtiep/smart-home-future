@@ -1,0 +1,20 @@
+PASS S1 plan created and waiting 
+PASS S1 cancellation text shown after server confirmation 
+PASS S1 server status is rejected — status=rejected
+PASS S2 ambiguous decline asks before withdrawing 
+PASS S2 negative answer keeps the plan pending on the server 
+PASS S3 affirmative answer withdraws the referenced plan — status=rejected
+PASS S4 two plans waiting at once 
+PASS S4 choice shown on the new plan 
+PASS S4 nothing withdrawn before the person chooses 
+PASS S4 replaced plan withdrawn by the server after confirmation — status=rejected
+PASS S4 replacing plan approved and run by the server (Thay runs it) — status=succeeded
+PASS S5 reload restores the outstanding plan card — plan=fb591f41
+PASS S5 user's earlier message is not restored 
+PASS S7 cancelled plan is withdrawn 
+PASS S7 unrelated pending plan intact 
+PASS S8 member does not see the owner's plan card 
+PASS S8 member cannot withdraw the owner's plan — status=403
+PASS mobile ambiguous ask shown 
+
+SUMMARY 18/18 passed

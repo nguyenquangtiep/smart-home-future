@@ -3,7 +3,7 @@
 **Ngày:** 2026-12-14
 **Nhánh:** `feat/v6-1-living-digital-twin` (chưa có upstream trên GitHub)
 **HEAD khảo sát:** `411d404` (Phase 6F đã chấp nhận cục bộ có ngoại lệ, xem `PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, mục 7.1)
-**Trạng thái:** **ĐỀ XUẤT, chờ chủ sở hữu duyệt.** Chưa triển khai mã, chưa commit tài liệu này, chưa push, chưa merge, chưa triển khai.
+**Trạng thái:** Đề xuất đã được chủ sở hữu duyệt cho 7A (D-7-1, D-7-2 chỉ đọc, D-7-4). **7A đã triển khai một phần**, kết quả và giới hạn nằm trong `PHASE_7A_ACCEPTANCE_ASSESSMENT.md`. Chưa push, chưa merge, chưa triển khai, chưa mua dịch vụ. 7B không thuộc phạm vi phiên này.
 
 ---
 

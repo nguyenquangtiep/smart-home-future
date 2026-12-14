@@ -1,0 +1,786 @@
+{
+  "measuredAt": "2026-12-14T02:42:31.270Z",
+  "environment": "Chromium with SwiftShader; deterministic router, no external LLM",
+  "commands": [
+    {
+      "text": "Bật đèn phòng khách",
+      "device": "lh-light-living-ceiling",
+      "expectedConfirmed": {
+        "on_off": true
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+      "assistantText": [
+        "Bật đèn phòng khách",
+        "Bật Đèn trần phòng khách, Đèn cây phòng khách.",
+        "Bật / tắt: Bật",
+        "Bật / tắt: Bật",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 30,
+          "at": "2026-12-14T02:42:35.817297Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "status": "succeeded",
+            "verified": 2,
+            "total": 2
+          }
+        },
+        {
+          "seq": 29,
+          "at": "2026-12-14T02:42:35.817297Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "position": 2,
+            "command_id": "0752433f-2103-4f28-a6ff-25929278b36e",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 25,
+          "at": "2026-12-14T02:42:35.518820Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "position": 1,
+            "command_id": "c7a94a74-d698-4716-aaaf-ed7d439c7064",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 21,
+          "at": "2026-12-14T02:42:35.207613Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 20,
+          "at": "2026-12-14T02:42:35.175744Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 19,
+          "at": "2026-12-14T02:42:34.202904Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "fc09ecb34d6a4985ac44d859d7c9dd2e",
+            "steps": 2
+          }
+        }
+      ],
+      "matchesExpected": true
+    },
+    {
+      "text": "Đặt độ sáng đèn phòng khách ở 80%",
+      "device": "lh-light-living-ceiling",
+      "expectedConfirmed": {
+        "on_off": true,
+        "brightness": 80
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "192d7eb4f74d4e05a54954d222e5b6c5",
+      "assistantText": [
+        "Bật / tắt: Bật",
+        "Bật / tắt: Bật",
+        "Đặt độ sáng đèn phòng khách ở 80%",
+        "Đèn trần phòng khách đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 38,
+          "at": "2026-12-14T02:42:38.695310Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "192d7eb4f74d4e05a54954d222e5b6c5",
+            "status": "succeeded",
+            "verified": 1,
+            "total": 1
+          }
+        },
+        {
+          "seq": 37,
+          "at": "2026-12-14T02:42:38.695310Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "192d7eb4f74d4e05a54954d222e5b6c5",
+            "position": 1,
+            "command_id": "96bc0ab3-37f9-435f-8641-ac4ff99f4877",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 33,
+          "at": "2026-12-14T02:42:38.391860Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "192d7eb4f74d4e05a54954d222e5b6c5",
+            "steps": 1
+          }
+        },
+        {
+          "seq": 32,
+          "at": "2026-12-14T02:42:38.341382Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "192d7eb4f74d4e05a54954d222e5b6c5",
+            "steps": 1
+          }
+        },
+        {
+          "seq": 31,
+          "at": "2026-12-14T02:42:37.206245Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "192d7eb4f74d4e05a54954d222e5b6c5",
+            "steps": 1
+          }
+        }
+      ],
+      "matchesExpected": true
+    },
+    {
+      "text": "Tắt đèn phòng khách",
+      "device": "lh-light-living-ceiling",
+      "expectedConfirmed": {
+        "on_off": false
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "83d6444b4c32405b9f0136445c65f00f",
+      "assistantText": [
+        "Tắt đèn phòng khách",
+        "Tắt Đèn trần phòng khách, Đèn cây phòng khách.",
+        "Bật / tắt: Tắt",
+        "Bật / tắt: Tắt",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 50,
+          "at": "2026-12-14T02:42:41.875344Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "status": "succeeded",
+            "verified": 2,
+            "total": 2
+          }
+        },
+        {
+          "seq": 49,
+          "at": "2026-12-14T02:42:41.875344Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "position": 2,
+            "command_id": "cebb6680-d4b6-455e-8395-c3b03203833a",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 45,
+          "at": "2026-12-14T02:42:41.570362Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "position": 1,
+            "command_id": "fa1861fb-68eb-48fe-87e8-47f9ca820b08",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 41,
+          "at": "2026-12-14T02:42:41.247913Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 40,
+          "at": "2026-12-14T02:42:41.221949Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 39,
+          "at": "2026-12-14T02:42:40.197466Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "83d6444b4c32405b9f0136445c65f00f",
+            "steps": 2
+          }
+        }
+      ],
+      "matchesExpected": true
+    },
+    {
+      "text": "Đặt độ sáng đèn phòng khách ở 50%",
+      "device": "lh-light-living-ceiling",
+      "expectedConfirmed": {
+        "on_off": false,
+        "brightness": 50
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 80,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "72fe978dcee14f49b5a22f15bcc077f5",
+      "assistantText": [
+        "Tắt Đèn trần phòng khách, Đèn cây phòng khách.",
+        "Bật / tắt: Tắt",
+        "Bật / tắt: Tắt",
+        "Đặt độ sáng đèn phòng khách ở 50%",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 50,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 62,
+          "at": "2026-12-14T02:42:45.064555Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "status": "succeeded",
+            "verified": 2,
+            "total": 2
+          }
+        },
+        {
+          "seq": 61,
+          "at": "2026-12-14T02:42:45.064030Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "position": 2,
+            "command_id": "09939ac6-8687-4336-ac38-1c1d57daf07e",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 57,
+          "at": "2026-12-14T02:42:44.769259Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "position": 1,
+            "command_id": "b5722671-ffe4-4d36-9edd-1b877e95fbb2",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 53,
+          "at": "2026-12-14T02:42:44.469633Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 52,
+          "at": "2026-12-14T02:42:44.440646Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 51,
+          "at": "2026-12-14T02:42:43.345147Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "72fe978dcee14f49b5a22f15bcc077f5",
+            "steps": 2
+          }
+        }
+      ],
+      "matchesExpected": true
+    },
+    {
+      "text": "Bật đèn phòng khách",
+      "device": "lh-light-living-ceiling",
+      "expectedConfirmed": {
+        "on_off": true,
+        "brightness": 50
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 50,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "4e94a546ef98403bbad4ffb98cb18430",
+      "assistantText": [
+        "Bật đèn phòng khách",
+        "Bật Đèn trần phòng khách, Đèn cây phòng khách.",
+        "Bật / tắt: Bật",
+        "Bật / tắt: Bật",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 50,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 74,
+          "at": "2026-12-14T02:42:48.086817Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "status": "succeeded",
+            "verified": 2,
+            "total": 2
+          }
+        },
+        {
+          "seq": 73,
+          "at": "2026-12-14T02:42:48.086817Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "position": 2,
+            "command_id": "54428737-0553-410b-bd2b-0da0d0800d11",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 69,
+          "at": "2026-12-14T02:42:47.782882Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "position": 1,
+            "command_id": "c2cff82a-fdfc-4398-b813-2449bc3db6e9",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 65,
+          "at": "2026-12-14T02:42:47.481607Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 64,
+          "at": "2026-12-14T02:42:47.466115Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "steps": 2
+          }
+        },
+        {
+          "seq": 63,
+          "at": "2026-12-14T02:42:46.447134Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "4e94a546ef98403bbad4ffb98cb18430",
+            "steps": 2
+          }
+        }
+      ],
+      "matchesExpected": true
+    },
+    {
+      "text": "Tắt đèn đầu giường phòng ngủ khách",
+      "device": "lh-light-guest-bedside",
+      "expectedConfirmed": {
+        "on_off": false
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 60,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": null,
+      "assistantText": [
+        "Bật Đèn trần phòng khách, Đèn cây phòng khách.",
+        "Bật / tắt: Bật",
+        "Bật / tắt: Bật",
+        "Tắt đèn đầu giường phòng ngủ khách",
+        "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.",
+        "Đèn đầu giường phòng ngủ khách đã ở đúng trạng thái yêu cầu, nên không gửi lệnh."
+      ],
+      "outcome": "no plan created; the router did not accept the request"
+    },
+    {
+      "text": "Bật đèn đầu giường phòng ngủ khách",
+      "device": "lh-light-guest-bedside",
+      "expectedConfirmed": {
+        "on_off": true
+      },
+      "beforeState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": false,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 60,
+            "status": "simulated"
+          }
+        }
+      },
+      "planId": "8a0cf6a85ced41838b86fcdf851a9e61",
+      "assistantText": [
+        "Đèn đầu giường phòng ngủ khách đã ở đúng trạng thái yêu cầu, nên không gửi lệnh.",
+        "Bật đèn đầu giường phòng ngủ khách",
+        "Bật Đèn đầu giường phòng ngủ khách.",
+        "Bật / tắt: Bật",
+        "Thực hiện",
+        "Hủy kế hoạch"
+      ],
+      "statusBeforeRun": "pending_approval",
+      "statusAfterRun": "succeeded",
+      "afterState": {
+        "httpStatus": 200,
+        "connectivity": "online",
+        "values": {
+          "on_off": {
+            "value": true,
+            "status": "simulated"
+          },
+          "brightness": {
+            "value": 60,
+            "status": "simulated"
+          }
+        }
+      },
+      "audit": [
+        {
+          "seq": 82,
+          "at": "2026-12-14T02:42:52.325757Z",
+          "action": "plan.execution.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "8a0cf6a85ced41838b86fcdf851a9e61",
+            "status": "succeeded",
+            "verified": 1,
+            "total": 1
+          }
+        },
+        {
+          "seq": 81,
+          "at": "2026-12-14T02:42:52.325757Z",
+          "action": "plan.step.finished",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "8a0cf6a85ced41838b86fcdf851a9e61",
+            "position": 1,
+            "command_id": "c8aa9287-dbe6-4583-86bc-4f0b62210274",
+            "command_status": "succeeded",
+            "self_confirmed": false
+          }
+        },
+        {
+          "seq": 77,
+          "at": "2026-12-14T02:42:52.028573Z",
+          "action": "plan.execution.started",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "8a0cf6a85ced41838b86fcdf851a9e61",
+            "steps": 1
+          }
+        },
+        {
+          "seq": 76,
+          "at": "2026-12-14T02:42:51.964054Z",
+          "action": "plan.approved",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "8a0cf6a85ced41838b86fcdf851a9e61",
+            "steps": 1
+          }
+        },
+        {
+          "seq": 75,
+          "at": "2026-12-14T02:42:50.701553Z",
+          "action": "plan.created",
+          "origin": "ui",
+          "actor": "user-owner",
+          "deviceId": null,
+          "detail": {
+            "plan_id": "8a0cf6a85ced41838b86fcdf851a9e61",
+            "steps": 1
+          }
+        }
+      ],
+      "matchesExpected": true
+    }
+  ],
+  "markers2d": [],
+  "pageErrors": []
+}

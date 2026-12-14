@@ -567,3 +567,17 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Rủi ro có hạn:** CSDL PostgreSQL miễn phí trên Render hết hạn ngày 2027-01-07. Đây là việc cần quyết định trước khi trình diễn.
 - **Phát hiện:** PostgreSQL 18.3 đang chạy cục bộ ở cổng 5432, chưa dùng để kiểm thử.
 - **Bằng chứng:** `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`, `PHASE_6F_ACCEPTANCE_ASSESSMENT.md` (mục 7.1, 9.1), `eval/results/performance_6f/provenance/`.
+
+## Cập nhật 2026-12-14: Phase 7A triển khai một phần, chờ chủ sở hữu chấp nhận
+
+**Trạng thái:** 7A **chưa hoàn tất**. Demo trên thiết bị mô phỏng chạy được và phần lớn kiểm tra đạt. Ba việc còn mở: M-1 PostgreSQL bị chặn (không có DSN), M-2 hai kiểm tra quản trị khách và chuyển thời gian chưa ổn định, M-3 thiếu tiêu đề bảo mật HTTP. Chưa push, merge, triển khai hay mua dịch vụ. 7B vẫn `NOT_ELIGIBLE`.
+
+- **Đã kiểm lại (HEAD `281d1a9` và các commit 7A):** ruff check và format đạt (464 tệp); pytest 2406 đạt, 273 bỏ qua, 0 thất bại (cần `--basetemp` trên Windows); vitest 623/623; typecheck và build đạt; `run_eval.py` 61/61 theo chính sách hiện hành; cổng phát hành 23 PASS, 13 UNVERIFIED, `NOT_ELIGIBLE` (không đổi).
+- **CI cục bộ:** hadolint đạt ở ngưỡng lỗi; Docker smoke 28 kiểm tra đạt; cleanup đạt; image Render build được và từ chối khởi động khi thiếu origin.
+- **Sửa lỗi:** lint E501 và định dạng (`4fef05c`); image Render không khởi động được trên Windows do CRLF trong script shell (`281d1a9`).
+- **Trình duyệt thật:** trợ lý vòng đời 18/18; bảy lệnh tiếng Việt 6/7 (ca còn lại là hành vi đúng); quản trị Living 6/8.
+- **Hồi quy điểm đánh dấu:** commit đầu tiên gây ẩn đèn là `def2478` (Phase 5E, chế độ "thông minh" mặc định, có chủ đích). Đã sửa kịch bản kiểm tra, không sửa sản phẩm.
+- **Gemini:** tám tệp là bằng chứng thăm dò. Một cặp là bản sao trùng byte. Không có mã băm bộ dữ liệu, mã commit hay chấm thủ công. Không đóng cổng nào.
+- **Bản công khai (đọc-chỉ):** health 200, demo login bật, tài liệu API tắt, thiếu tiêu đề bảo mật, index sửa đổi 2026-12-11.
+- **Hạn:** CSDL Render miễn phí hết hạn 2027-01-07 (24 ngày kể từ 2026-12-14).
+- **Bằng chứng:** `PHASE_7A_ACCEPTANCE_ASSESSMENT.md`, `PHASE_7A_DEMO_WALKTHROUGH.md`, `PHASE_7A_AI_EVIDENCE_REVIEW.md`, `PHASE_7A_DEPLOYMENT_SECURITY_REVIEW.md`, `eval/results/phase7a/`.

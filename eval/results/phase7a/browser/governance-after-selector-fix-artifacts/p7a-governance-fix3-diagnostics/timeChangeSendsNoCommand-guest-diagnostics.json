@@ -1,0 +1,16 @@
+{
+  "label": "timeChangeSendsNoCommand-guest",
+  "takenAt": "2026-12-14T03:17:22.339Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 57,
+  "memory": {
+    "usedMB": 68,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1002,
+    "viewport": 900
+  },
+  "renderer": null
+}

@@ -718,3 +718,11 @@ Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không cò
 - **Bằng chứng thăm dò không phải cổng đạt.** File mô hình thật có sẵn nhưng sai đường dẫn và thiếu tập held-out, nên cổng vẫn UNVERIFIED. Máy đúng, và không nên "sửa" bằng cách đổi đường dẫn.
 - **Lỗi quyền truy cập thư mục tạm trên Windows là lỗi giả.** 37 kiểm thử lỗi vì `pytest-of-Admin`, không phải vì mã sai. Chạy lại với thư mục tạm ghi được mới cho kết quả thật. Ghi cả hai lần chạy.
 - **Lint không chạy trong phiên thì CI vẫn đỏ.** Hai lỗi lint và định dạng xuất hiện từ 6D và 6E, không ai phát hiện vì các phiên trước không chạy đủ bước. Chạy đủ `ruff check` và `ruff format --check` trước mỗi lần ghi "đạt".
+
+## Bài học Phase 7A: hành vi mặc định mới làm hỏng kịch bản cũ
+
+- **Một thay đổi mặc định có thể làm kiểm tra cũ thất bại mà sản phẩm vẫn đúng.** Chế độ "thông minh" của điểm đánh dấu ẩn đèn đã xác nhận, nên kịch bản quản trị Phase 5B không còn thấy đèn. `git bisect run` trên worktree tạm xác định commit trong sáu bước. Sửa kịch bản theo đường đi của người dùng, không tắt kiểm tra.
+- **Số "đạt" của mô hình không phải chất lượng.** "7 đạt, 3 không đạt" là đối chiếu trạng thái. Chất lượng cần chấm thủ công và bộ dữ liệu có mã băm.
+- **Không đoán thông tin đăng nhập.** Máy chủ PostgreSQL cục bộ đang chạy, nhưng việc dùng nó cần DSN do chủ sở hữu cung cấp. Đoán mật khẩu là truy cập không được phép.
+- **CRLF làm hỏng script shell trong container.** Trên Windows, `core.autocrlf` ghi CRLF vào `start.sh`, và shebang thất bại. Quy tắc `*.sh eol=lf` giải quyết, và nên kiểm lại bằng cách build image.
+- **Kiểm tra song song có thể làm sai kết quả.** Trình duyệt nền bị giảm tốc vẽ. Ghi lại cả kết quả lần chạy đơn lẻ lẫn lần chạy song song.

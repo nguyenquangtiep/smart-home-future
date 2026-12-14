@@ -1,0 +1,16 @@
+{
+  "label": "guestDeniedLightCommand-guest",
+  "takenAt": "2026-12-14T03:13:54.701Z",
+  "url": "http://localhost:5173/",
+  "framesIn500ms": 73,
+  "memory": {
+    "usedMB": 64,
+    "limitMB": 4192
+  },
+  "scroll": {
+    "y": 0,
+    "height": 1002,
+    "viewport": 900
+  },
+  "renderer": null
+}
