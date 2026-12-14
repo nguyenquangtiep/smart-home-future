@@ -22,7 +22,7 @@ flowchart LR
     F["Tiêu đề bảo mật: có trong mã,<br/>kiểm thử hồi quy"]
   end
   subgraph Mo["Còn mở"]
-    G["M-1 PostgreSQL: BỊ CHẶN<br/>biến đã có, xác thực thất bại"]
+    G["M-1 PostgreSQL: ĐÃ CHẠY, MỞ MỘT PHẦN<br/>2687 đạt, 0 thất bại, 3 lỗi dọn dẹp"]
     H["M-2 Khách bị từ chối lệnh<br/>và chuyển thời gian: TÁI LẬP ĐƯỢC,<br/>chưa giải quyết"]
     I["M-3 Header chưa triển khai<br/>lên Render"]
     J["Render DB: chờ chủ sở hữu<br/>thực hiện lựa chọn B"]
@@ -33,7 +33,7 @@ flowchart LR
 
 | # | Việc | Trạng thái | Cần để đóng |
 |---|---|---|---|
-| **M-1** | Kiểm thử PostgreSQL (254 ca, migration 0011 đến 0014, đồng thời) | **Bị chặn.** `SMARTHOME_TEST_DATABASE_URL` có trong môi trường, nhưng máy chủ **từ chối mật khẩu** (xác thực thất bại). Chưa ca PostgreSQL nào chạy | Chủ sở hữu đặt lại đúng thông tin đăng nhập trong shell của mình, rồi chạy lệnh ở mục 6 |
+| **M-1** | Kiểm thử PostgreSQL (254 ca trước đây bỏ qua, migration 0011 đến 0014, đồng thời) | **Đã chạy (2026-12-14), mở một phần.** Bộ đầy đủ với PostgreSQL: 2687 đạt, 0 thất bại; số ca bỏ qua giảm từ 273 xuống 3. Còn **3 lỗi dọn dẹp sau kiểm thử** chưa giải thích và 2 ca bỏ qua cần cơ sở dữ liệu phát hành (mục 6) | Giải thích 3 lỗi dọn dẹp (tiến trình của vai trò khác gắn vào cơ sở dữ liệu tạm); quyết định về 2 ca bỏ qua |
 | **M-2** | Kiểm tra trình duyệt "khách bị từ chối lệnh" và "chuyển thời gian không gửi lệnh" | **Tái lập được và chưa giải quyết.** Khách bị từ chối: thất bại 3/3 lần chạy hợp lệ. Chuyển thời gian: thất bại 2/3 | Điều tra nguyên nhân gốc (mục 4); không hạ ngưỡng, không xóa kiểm tra |
 | **M-3** | Tiêu đề bảo mật HTTP | **Đã chấp nhận triển khai cục bộ** (chủ sở hữu, 2026-12-14). Có trong mã và kiểm thử; **chưa lên bản công khai trên Render** | Chủ sở hữu triển khai bản mới (cần một lần deploy) |
 | **M-4** | CSDL Render hết hạn 2027-01-07 | **Hướng dẫn đã chuẩn bị** (`PHASE_7A_RENDER_DATABASE_RECREATION_RUNBOOK.md`). **Chưa thực hiện** (đúng chỉ đạo) | Chủ sở hữu thực hiện trên Render |
@@ -51,7 +51,7 @@ Ký hiệu: **Đạt** = có kết quả; **Đạt có giới hạn** = đạt, 
 | Lint (`ruff check .`) | Đạt | Đạt |
 | Định dạng (`ruff format --check .`) | 468 tệp | Đạt |
 | Backend đầy đủ (chạy cuối, sau thay đổi header) | **2415 đạt, 273 bỏ qua, 1 xfail, 0 thất bại** | Đạt có giới hạn (mục 3) |
-| Kiểm thử PostgreSQL (254 ca) | Không chạy | **Bị chặn** (M-1) |
+| Kiểm thử PostgreSQL (254 ca trước đây bỏ qua) | 2687 đạt, 0 thất bại, 3 lỗi dọn dẹp, số ca PostgreSQL bỏ qua: 0 (mục 6) | **Mở một phần** (M-1) |
 | Kiểm thử header bảo mật (mới) | 5 ca mới, đạt | Đạt |
 | Đánh giá tất định (`run_eval.py`) | 61/61 theo chính sách hiện hành | Đạt |
 | Cổng phát hành (`release_gate.py`) | 23 PASS, 13 UNVERIFIED, `NOT_ELIGIBLE` (không đổi) | Đúng như đã ghi |
@@ -122,7 +122,27 @@ Chi tiết: `docs/06_ai_engineering/PHASE_7A_AI_EVIDENCE_REVIEW.md`.
 
 ---
 
-## 6. PostgreSQL: biến đã có, nhưng xác thực thất bại (M-1)
+## 6. PostgreSQL: đã chạy, mở một phần (M-1)
+
+### 6.0 Kết quả (2026-12-14, sau khi chủ sở hữu đặt lại mật khẩu và cấp CREATEDB)
+
+- **Xác minh:** biến có mặt; PostgreSQL 18.3; cơ sở dữ liệu kiểm thử `smart_home_phase7_test`; vai trò `smart_home_tester`; có quyền CREATEDB. Bốn cơ sở dữ liệu khác trên máy chủ không bị động tới.
+- **Các tệp có fixture PostgreSQL (lần 1):** 174 đạt, 2 thất bại, 1 lỗi. Hai thất bại là **kỳ vọng cũ trong kiểm thử**, đã sửa kiểm thử, không đổi sản phẩm (xem dưới).
+- **Chạy lại ba tệp đã sửa:** 53 đạt, 0 thất bại.
+- **Bộ backend đầy đủ, `SMARTHOME_REQUIRE_POSTGRES=1`:** **2687 đạt, 0 thất bại, 3 lỗi dọn dẹp, 3 bỏ qua, 1 xfail**, thời gian 1114,66 giây. Số ca PostgreSQL bị bỏ qua giảm từ 254 xuống 0.
+- **Migration 0011 đến 0014 và ca đồng thời:** các tệp liên quan đều đạt trong bộ đầy đủ.
+- **Lỗi kiểm thử đã sửa (không đổi sản phẩm):**
+  - `test_migration_0007_downgrades_and_upgrades_cleanly` giả định head là 9. Nay head lấy từ `migrate.latest_version()` (hiện là 14), và kiểm tra hạ cấp từ head xuống 7, vẫn kiểm tra hiệu ứng của 0007.
+  - `test_a_drifted_stored_living_home_is_refused_not_rewritten` truyền `None` (nghĩa là tạo mới) cho một nhà đã tồn tại. Nay truyền đúng `config_version` đang lưu. Kiểm tra từ chối và không ghi đè vẫn giữ nguyên.
+- **Lỗi mở: 3 lỗi dọn dẹp.** `DROP DATABASE ... WITH (FORCE)` bị từ chối (`permission denied to terminate process`) vì có một tiến trình của vai trò khác gắn vào cơ sở dữ liệu tạm. Thân các kiểm thử đều đạt. Lỗi không tái lập khi chạy riêng ca `test_cli_seed_demo_refuses_while_the_app_runs`. **Chưa xác định được tiến trình đó.** Tại một thời điểm kiểm tra, có một phiên của vai trò `postgres` (siêu người dùng) trên máy chủ, không gắn vào cơ sở dữ liệu nào. Chưa đủ bằng chứng để kết luận nguyên nhân.
+- **Dọn dẹp:** đã xóa 6 cơ sở dữ liệu `smarthome_test_*` còn sót, mỗi lần kiểm tra đúng mẫu tên và chủ sở hữu trước khi xóa. Hiện còn **0**.
+- **Vẫn bỏ qua:** `test_personalization_6d.py` (bỏ qua vô điều kiện, cần bản PostgreSQL); `test_confirmation_lifecycle_6b.py` (nhánh phản hồi 501 cần kiểm trên cơ sở dữ liệu phát hành); `test_s2_09_profile_reload.py` (chỉ chạy trên POSIX).
+- **An toàn thông tin:** traceback của pytest in toàn bộ chuỗi kết nối, kể cả mật khẩu. Log thô không được lưu trong repository. Đề nghị chủ sở hữu dùng mật khẩu không tái sử dụng và không dán log có chuỗi kết nối.
+- **Bằng chứng đã biên tập:** `eval/results/phase7a/postgres/pg_verification_2026-12-14.json`.
+
+### 6.0a Trạng thái trước đó (giữ để lịch sử)
+
+Lần kiểm tra đầu tiên: biến có mặt nhưng máy chủ từ chối mật khẩu (`password authentication failed`). Không ca PostgreSQL nào chạy.
 
 **Đã kiểm trong phiên (2026-12-14), chỉ đọc, không in giá trị biến:**
 - `SMARTHOME_TEST_DATABASE_URL` **có mặt** trong shell PowerShell, shell Bash và tiến trình Python. Kết quả này thay thế nhận định cũ "chưa được đặt".
@@ -132,7 +152,7 @@ Chi tiết: `docs/06_ai_engineering/PHASE_7A_AI_EVIDENCE_REVIEW.md`.
 
 **Chưa làm:** không đoán hay thử mật khẩu khác, không tạo cơ sở dữ liệu, không chạy migration, không sửa hay xóa cơ sở dữ liệu nào. Không ai dán mật khẩu vào trò chuyện.
 
-### 6.1 Lệnh cho chủ sở hữu (chạy trực tiếp trong PowerShell của bạn)
+### 6.1 Lệnh kiểm tra PostgreSQL (tái lập được; đây là lệnh đã dùng)
 
 Các lệnh dưới đây chỉ đọc cho đến bước 4. Bước 1 đặt biến chỉ trong cửa sổ PowerShell này.
 
@@ -225,7 +245,7 @@ Bằng chứng: `eval/results/phase7a/release_gate_2026-12-14.json` và `release
 
 ## 10. Giới hạn còn lại (phải nêu khi trình diễn)
 
-1. PostgreSQL chưa được kiểm (M-1).
+1. PostgreSQL đã chạy (M-1 mở một phần): 3 lỗi dọn dẹp chưa giải thích; 2 ca bỏ qua cần cơ sở dữ liệu phát hành.
 2. Hai kiểm tra trình duyệt của quản trị khách và chuyển thời gian chưa xanh (M-2).
 3. Bản công khai chưa có tiêu đề bảo mật mới cho đến khi triển khai (M-3).
 4. CSDL Render hết hạn 2027-01-07 nếu chưa làm lựa chọn B (M-4).
@@ -254,7 +274,7 @@ Không push, không merge, không triển khai, không mua dịch vụ, không s
 
 | Mã | Nội dung | Trạng thái |
 |---|---|---|
-| D-7A-1 | Đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của chủ sở hữu | **Biến đã có, xác thực thất bại.** Chờ chủ sở hữu đặt đúng thông tin đăng nhập rồi chạy mục 6.1 (cần để đóng M-1) |
+| D-7A-1 | Đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của chủ sở hữu | **Đã thực hiện.** Kiểm thử PostgreSQL đã chạy trên cơ sở dữ liệu kiểm thử dùng một lần (mục 6). Còn 3 lỗi dọn dẹp để giải thích |
 | D-7A-2 | Lựa chọn B cho CSDL Render | Đã chọn; **chờ chủ sở hữu thực hiện** theo hướng dẫn |
 | D-7A-3 | Ba tiêu đề bảo mật | **Đã duyệt và đã triển khai trong mã**; chờ deploy |
 | D-7A-4 | Chạy lại tuần tự hai kiểm tra trình duyệt | **Đã thực hiện** trong giới hạn; kết quả: tái lập thất bại (mục 4) |

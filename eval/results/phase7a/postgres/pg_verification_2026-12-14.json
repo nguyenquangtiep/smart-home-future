@@ -1,0 +1,76 @@
+{
+  "phase": "7A",
+  "date": "2026-12-14",
+  "branch": "feat/v6-1-living-digital-twin",
+  "base_commit": "e96770f",
+  "server": {
+    "engine": "PostgreSQL 18.3 on x86_64-windows",
+    "host": "127.0.0.1",
+    "port": 5432,
+    "admin_catalog_database": "smart_home_phase7_test",
+    "test_role": "smart_home_tester",
+    "test_role_can_create_database": true,
+    "other_databases_on_server_untouched": 4
+  },
+  "fixture_identity": "tests/conftest.py creates and drops only smarthome_test_<12 hex> databases owned by the test role",
+  "runs": [
+    {
+      "name": "pg_fixture_files_first_run",
+      "scope": "test files that request pg_dsn or empty_pg_dsn",
+      "passed": 174,
+      "failed": 2,
+      "errors": 1,
+      "skipped": 0,
+      "note": "failures were stale test expectations, corrected in the test files (see fixes)"
+    },
+    {
+      "name": "edited_pg_files_rerun",
+      "scope": "test_ai_quota_pg.py, test_living_home_pg.py, test_auth_service.py",
+      "passed": 53,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "consolidated_full_backend_regression",
+      "scope": "full tests/ with SMARTHOME_REQUIRE_POSTGRES=1",
+      "passed": 2687,
+      "failed": 0,
+      "errors": 3,
+      "skipped": 3,
+      "xfailed": 1,
+      "warnings": 1,
+      "duration_seconds": 1114.66,
+      "errors_are": "teardown errors in DROP DATABASE WITH (FORCE) cleanup (permission denied to terminate a backend); test bodies passed",
+      "skips_remaining": [
+        "tests/unit/test_confirmation_lifecycle_6b.py: member role changes need PostgreSQL (conditional 501 path)",
+        "tests/unit/test_personalization_6d.py: unconditional skip, needs a PostgreSQL-backed version",
+        "tests/unit/test_s2_09_profile_reload.py: SIGHUP trigger exists on POSIX only"
+      ]
+    }
+  ],
+  "fixes": [
+    {
+      "file": "tests/integration/test_ai_quota_pg.py",
+      "change": "migration head derived from migrate.latest_version() instead of literal 9; downgrade and upgrade cover head down to 7"
+    },
+    {
+      "file": "tests/integration/test_living_home_pg.py",
+      "change": "drift write passes the stored config_version instead of None (None means create-only)"
+    }
+  ],
+  "open_findings": [
+    "3 teardown errors in cleanup: an unidentified backend of another role was attached during DROP DATABASE WITH (FORCE); not reproduced when the affected test runs alone",
+    "2 skipped tests still need a PostgreSQL-backed run or a release database",
+    "pytest tracebacks print the connection string with its password; raw logs are not stored in the repository"
+  ],
+  "cleanup": {
+    "leftover_smarthome_test_databases_dropped": 6,
+    "drop_rule": "exact name pattern smarthome_test_<12 hex> and owner smart_home_tester, verified before each drop",
+    "remaining_after_cleanup": 0
+  },
+  "release_gates": {
+    "R-POSTGRES-MIGRATIONS": "UNVERIFIED by machine rule (no source file); tests that cover migrations passed in the consolidated run",
+    "R-POSTGRES-CONCURRENCY": "UNVERIFIED by machine rule (no source file); concurrency tests passed in the consolidated run"
+  }
+}

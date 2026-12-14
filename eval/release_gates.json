@@ -346,7 +346,7 @@
       "metric": null,
       "comparator": null,
       "threshold": null,
-      "basis": "Chưa có PostgreSQL trong môi trường này.",
+      "basis": "2026-12-14: PostgreSQL 18.3 cục bộ, vai trò kiểm thử có CREATEDB. Bộ kiểm thử đầy đủ (SMARTHOME_REQUIRE_POSTGRES=1): 2687 đạt, 3 lỗi dọn dẹp sau kiểm thử (không phải lỗi khẳng định), 3 bỏ qua (1 chỉ chạy trên POSIX, 2 cần kiểm trên cơ sở dữ liệu phát hành), 1 xfail. Ca migration 0011 đến 0014 đã đạt. Chưa có tệp nguồn máy đọc được nên trạng thái máy vẫn UNVERIFIED. Bằng chứng: eval/results/phase7a/postgres/pg_verification_2026-12-14.json.",
       "evidence_level": "infrastructure"
     },
     {
@@ -357,7 +357,7 @@
       "metric": null,
       "comparator": null,
       "threshold": null,
-      "basis": "Chưa kiểm chứng.",
+      "basis": "2026-12-14: các ca đồng thời PostgreSQL (khóa, consume một lần) đã đạt trong bộ kiểm thử đầy đủ có PostgreSQL (2687 đạt, 3 lỗi dọn dẹp sau kiểm thử). Chưa có tệp nguồn máy đọc được nên trạng thái máy vẫn UNVERIFIED. Bằng chứng: eval/results/phase7a/postgres/pg_verification_2026-12-14.json.",
       "evidence_level": "infrastructure"
     },
     {

@@ -152,18 +152,20 @@ def test_released_attempts_do_not_count_and_stores_reject_raw_keys(pg_dsn: str) 
 
 
 def test_migration_0007_downgrades_and_upgrades_cleanly(empty_pg_dsn: str) -> None:
+    # The head moves with every new migration; the rollback must still cover 0007 and above.
+    head = migrate.latest_version()
     with connect(empty_pg_dsn) as conn:
         migrate.upgrade(conn)
-        assert migrate.current_version(conn) == 9
-        assert migrate.downgrade(conn, 6) == [9, 8, 7]
+        assert migrate.current_version(conn) == head
+        assert migrate.downgrade(conn, 6) == list(range(head, 6, -1))
         tables = conn.execute("SELECT to_regclass('ai_quota_attempts') AS t").fetchone()["t"]
         column = conn.execute(
             "SELECT count(*) AS n FROM information_schema.columns"
             " WHERE table_name = 'plans' AND column_name = 'session_binding'"
         ).fetchone()["n"]
         assert tables is None and column == 0
-        assert migrate.upgrade(conn) == [7, 8, 9]
-        assert migrate.current_version(conn) == 9
+        assert migrate.upgrade(conn) == list(range(7, head + 1))
+        assert migrate.current_version(conn) == head
 
 
 # ---- safe demo AI execution over HTTP ------------------------------------------------------------
