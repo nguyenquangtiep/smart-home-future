@@ -553,3 +553,17 @@ Giới hạn: kiểm trình duyệt chưa dùng đăng nhập thật (phiên đ�
 - **Blocker không đổi:** GPU thật, phần cứng di động, Firefox và Safari, PostgreSQL, mục tiêu 30 fps chưa xác nhận, và 13 mục phát hành chưa xác minh của Phase 6E. Trạng thái sản xuất vẫn NOT_ELIGIBLE.
 - **Chưa xử lý:** cảnh báo kích thước gói three.js dùng chung (khoảng 560 kB) vẫn còn; chênh lệch 0,32% pixel sau khi quay lại chưa được chẩn đoán.
 - **Bằng chứng:** `docs/06_ai_engineering/PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, `eval/results/performance_6f/`.
+
+## Cập nhật 2026-12-14: Phase 6F chấp nhận cục bộ có ngoại lệ; Phase 7 đề xuất (chờ duyệt)
+
+**Trạng thái:** Phase 6F được chủ sở hữu chấp nhận cục bộ **có ngoại lệ** E-6F-1 đến E-6F-5 (`PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, mục 7.1). Phase 7 chỉ có **đề xuất, chờ duyệt**; chưa triển khai. Chưa push, merge hay deploy.
+
+- **Ngoại lệ 6F:** tải Living giảm 9,7% (mục tiêu 20%) và dung lượng tài sản giảm 33,3% (mục tiêu 50%) là **ngoại lệ đã chấp nhận**, không tính là đạt. Hồi quy khung hình đầu 100 đến 200 ms và chênh lệch ảnh 0,32% chưa chẩn đoán được ghi kèm. P1 không cần.
+- **Nguồn gốc `ModelPage.tsx` và `HouseScene.tsx`:** hai tệp đã commit trong `da1ae56` trước khi phiên bắt đầu. Không có snapshot trước phiên, nên không xác lập được quyền sở hữu độc lập. Diff được lưu tại `eval/results/performance_6f/provenance/`. Không hoàn nguyên, không ghi đè.
+- **Kiểm chứng lại HEAD `411d404` (2026-12-14):** pytest 2400 đạt, 273 bỏ qua (254 do thiếu `SMARTHOME_TEST_DATABASE_URL`), 1 xfail, 0 lỗi (phải dùng `--basetemp` trên Windows; chạy mặc định gây 37 lỗi quyền truy cập thư mục tạm). Vitest 623/623. TypeScript đạt. `run_eval.py` 61/61 theo chính sách hiện hành. Cổng phát hành: 23 PASS cục bộ, 13 UNVERIFIED, `NOT_ELIGIBLE`.
+- **Lỗi CI còn lại (chưa sửa):** `ruff check` 1 lỗi E501 tại `tests/unit/test_governance_evidence.py:42`; `ruff format --check` 1 tệp `PHASE_6D_PROPOSAL.md:45`. Sẽ sửa ở bước 7A-1 nếu chủ sở hữu duyệt.
+- **Chưa có CI cho HEAD:** nhánh chưa có upstream trên GitHub.
+- **Phase 7:** đề xuất tại `docs/08_quality_assurance/PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`. 7A là demo portfolio (mô phỏng, có bằng chứng kịch bản). 7B là sản xuất (NOT_ELIGIBLE). Tám quyết định D-7-1 đến D-7-8 chờ chủ sở hữu.
+- **Rủi ro có hạn:** CSDL PostgreSQL miễn phí trên Render hết hạn ngày 2027-01-07. Đây là việc cần quyết định trước khi trình diễn.
+- **Phát hiện:** PostgreSQL 18.3 đang chạy cục bộ ở cổng 5432, chưa dùng để kiểm thử.
+- **Bằng chứng:** `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`, `PHASE_6F_ACCEPTANCE_ASSESSMENT.md` (mục 7.1, 9.1), `eval/results/performance_6f/provenance/`.

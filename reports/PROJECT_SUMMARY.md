@@ -239,3 +239,7 @@ Bằng chứng: bộ đánh giá ngữ cảnh 1.2.1 49/49 (hồi quy); trình du
 ## Cập nhật 2026-12-13: Phase 6F chấp nhận cục bộ
 
 Phase 6F đo đúng hiệu năng Mô hình 3D và giảm tải không cần thiết. Mô hình Living tải ít hơn 9,7%. Hai tài sản Living nhỏ hơn 33% mà không đổi hình học. Giả thuyết về một ngữ cảnh WebGL ẩn đã bị đo bác bỏ, nên không thay đổi vòng đời canvas. Mọi số liệu là SwiftShader, không phải GPU thật. Chi tiết và các mục tiêu chưa đạt: `docs/06_ai_engineering/PHASE_6F_ACCEPTANCE_ASSESSMENT.md`. Trạng thái sản xuất vẫn chưa đủ điều kiện.
+
+## Cập nhật 2026-12-14: Phase 7 đề xuất
+
+Chủ sở hữu chấp nhận Phase 6F cục bộ với năm ngoại lệ ghi rõ, không tính là đạt. Phase 7 đã có đề xuất chia hai phần. **7A** là sẵn sàng demo portfolio trên thiết bị mô phỏng, có thể làm trong phạm vi hiện tại sau khi chủ sở hữu duyệt. **7B** là sẵn sàng sản xuất, cần đóng 13 cổng chưa xác minh (thiết bị thật, mô hình AI thật có tập đánh giá độc lập, PostgreSQL, pháp lý). Đề xuất: `docs/08_quality_assurance/PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`. Chưa triển khai.

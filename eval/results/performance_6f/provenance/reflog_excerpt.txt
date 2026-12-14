@@ -1,0 +1,12 @@
+411d404 HEAD@{2026-12-13 22:39:30 +0700}: commit: Record Phase 6F local acceptance and correct the P1 premise
+da1ae56 HEAD@{2026-12-13 22:39:29 +0700}: commit: Load 3D house scenes lazily and restore the legacy camera pose
+052a84c HEAD@{2026-12-13 22:39:29 +0700}: commit: Compress Living GLB assets with lossless meshopt
+291212e HEAD@{2026-12-13 22:39:29 +0700}: commit: Add Phase 6F measurement tools and before/after evidence
+647fc03 HEAD@{2026-12-13 21:53:18 +0700}: commit: Add Phase 6F performance inventory, baseline and proposal
+7bf66f8 HEAD@{2026-12-13 21:45:17 +0700}: commit: Record Phase 6E release gate evidence and close local acceptance
+8fc1922 HEAD@{2026-12-13 21:41:38 +0700}: commit: Add risks R-20 and R-21 to the AI risk register (Phase 6E)
+f0b25a2 HEAD@{2026-12-13 21:38:06 +0700}: commit: Verify preference isolation from tool responses and one-time commands (Phase 6E)
+5c67a04 HEAD@{2026-12-13 21:36:37 +0700}: commit: Add machine-checked AI release gate with four outcomes (Phase 6E)
+8d26324 HEAD@{2026-12-13 21:35:25 +0700}: commit: Record prompt fingerprints and dataset versions on AI interactions (Phase 6E)
+8706b8e HEAD@{2026-12-13 21:33:34 +0700}: commit: Record ADR 0018 for AI governance release gates (Phase 6E)
+2fa7da5 HEAD@{2026-12-13 21:28:26 +0700}: commit: Add Phase 6E governance inventory and proposal for review

@@ -551,3 +551,25 @@ sequenceDiagram
 - **Trạng thái thiết bị:** không đổi. Cảnh chỉ đọc trạng thái đã có từ máy chủ, không tạo nguồn trạng thái mới.
 - **Giới hạn:** trên máy chủ, tài khoản chủ nhà không có quyền đọc nhà Living, nên giao diện Living là bản xem trước kiến trúc. Kiểm tra chuyển nhà không xác nhận trạng thái thiết bị Living.
 - **Bằng chứng:** `PHASE_6F_ACCEPTANCE_ASSESSMENT.md`, mục 5.
+
+## Luồng cổng phát hành (Phase 6E và đề xuất Phase 7, 2026-12-14)
+
+Cổng phát hành tách hai câu hỏi: "có chấp nhận cục bộ được không" và "có đủ điều kiện sản xuất không". Máy đọc cấu hình và bằng chứng, không chạy mô hình và không sửa ngưỡng.
+
+```mermaid
+flowchart LR
+  C["eval/release_gates.json<br/>36 cổng, ngưỡng cố định"] --> R["release_gate.py"]
+  E["Tệp bằng chứng<br/>(JSON trong eval/results)"] --> R
+  R --> O{"Kết quả từng cổng"}
+  O -->|Đạt ngưỡng| P["PASS"]
+  O -->|Không đạt hoặc bất biến an toàn khác 0| F["FAIL"]
+  O -->|Thiếu bằng chứng hoặc cần người, hạ tầng| U["UNVERIFIED"]
+  P --> L{"Mọi cổng cục bộ PASS?"}
+  L -->|Có| LA["Chấp nhận cục bộ"]
+  U --> PR{"Mọi cổng phát hành PASS?"}
+  PR -->|Không| NE["NOT_ELIGIBLE<br/>sản xuất"]
+```
+
+- **Hiện trạng (2026-12-14):** 23 PASS cục bộ; 13 UNVERIFIED phát hành; sản xuất `NOT_ELIGIBLE`.
+- **Vì sao không đổi thành đạt:** bằng chứng mô hình thật hiện có nằm sai đường dẫn so với cổng và không có tập held-out, nên máy ghi UNVERIFIED là đúng.
+- **Bằng chứng:** `eval/release_gates.json`, `eval/scripts/release_gate.py`, `docs/06_ai_engineering/PHASE_6E_RELEASE_GATE_REPORT.md`, `PHASE_7_VALIDATION_RELEASE_PROPOSAL.md` mục 3.

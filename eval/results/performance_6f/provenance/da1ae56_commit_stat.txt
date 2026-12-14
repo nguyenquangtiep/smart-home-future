@@ -1,0 +1,18 @@
+commit da1ae5656f5bc9c05fd28c857264703a181684d3
+Author:     nguyenquangtiep <nguyenquangtiep175@gmail.com>
+AuthorDate: Sun Dec 13 22:39:29 2026 +0700
+Commit:     nguyenquangtiep <nguyenquangtiep175@gmail.com>
+CommitDate: Sun Dec 13 22:39:29 2026 +0700
+
+    Load 3D house scenes lazily and restore the legacy camera pose
+    
+    Split the legacy and Living scenes into separate chunks with React.lazy.
+    Unmount the legacy canvas in Living mode, which removes one hidden
+    canvas. Remember the legacy camera pose for the page session so a return
+    from Living shows the same view.
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
+ web/src/pages/ModelPage.tsx | 81 ++++++++++++++++++++++++---------------------
+ web/src/twin/HouseScene.tsx | 41 +++++++++++++++++------
+ 2 files changed, 74 insertions(+), 48 deletions(-)

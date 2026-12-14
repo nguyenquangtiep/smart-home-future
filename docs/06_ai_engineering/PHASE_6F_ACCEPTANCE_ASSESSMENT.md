@@ -3,7 +3,7 @@
 **Ngày:** 2026-12-13
 **Nhánh:** `feat/v6-1-living-digital-twin`
 **Căn cứ:** `PHASE_6F_PROPOSAL.md` (mục 6, tiêu chí chấp nhận cục bộ), `PHASE_6F_PERFORMANCE_INVENTORY.md` (đã đính chính về P1)
-**Kết luận:** **Chấp nhận cục bộ** cho phạm vi P0, P2, P3 và quyết định chế độ Tự động (Phương án A). **P1 không được triển khai** vì tiền đề không được đo xác nhận. Mọi số liệu là **SwiftShader** (render bằng CPU), không phải GPU thật. Trạng thái sản xuất vẫn là **NOT_ELIGIBLE**, không thay đổi so với Phase 6E.
+**Kết luận:** **Chấp nhận cục bộ có ngoại lệ** (mục 7.1) cho phạm vi P0, P2, P3 và quyết định chế độ Tự động (Phương án A). Hai mục tiêu giảm tải và giảm dung lượng **không được tính là đạt**; chủ sở hữu chấp nhận chúng như ngoại lệ đã ghi nhận. **P1 không được triển khai** vì tiền đề không được đo xác nhận. Mọi số liệu là **SwiftShader** (render bằng CPU), không phải GPU thật. Trạng thái sản xuất vẫn là **NOT_ELIGIBLE**, không thay đổi so với Phase 6E.
 
 ---
 
@@ -170,6 +170,22 @@ Ngoài các tiêu chí trên, sửa khung nhìn sau khi quay lại (mục 5.2) v
 
 ---
 
+### 7.1 Ngoại lệ chấp nhận cục bộ (quyết định của chủ sở hữu, 2026-12-14)
+
+Chủ sở hữu chấp nhận Phase 6F cục bộ với các ngoại lệ dưới đây. Mỗi ngoại lệ là **ghi nhận có chủ đích một kết quả chưa đạt hoặc một đánh đổi**, không phải thành công hiệu năng. Không mở lại Phase 6F để tối ưu thêm.
+
+| Mã | Nội dung | Mục tiêu đề xuất | Kết quả đo (SwiftShader) | Phân loại |
+|---|---|---|---|---|
+| E-6F-1 | Tải tab Mô hình ở chế độ Living | Giảm ít nhất 20% | Giảm 9,7% (3.013 xuống 2.721 kB) | **Ngoại lệ đã chấp nhận**, không tính là đạt |
+| E-6F-2 | Dung lượng tài sản Living (P3) | Giảm ít nhất 50% | Giảm 33,3% tổng (sofa −34,4%, cây −22,4%) | **Ngoại lệ đã chấp nhận**, không tính là đạt. Nén không mất dữ liệu đã xác minh từng đỉnh |
+| E-6F-3 | Thời gian đến khung hình đầu tiên | Không có mục tiêu; là hồi quy đo được | Living 868 → 974 ms; nhà mẫu cũ 798 → 999 ms (mục 4.3) | **Hồi quy được chấp nhận** làm đánh đổi của tải theo cảnh |
+| E-6F-4 | Chênh lệch ảnh còn lại | Không khác ngoài dự kiến | Sau P3: 3.124 pixel, toàn bộ trong dải trạng thái kết nối. Sau quay lại nhà mẫu cũ: 4.470 pixel (0,32%) chưa chẩn đoán | **Chấp nhận có mở**. Không ghi là bằng không |
+| E-6F-5 | Tốc độ khung hình nhà mẫu cũ | Không giảm có ý nghĩa | Giảm nhẹ trong dải đo (mục 4.4) | **Chưa xác nhận là hồi quy**; chờ đo lại |
+
+**Không thuộc ngoại lệ:** P1 không triển khai do tiền đề bị bác bỏ bằng đo đạc (quyết định C-6F-2, không phải ngoại lệ). Các yêu cầu phần cứng dưới đây vẫn **chưa được xác minh** và không được coi là đạt: GPU thật, thiết bị di động, Firefox, Safari, mục tiêu 30 fps, và toàn bộ mục phát hành chưa xác minh của Phase 6E.
+
+---
+
 ## 8. Giới hạn và rủi ro còn lại
 
 1. **Không có GPU thật.** Mọi số liệu là SwiftShader. Tốc độ khung hình trên GPU thật, và mục tiêu 30 fps, **chưa được xác nhận**.
@@ -199,12 +215,30 @@ Ngoài các tiêu chí trên, sửa khung nhìn sau khi quay lại (mục 5.2) v
 
 Các thư mục đo lỗi và chạy không hợp lệ được giữ nguyên, không xóa. Lần chạy `switch-check-before-run1` có 9 lỗi môi trường (mục 5.1) được giữ như bằng chứng có nhãn.
 
+### 9.1 Nguồn gốc thay đổi `ModelPage.tsx` và `HouseScene.tsx`
+
+Hai tệp này có thay đổi chưa commit trước khi các commit 6F được tạo. Lịch sử git chỉ cho thấy chúng đã được commit trong `da1ae56`, cùng đợt với các commit 6F khác. Bảng dưới đây phân biệt những gì đã kiểm chứng với những gì không kiểm chứng được.
+
+| Mục | Bằng chứng | Kết luận |
+|---|---|---|
+| Diff ban đầu | `eval/results/performance_6f/provenance/da1ae56_scene_files.patch` (195 dòng, commit `da1ae56`) | Đã bảo toàn. Nội dung khớp mô tả P2 (tải lười, gỡ canvas nhà mẫu cũ, ghi nhớ camera) |
+| Thống kê commit | `eval/results/performance_6f/provenance/da1ae56_commit_stat.txt` | `ModelPage.tsx` +74/−48 dòng tổng hợp với `HouseScene.tsx` (2 tệp) |
+| Thời gian chỉnh sửa | `ModelPage.tsx` 22:39:02, `HouseScene.tsx` 22:31:56 (2026-12-13, giờ Việt Nam) | Trùng khoảng thời gian tạo các commit 6F (22:39:29–22:39:30) |
+| Nhật ký tham chiếu | `eval/results/performance_6f/provenance/reflog_excerpt.txt` | Commit `da1ae56` là commit có nội dung hai tệp này. Không có `stash` nào |
+| Ảnh snapshot trước phiên | Không tìm thấy trong repository, reflog hay thư mục tạm | **Không có** |
+| Trạng thái khi phiên bắt đầu | Danh sách thay đổi lúc đầu phiên chỉ có tệp chưa theo dõi; hai tệp này sạch | Hai tệp đã được commit trước khi phiên này bắt đầu |
+| Mã băm hiện tại | `eval/results/performance_6f/provenance/current_file_sha256.txt` | Ghi để đối chiếu về sau |
+
+**Kết luận về quyền sở hữu:** không thể xác lập độc lập ai là người viết các thay đổi trong `da1ae56`. Commit mang tên tác giả của chủ repository và có dòng đồng tác giả AI. Không có snapshot trước phiên để so sánh. **Không hoàn nguyên, không ghi đè** các thay đổi này. Nội dung được giữ nguyên trong lịch sử git và được kiểm thử như một phần của Phase 6F.
+
+Chưa chẩn đoán: nguồn gốc của chênh lệch 0,32% (mục 5.2) không liên quan đến câu hỏi quyền sở hữu này.
+
 ---
 
 ## 10. Hành động tiếp theo
 
 1. Commit có thể duyệt riêng cho công cụ đo, P3, P2 và sửa camera, và tài liệu (mục 11).
-2. Chuyển sang Phase 7 **chỉ sau khi** bản đánh giá này được gửi. Phase 7 không bắt đầu trong phiên này.
+2. Phase 7 đã có đề xuất chờ duyệt: `docs/08_quality_assurance/PHASE_7_VALIDATION_RELEASE_PROPOSAL.md`. Chưa triển khai.
 3. Khi có GPU thật hoặc thiết bị di động, chạy lại `phase6f-measure.mjs` với cùng quy ước và so sánh với bảng ở mục 4.
 
 ---

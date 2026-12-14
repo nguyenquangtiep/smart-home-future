@@ -1,0 +1,2 @@
+f8c783671a2bf9ee880a5331386eeb9ce3c6a50fd13b5a8b763c822fa655b13e *web/src/pages/ModelPage.tsx
+86f6fa80f5362b00b0e7525cf70eeb57cb607500c37c8d0b8dc6b0d57830e5bb *web/src/twin/HouseScene.tsx

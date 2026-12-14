@@ -711,3 +711,10 @@ Nếu sửa kỳ vọng mà không ghi lại, kết quả đẹp sẽ không cò
 **Lỗi môi trường dễ nhầm với lỗi sản phẩm.** Một lần chạy có 9 lỗi WebSocket vì nguồn gốc không nằm trong danh sách cho phép. Lần chạy đó được giữ làm bằng chứng có nhãn, và kiểm tra lại được thực hiện sau khi cấu hình đúng.
 
 **Điều chưa được chứng minh:** hiệu năng trên GPU thật và thiết bị di động. Mọi số liệu Phase 6F là SwiftShader.
+
+## Bài học Phase 7 chuẩn bị: chấp nhận có ngoại lệ và kiểm tra lại từ đầu
+
+- **Ngoại lệ phải được gọi đúng tên.** Mục tiêu không đạt không được đổi nhãn thành "đạt có giới hạn". Chúng được ghi thành mã E-6F-n, có số đo và người chấp nhận.
+- **Bằng chứng thăm dò không phải cổng đạt.** File mô hình thật có sẵn nhưng sai đường dẫn và thiếu tập held-out, nên cổng vẫn UNVERIFIED. Máy đúng, và không nên "sửa" bằng cách đổi đường dẫn.
+- **Lỗi quyền truy cập thư mục tạm trên Windows là lỗi giả.** 37 kiểm thử lỗi vì `pytest-of-Admin`, không phải vì mã sai. Chạy lại với thư mục tạm ghi được mới cho kết quả thật. Ghi cả hai lần chạy.
+- **Lint không chạy trong phiên thì CI vẫn đỏ.** Hai lỗi lint và định dạng xuất hiện từ 6D và 6E, không ai phát hiện vì các phiên trước không chạy đủ bước. Chạy đủ `ruff check` và `ruff format --check` trước mỗi lần ghi "đạt".
