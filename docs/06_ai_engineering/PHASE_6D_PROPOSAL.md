@@ -42,19 +42,19 @@ Sở thích là một bản ghi có kiểu, không phải văn bản tự do.
 ```python
 # Đề xuất, chưa triển khai. Tên và kiểu sẽ được chốt trong ADR.
 class Preference:
-    id: str                      # định danh bất biến
-    home_id: str                 # cô lập theo hộ
-    subject_user_id: str         # chủ sở hữu; chỉ người này được đọc, sửa, xóa
-    key: PreferenceKey           # từ vựng đóng, ví dụ "climate.comfort_temperature_c"
-    value: CommandValue          # kiểu theo capability; phải qua kiểm tra miền giá trị
+    id: str  # định danh bất biến
+    home_id: str  # cô lập theo hộ
+    subject_user_id: str  # chủ sở hữu; chỉ người này được đọc, sửa, xóa
+    key: PreferenceKey  # từ vựng đóng, ví dụ "climate.comfort_temperature_c"
+    value: CommandValue  # kiểu theo capability; phải qua kiểm tra miền giá trị
     source: Literal["explicit", "inferred"]
-    provenance_interaction_id: str | None   # liên kết tới AiInteraction nếu có
-    confidence: float | None     # chỉ với inferred; không dùng cho explicit
+    provenance_interaction_id: str | None  # liên kết tới AiInteraction nếu có
+    confidence: float | None  # chỉ với inferred; không dùng cho explicit
     status: Literal["active", "disabled", "superseded", "deleted"]
     created_at: datetime
     updated_at: datetime
     expires_at: datetime | None  # theo chính sách lưu giữ (mục 8)
-    version: int                 # tăng khi sửa; kế hoạch lưu version đã dùng
+    version: int  # tăng khi sửa; kế hoạch lưu version đã dùng
 ```
 
 Quy tắc hợp đồng:
