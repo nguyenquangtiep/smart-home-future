@@ -22,7 +22,7 @@ flowchart LR
     F["Tiêu đề bảo mật: có trong mã,<br/>kiểm thử hồi quy"]
   end
   subgraph Mo["Còn mở"]
-    G["M-1 PostgreSQL: BỊ CHẶN<br/>chưa có DSN"]
+    G["M-1 PostgreSQL: BỊ CHẶN<br/>biến đã có, xác thực thất bại"]
     H["M-2 Khách bị từ chối lệnh<br/>và chuyển thời gian: TÁI LẬP ĐƯỢC,<br/>chưa giải quyết"]
     I["M-3 Header chưa triển khai<br/>lên Render"]
     J["Render DB: chờ chủ sở hữu<br/>thực hiện lựa chọn B"]
@@ -33,9 +33,9 @@ flowchart LR
 
 | # | Việc | Trạng thái | Cần để đóng |
 |---|---|---|---|
-| **M-1** | Kiểm thử PostgreSQL (254 ca, migration 0011 đến 0014, đồng thời) | **Bị chặn.** Không có `SMARTHOME_TEST_DATABASE_URL` trong môi trường | Chủ sở hữu đặt biến trong shell của mình (xem mục 6) |
+| **M-1** | Kiểm thử PostgreSQL (254 ca, migration 0011 đến 0014, đồng thời) | **Bị chặn.** `SMARTHOME_TEST_DATABASE_URL` có trong môi trường, nhưng máy chủ **từ chối mật khẩu** (xác thực thất bại). Chưa ca PostgreSQL nào chạy | Chủ sở hữu đặt lại đúng thông tin đăng nhập trong shell của mình, rồi chạy lệnh ở mục 6 |
 | **M-2** | Kiểm tra trình duyệt "khách bị từ chối lệnh" và "chuyển thời gian không gửi lệnh" | **Tái lập được và chưa giải quyết.** Khách bị từ chối: thất bại 3/3 lần chạy hợp lệ. Chuyển thời gian: thất bại 2/3 | Điều tra nguyên nhân gốc (mục 4); không hạ ngưỡng, không xóa kiểm tra |
-| **M-3** | Tiêu đề bảo mật HTTP | **Đã triển khai trong mã và đã kiểm thử cục bộ.** Chưa lên bản công khai trên Render | Chủ sở hữu triển khai bản mới (cần một lần deploy) |
+| **M-3** | Tiêu đề bảo mật HTTP | **Đã chấp nhận triển khai cục bộ** (chủ sở hữu, 2026-12-14). Có trong mã và kiểm thử; **chưa lên bản công khai trên Render** | Chủ sở hữu triển khai bản mới (cần một lần deploy) |
 | **M-4** | CSDL Render hết hạn 2027-01-07 | **Hướng dẫn đã chuẩn bị** (`PHASE_7A_RENDER_DATABASE_RECREATION_RUNBOOK.md`). **Chưa thực hiện** (đúng chỉ đạo) | Chủ sở hữu thực hiện trên Render |
 
 **Lý do chưa chấp nhận:** M-1 chưa có bằng chứng PostgreSQL, và M-2 là kiểm tra quản trị về khách, một yêu cầu phân quyền. Không thể nói phân quyền đã kiểm trên giao diện khi kiểm tra đó đang đỏ.
@@ -122,19 +122,63 @@ Chi tiết: `docs/06_ai_engineering/PHASE_7A_AI_EVIDENCE_REVIEW.md`.
 
 ---
 
-## 6. PostgreSQL: bị chặn, chưa thể chạy
+## 6. PostgreSQL: biến đã có, nhưng xác thực thất bại (M-1)
 
-**Đã kiểm trong phiên:**
-- PostgreSQL 18.3 đang nhận kết nối ở `127.0.0.1:5432`.
-- Kết nối không có mật khẩu bị từ chối.
-- `SMARTHOME_TEST_DATABASE_URL` **chưa được đặt** trong môi trường (kiểm tra lại ngay trước khi viết tài liệu này).
+**Đã kiểm trong phiên (2026-12-14), chỉ đọc, không in giá trị biến:**
+- `SMARTHOME_TEST_DATABASE_URL` **có mặt** trong shell PowerShell, shell Bash và tiến trình Python. Kết quả này thay thế nhận định cũ "chưa được đặt".
+- Đích kết nối đọc từ biến: máy chủ `127.0.0.1:5432`, vai trò `smart_home_tester`, cơ sở dữ liệu `smart_home_phase7_test`.
+- Kết nối bị từ chối: `password authentication failed`. Mật khẩu trong biến không khớp với máy chủ. Lỗi này không cho biết vai trò có tồn tại hay không. Chủ sở hữu báo vai trò đã có.
+- **Kết quả:** không ca PostgreSQL nào chạy. Các ca này vẫn là "bỏ qua" và **không tính là đạt**.
 
-**Chưa làm:** không đoán thông tin đăng nhập, không tìm ở nơi khác, không tạo cơ sở dữ liệu, không chạy migration, không sửa cơ sở dữ liệu nào khác.
+**Chưa làm:** không đoán hay thử mật khẩu khác, không tạo cơ sở dữ liệu, không chạy migration, không sửa hay xóa cơ sở dữ liệu nào. Không ai dán mật khẩu vào trò chuyện.
 
-**Khi chủ sở hữu đặt biến** (trong shell của chủ sở hữu, không dán vào trò chuyện):
-1. Kiểm tra danh tính (chỉ đọc): `select current_database(), current_user, version()` và liệt kê cơ sở dữ liệu hiện có.
-2. Fixture chỉ tạo và xóa `smarthome_test_<uuid>`. Không đụng cơ sở dữ liệu nào khác.
-3. Chạy toàn bộ `pytest` với `SMARTHOME_TEST_DATABASE_URL` và `SMARTHOME_REQUIRE_POSTGRES=1`, báo cáo số ca và mọi lỗi thật.
+### 6.1 Lệnh cho chủ sở hữu (chạy trực tiếp trong PowerShell của bạn)
+
+Các lệnh dưới đây chỉ đọc cho đến bước 4. Bước 1 đặt biến chỉ trong cửa sổ PowerShell này.
+
+**Bước 1: đặt biến trong cửa sổ này.** Thay `MẬT_KHẨU_CỦA_BẠN` bằng mật khẩu đúng. Nếu mật khẩu có ký tự đặc biệt (`@ : / ? # %`), phải mã hóa theo chuẩn URL trước khi đặt.
+```powershell
+cd "C:\Users\Admin\Desktop\AI20k Vinuni\Build Phase\smart-home-future"
+$env:SMARTHOME_TEST_DATABASE_URL = "postgresql://smart_home_tester:MẬT_KHẨU_CỦA_BẠN@127.0.0.1:5432/smart_home_phase7_test"
+$env:SMARTHOME_REQUIRE_POSTGRES = "1"
+```
+
+**Bước 2: kiểm tra danh tính (chỉ đọc).** Kỳ vọng: `current_database` là `smart_home_phase7_test`, `current_user` là `smart_home_tester`, `createdb: True`.
+```powershell
+@'
+import os, psycopg
+with psycopg.connect(os.environ["SMARTHOME_TEST_DATABASE_URL"], autocommit=True, connect_timeout=5) as c:
+    print(c.execute("select current_database(), current_user, inet_server_port(), version()").fetchone())
+    print("createdb:", c.execute("select rolcreatedb from pg_roles where rolname = current_user").fetchone()[0])
+    print([r[0] for r in c.execute("select datname from pg_database where not datistemplate order by 1")])
+'@ | python -
+```
+Nếu danh tính không khớp kỳ vọng, dừng lại và không chạy các bước sau.
+
+**Bước 3: ca PostgreSQL theo tên tệp (gồm các tệp `*_pg.py`).**
+```powershell
+python -m pytest tests/integration -k "pg" -q -rs --basetemp="$env:LOCALAPPDATA\smarthome-pytest-pg-7a"
+```
+
+**Bước 4: toàn bộ backend, với `SMARTHOME_REQUIRE_POSTGRES=1` (thiếu biến thì lỗi, không bỏ qua).** Bao gồm migration 0011 đến 0014 và kiểm tra đồng thời.
+```powershell
+python -m pytest -q -rs --basetemp="$env:LOCALAPPDATA\smarthome-pytest-full-7a"
+```
+
+**Bước 5: kiểm tra không còn cơ sở dữ liệu tạm.** Kỳ vọng: `[]`.
+```powershell
+@'
+import os, psycopg
+with psycopg.connect(os.environ["SMARTHOME_TEST_DATABASE_URL"], autocommit=True) as c:
+    print([r[0] for r in c.execute("select datname from pg_database where datname like 'smarthome_test_%'")])
+'@ | python -
+```
+
+**Báo lại cho tôi chỉ những dòng sau** (không dán URL, mật khẩu hay nội dung biến môi trường): kết quả bước 2, dòng tóm tắt `passed/failed/skipped` của bước 3 và bước 4, số lượng và lý do của các ca bỏ qua (`-rs`), kết quả bước 5. Nếu có ca thất bại, gửi nguyên thông báo lỗi của ca đó. Không sửa kiểm tra để qua.
+
+### 6.2 Điều kiện đóng M-1
+
+Chỉ đóng M-1 khi có đủ: bước 2 khớp kỳ vọng; bước 4 không có ca thất bại; số ca PostgreSQL trước đây bỏ qua nay được chạy hoặc có lý do bỏ qua được ghi rõ; bước 5 trả về `[]`.
 
 ---
 
@@ -210,7 +254,7 @@ Không push, không merge, không triển khai, không mua dịch vụ, không s
 
 | Mã | Nội dung | Trạng thái |
 |---|---|---|
-| D-7A-1 | Đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của chủ sở hữu | **Chờ** (cần để đóng M-1) |
+| D-7A-1 | Đặt `SMARTHOME_TEST_DATABASE_URL` trong shell của chủ sở hữu | **Biến đã có, xác thực thất bại.** Chờ chủ sở hữu đặt đúng thông tin đăng nhập rồi chạy mục 6.1 (cần để đóng M-1) |
 | D-7A-2 | Lựa chọn B cho CSDL Render | Đã chọn; **chờ chủ sở hữu thực hiện** theo hướng dẫn |
 | D-7A-3 | Ba tiêu đề bảo mật | **Đã duyệt và đã triển khai trong mã**; chờ deploy |
 | D-7A-4 | Chạy lại tuần tự hai kiểm tra trình duyệt | **Đã thực hiện** trong giới hạn; kết quả: tái lập thất bại (mục 4) |
