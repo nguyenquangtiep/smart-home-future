@@ -66,6 +66,7 @@ from smarthome.agent.recommend import Snapshot, floor_phrases
 from smarthome.agent.resolver import EXCLUDED, resolve_all
 from smarthome.agent.router import (
     ADVICE_REQUEST,
+    CLAUSE_PLAN,
     NO_MATCH,
     PARTIAL_UNDERSTANDING,
     TEMPORAL_ADVISORY,
@@ -868,8 +869,12 @@ def _plan_request_once(
                 decision.proposal, actor, list(snap.devices), snap.views
             )
             status = PlanStatus.ADVISORY if decision.kind == "advisory" else checked_status
-            if status is PlanStatus.READY and not is_explicit_single_command(
-                message, snap, steps, answers_clarification=bool(context.missing)
+            if status is PlanStatus.READY and (
+                # H-02: a request with several clauses, one absent, is always reviewed first.
+                decision.reason == CLAUSE_PLAN
+                or not is_explicit_single_command(
+                    message, snap, steps, answers_clarification=bool(context.missing)
+                )
             ):
                 # Phase 6B (ADR 0015, C-6B-1, C-6B-17): only one step on a device the wording names
                 # runs directly. Groups, multi-device plans and unnamed single devices are offered.

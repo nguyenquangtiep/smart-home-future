@@ -57,10 +57,15 @@ _RELATIVE = re.compile(r"\bsau\s+(?P<n>\d{1,3})\s*(?P<unit>phút|tiếng|giờ)\
 # "một lát" alone means a while (a duration), not a later time: "ra ngoài một lát" (ADR 0015, 16.8).
 _LATER = re.compile(r"\b(lát nữa|chút nữa|lúc khác|ít phút nữa)\b")
 _AT_WORD = re.compile(r"\b(vào lúc|lúc|vào)\s*$|\b(vào lúc|lúc)\b(?=\s*(,|$))")
+# An arrival clause. A subordinate trigger ("khi tôi sắp về") or "sẽ về" is always a later time.
 _ARRIVAL_FUTURE = re.compile(
     r"\b(khi|lúc|trước khi)\s+(tôi|mình|em|anh|chị|bọn tôi|chúng tôi)?\s*(sắp\s+)?về\b"
-    r"|\b(sẽ|sắp)\s+về\b"
+    r"|\bsẽ\s+về\b"
 )
+# "Tôi sắp về đến cổng" alone has no clear time. It stays a future reading (advisory), unless the
+# same wording carries an unambiguous immediate cue: then it is a request for now (H-01).
+_ARRIVAL_SOON = re.compile(r"\bsắp\s+về\b")
+_IMMEDIATE_CUE = re.compile(r"\bluôn nhé\b|\bngay bây giờ\b")
 
 
 def _hour_24(hour: int, period: str | None) -> int | None:
@@ -115,7 +120,8 @@ def parse_time(text: str, now: datetime) -> TimeExpression | None:
     elif _TODAY_FUTURE.search(rest) or _LATER.search(rest):
         day = "today"
         found = True
-    if _ARRIVAL_FUTURE.search(rest):
+    arrival_soon = _ARRIVAL_SOON.search(rest) and not _IMMEDIATE_CUE.search(rest)
+    if _ARRIVAL_FUTURE.search(rest) or arrival_soon:
         found = True
 
     if not found:

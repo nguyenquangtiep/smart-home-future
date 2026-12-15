@@ -31,6 +31,7 @@ from smarthome.agent.context import (
     Refinements,
     Temporal,
 )
+from smarthome.agent.intent import MAX_CLAUSES
 from smarthome.agent.plan import (
     PlanStatus,
     Proposal,
@@ -71,6 +72,14 @@ FUTURE_REFINEMENT = "FUTURE_REFINEMENT"
 AMBIGUOUS_VALUE = "AMBIGUOUS_VALUE"
 # The request names a device kind this system does not know at all (for example a washing machine).
 DEVICE_TYPE_UNSUPPORTED = "DEVICE_TYPE_UNSUPPORTED"
+# H-02: the request has several control clauses and one names an absent device kind. Each clause is
+# resolved on its own; the absent kind is reported and never planned (see _absent_device_clauses).
+CLAUSE_PLAN = "CLAUSE_PLAN"
+# H-03: English is not a supported request language. The router never answers it from older context.
+ENGLISH_UNSUPPORTED = "ENGLISH_UNSUPPORTED"
+# H-03: a new cooling request for a room names no device, value or mode. It asks for the target, and
+# never reuses the device of the earlier signed context as an action or a reading.
+COOLING_NEEDS_TARGET = "COOLING_NEEDS_TARGET"
 
 
 def injection_suspected(message: str) -> bool:
@@ -262,6 +271,9 @@ _HVAC = [
     (re.compile(r"chế độ\s+quạt\b"), "fan_only"),
     (re.compile(r"chế độ\s+(tự động|auto)\b"), "auto"),
 ]
+# A clear new request to cool something ("làm mát phòng khách"). See COOLING_NEEDS_TARGET.
+_COOLING = re.compile(r"\b(làm mát|hạ nhiệt|làm lạnh|làm nguội)\b")
+_DEGREE_UNITS = ("độ", "độ c", "°c", "°")
 # A question about what to do or whether it is allowed. It needs reasoning, so it goes to the model
 # even when it names a device: "Bật TV có được không?" is not a command.
 _ADVICE_REQUEST = re.compile(
@@ -286,6 +298,10 @@ _PRESENT_ARRIVAL = re.compile(r"\b(về rồi|vừa về|đã về|về tới nh
 _EXCLUSION = re.compile(r"\b(không cần|không muốn|bỏ|thôi|khỏi)\b")
 # An explicit request to act now. Only this (or a present arrival) ends a future intent.
 _NOW_MARKER = re.compile(r"\b(bây giờ|ngay bây giờ|lúc này|ngay lập tức)\b")
+# A subordinate trigger on the arrival ("khi tôi sắp về"): a later event, which no "now" word ends.
+_SUBORDINATE_SOON = re.compile(
+    r"\b(khi|lúc|trước khi)\s+(tôi|mình|em|anh|chị|bọn tôi|chúng tôi)?\s*sắp\s+về\b"
+)
 _DEFAULT_DELTA = {
     CapabilityKind.TARGET_TEMPERATURE: 1.0,
     CapabilityKind.BRIGHTNESS: 10.0,
@@ -621,6 +637,42 @@ def _unsupported_device_request(text: str, targets: Targets, actions: list[str])
     )
 
 
+# Common English words. Used only to recognise an English request, never to read one (H-03): the
+# router does not translate, so an English request is asked again in Vietnamese.
+_ENGLISH_WORDS = frozenset(
+    {
+        "a", "an", "the", "is", "are", "it's", "its", "it", "can", "you", "please", "too", "hot",
+        "cold", "room", "living", "light", "lights", "turn", "on", "off", "down", "up", "bit",
+        "what", "how", "my", "me", "to", "and", "of", "in", "this", "that", "would", "could", "do",
+        "i", "i'm", "for", "so", "very", "now",
+    }
+)  # fmt: skip
+ENGLISH_QUESTION = (
+    "Trợ lý chưa hỗ trợ yêu cầu bằng tiếng Anh. Bạn hãy nói lại bằng tiếng Việt, ví dụ “Bật đèn "
+    "phòng khách”."
+)
+_CONTRADICTION_QUESTION = (
+    "Yêu cầu vừa bật vừa tắt (hoặc tăng và giảm) cùng lúc. Bạn muốn làm thao tác nào?"
+)
+_MAX_PLAN_STEPS = 8  # the plan limit applied in _plan; a clause plan above it fails closed
+
+
+def _looks_english(raw: str) -> bool:
+    """True when the wording reads as English: two or more whole ASCII words from the list above.
+
+    Whole words only: a Vietnamese word with tone marks is never split into ASCII fragments."""
+    words = (token.strip('.,!?;:"“”()').lower() for token in raw.split())
+    return sum(word.isascii() and word in _ENGLISH_WORDS for word in words) >= 2
+
+
+def _opposed(first: set[str], second: set[str]) -> bool:
+    """True when the two verb sets hold an opposite pair, such as "on" and "off" (_CONFLICTS)."""
+    return any(
+        (low in first and high in second) or (high in first and low in second)
+        for low, high in (sorted(pair) for pair in _CONFLICTS)
+    )
+
+
 def _names(devices: list[Device]) -> str:
     names = [d.name for d in devices]
     if len(names) <= 3:
@@ -726,7 +778,10 @@ class _Router:
         if temporal is None and _CONDITIONAL.search(body):
             temporal = Temporal(kind="future")
         inherited = False
-        if _PRESENT_ARRIVAL.search(body) or _NOW_MARKER.search(body):
+        if (_PRESENT_ARRIVAL.search(body) or _NOW_MARKER.search(body)) and not (
+            _SUBORDINATE_SOON.search(body)
+        ):
+            # "Khi tôi sắp về …" names a later trigger, so no "now" word clears it (H-01).
             temporal = None
         elif (
             temporal is None
@@ -818,12 +873,110 @@ class _Router:
                 uncovered += 1
         return uncovered
 
+    def _absent_device_clauses(self, text: str) -> Decision | None:
+        """H-02: several control clauses, one of which names a device kind the home lacks.
+
+        Each clause is resolved on its own, so the absent kind cannot widen, drop or cancel the
+        others: the known clauses are planned and checked like any plan, and the absent kind is
+        reported in the details, never planned. Clauses that name the same device with opposite
+        verbs, or set one capability to two values, ask for a clarification. An unclear clause
+        returns None, so the ordinary path decides; it fails closed there, because the absent
+        kind's words stay unexplained. Returns None when no clause names an absent kind.
+        """
+        clauses = [c.strip() for c in _CLAUSE_SPLIT.split(text) if c.strip()]
+        commands = [c for c in clauses if _CONTROL_VERB.search(c)]
+        if not 2 <= len(commands) <= MAX_CLAUSES:
+            return None
+        if all(
+            _unsupported_device_request(c, _targets(c, self.snap), _actions(c)) is None
+            for c in commands
+        ):
+            return None
+        steps: list[ProposedStep] = []
+        details: list[str] = []
+        summaries: list[str] = []
+        absent: list[str] = []
+        requested: list[tuple[set[str], set[str]]] = []  # (device ids, verbs) per control clause
+        satisfied = 0
+        for clause in clauses:
+            if not _CONTROL_VERB.search(clause):
+                if self._unexplained(clause):
+                    return None
+                continue
+            named = self._expand(_targets(clause, self.snap))
+            if named is None:
+                return None  # a room must be chosen first: the ordinary path asks
+            requested.append(({d.id for d in named}, set(_actions(clause))))
+            sub = self._command(clause, None)
+            if self._is_partial(sub, clause):
+                return None
+            if sub.kind == "plan" and sub.proposal is not None:
+                steps.extend(sub.proposal.steps)
+                details.extend(sub.details)
+                summaries.append(sub.summary)
+            elif sub.kind == "answer" and sub.reason == ALREADY_SATISFIED:
+                satisfied += sub.covered  # this clause already holds: nothing to send for it
+                details.extend(sub.details)
+            elif sub.kind == "refuse" and sub.reason == DEVICE_TYPE_UNSUPPORTED:
+                absent.append(sub.summary)
+            else:
+                return None
+        for index, (ids, verbs) in enumerate(requested):
+            for other_ids, other_verbs in requested[index + 1 :]:
+                if ids & other_ids and _opposed(verbs, other_verbs):
+                    self.guardrails.append(CONTRADICTION)
+                    return Decision(
+                        "clarify",
+                        CONTRADICTION,
+                        questions=[_CONTRADICTION_QUESTION],
+                        context=self.context,
+                    )
+        if not steps:
+            if satisfied:
+                return Decision(
+                    "answer",
+                    CLAUSE_PLAN,
+                    "Các thiết bị bạn nhắc đã ở đúng trạng thái yêu cầu. Không cần thao tác nào.",
+                    details=[*details, *absent],
+                    context=EMPTY_CONTEXT,
+                    covered=satisfied,
+                )
+            return Decision("refuse", DEVICE_TYPE_UNSUPPORTED, " ".join(absent), details=details)
+        kept: dict[tuple[str, CapabilityKind], ProposedStep] = {}
+        for step in steps:
+            key = (step.device_id, step.capability)
+            first = kept.setdefault(key, step)
+            if first is not step and (first.value, first.relative) != (step.value, step.relative):
+                self.guardrails.append(CONTRADICTION)
+                return Decision(
+                    "clarify",
+                    CONTRADICTION,
+                    questions=[_CONTRADICTION_QUESTION],
+                    context=self.context,
+                )
+        unique = list(kept.values())
+        if len(unique) > _MAX_PLAN_STEPS:
+            return None
+        summary = " ".join(summaries)[:300]
+        return Decision(
+            "plan",
+            CLAUSE_PLAN,
+            summary,
+            proposal=Proposal(status=ProposalStatus.PLAN, summary=summary, steps=unique),
+            details=[*details, *absent],
+            context=ConversationContext(
+                intent="control", device_ids=[step.device_id for step in unique][:8]
+            ),
+        )
+
     def _is_partial(self, decision: Decision, body: str) -> bool:
         """True when a plan or a no-op answer does not account for every word or clause.
 
         Queries are exempt: their answer is the reading itself, not a claim that a change is done.
         A plan also fails when it has fewer steps than the request has control clauses (C-6B-18).
         """
+        if decision.reason == CLAUSE_PLAN:
+            return False  # _absent_device_clauses has checked each clause on its own
         if decision.kind == "plan":
             steps = decision.proposal.steps if decision.proposal is not None else []
             if self._uncovered_clauses(body, {step.device_id for step in steps}):
@@ -1072,9 +1225,37 @@ class _Router:
                 context=self.context,
                 **hints,
             )
+        if (
+            targets.empty
+            and not actions
+            and not _numbers(text_wo_correction)
+            and _looks_english(self.raw)
+        ):
+            # H-03: an English question names no device here. Answering it would return the state of
+            # a device from older context, so it is asked again in Vietnamese instead.
+            self.guardrails.append(ENGLISH_UNSUPPORTED)
+            return Decision(
+                "clarify", ENGLISH_UNSUPPORTED, questions=[ENGLISH_QUESTION], context=self.context
+            )
         if query:
             return self._answer(targets)
 
+        if temporal is None:
+            absent = self._absent_device_clauses(text_wo_correction)
+            if absent is not None:
+                return absent
+        if (
+            _COOLING.search(text_wo_correction)
+            and targets.rooms
+            and not (targets.named or targets.types or actions)
+            and _hvac_mode(text_wo_correction) is None
+        ):
+            if any(unit in _DEGREE_UNITS for _, unit in _numbers(text_wo_correction)):
+                # "Làm mát phòng khách 25 độ": the room's air conditioner is the target, as in
+                # "Đặt điều hòa phòng khách 25 độ". Never the earlier device of the context.
+                targets.types.append(DeviceType.AIR_CONDITIONER)
+            else:
+                return self._cooling_needs_target(targets)
         conflict = next((pair for pair in _CONFLICTS if pair <= set(actions)), None)
         if conflict is not None and len(targets.types) + len(targets.named) >= 2:
             # "Bật đèn và tắt TV": opposite actions on different targets is a compound request.
@@ -1084,10 +1265,7 @@ class _Router:
             return Decision(
                 "clarify",
                 CONTRADICTION,
-                questions=[
-                    "Yêu cầu vừa bật vừa tắt (hoặc tăng và giảm) cùng lúc. Bạn muốn làm "
-                    "thao tác nào?"
-                ],
+                questions=[_CONTRADICTION_QUESTION],
                 context=self.context,
                 **hints,
             )
@@ -1247,6 +1425,25 @@ class _Router:
         if not targets.types and not targets.named and scoped and targets.all_matching:
             devices = [d for d in self.snap.devices if _in_scope(d, targets, self.snap)]
         return devices
+
+    def _cooling_needs_target(self, targets: Targets) -> Decision:
+        """H-03: "Làm mát phòng khách giúp tôi" names a room only. Ask for the target (a device or a
+        temperature). The context is replaced: no device from an earlier request is carried over."""
+        room_id = targets.rooms[0]
+        room = self.snap.rooms.get(room_id, "phòng này").lower()
+        self.guardrails.append(COOLING_NEEDS_TARGET)
+        if self.snap.of_type(DeviceType.AIR_CONDITIONER, [room_id]):
+            question = f"Bạn muốn điều hòa {room} đặt bao nhiêu độ để làm mát?"
+        else:
+            question = (
+                f"Nhà chưa có điều hòa ở {room}. Bạn muốn điều khiển thiết bị nào để làm mát?"
+            )
+        return Decision(
+            "clarify",
+            COOLING_NEEDS_TARGET,
+            questions=[question],
+            context=ConversationContext(intent="control", room_id=room_id, missing=["value"]),
+        )
 
     def _clarify_target(
         self,
