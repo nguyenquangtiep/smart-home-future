@@ -3,7 +3,7 @@ import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
 import { PreferencesPanel } from "../components/PreferencesPanel";
 import { useHome } from "../home/HomeProvider";
-import { quotaLine, quotaResetLine, suggestCommands } from "../home/assistantPlan";
+import { quotaDetailLines, quotaLine, quotaView, quotaWaitNote, suggestCommands } from "../home/assistantPlan";
 import { outstandingPlans, useAssistant } from "../home/useAssistant";
 import { useViewportFill } from "../home/useViewportFill";
 import { isNearBottom } from "../home/chatScroll";
@@ -120,8 +120,10 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
   };
 
   const allowance = quotaLine(assistant.quota);
-  const resetLine = quotaResetLine(assistant.quota);
-  const quotaEmpty = !(assistant.quota?.enabled && assistant.quota.today.remaining > 0);
+  const quotaOn = assistant.quota !== null && assistant.quota.enabled;
+  const waitNote = assistant.quota !== null && quotaOn ? quotaWaitNote(assistant.quota) : null;
+  const detailLines = assistant.quota !== null && quotaOn ? quotaDetailLines(assistant.quota) : [];
+  const quotaEmpty = !(assistant.quota !== null && quotaOn && quotaView(assistant.quota).availableToday > 0);
   const empty = assistant.entries.length === 0;
 
   return (
@@ -252,17 +254,26 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
             <Send size={16} aria-hidden="true" /> <span className="assistant__send-text">Gửi</span>
           </button>
         </form>
+        {detailLines.length > 0 && (
+          <details className="assistant__quota-detail">
+            <summary>Chi tiết hạn mức</summary>
+            <ul>
+              {detailLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         <p className="assistant__meta">
           {allowance !== null && (
             <span
               className={quotaEmpty ? "assistant__quota assistant__quota--empty" : "assistant__quota"}
               role="status"
-              title={allowance}
             >
               {allowance}
             </span>
           )}
-          {resetLine !== null && <span className="assistant__quota">{resetLine}</span>}
+          {waitNote !== null && <span className="assistant__quota assistant__quota--empty">{waitNote}</span>}
           {blocked && (
             <span className="assistant__quota assistant__quota--empty" role="status">
               Tạm khóa gửi tới khi hết thời gian chờ hạn mức.

@@ -522,7 +522,11 @@ button, input, select { font: inherit; color: inherit; }
 .assistant__privacy { font-size: 12px; color: var(--text-muted); }
 .assistant__meta { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3); margin: 0; min-width: 0; }
 /* Remaining AI allowance above the composer (V5.0.2). Wraps on narrow screens. */
-.assistant__quota { display: inline-block; max-width: 100%; padding: 1px var(--space-2); border-radius: var(--radius-chip); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Quota lines wrap on narrow screens instead of being cut off with an ellipsis (N-04). */
+.assistant__quota { display: inline-block; max-width: 100%; padding: 2px var(--space-2); border-radius: var(--radius-chip); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; line-height: 1.4; color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
+.assistant__quota-detail { font-size: 12px; color: var(--text-muted); max-width: 100%; }
+.assistant__quota-detail summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.assistant__quota-detail ul { margin: 0; padding-left: var(--space-4); display: grid; gap: 4px; overflow-wrap: anywhere; }
 .assistant__quota--empty { color: var(--warning); border-color: #fde68a; background: #fffbeb; }
 
 .plan-card { display: grid; gap: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); box-shadow: var(--shadow-card); max-width: 100%; }

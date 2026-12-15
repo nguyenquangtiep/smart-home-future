@@ -200,6 +200,81 @@ def test_personal_used_resets_only_with_the_provider_day() -> None:
     assert _view(quota, _visitor("a", "z")).today.used == 0
 
 
+# ---- primary contract: personal usage vs effective availability (Deva, 2026-12) ------------
+
+# Wide shared limits so that one shared buffer is what the example turns on.
+WIDE = QuotaLimits(
+    **{
+        **LIMITS.__dict__,
+        "global_daily": 20,
+        "global_per_minute": 20,
+        "demo_daily": 20,
+        "private_daily": 20,
+        "visitor_daily": 10,
+        "visitor_per_minute": 10,
+    }
+)
+
+
+def test_zero_of_ten_personal_can_still_have_only_seven_available_today() -> None:
+    clock = Clock(T0)
+    quota = _service(clock, WIDE)
+    # Other visitors on other networks have spent 13 of the 20 shared demo slots today.
+    for index in range(13):
+        _use(quota, _visitor(f"x{index}", f"m{index}"))
+    view = _view(quota, _visitor("a", "z"))
+    assert view.personal.model_dump() == {"used": 0, "limit": 10, "remaining": 10}
+    assert view.available_now.today == 7
+    assert view.available_now.in_flight is False
+    # Legacy keys keep their previous meaning for existing clients.
+    assert view.today.remaining == 7 and view.personal_remaining == 10
+
+
+def test_an_exhausted_common_limit_leaves_nothing_today_whatever_the_personal_cap() -> None:
+    clock = Clock(T0)
+    quota = _service(clock, WIDE)
+    for index in range(WIDE.demo_daily):
+        _use(quota, _visitor(f"x{index}", f"m{index}"))
+    view = _view(quota, _visitor("a", "z"))
+    assert view.personal.remaining == 10
+    assert view.available_now.today == 0
+
+
+def test_private_pool_has_no_individual_cap_and_shows_only_own_use() -> None:
+    clock = Clock(T0)
+    quota = _service(clock, WIDE)
+    _use(quota, _private("a"))
+    _use(quota, _private("b"))
+    view = _view(quota, _private("a"))
+    assert view.personal.model_dump() == {"used": 1, "limit": None, "remaining": None}
+    # Headroom is the shared private pool (20 - 2 used by both accounts), not a personal number.
+    assert view.available_now.today == 18
+    assert view.personal_remaining is None
+
+
+def test_a_released_reservation_can_raise_shared_headroom_with_own_usage_unchanged() -> None:
+    # Same clock instant throughout: nothing ages out, so no rolling window is involved.
+    limits = QuotaLimits(**{**WIDE.__dict__, "demo_daily": 5})
+    clock = Clock(T0)
+    quota = _service(clock, limits)
+    for index in range(4):
+        _use(quota, _visitor(f"x{index}", f"m{index}"))
+    before = _view(quota, _visitor("a", "z"))
+    assert before.available_now.today == 1 and before.personal.used == 0
+
+    # Another visitor's attempt is reserved, then released before the provider is called.
+    held = asyncio.run(quota.reserve(_visitor("b", "y"), 100))
+    during = _view(quota, _visitor("a", "z"))
+    assert during.available_now.today == 0 and during.personal.used == 0
+
+    asyncio.run(quota.finish(held, False, None))  # released: the provider was never called
+    after = _view(quota, _visitor("a", "z"))
+    # Own usage and the clock are unchanged; only the shared headroom came back.
+    assert after.available_now.today == 1
+    assert after.personal.used == 0
+    assert after.available_now.rolling_minute == before.available_now.rolling_minute
+
+
 # ---- HTTP: the Assistant endpoint, two signed-in accounts -----------------------------------
 
 
@@ -248,6 +323,12 @@ def test_member_does_not_see_the_owners_attempts_as_their_own(client: TestClient
     assert member["shared_limited"] is True
     assert member["today"]["remaining"] == owner["today"]["remaining"]
     assert member["resets_at"] == owner["resets_at"]
+    # Primary contract over HTTP: own usage and availability are separate fields.
+    assert owner["personal"] == {"used": 2, "limit": None, "remaining": None}
+    assert member["personal"] == {"used": 0, "limit": None, "remaining": None}
+    assert set(member["available_now"]) == {"today", "rolling_minute", "in_flight"}
+    assert member["available_now"]["today"] == member["today"]["remaining"]
+    assert isinstance(member["rolling_minute_limit"], int)
     # A personalized allowance must never be kept by a shared cache.
     assert owner_resp.headers["cache-control"] == "private, no-store"
     assert member_resp.headers["cache-control"] == "private, no-store"

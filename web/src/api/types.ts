@@ -523,18 +523,42 @@ export interface QuotaAllowance {
   remaining: number;
 }
 
-/** GET /ai-quota: the caller's own allowance, for the AI Assistant. */
+/** The caller's own provider attempts today. limit/remaining are null without a personal cap. */
+export interface PersonalUsage {
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+}
+
+/** What the limits leave open now, after shared buffers. Not a guarantee that a request will run. */
+export interface AvailableNow {
+  /** Daily headroom until the provider day resets (ignores the rolling minute). */
+  today: number;
+  /** Headroom in the last 60 seconds only: temporary pressure, it recovers as the window moves. */
+  rolling_minute: number;
+  /** The caller's own attempt is running, so a second one is refused. */
+  in_flight: boolean;
+}
+
+/**
+ * GET /ai-quota: the caller's own allowance, for the AI Assistant (API v1).
+ * `personal`, `available_now`, `rolling_minute_limit` are the primary contract. The other daily and
+ * minute fields are legacy: they stay for existing clients and the UI does not read them.
+ */
 export interface AssistantQuota {
   enabled: boolean;
   pool: QuotaPool;
   day: string;
   resets_at: string;
   timezone: string;
+  personal?: PersonalUsage;
+  available_now?: AvailableNow;
+  rolling_minute_limit?: number;
   today: QuotaAllowance;
   minute: QuotaAllowance;
-  /** The caller's own allowance alone; null when the caller has no personal cap (private pool). */
+  /** Legacy: the caller's own daily allowance alone; null when there is no personal cap. */
   personal_remaining: number | null;
-  /** True when a shared buffer (pool, network, system), not the caller's own allowance, limits today.remaining. */
+  /** Legacy: True when a shared daily buffer is what limits today.remaining. */
   shared_limited: boolean;
   in_flight: boolean;
 }

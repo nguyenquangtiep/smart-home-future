@@ -35,20 +35,53 @@ class Allowance(BaseModel):
     remaining: int
 
 
+class PersonalUsage(BaseModel):
+    """The caller's own provider attempts in the current provider day (a failed call counts; a
+    refused request does not). ``limit`` and ``remaining`` are the caller's own daily cap, and are
+    None when the caller has no personal cap (a private account shares one pool). No other person's
+    attempts are counted here."""
+
+    used: int
+    limit: int | None
+    remaining: int | None
+
+
+class AvailableNow(BaseModel):
+    """What the limits leave open at this instant, after shared buffers. This is not a promise that
+    the next request will run: a concurrency refusal, a shared limit used by someone else, or the
+    provider can still refuse it.
+
+    ``today`` is the daily headroom until the provider day resets, ignoring the rolling minute.
+    ``rolling_minute`` is the headroom in the last 60 seconds only. It recovers as older attempts
+    leave that window, so it is temporary pressure, not a daily shortage. ``in_flight`` is True
+    while the caller's own attempt is running."""
+
+    today: int
+    rolling_minute: int
+    in_flight: bool
+
+
 class AssistantQuota(BaseModel):
-    """The caller's own view. ``today.used`` and ``minute.used`` count only the caller's own
-    provider attempts. ``today.remaining`` and ``minute.remaining`` are the effective availability:
-    the smaller of the caller's own allowance and any shared buffer (pool, network, system) that
-    applies. ``personal_remaining`` is the caller's own daily allowance alone, or None when the
-    caller has no personal cap (private accounts share one pool). ``shared_limited`` is True when a
-    shared daily buffer, not the caller's own daily allowance, is what limits ``today.remaining``.
-    It never reflects the per-minute limit."""
+    """The caller's own view (API v1 contract).
+
+    Primary fields: ``personal`` (own usage and own cap), ``available_now`` (effective headroom,
+    daily and rolling-minute kept apart), ``rolling_minute_limit``, ``resets_at`` and ``timezone``
+    (the provider-day reset instant and the configured zone it follows).
+
+    Legacy fields, kept for compatibility and not used by the updated UI: ``today``, ``minute``,
+    ``personal_remaining``, ``shared_limited`` and ``in_flight``. ``shared_limited`` is True when a
+    shared daily buffer, not the caller's own daily allowance, is what limits the daily headroom.
+    """
 
     enabled: bool
     pool: QuotaPool
     day: date
     resets_at: datetime
     timezone: str
+    personal: PersonalUsage
+    available_now: AvailableNow
+    rolling_minute_limit: int
+    # Legacy (kept for existing clients).
     today: Allowance
     minute: Allowance
     personal_remaining: int | None
@@ -180,12 +213,26 @@ def assistant_view(
         and row.created_at > now - STALE_IN_FLIGHT
         for row in counted
     )
+    # Primary contract. ``day.remaining`` and ``per_minute.remaining`` are already the effective
+    # headroom: the smaller of the caller's own cap and every shared buffer that applies.
+    personal = PersonalUsage(
+        used=len(mine_today),
+        limit=None if personal_remaining is None else limits.visitor_daily,
+        remaining=personal_remaining,
+    )
     return AssistantQuota(
         enabled=enabled,
         pool=subject.pool,
         day=window.day,
         resets_at=window.resets_at,
         timezone=limits.timezone,
+        personal=personal,
+        available_now=AvailableNow(
+            today=day.remaining if enabled else 0,
+            rolling_minute=per_minute.remaining if enabled else 0,
+            in_flight=busy,
+        ),
+        rolling_minute_limit=per_minute.limit,
         today=day if enabled else _allowance(day.limit, day.used, 0),
         minute=per_minute if enabled else _allowance(per_minute.limit, per_minute.used, 0),
         personal_remaining=personal_remaining,

@@ -1,28 +1,38 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantQuota } from "../api/types";
 import {
-  allowanceSentence,
   latestRequestGate,
+  quotaDetailLines,
   quotaLine,
   quotaRefreshDelayMs,
-  quotaResetLine,
+  quotaSummaryLine,
+  quotaView,
+  quotaWaitNote,
   replyHeadline,
+  resetLabelVN,
   shouldReloadOnVisible,
 } from "./assistantPlan";
 import { planFailure } from "./useAssistant";
 
+// Server answer for: 0 of 10 own attempts used, 7 effectively available today, reset 08:00 UTC
+// (15:00 in Vietnam on 10/12/2026). Example from the product request: "Lượt riêng: 10/10 ...".
 const QUOTA: AssistantQuota = {
   enabled: true,
   pool: "demo",
   day: "2026-12-09",
   resets_at: "2026-12-10T08:00:00Z",
   timezone: "America/Los_Angeles",
-  today: { limit: 10, used: 3, remaining: 7 },
+  personal: { used: 0, limit: 10, remaining: 10 },
+  available_now: { today: 7, rolling_minute: 3, in_flight: false },
+  rolling_minute_limit: 3,
+  today: { limit: 10, used: 0, remaining: 7 },
   minute: { limit: 3, used: 0, remaining: 3 },
-  personal_remaining: 7,
-  shared_limited: false,
+  personal_remaining: 10,
+  shared_limited: true,
   in_flight: false,
 };
+// 10:00 in Vietnam on the same day as the reset.
+const SAME_DAY_NOW = Date.parse("2026-12-10T03:00:00Z");
 
 describe("assistant reply states", () => {
   it("tells disabled AI apart from a provider failure", () => {
@@ -66,46 +76,47 @@ describe("quota refusal parsing", () => {
   });
 });
 
-describe("quota line", () => {
-  it("shows the caller's own remaining attempts when no shared buffer limits them", () => {
-    expect(quotaLine(QUOTA)).toBe(
-      "Lượt dùng mô hình riêng của bạn còn 7/10 trong ngày AI này. · tối đa 3 lượt trong 60 giây gần nhất",
-    );
+describe("quota summary line (primary contract)", () => {
+  it("shows own remaining, effective daily availability and the reset in Vietnam time", () => {
+    expect(quotaSummaryLine(QUOTA, SAME_DAY_NOW)).toBe("Lượt riêng: 10/10 · Hiện dùng được: 7 · Đặt lại: 15:00 giờ VN");
   });
 
-  it("says when a shared buffer, not the caller's own allowance, is the limit", () => {
-    const shared = { ...QUOTA, today: { limit: 10, used: 3, remaining: 2 }, personal_remaining: 7, shared_limited: true };
-    expect(quotaLine(shared)).toBe(
-      "Hiện chỉ còn 2 lượt dùng mô hình do quỹ dùng chung. Lượt riêng của bạn còn 7/10 trong ngày AI này. · tối đa 3 lượt trong 60 giây gần nhất",
-    );
-  });
-
-  it("says a spent shared buffer stops new requests while the caller's own allowance remains", () => {
-    const spent = { ...QUOTA, today: { limit: 10, used: 3, remaining: 0 }, personal_remaining: 7, shared_limited: true };
-    expect(allowanceSentence(spent)).toBe(
-      "Quỹ dùng chung đã hết, nên hiện chưa gửi được yêu cầu mới. Lượt riêng của bạn còn 7/10 trong ngày AI này.",
-    );
-  });
-
-  it("shows the shared pool and the caller's attempts for a private account, with no personal cap", () => {
+  it("keeps a private account's own attempts apart from the shared pool, with no personal cap", () => {
     const priv: AssistantQuota = {
       ...QUOTA,
       pool: "private",
+      personal: { used: 2, limit: null, remaining: null },
+      available_now: { today: 198, rolling_minute: 3, in_flight: false },
       today: { limit: 200, used: 2, remaining: 198 },
       personal_remaining: null,
-      shared_limited: true,
     };
-    expect(quotaLine(priv)).toBe(
-      "Quỹ AI chung của tài khoản riêng còn 198/200 lượt dùng mô hình trong ngày AI này; bạn đã dùng 2 lượt. Không có hạn mức riêng cho từng tài khoản. · tối đa 3 lượt trong 60 giây gần nhất",
+    expect(quotaSummaryLine(priv, SAME_DAY_NOW)).toBe(
+      "Lượt riêng: đã dùng 2 (không có hạn mức riêng) · Hiện dùng được: 198 · Đặt lại: 15:00 giờ VN",
     );
   });
 
-  it("names the minute limit as a rolling window, separate from the daily sentence", () => {
-    const squeezed = { ...QUOTA, minute: { limit: 3, used: 3, remaining: 0 } };
-    expect(quotaLine(squeezed)).toBe(
-      "Lượt dùng mô hình riêng của bạn còn 7/10 trong ngày AI này. · đã dùng hết 3 lượt trong 60 giây gần nhất, thử lại sau ít phút",
-    );
-    expect(quotaLine(squeezed)).not.toContain("hôm nay");
+  it("shows zero available when the shared daily limit is exhausted, even with own allowance left", () => {
+    const exhausted = { ...QUOTA, available_now: { today: 0, rolling_minute: 3, in_flight: false } };
+    expect(quotaSummaryLine(exhausted, SAME_DAY_NOW)).toBe("Lượt riêng: 10/10 · Hiện dùng được: 0 · Đặt lại: 15:00 giờ VN");
+  });
+
+  it("adds the date only when the reset falls on another Vietnam calendar day", () => {
+    const eveningBefore = Date.parse("2026-12-09T10:00:00Z"); // 17:00 in Vietnam on 9/12, reset is 10/12
+    expect(quotaSummaryLine(QUOTA, eveningBefore)).toContain("Đặt lại: 15:00 ngày 10/12 giờ VN");
+  });
+
+  it("uses no IANA identifier, no ellipsis and no 'hôm nay' in visible quota text", () => {
+    const text = [quotaSummaryLine(QUOTA, SAME_DAY_NOW), ...quotaDetailLines(QUOTA, SAME_DAY_NOW)].join(" ");
+    expect(text).not.toMatch(/[A-Za-z]+\/[A-Za-z_]+/);
+    expect(text).not.toMatch(/\.\.\.|…/);
+    expect(text).not.toContain("hôm nay");
+  });
+
+  it("maps a legacy-only answer to the same meaning", () => {
+    const legacy = { ...QUOTA, personal: undefined, available_now: undefined, rolling_minute_limit: undefined };
+    const view = quotaView(legacy);
+    expect(view).toMatchObject({ personalUsed: 0, personalLimit: 10, personalRemaining: 10, availableToday: 7 });
+    expect(quotaSummaryLine(legacy, SAME_DAY_NOW)).toBe(quotaSummaryLine(QUOTA, SAME_DAY_NOW));
   });
 
   it("says when AI is off and shows nothing before the quota is known", () => {
@@ -114,41 +125,35 @@ describe("quota line", () => {
   });
 });
 
-describe("quota reset line", () => {
-  it("states the reset in Vietnam time from the server instant, not a fixed provider zone", () => {
-    const line = quotaResetLine(QUOTA);
-    expect(line).toContain("10/12/2026");
-    expect(line).toContain("15:00");
-    expect(line).toContain("giờ Việt Nam");
-    // The provider zone comes from the server's configuration, never from this UI text.
-    expect(line).toContain("America/Los_Angeles");
-    expect(line).not.toContain("Thái Bình Dương");
-    expect(line).not.toContain("nửa đêm");
+describe("quota waiting notes and details", () => {
+  it("names a running own attempt as the reason a second one is refused", () => {
+    expect(quotaWaitNote({ ...QUOTA, available_now: { today: 7, rolling_minute: 3, in_flight: true } })).toContain(
+      "đang chạy",
+    );
   });
 
-  it("converts the same server instant correctly for a non-Pacific configuration", () => {
-    // The same instant (08:00 UTC) under another configured zone: Vietnam still shows 15:00 on 10/12.
-    const tokyo = { ...QUOTA, timezone: "Asia/Tokyo" };
-    const line = quotaResetLine(tokyo);
-    expect(line).toContain("10/12/2026");
-    expect(line).toContain("15:00");
-    expect(line).toContain("Asia/Tokyo");
+  it("names the rolling 60-second limit as temporary pressure, not a daily shortage", () => {
+    const squeezed = { ...QUOTA, available_now: { today: 7, rolling_minute: 0, in_flight: false } };
+    expect(quotaWaitNote(squeezed)).toBe("Đã dùng hết 3 lượt trong 60 giây gần nhất. Thử lại sau ít phút.");
+    expect(quotaWaitNote(QUOTA)).toBeNull();
   });
 
-  it("moves with daylight saving time: 14:00 in Vietnam when Pacific time is on daylight time", () => {
-    const summer = { ...QUOTA, resets_at: "2026-07-02T07:00:00Z" };
-    expect(quotaResetLine(summer)).toContain("14:00");
+  it("explains each number in plain text, with the reset and the rolling window kept apart", () => {
+    const [own, available, minute, reset] = quotaDetailLines(QUOTA, SAME_DAY_NOW);
+    expect(own).toContain("Lượt riêng");
+    expect(available).toContain("sau khi trừ quỹ dùng chung");
+    expect(minute).toContain("Đây là giới hạn tạm thời, không phải hết lượt trong ngày");
+    expect(reset).toContain("15:00 giờ VN");
+  });
+});
+
+describe("reset label in Vietnam time", () => {
+  it("formats the server instant in Vietnam time, whatever the provider zone", () => {
+    expect(resetLabelVN("2026-12-10T08:00:00Z", SAME_DAY_NOW)).toBe("15:00 giờ VN");
   });
 
-  it("does not promise immediate availability after the reset", () => {
-    const line = quotaResetLine(QUOTA) ?? "";
-    expect(line).toContain("quỹ dùng chung có thể vẫn đã hết");
-    expect(line).not.toMatch(/ngay|tức thì/);
-  });
-
-  it("shows no reset line when AI is off or the quota is unknown", () => {
-    expect(quotaResetLine({ ...QUOTA, enabled: false })).toBeNull();
-    expect(quotaResetLine(null)).toBeNull();
+  it("uses daylight saving time from the instant: 14:00 in Vietnam on 2 July", () => {
+    expect(resetLabelVN("2026-07-02T07:00:00Z", Date.parse("2026-07-02T01:00:00Z"))).toBe("14:00 giờ VN");
   });
 });
 

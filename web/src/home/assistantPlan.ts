@@ -15,7 +15,6 @@ import type {
   StoredPlan,
   StoredPlanStatus,
 } from "../api/types";
-import { dateTimeLabel } from "../governance/format";
 import { IN_PROGRESS_COMMAND_STATUSES } from "./labels";
 
 export const MAX_SUGGESTIONS = 6;
@@ -77,47 +76,105 @@ export function replyHeadline(
 }
 
 /** Only the day of AI quota is named here: the server's provider day, not the calendar day in Vietnam. */
-const DAY_NAME = "trong ngày AI này";
-
-/**
- * The sentence that says what the caller can still use, shared by the Assistant panel and the
- * governance card so both separate the caller's own allowance from what is really available.
- * "Lượt dùng mô hình" is one provider attempt: a failed call counts, and it is not a saved reply.
- *   - Demo visitor: own daily allowance, and any shared demo buffer that lowers what is available.
- *   - Private account: no personal cap; the shared private pool is the only daily limit.
- */
-export function allowanceSentence(quota: AssistantQuota): string {
-  if (quota.personal_remaining === null) {
-    return `Quỹ AI chung của tài khoản riêng còn ${quota.today.remaining}/${quota.today.limit} lượt dùng mô hình ${DAY_NAME}; bạn đã dùng ${quota.today.used} lượt. Không có hạn mức riêng cho từng tài khoản.`;
-  }
-  if (quota.shared_limited && quota.today.remaining < quota.personal_remaining) {
-    const stopped = quota.today.remaining === 0 ? "Quỹ dùng chung đã hết, nên hiện chưa gửi được yêu cầu mới" : `Hiện chỉ còn ${quota.today.remaining} lượt dùng mô hình do quỹ dùng chung`;
-    return `${stopped}. Lượt riêng của bạn còn ${quota.personal_remaining}/${quota.today.limit} ${DAY_NAME}.`;
-  }
-  return `Lượt dùng mô hình riêng của bạn còn ${quota.today.remaining}/${quota.today.limit} ${DAY_NAME}.`;
+/** Shape the UI reads. Older servers send only the legacy fields; they are mapped here once. */
+export interface QuotaView {
+  enabled: boolean;
+  personalUsed: number;
+  /** Own daily cap; null for a private account (no personal cap). */
+  personalLimit: number | null;
+  personalRemaining: number | null;
+  /** Effective daily headroom: what can still start in this provider day. */
+  availableToday: number;
+  /** Effective rolling 60-second headroom: temporary pressure only. */
+  availableRollingMinute: number;
+  rollingMinuteLimit: number;
+  inFlight: boolean;
+  resetsAt: string;
+  timezone: string;
+  pool: AssistantQuota["pool"];
 }
 
-/** The per-minute limit is a rolling 60 seconds, not a clock reset, so it is worded apart. */
-export function minuteSentence(quota: AssistantQuota): string {
-  if (quota.minute.remaining === 0) return `đã dùng hết ${quota.minute.limit} lượt trong 60 giây gần nhất, thử lại sau ít phút`;
-  return `tối đa ${quota.minute.limit} lượt trong 60 giây gần nhất`;
+/** The primary fields when the server sends them; otherwise the same meaning from the legacy ones. */
+export function quotaView(quota: AssistantQuota): QuotaView {
+  const personal = quota.personal;
+  const available = quota.available_now;
+  const legacyPersonalRemaining = quota.personal_remaining;
+  return {
+    enabled: quota.enabled,
+    personalUsed: personal?.used ?? quota.today.used,
+    personalLimit: personal ? personal.limit : legacyPersonalRemaining === null ? null : quota.today.limit,
+    personalRemaining: personal ? personal.remaining : legacyPersonalRemaining,
+    availableToday: available?.today ?? (quota.enabled ? quota.today.remaining : 0),
+    availableRollingMinute: available?.rolling_minute ?? (quota.enabled ? quota.minute.remaining : 0),
+    rollingMinuteLimit: quota.rolling_minute_limit ?? quota.minute.limit,
+    inFlight: available?.in_flight ?? quota.in_flight,
+    resetsAt: quota.resets_at,
+    timezone: quota.timezone,
+    pool: quota.pool,
+  };
+}
+
+const VN_ZONE = "Asia/Ho_Chi_Minh"; // the display zone (code only; never shown to the person)
+const VN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: VN_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+const VN_CLOCK = new Intl.DateTimeFormat("en-GB", { timeZone: VN_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/**
+ * The reset instant in Vietnam time, short: "15:00 giờ VN". The date is added only when that
+ * instant falls on another Vietnam calendar day than now ("15:00 ngày 11/12 giờ VN").
+ */
+export function resetLabelVN(resetsAt: string, nowMs: number): string {
+  const at = new Date(resetsAt);
+  const clock = VN_CLOCK.format(at);
+  const day = VN_DAY.format(at);
+  if (day === VN_DAY.format(new Date(nowMs))) return `${clock} giờ VN`;
+  const [, month, dayOfMonth] = day.split("-");
+  return `${clock} ngày ${dayOfMonth}/${month} giờ VN`;
+}
+
+/**
+ * The short line for the Assistant panel and the governance card. Personal usage and effective
+ * availability keep separate labels, so a shared limit is never read as the person's own use.
+ * Example: "Lượt riêng: 10/10 · Hiện dùng được: 7 · Đặt lại: 15:00 giờ VN".
+ */
+export function quotaSummaryLine(quota: AssistantQuota, nowMs: number = Date.now()): string {
+  const view = quotaView(quota);
+  const reset = resetLabelVN(view.resetsAt, nowMs);
+  const personal =
+    view.personalLimit === null
+      ? `Lượt riêng: đã dùng ${view.personalUsed} (không có hạn mức riêng)`
+      : `Lượt riêng: ${view.personalRemaining ?? 0}/${view.personalLimit}`;
+  return `${personal} · Hiện dùng được: ${view.availableToday} · Đặt lại: ${reset}`;
+}
+
+/** Temporary notes, shown as text (never hover-only). Null when nothing is waiting. */
+export function quotaWaitNote(quota: AssistantQuota): string | null {
+  const view = quotaView(quota);
+  if (view.inFlight) return "Một lượt của bạn đang chạy. Lượt tiếp theo sẽ bị từ chối cho tới khi lượt này xong.";
+  if (view.availableRollingMinute === 0) {
+    return `Đã dùng hết ${view.rollingMinuteLimit} lượt trong 60 giây gần nhất. Thử lại sau ít phút.`;
+  }
+  return null;
+}
+
+/** The expandable detail: what each number means. Plain text in a native details element. */
+export function quotaDetailLines(quota: AssistantQuota, nowMs: number = Date.now()): string[] {
+  const view = quotaView(quota);
+  const lines = [
+    view.personalLimit === null
+      ? "Lượt riêng: số lượt bạn đã thử trong ngày AI này. Tài khoản riêng không có hạn mức riêng; quỹ chung là giới hạn duy nhất."
+      : "Lượt riêng: số lượt bạn đã thử trong ngày AI này và phần còn lại của riêng bạn. Lượt thử lỗi vẫn được tính.",
+    "Hiện dùng được: số lượt còn có thể bắt đầu trong ngày AI này, sau khi trừ quỹ dùng chung. Có thể giảm dù lượt riêng còn, khi quỹ chung đã gần hết.",
+    `Giới hạn 60 giây: tối đa ${view.rollingMinuteLimit} lượt trong 60 giây gần nhất. Đây là giới hạn tạm thời, không phải hết lượt trong ngày.`,
+    `Ngày AI đặt lại lúc ${resetLabelVN(view.resetsAt, nowMs)}. Sau mốc đó hạn mức được tính lại, nhưng quỹ dùng chung có thể vẫn đã hết.`,
+  ];
+  return lines;
 }
 
 /** One line for the Assistant panel, or null when nothing is known. */
-export function quotaLine(quota: AssistantQuota | null): string | null {
+export function quotaLine(quota: AssistantQuota | null, nowMs: number = Date.now()): string | null {
   if (quota === null) return null;
   if (!quota.enabled) return "AI nâng cao chưa bật. Lệnh điều khiển đơn giản vẫn hoạt động.";
-  return `${allowanceSentence(quota)} · ${minuteSentence(quota)}`;
-}
-
-/**
- * When the provider day ends, in Vietnam time, from the server's own instant. The server chooses the
- * provider time zone (shown as configured, never assumed here). The reset restores the allowance; it
- * does not guarantee that the shared buffers have room again.
- */
-export function quotaResetLine(quota: AssistantQuota | null): string | null {
-  if (quota === null || !quota.enabled) return null;
-  return `Ngày AI đặt lại lúc ${dateTimeLabel(quota.resets_at)} giờ Việt Nam (mốc theo cấu hình ${quota.timezone}). Sau mốc này hạn mức được tính lại, nhưng quỹ dùng chung có thể vẫn đã hết.`;
+  return quotaSummaryLine(quota, nowMs);
 }
 
 /** Wait this long after the reset instant before reloading: absorbs small clock differences. */

@@ -1,26 +1,35 @@
 import { describe, expect, it } from "vitest";
-import type { AssistantQuota, GovernanceSummary, QuotaAllowance, QuotaPool } from "../api/types";
-import { allowanceSentence } from "../home/assistantPlan";
+import type { AssistantQuota, GovernanceSummary, PersonalUsage, QuotaPool } from "../api/types";
+import { quotaSummaryLine } from "../home/assistantPlan";
 import { overviewWarnings } from "./AssistantOverview";
 
-const allowance = (remaining: number): QuotaAllowance => ({ limit: 10, used: 10 - remaining, remaining });
+const NOW = Date.parse("2026-12-10T03:00:00Z"); // 10:00 in Vietnam, 10/12/2026
 
-const quota = (
-  overrides: Partial<Pick<AssistantQuota, "enabled" | "pool" | "shared_limited">> & { remaining?: number } = {},
-): AssistantQuota => {
-  const { remaining, ...rest } = overrides;
+interface Overrides {
+  enabled?: boolean;
+  pool?: QuotaPool;
+  personal?: PersonalUsage;
+  availableToday?: number;
+}
+
+/** A demo visitor by default: 10 own daily attempts, 7 effectively available. */
+const quota = (overrides: Overrides = {}): AssistantQuota => {
+  const personal = overrides.personal ?? { used: 0, limit: 10, remaining: 10 };
+  const available = overrides.availableToday ?? 7;
   return {
-    enabled: true,
-    pool: "private" as QuotaPool,
+    enabled: overrides.enabled ?? true,
+    pool: overrides.pool ?? "demo",
     day: "2026-12-10",
-    resets_at: "2026-12-11T07:00:00+07:00",
-    timezone: "Asia/Ho_Chi_Minh",
-    today: allowance(remaining ?? 7),
-    minute: allowance(5),
-    personal_remaining: 7,
-    shared_limited: false,
+    resets_at: "2026-12-10T08:00:00Z",
+    timezone: "America/Los_Angeles",
+    personal,
+    available_now: { today: available, rolling_minute: 3, in_flight: false },
+    rolling_minute_limit: 3,
+    today: { limit: 10, used: personal.used, remaining: available },
+    minute: { limit: 3, used: 0, remaining: 3 },
+    personal_remaining: personal.remaining,
+    shared_limited: personal.remaining !== null && available < personal.remaining,
     in_flight: false,
-    ...rest,
   };
 };
 
@@ -41,25 +50,36 @@ describe("overview warnings", () => {
     expect(failing[0]?.text).toContain("lỗi 2 lần");
   });
 
-  it("warns when the caller's own allowance is used up, with the reset time", () => {
-    const warnings = overviewWarnings(quota({ remaining: 0 }), summary());
+  it("warns when the caller's own daily allowance is used up, with the reset time", () => {
+    const warnings = overviewWarnings(
+      quota({ personal: { used: 10, limit: 10, remaining: 0 }, availableToday: 0 }),
+      summary(),
+    );
     expect(warnings).toEqual([expect.objectContaining({ tone: "warning" })]);
     expect(warnings[0]?.text).toContain("Lượt riêng của bạn đã hết trong ngày AI này");
     expect(warnings[0]?.text).toContain("Ngày AI đặt lại lúc");
-    expect(warnings[0]?.text).toContain("giờ Việt Nam");
+    expect(warnings[0]?.text).toContain("giờ VN");
     expect(warnings[0]?.text).not.toContain("hôm nay");
   });
 
   it("names a spent shared buffer as shared, not as the caller's own use, and promises no immediate room", () => {
-    const warnings = overviewWarnings(quota({ remaining: 0, shared_limited: true }), summary());
+    // Own allowance has 10 left; the shared daily buffer is empty.
+    const warnings = overviewWarnings(quota({ availableToday: 0 }), summary());
     expect(warnings[0]?.text).toContain("Quỹ dùng chung đã hết trong ngày AI này");
     expect(warnings[0]?.text).toContain("sau mốc đó quỹ có thể vẫn đã hết");
     expect(warnings[0]?.text).not.toContain("của bạn");
   });
 
-  it("shows the caller's own sentence, separate from any shared buffer, on the basic card", () => {
-    const sentence = allowanceSentence(quota({ remaining: 7 }));
-    expect(sentence).toBe("Lượt dùng mô hình riêng của bạn còn 7/10 trong ngày AI này.");
+  it("treats a private pool that is empty as shared, since no personal cap exists", () => {
+    const warnings = overviewWarnings(
+      quota({ pool: "private", personal: { used: 2, limit: null, remaining: null }, availableToday: 0 }),
+      summary(),
+    );
+    expect(warnings[0]?.text).toContain("Quỹ dùng chung đã hết");
+  });
+
+  it("shows the caller's own line and effective availability on the basic card", () => {
+    expect(quotaSummaryLine(quota(), NOW)).toBe("Lượt riêng: 10/10 · Hiện dùng được: 7 · Đặt lại: 15:00 giờ VN");
   });
 
   it("stays quiet when nothing needs attention, and never reads the shared pool", () => {

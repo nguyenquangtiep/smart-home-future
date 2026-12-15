@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import type { AssistantQuota, GovernanceSummary } from "../api/types";
-import { allowanceSentence } from "../home/assistantPlan";
-import { dateTimeLabel, formatCount } from "./format";
+import { quotaSummaryLine, quotaView, resetLabelVN } from "../home/assistantPlan";
+import { formatCount } from "./format";
 
 export interface OverviewWarning {
   tone: "warning" | "info";
@@ -49,13 +49,15 @@ export function overviewWarnings(allowance: AssistantQuota | null, summary: Gove
       text: `Nhà cung cấp AI lỗi ${formatCount(summary.provider_failure_count)} lần trong khoảng đã chọn. Trợ lý có thể trả lời chậm; điều khiển thiết bị không bị ảnh hưởng.`,
     });
   }
-  if (allowance !== null && allowance.enabled && allowance.today.remaining === 0) {
-    const reset = `Ngày AI đặt lại lúc ${dateTimeLabel(allowance.resets_at)} giờ Việt Nam`;
+  if (allowance !== null && allowance.enabled && quotaView(allowance).availableToday === 0) {
+    const view = quotaView(allowance);
+    const reset = `Ngày AI đặt lại lúc ${resetLabelVN(view.resetsAt, Date.now())}`;
     // A spent shared buffer is not the caller's own spending: say which one ran out. The reset
     // restores the allowance, but a shared buffer may still be empty, so no immediate promise is made.
-    const text = allowance.shared_limited
-      ? `Quỹ dùng chung đã hết trong ngày AI này, nên chưa gửi được yêu cầu mới. ${reset}; sau mốc đó quỹ có thể vẫn đã hết.`
-      : `Lượt riêng của bạn đã hết trong ngày AI này. ${reset}.`;
+    const text =
+      view.personalRemaining === 0
+        ? `Lượt riêng của bạn đã hết trong ngày AI này. ${reset}.`
+        : `Quỹ dùng chung đã hết trong ngày AI này, nên chưa gửi được yêu cầu mới. ${reset}; sau mốc đó quỹ có thể vẫn đã hết.`;
     warnings.push({ tone: "warning", text });
   }
   return warnings;
@@ -82,7 +84,7 @@ export function AssistantOverview({ allowance, summary }: { allowance: Allowance
                   {data.enabled ? "AI nâng cao đang bật" : "AI nâng cao chưa bật"}
                 </p>
                 {data.enabled ? (
-                  <p className="assistant-overview__allowance">{allowanceSentence(data)}</p>
+                  <p className="assistant-overview__allowance">{quotaSummaryLine(data)}</p>
                 ) : null}
               </>
             )}
