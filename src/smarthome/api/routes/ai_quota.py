@@ -5,7 +5,7 @@
   sees only the demo pool: private usage and the system totals that include it stay hidden.
 """
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from smarthome.agent.quota import QuotaService, QuotaUnavailableError
 from smarthome.agent.quota_report import AssistantQuota, QuotaSummary, assistant_view, summary_view
@@ -15,10 +15,13 @@ from smarthome.api.security import client_ip
 from smarthome.domain.capabilities import Role, role_at_least
 
 router = APIRouter(prefix="/api/v1/homes/{home_id}/ai-quota", tags=["ai"])
+# The answers describe one person's or one visitor's allowance: a shared cache must not keep them.
+PERSONAL_NO_STORE = {"Cache-Control": "private, no-store"}
 
 
 @router.get("", response_model=AssistantQuota)
-async def assistant_quota(actor: ActorDep, request: Request) -> AssistantQuota:
+async def assistant_quota(actor: ActorDep, request: Request, response: Response) -> AssistantQuota:
+    response.headers.update(PERSONAL_NO_STORE)
     if not role_at_least(actor.role, Role.MEMBER):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -46,7 +49,8 @@ async def assistant_quota(actor: ActorDep, request: Request) -> AssistantQuota:
 
 
 @router.get("/summary", response_model=QuotaSummary)
-async def quota_summary(actor: ActorDep, request: Request) -> QuotaSummary:
+async def quota_summary(actor: ActorDep, request: Request, response: Response) -> QuotaSummary:
+    response.headers.update(PERSONAL_NO_STORE)
     if actor.role is not Role.OWNER:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

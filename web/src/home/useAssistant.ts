@@ -8,6 +8,11 @@ import type {
   PlanStepResult,
   StoredPlan,
 } from "../api/types";
+import {
+  latestRequestGate,
+  quotaRefreshDelayMs,
+  shouldReloadOnVisible,
+} from "./assistantPlan";
 import { buildHistory } from "./conversation";
 
 const CLOCK_MS = 15_000;
@@ -79,6 +84,8 @@ export interface AssistantActions {
   /** "Cuộc trò chuyện mới": withdraw the plans still waiting. The conversation is cleared only
    *  when every withdrawal is confirmed by the server; otherwise it stays, with the reason shown. */
   newConversation: () => Promise<void>;
+  /** Reloads the caller's allowance, for example when the assistant tab is shown again. */
+  refreshQuota: () => Promise<void>;
 }
 
 function failureText(status: number, payload: unknown): string {
@@ -208,18 +215,49 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     return () => clearInterval(timer);
   }, []);
 
+  // Several loads can overlap (mount, after a send, on return to the tab). Only the newest one may
+  // set the allowance, so an older, slower answer never shows a stale count.
+  const quotaGate = useRef(latestRequestGate());
+  const lastQuotaLoad = useRef(0);
+
   const loadQuota = async () => {
+    const ticket = quotaGate.current.issue();
+    lastQuotaLoad.current = Date.now();
     try {
       const { status, payload } = await apiFetch(`${base}/ai-quota`);
-      setQuota(status === 200 ? (payload as AssistantQuota) : null);
+      if (quotaGate.current.isLatest(ticket)) setQuota(status === 200 ? (payload as AssistantQuota) : null);
     } catch {
-      setQuota(null);
+      if (quotaGate.current.isLatest(ticket)) setQuota(null);
     }
   };
 
   useEffect(() => {
+    // Another home's allowance is never shown while this home's loads.
+    setQuota(null);
     void loadQuota();
-    // Reload only when the home changes; sending reloads it explicitly.
+    // Reload when the home changes; sending reloads it explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeId]);
+
+  // One reload after the server's reset instant, so an open assistant never shows yesterday's daily
+  // allowance. Re-armed for each loaded answer; a single timer at a time, so no polling.
+  useEffect(() => {
+    if (quota === null) return;
+    const timer = setTimeout(() => void loadQuota(), quotaRefreshDelayMs(quota.resets_at, Date.now()));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quota]);
+
+  // Returning to the visible tab reloads the allowance, unless it was loaded moments ago.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && shouldReloadOnVisible(lastQuotaLoad.current, Date.now())) {
+        void loadQuota();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeId]);
 
@@ -487,5 +525,7 @@ export function useAssistant(homeId: string, csrfToken: string): AssistantState 
     // its card and is still waiting for the person.
   };
 
-  return { entries, sending, now, quota, blockedUntil, send, run, reject, newConversation };
+  const refreshQuota = () => loadQuota();
+
+  return { entries, sending, now, quota, blockedUntil, send, run, reject, newConversation, refreshQuota };
 }

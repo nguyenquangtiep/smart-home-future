@@ -15,6 +15,7 @@ import type {
   StoredPlan,
   StoredPlanStatus,
 } from "../api/types";
+import { dateTimeLabel } from "../governance/format";
 import { IN_PROGRESS_COMMAND_STATUSES } from "./labels";
 
 export const MAX_SUGGESTIONS = 6;
@@ -75,12 +76,82 @@ export function replyHeadline(
   return [planCheckLabel(result.status, role), result.can_run ? "info" : "neutral"];
 }
 
-/** One line about the caller's AI allowance for the assistant, or null when nothing is known. */
+/** Only the day of AI quota is named here: the server's provider day, not the calendar day in Vietnam. */
+const DAY_NAME = "trong ngày AI này";
+
+/**
+ * The sentence that says what the caller can still use, shared by the Assistant panel and the
+ * governance card so both separate the caller's own allowance from what is really available.
+ * "Lượt dùng mô hình" is one provider attempt: a failed call counts, and it is not a saved reply.
+ *   - Demo visitor: own daily allowance, and any shared demo buffer that lowers what is available.
+ *   - Private account: no personal cap; the shared private pool is the only daily limit.
+ */
+export function allowanceSentence(quota: AssistantQuota): string {
+  if (quota.personal_remaining === null) {
+    return `Quỹ AI chung của tài khoản riêng còn ${quota.today.remaining}/${quota.today.limit} lượt dùng mô hình ${DAY_NAME}; bạn đã dùng ${quota.today.used} lượt. Không có hạn mức riêng cho từng tài khoản.`;
+  }
+  if (quota.shared_limited && quota.today.remaining < quota.personal_remaining) {
+    const stopped = quota.today.remaining === 0 ? "Quỹ dùng chung đã hết, nên hiện chưa gửi được yêu cầu mới" : `Hiện chỉ còn ${quota.today.remaining} lượt dùng mô hình do quỹ dùng chung`;
+    return `${stopped}. Lượt riêng của bạn còn ${quota.personal_remaining}/${quota.today.limit} ${DAY_NAME}.`;
+  }
+  return `Lượt dùng mô hình riêng của bạn còn ${quota.today.remaining}/${quota.today.limit} ${DAY_NAME}.`;
+}
+
+/** The per-minute limit is a rolling 60 seconds, not a clock reset, so it is worded apart. */
+export function minuteSentence(quota: AssistantQuota): string {
+  if (quota.minute.remaining === 0) return `đã dùng hết ${quota.minute.limit} lượt trong 60 giây gần nhất, thử lại sau ít phút`;
+  return `tối đa ${quota.minute.limit} lượt trong 60 giây gần nhất`;
+}
+
+/** One line for the Assistant panel, or null when nothing is known. */
 export function quotaLine(quota: AssistantQuota | null): string | null {
   if (quota === null) return null;
   if (!quota.enabled) return "AI nâng cao chưa bật. Lệnh điều khiển đơn giản vẫn hoạt động.";
-  const who = quota.pool === "demo" ? "lượt dùng thử" : "lượt AI";
-  return `Còn ${quota.today.remaining}/${quota.today.limit} ${who} hôm nay · tối đa ${quota.minute.limit} lượt/phút`;
+  return `${allowanceSentence(quota)} · ${minuteSentence(quota)}`;
+}
+
+/**
+ * When the provider day ends, in Vietnam time, from the server's own instant. The server chooses the
+ * provider time zone (shown as configured, never assumed here). The reset restores the allowance; it
+ * does not guarantee that the shared buffers have room again.
+ */
+export function quotaResetLine(quota: AssistantQuota | null): string | null {
+  if (quota === null || !quota.enabled) return null;
+  return `Ngày AI đặt lại lúc ${dateTimeLabel(quota.resets_at)} giờ Việt Nam (mốc theo cấu hình ${quota.timezone}). Sau mốc này hạn mức được tính lại, nhưng quỹ dùng chung có thể vẫn đã hết.`;
+}
+
+/** Wait this long after the reset instant before reloading: absorbs small clock differences. */
+const RESET_MARGIN_MS = 2_000;
+/** Never reload more often than this from the reset timer, even when the clocks disagree. */
+const RESET_MIN_DELAY_MS = 5_000;
+/** A return to the visible tab reloads the allowance only when the last load is at least this old. */
+export const VISIBLE_RELOAD_MIN_GAP_MS = 30_000;
+
+/** Delay until one reload after the server's reset instant (never a polling loop). */
+export function quotaRefreshDelayMs(resetsAt: string, nowMs: number): number {
+  const untilReset = Date.parse(resetsAt) - nowMs;
+  return Math.max(untilReset + RESET_MARGIN_MS, RESET_MIN_DELAY_MS);
+}
+
+/** Whether returning to the visible tab should reload the allowance now. */
+export function shouldReloadOnVisible(lastLoadMs: number, nowMs: number): boolean {
+  return nowMs - lastLoadMs >= VISIBLE_RELOAD_MIN_GAP_MS;
+}
+
+/**
+ * Keeps only the newest of several overlapping requests. A slower, older answer must not overwrite a
+ * newer one: each caller takes a ticket before it asks, and applies the answer only if it is still
+ * the latest ticket.
+ */
+export function latestRequestGate(): { issue: () => number; isLatest: (ticket: number) => boolean } {
+  let issued = 0;
+  return {
+    issue: () => {
+      issued += 1;
+      return issued;
+    },
+    isLatest: (ticket) => ticket === issued,
+  };
 }
 
 export const STEP_OUTCOME_LABEL: Record<StepOutcome, string> = {

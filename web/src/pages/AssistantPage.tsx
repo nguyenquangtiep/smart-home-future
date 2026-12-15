@@ -3,7 +3,7 @@ import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
 import { PreferencesPanel } from "../components/PreferencesPanel";
 import { useHome } from "../home/HomeProvider";
-import { quotaLine, suggestCommands } from "../home/assistantPlan";
+import { quotaLine, quotaResetLine, suggestCommands } from "../home/assistantPlan";
 import { outstandingPlans, useAssistant } from "../home/useAssistant";
 import { useViewportFill } from "../home/useViewportFill";
 import { isNearBottom } from "../home/chatScroll";
@@ -61,6 +61,14 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
     if (active && atBottomRef.current) scrollToLatest(false);
   }, [active]);
 
+  // The allowance is shared with other visitors and other tabs, so reload it when the tab is shown.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) void assistant.refreshQuota();
+    wasActive.current = active;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
   const onThreadScroll = () => {
     const thread = threadRef.current;
     if (thread === null) return;
@@ -112,6 +120,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
   };
 
   const allowance = quotaLine(assistant.quota);
+  const resetLine = quotaResetLine(assistant.quota);
   const quotaEmpty = !(assistant.quota?.enabled && assistant.quota.today.remaining > 0);
   const empty = assistant.entries.length === 0;
 
@@ -253,6 +262,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
               {allowance}
             </span>
           )}
+          {resetLine !== null && <span className="assistant__quota">{resetLine}</span>}
           {blocked && (
             <span className="assistant__quota assistant__quota--empty" role="status">
               Tạm khóa gửi tới khi hết thời gian chờ hạn mức.

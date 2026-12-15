@@ -366,11 +366,21 @@ def test_demo_visitor_quota_holds_across_new_sign_ins(stack: Stack) -> None:
         assert third.json()["detail"]["scope"] == "visitor_day"
         assert "Retry-After" in third.headers
         # A new sign-in is a new session, but the same network keeps the same allowance.
-        again = Visitor(world, "member").plan()
+        second = Visitor(world, "member")
+        again = second.plan()
         assert again.status_code == 429 and again.json()["detail"]["scope"] == "network_day"
         assert provider.calls == 2
         mine = first.get("/ai-quota").json()
         assert mine["pool"] == "demo" and mine["today"] == {"limit": 2, "used": 2, "remaining": 0}
+        # The first session has spent its own daily cap, so that cap is what limits it.
+        assert mine["personal_remaining"] == 0 and mine["shared_limited"] is False
+        # Two sessions on one network: the second session's own use is 0, and the shared network
+        # cap (spent by the first session) is what limits it, not the first session's count.
+        theirs = second.get("/ai-quota")
+        assert theirs.status_code == 200
+        assert theirs.json()["today"] == {"limit": 2, "used": 0, "remaining": 0}
+        assert theirs.json()["personal_remaining"] == 2 and theirs.json()["shared_limited"] is True
+        assert theirs.headers["cache-control"] == "private, no-store"
     finally:
         world.stop()
 

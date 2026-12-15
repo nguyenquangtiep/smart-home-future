@@ -36,6 +36,14 @@ class Allowance(BaseModel):
 
 
 class AssistantQuota(BaseModel):
+    """The caller's own view. ``today.used`` and ``minute.used`` count only the caller's own
+    provider attempts. ``today.remaining`` and ``minute.remaining`` are the effective availability:
+    the smaller of the caller's own allowance and any shared buffer (pool, network, system) that
+    applies. ``personal_remaining`` is the caller's own daily allowance alone, or None when the
+    caller has no personal cap (private accounts share one pool). ``shared_limited`` is True when a
+    shared daily buffer, not the caller's own daily allowance, is what limits ``today.remaining``.
+    It never reflects the per-minute limit."""
+
     enabled: bool
     pool: QuotaPool
     day: date
@@ -43,6 +51,8 @@ class AssistantQuota(BaseModel):
     timezone: str
     today: Allowance
     minute: Allowance
+    personal_remaining: int | None
+    shared_limited: bool
     in_flight: bool
 
 
@@ -125,27 +135,49 @@ def assistant_view(
     counted = _counted(rows)
     today = [row for row in counted if row.quota_day == window.day]
     minute = [row for row in counted if row.created_at > now - MINUTE]
-    pool_left = limits.pool_daily(subject.pool) - sum(1 for r in today if r.pool is subject.pool)
+    pool_today = [row for row in today if row.pool is subject.pool]
+    # "Used" is the caller's own provider attempts only. Shared buffers (pool, network, system)
+    # never add to it; they only limit what is still available.
+    mine_today = [row for row in pool_today if row.subject_key == subject.subject_key]
+    mine_minute = [
+        row for row in minute if row.pool is subject.pool and row.subject_key == subject.subject_key
+    ]
+    pool_day_left = limits.pool_daily(subject.pool) - len(pool_today)
     system_day_left = limits.global_daily - len(today)
     system_minute_left = limits.global_per_minute - len(minute)
 
-    def mine(row: Attempt) -> bool:
-        return row.subject_key == subject.subject_key
-
-    def network(row: Attempt) -> bool:
-        return subject.network_key is not None and row.network_key == subject.network_key
-
     if subject.pool is QuotaPool.DEMO:
-        used_day = max(sum(1 for r in today if mine(r)), sum(1 for r in today if network(r)))
-        used_minute = max(sum(1 for r in minute if mine(r)), sum(1 for r in minute if network(r)))
-        day = _allowance(limits.visitor_daily, used_day, min(pool_left, system_day_left))
-        per_minute = _allowance(limits.visitor_per_minute, used_minute, system_minute_left)
+        net = subject.network_key
+        net_today = [row for row in today if net is not None and row.network_key == net]
+        net_minute = [row for row in minute if net is not None and row.network_key == net]
+        personal_day = limits.visitor_daily - len(mine_today)
+        personal_minute = limits.visitor_per_minute - len(mine_minute)
+        shared_day = min(
+            [pool_day_left, system_day_left]
+            + ([limits.visitor_daily - len(net_today)] if net is not None else [])
+        )
+        shared_minute = min(
+            [system_minute_left]
+            + ([limits.visitor_per_minute - len(net_minute)] if net is not None else [])
+        )
+        day = _allowance(limits.visitor_daily, len(mine_today), min(personal_day, shared_day))
+        per_minute = _allowance(
+            limits.visitor_per_minute, len(mine_minute), min(personal_minute, shared_minute)
+        )
+        personal_remaining: int | None = max(personal_day, 0)
+        # Daily only: a minute-only squeeze is shown by ``minute.remaining`` and is not a daily
+        # shortage of the shared buffers.
+        shared_limited = shared_day < personal_day
     else:
-        used_day = limits.private_daily - pool_left
-        day = _allowance(limits.private_daily, used_day, system_day_left)
-        per_minute = _allowance(limits.global_per_minute, len(minute))
+        # Private accounts share one pool with no per-account cap: the pool is the whole limit.
+        day = _allowance(limits.private_daily, len(mine_today), min(pool_day_left, system_day_left))
+        per_minute = _allowance(limits.global_per_minute, len(mine_minute), system_minute_left)
+        personal_remaining = None
+        shared_limited = True
     busy = any(
-        mine(row) and row.state is AttemptState.IN_FLIGHT and row.created_at > now - STALE_IN_FLIGHT
+        row.subject_key == subject.subject_key
+        and row.state is AttemptState.IN_FLIGHT
+        and row.created_at > now - STALE_IN_FLIGHT
         for row in counted
     )
     return AssistantQuota(
@@ -156,6 +188,8 @@ def assistant_view(
         timezone=limits.timezone,
         today=day if enabled else _allowance(day.limit, day.used, 0),
         minute=per_minute if enabled else _allowance(per_minute.limit, per_minute.used, 0),
+        personal_remaining=personal_remaining,
+        shared_limited=shared_limited,
         in_flight=busy,
     )
 

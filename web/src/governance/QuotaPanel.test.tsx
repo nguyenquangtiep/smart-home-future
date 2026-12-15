@@ -61,7 +61,7 @@ describe("AI quota section", () => {
   it("shows system budgets, both pools, refusals and the reserve to a private owner", () => {
     const html = renderToStaticMarkup(<QuotaBody data={SYSTEM_VIEW} />);
     expect(html).toContain("AI nâng cao đang bật");
-    expect(html).toContain("Lượt gọi hôm nay (toàn hệ thống)");
+    expect(html).toContain("Lượt gọi trong ngày AI (toàn hệ thống)");
     expect(html).toContain("Tài khoản riêng");
     expect(html).toContain("Phiên dùng thử công khai");
     expect(html).toContain("Khách dùng thử hết lượt ngày");

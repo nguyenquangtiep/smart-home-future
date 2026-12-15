@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import type { AssistantQuota, GovernanceSummary } from "../api/types";
+import { allowanceSentence } from "../home/assistantPlan";
 import { dateTimeLabel, formatCount } from "./format";
 
 export interface OverviewWarning {
@@ -49,7 +50,13 @@ export function overviewWarnings(allowance: AssistantQuota | null, summary: Gove
     });
   }
   if (allowance !== null && allowance.enabled && allowance.today.remaining === 0) {
-    warnings.push({ tone: "warning", text: `Đã hết lượt AI hôm nay. Lượt mới đến lúc ${dateTimeLabel(allowance.resets_at)}.` });
+    const reset = `Ngày AI đặt lại lúc ${dateTimeLabel(allowance.resets_at)} giờ Việt Nam`;
+    // A spent shared buffer is not the caller's own spending: say which one ran out. The reset
+    // restores the allowance, but a shared buffer may still be empty, so no immediate promise is made.
+    const text = allowance.shared_limited
+      ? `Quỹ dùng chung đã hết trong ngày AI này, nên chưa gửi được yêu cầu mới. ${reset}; sau mốc đó quỹ có thể vẫn đã hết.`
+      : `Lượt riêng của bạn đã hết trong ngày AI này. ${reset}.`;
+    warnings.push({ tone: "warning", text });
   }
   return warnings;
 }
@@ -58,7 +65,6 @@ export function AssistantOverview({ allowance, summary }: { allowance: Allowance
   const data = allowance.status === "ready" ? allowance.data : null;
   const succeeded = summary?.stored_plan_outcomes.find((row) => row.status === "succeeded")?.count ?? 0;
   const warnings = overviewWarnings(data, summary);
-  const who = data?.pool === "demo" ? "lượt dùng thử" : "lượt AI";
   return (
     <section className="card assistant-overview" aria-labelledby="assistant-overview-title">
       <h2 id="assistant-overview-title" className="visually-hidden">Tổng quan trợ lý AI</h2>
@@ -76,9 +82,7 @@ export function AssistantOverview({ allowance, summary }: { allowance: Allowance
                   {data.enabled ? "AI nâng cao đang bật" : "AI nâng cao chưa bật"}
                 </p>
                 {data.enabled ? (
-                  <p className="assistant-overview__allowance">
-                    Còn <strong className="num">{formatCount(data.today.remaining)}</strong> / {formatCount(data.today.limit)} {who} hôm nay
-                  </p>
+                  <p className="assistant-overview__allowance">{allowanceSentence(data)}</p>
                 ) : null}
               </>
             )}

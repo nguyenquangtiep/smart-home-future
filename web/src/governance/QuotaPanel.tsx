@@ -73,10 +73,11 @@ export function QuotaPanel({ state }: { state: QuotaState }) {
   return (
     <section className="card gov-panel" aria-labelledby="quota-title">
       <header className="gov-panel__head">
-        <h2 id="quota-title">Hạn mức AI hôm nay</h2>
+        <h2 id="quota-title">Hạn mức AI của ngày AI hiện tại</h2>
         <p className="muted small">
-          Mỗi lần gọi nhà cung cấp được giữ chỗ trước khi gửi, kể cả lần gọi lỗi. Ngày hạn mức theo giờ Thái Bình
-          Dương (giờ Google đặt lại hạn mức ngày). Số liệu đọc từ sổ hạn mức, không phải từ Google.
+          Mỗi lần gọi nhà cung cấp được giữ chỗ trước khi gửi, kể cả lần gọi lỗi. Ngày AI do máy chủ xác định theo múi
+          giờ cấu hình của hạn mức, và mốc đặt lại được hiển thị theo giờ Việt Nam. Số liệu đọc từ sổ hạn mức, không
+          phải từ nhà cung cấp.
         </p>
       </header>
       {state.status === "loading" ? <p className="muted small">Đang tải hạn mức…</p> : null}
@@ -103,7 +104,7 @@ export function QuotaBody({ data }: { data: QuotaSummary }) {
       </p>
       {data.system !== null ? (
         <div className="quota-meters" aria-label="Ngân sách hệ thống">
-          <Meter label="Lượt gọi hôm nay (toàn hệ thống)" allowance={data.system.daily} />
+          <Meter label="Lượt gọi trong ngày AI (toàn hệ thống)" allowance={data.system.daily} />
           <Meter label="Lượt gọi trong 60 giây gần nhất" allowance={data.system.minute} />
           <Meter label="Token trong 60 giây gần nhất" allowance={data.system.tokens_minute} />
         </div>
@@ -141,7 +142,7 @@ export function QuotaBody({ data }: { data: QuotaSummary }) {
         </table>
       </div>
       <p className="muted small">
-        Lần gọi nhà cung cấp hôm nay: {formatCount(data.provider_attempts)}. Token ước tính đã giữ chỗ:{" "}
+        Lần gọi nhà cung cấp trong ngày AI: {formatCount(data.provider_attempts)}. Token ước tính đã giữ chỗ:{" "}
         {formatCount(data.pools.reduce((sum, pool) => sum + pool.estimated_tokens, 0))} (chỉ để chặn trước; không phải
         số Google báo cáo).
       </p>

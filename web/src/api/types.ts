@@ -517,8 +517,9 @@ export type QuotaPool = "private" | "demo";
 
 export interface QuotaAllowance {
   limit: number;
+  /** The caller's own provider attempts only (a failed call counts; a refused request does not). */
   used: number;
-  /** The smallest of every budget that applies to the next request; may be below limit - used. */
+  /** Effective availability: the smallest of the caller's own allowance and any shared buffer. */
   remaining: number;
 }
 
@@ -531,6 +532,10 @@ export interface AssistantQuota {
   timezone: string;
   today: QuotaAllowance;
   minute: QuotaAllowance;
+  /** The caller's own allowance alone; null when the caller has no personal cap (private pool). */
+  personal_remaining: number | null;
+  /** True when a shared buffer (pool, network, system), not the caller's own allowance, limits today.remaining. */
+  shared_limited: boolean;
   in_flight: boolean;
 }
 
