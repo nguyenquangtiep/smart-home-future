@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from auth_helpers import ORIGIN, SECOND_HOME, Stack, add_second_home, run
+from guest_view_helpers import assert_guest_view
 from starlette.websockets import WebSocketDisconnect
 from test_auth_api import PASSWORDS, World, email_of
 from test_s2_ws_auth_pg import Mono, closed_with, revalidate, token_of, user_id
@@ -39,7 +40,7 @@ def open_stream(api: Any, home: str = HOME_ID, origin: str = ORIGIN):
     )
 
 
-def test_real_sessions_get_the_same_snapshot_for_every_role(stream_world: World) -> None:
+def test_real_sessions_get_the_expected_snapshot_for_every_role(stream_world: World) -> None:
     devices = {}
     for role in ("owner", "member", "guest"):
         api = stream_world.api(role)
@@ -49,7 +50,10 @@ def test_real_sessions_get_the_same_snapshot_for_every_role(stream_world: World)
             devices[role] = first["data"]["devices"]
             api.post("/api/v1/auth/logout")
             assert closed_with(ws) == (4401, "SESSION_REVOKED")
-    assert devices["owner"] == devices["member"] == devices["guest"]
+    # M-04: owner and member see the same full devices; a guest sees them without the lock and
+    # occupancy readings, and the same device identities, room and placement.
+    assert devices["owner"] == devices["member"]
+    assert_guest_view(devices["guest"], devices["owner"])
     assert stream_world.app.state.hub.connection_count == 0
 
 

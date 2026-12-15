@@ -75,10 +75,11 @@ function Root() {
     return <p className="page-note page-note--error" role="alert">Tài khoản chưa thuộc nhà nào.</p>;
   }
   return (
-    // Keyed by the session's CSRF token and the active home: a new session or a home switch gets a fresh data layer,
-    // so the old realtime socket closes and no state from the previous home or session remains.
+    // Keyed by the session's CSRF token, the active home and the role: a new session, a home switch or a role change
+    // (for example a member demoted to guest) gets a fresh data layer. The old realtime socket closes and no state
+    // from the previous home, session or role remains, so a guest never renders what an owner's snapshot held.
     <HomeProvider
-      key={`${session.csrf_token}:${home.id}`}
+      key={`${session.csrf_token}:${home.id}:${home.role}`}
       homeId={home.id}
       role={home.role}
       csrfToken={session.csrf_token}

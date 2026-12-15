@@ -45,6 +45,19 @@ def role_at_least(role: Role, minimum: Role) -> bool:
     return ROLE_RANK[role] >= ROLE_RANK[minimum]
 
 
+# Private to household members: whether a door is locked and whether anyone is in a room. A guest
+# may still see the device (name, room, placement, connectivity) but never these readings, nor
+# anything derived from them (alerts, timing of their updates). Single rule for every output that
+# leaves the server: REST device views, the realtime snapshot, events and alerts.
+GUEST_PRIVATE_KINDS: frozenset[CapabilityKind] = frozenset(
+    {CapabilityKind.LOCK, CapabilityKind.OCCUPANCY}
+)
+
+
+def is_guest_private(kind: CapabilityKind) -> bool:
+    return kind in GUEST_PRIVATE_KINDS
+
+
 class SafetyClass(StrEnum):
     NORMAL = "normal"
     HIGH_POWER = "high_power"  # water heater, heaters: unattended use is a physical risk

@@ -630,7 +630,7 @@ export function Appliances({ rooms, devices, anchors }: Props & { anchors: Reado
             return (
               <mesh key={device.id} position={wallPoint(0.07, py)}>
                 <boxGeometry args={[0.06, 0.14, 0.06]} />
-                <meshStandardMaterial color={visual.lock === "locked" ? "#15803d" : visual.lock === "unlocked" ? "#b91c1c" : "#6b7280"} emissive={visual.lock === "locked" ? "#15803d" : visual.lock === "unlocked" ? "#b91c1c" : "#000000"} emissiveIntensity={0.6} />
+                <meshStandardMaterial color={visual.lock === "locked" ? "#15803d" : visual.lock === "unlocked" ? "#b91c1c" : visual.lock === "hidden" ? "#9ca3af" : "#6b7280"} emissive={visual.lock === "locked" ? "#15803d" : visual.lock === "unlocked" ? "#b91c1c" : "#000000"} emissiveIntensity={0.6} />
               </mesh>
             );
           case "water_heater":

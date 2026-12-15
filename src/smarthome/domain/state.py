@@ -11,7 +11,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from smarthome.domain.capabilities import CapabilityKind, CommandValue
+from smarthome.domain.capabilities import CapabilityKind, CommandValue, Role, is_guest_private
 from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.models import Device, Placement
 
@@ -73,6 +73,26 @@ class DeviceView(BaseModel):
     connectivity: Connectivity
     last_seen: datetime | None
     capabilities: list[CapabilityView]
+
+
+def guest_view(view: DeviceView) -> DeviceView:
+    """What a guest may see of a device. A device with a private reading (door lock, occupancy)
+    loses those capabilities entirely, so no "unknown" placeholder is shown in their place, and its
+    ``last_seen`` is cleared because that timestamp moves with the private reports. Identity, room,
+    placement and connectivity stay, so the floor plan keeps its geometry."""
+    if not any(is_guest_private(cap.kind) for cap in view.capabilities):
+        return view
+    return view.model_copy(
+        update={
+            "capabilities": [cap for cap in view.capabilities if not is_guest_private(cap.kind)],
+            "last_seen": None,
+        }
+    )
+
+
+def view_for_role(role: Role, view: DeviceView) -> DeviceView:
+    """The device view one role may read. Owners and members get the full view."""
+    return guest_view(view) if role is Role.GUEST else view
 
 
 def _age_s(now: datetime, obs: Observation) -> float:

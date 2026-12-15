@@ -3,7 +3,7 @@ import { Blinds, Droplets, Flame, Lightbulb, Lock, Snowflake, Star, Thermometer,
 import type { DeviceView } from "../api/types";
 import { ApiError } from "../api/client";
 import { useHome } from "../home/HomeProvider";
-import { capabilityText, primaryCapability } from "../home/deviceView";
+import { primaryCapability, readingStatus, readingText } from "../home/deviceView";
 import { quickToggleCapability } from "../home/quickControl";
 import { COMMAND_STATUS_LABEL, reasonText } from "../home/labels";
 import { StatusBadge } from "./StatusBadge";
@@ -59,7 +59,7 @@ export function DeviceCard({
   const { role, submitCommand } = useHome();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const main = primaryCapability(device);
+  const status = readingStatus(device);
   const offline = device.connectivity === "offline";
   const toggle = quickToggleCapability(device, role);
   const on = toggle?.value === true;
@@ -98,12 +98,12 @@ export function DeviceCard({
         </span>
         <span className="device-card__text">
           <span className="device-card__name">{displayName ?? device.name}</span>
-          <span className="device-card__value">{main !== undefined ? capabilityText(main) : "Chưa có số liệu"}</span>
+          <span className="device-card__value">{readingText(device)}</span>
           {showRoom && <span className="device-card__room">{roomName}</span>}
         </span>
       </button>
       <div className="device-card__footer">
-        {offline ? <StatusBadge status="offline" /> : main !== undefined && <StatusBadge status={main.status} />}
+        {status !== null && <StatusBadge status={status} />}
         {onToggleFavorite !== undefined && (
           <button
             type="button"

@@ -1,7 +1,7 @@
 import type { DeviceView, HomeSummary } from "../api/types";
 import { houseBounds } from "../twin/cameraViews";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
-import { primaryCapability, capabilityText } from "../home/deviceView";
+import { readingStatus, readingText } from "../home/deviceView";
 import { isLitLight } from "../twin/deviceVisual";
 
 interface Props {
@@ -44,14 +44,13 @@ export function FloorPlan2D({ home, devices, selectedId, onSelect, onFocusRoom }
       })}
       {placed.map((device) => {
           const [x, , z] = device.placement?.position ?? [0, 0, 0];
-          const status = device.connectivity === "offline" ? "offline" : (primaryCapability(device)?.status ?? "unknown");
-          const main = primaryCapability(device);
-          const label = `${device.name}: ${main !== undefined ? capabilityText(main) : "Chưa có số liệu"}, ${DISPLAY_STATUS_LABEL[status]}`;
+          const status = readingStatus(device);
+          const label = `${device.name}: ${readingText(device)}${status !== null ? `, ${DISPLAY_STATUS_LABEL[status]}` : ""}`;
           return (
             <button
               key={device.id}
               type="button"
-              className={`plan__device plan__device--${status}${isLitLight(device) ? " plan__device--lit" : ""}${device.id === selectedId ? " plan__device--selected" : ""}`}
+              className={`plan__device plan__device--${status ?? "hidden"}${isLitLight(device) ? " plan__device--lit" : ""}${device.id === selectedId ? " plan__device--selected" : ""}`}
               style={{ left: `${left(x)}%`, top: `${top(z)}%` }}
               aria-label={label}
               aria-pressed={device.id === selectedId}
@@ -63,8 +62,7 @@ export function FloorPlan2D({ home, devices, selectedId, onSelect, onFocusRoom }
     </div>
     <ul className="plan__list" aria-label="Danh sách thiết bị trên sơ đồ">
       {placed.map((device) => {
-        const main = primaryCapability(device);
-        const status = device.connectivity === "offline" ? "offline" : (main?.status ?? "unknown");
+        const status = readingStatus(device);
         return (
           <li key={device.id}>
             <button
@@ -74,8 +72,8 @@ export function FloorPlan2D({ home, devices, selectedId, onSelect, onFocusRoom }
               onClick={() => onSelect(device.id)}
             >
               <span className="plan__list-name">{device.name}</span>
-              <span className="plan__list-value">{main !== undefined ? capabilityText(main) : "Chưa có số liệu"}</span>
-              <span className={`badge badge--${status}`}>{DISPLAY_STATUS_LABEL[status]}</span>
+              <span className="plan__list-value">{readingText(device)}</span>
+              {status !== null && <span className={`badge badge--${status}`}>{DISPLAY_STATUS_LABEL[status]}</span>}
             </button>
           </li>
         );

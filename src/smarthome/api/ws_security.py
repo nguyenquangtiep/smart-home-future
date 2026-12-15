@@ -944,7 +944,8 @@ def attach_authorized(hub: EventHub, authorization: WsAuthorization) -> Attachme
     must call ``authorize()`` again after every await and before sending the snapshot."""
     authorization.authorize()
     context = authorization.context
-    # Guests get the filtered stream: no household command activity (see hub.guest_visible).
+    # Guests get the filtered stream: no household command activity, no private device readings
+    # (see hub.restricted_snapshot_data and hub._guest_event_data).
     attachment = hub.attach(
         context.home_id, context.session_key, restricted=context.role is Role.GUEST
     )

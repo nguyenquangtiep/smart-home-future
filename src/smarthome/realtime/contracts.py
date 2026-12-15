@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from smarthome.control.commands import CommandStatus, Verification
-from smarthome.domain.capabilities import CapabilityKind
+from smarthome.domain.capabilities import CapabilityKind, is_guest_private
 from smarthome.domain.evidence import EvidenceQuality
 from smarthome.domain.state import Connectivity, DisplayStatus, Source
 
@@ -69,6 +69,25 @@ class DeviceView(PublicModel):
     connectivity: Connectivity
     last_seen: datetime | None
     capabilities: Annotated[tuple[CapabilityView, ...], Field(max_length=32)]
+
+
+def has_private_reading(view: DeviceView) -> bool:
+    """Door-lock or occupancy reading: hidden from guests (GUEST_PRIVATE_KINDS)."""
+    return any(is_guest_private(cap.kind) for cap in view.capabilities)
+
+
+def guest_device_view(view: DeviceView) -> DeviceView:
+    """Guest representation of a realtime device view; same rule as domain.state.guest_view."""
+    if not has_private_reading(view):
+        return view
+    return view.model_copy(
+        update={
+            "capabilities": tuple(
+                cap for cap in view.capabilities if not is_guest_private(cap.kind)
+            ),
+            "last_seen": None,
+        }
+    )
 
 
 class CommandSummary(PublicModel):

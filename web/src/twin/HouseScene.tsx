@@ -3,8 +3,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Html, OrbitControls } from "@react-three/drei";
 import { Vector3 } from "three";
 import { Blinds, Flame, Lightbulb, Lock, Snowflake, Thermometer, Tv, type LucideIcon } from "lucide-react";
-import type { DeviceView, DisplayStatus, HomeSummary } from "../api/types";
-import { primaryCapability, capabilityText } from "../home/deviceView";
+import type { DeviceView, HomeSummary } from "../api/types";
+import { readingStatus, readingText } from "../home/deviceView";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { Appliances, Architecture, Furniture } from "./Apartment";
 import { visualAnchors } from "./anchors";
@@ -29,11 +29,6 @@ const CLASH_PIXELS = 26;
 /** A room name is hidden when a visible hotspot centre is within this distance of its box. */
 const LABEL_CLEARANCE_PIXELS = 18;
 
-/** Hotspot tone comes from the backend display status: a pending command is never drawn as done. */
-function hotspotStatus(device: DeviceView): DisplayStatus {
-  if (device.connectivity === "offline") return "offline";
-  return primaryCapability(device)?.status ?? "unknown";
-}
 
 type OrbitControlsRef = ComponentRef<typeof OrbitControls>;
 
@@ -262,9 +257,9 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
           const Icon = ICON[device.type] ?? Thermometer;
           const selected = device.id === selectedId;
           const hovered = device.id === hoveredId;
-          const status = hotspotStatus(device);
-          const main = primaryCapability(device);
-          const label = `${device.name}: ${main !== undefined ? capabilityText(main) : "Chưa có số liệu"}, ${DISPLAY_STATUS_LABEL[status]}`;
+          // Hotspot tone comes from the backend display status: a pending command is never drawn as done.
+          const status = readingStatus(device);
+          const label = `${device.name}: ${readingText(device)}${status !== null ? `, ${DISPLAY_STATUS_LABEL[status]}` : ""}`;
           return (
             <Html
               key={device.id}
@@ -279,7 +274,7 @@ export function HouseScene({ home, devices, selectedId, active, view, viewToken,
                   else hotspotNodes.current.delete(device.id);
                 }}
                 type="button"
-                className={`hotspot hotspot--${status}${isLitLight(device) ? " hotspot--lit" : ""}${selected ? " hotspot--selected" : ""}`}
+                className={`hotspot hotspot--${status ?? "hidden"}${isLitLight(device) ? " hotspot--lit" : ""}${selected ? " hotspot--selected" : ""}`}
                 aria-label={label}
                 aria-pressed={selected}
                 title={label}

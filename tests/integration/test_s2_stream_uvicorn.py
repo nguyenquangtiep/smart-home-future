@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+from guest_view_helpers import assert_guest_view
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
@@ -167,8 +168,10 @@ def test_handshake_negotiates_subprotocol_without_compression_and_snapshot_comes
                 first = json.loads(await ws.recv())
                 assert first["type"] == "snapshot" and first["home_id"] == HOME_ID
                 snapshots[user] = first["data"]["devices"]
-        # The same minimal read DTOs for every role of the home.
-        assert snapshots["user-owner"] == snapshots["user-member"] == snapshots["user-guest"]
+        # Members and owners get the same full read DTOs; a guest gets the same devices without the
+        # private door-lock and occupancy readings (M-04).
+        assert snapshots["user-owner"] == snapshots["user-member"]
+        assert_guest_view(snapshots["user-guest"], snapshots["user-owner"])
         dumped = json.dumps(snapshots)
         for secret in ("session", "csrf", "password", "actor_id", "idempotency"):
             assert secret not in dumped

@@ -34,13 +34,17 @@ from smarthome.realtime.alerts import AlertBook
 from smarthome.realtime.contracts import (
     AlertData,
     AlertSummary,
+    CommandData,
     CommandEvent,
     CommandSummary,
+    DeviceData,
     DeviceEvent,
     DeviceView,
     SafetyEvent,
     Snapshot,
     SnapshotData,
+    guest_device_view,
+    has_private_reading,
 )
 from smarthome.realtime.limits import (
     MAX_SEQ,
@@ -64,23 +68,30 @@ _EVENT_MODELS = {
 }
 
 
-def guest_visible(event_type: str, data: object) -> bool:
-    """Household command activity is hidden from guests: command updates and the alerts that
-    belong to a command. Device states stay visible."""
-    if event_type == "command.updated":
-        return False
-    if event_type == "safety.alert":
-        return getattr(getattr(data, "alert", None), "command_id", None) is None
-    return True
+def private_device_ids(devices: Iterable[DeviceView]) -> frozenset[str]:
+    """Devices whose lock or occupancy reading guests may not see."""
+    return frozenset(device.id for device in devices if has_private_reading(device))
+
+
+def guest_visible_alert(alert: AlertSummary, private: frozenset[str]) -> bool:
+    """Command alerts are household activity, and an alert about a private device reveals its
+    state (for example an unverifiable lock reading). Both stay with members and owners."""
+    return alert.command_id is None and alert.device_id not in private
 
 
 def restricted_snapshot_data(data: SnapshotData) -> SnapshotData:
+    """Guest snapshot: no command activity, private readings removed, public device views kept."""
+    private = private_device_ids(data.devices)
     return data.model_copy(
         update={
+            "devices": tuple(guest_device_view(device) for device in data.devices),
             "active_commands": (),
-            "alerts": tuple(alert for alert in data.alerts if alert.command_id is None),
+            "alerts": tuple(alert for alert in data.alerts if guest_visible_alert(alert, private)),
         }
     )
+
+
+PublicEventData = DeviceData | CommandData | AlertData
 
 
 def _encode(
@@ -150,6 +161,9 @@ class _Home:
     generation: int = 0  # capture generation the projection is consistent with
     projection: HomeProjection | None = None
     alerts: AlertBook | None = None  # kept across resets for alerts that cannot be re-derived
+    # Guest view of each device as last published. A change that guests cannot see (a lock or
+    # occupancy report) then produces no guest event, so its timing does not leak.
+    guest_devices: dict[str, DeviceView] = field(default_factory=dict)
     routing: dict[int, Subscription] = field(default_factory=dict)
     registered: int = 0
 
@@ -444,6 +458,7 @@ class EventHub:
         home.projection = proj
         home.alerts = None
         home.generation = generation
+        home.guest_devices = {view.id: guest_device_view(view) for view in proj.devices.values()}
         home.state = HomeState.READY
         home.reason = "READY"
         return True
@@ -545,13 +560,14 @@ class EventHub:
             if len(frame) > self.limits.event_max_bytes:
                 raise EventTooLargeError("event exceeds the per-event byte limit")
             proj.seq = seq
+            guest_data = self._guest_event_data(home, data)
             for sub in list(home.routing.values()):
                 if sub.restricted:
-                    if not guest_visible(event_type, data):
+                    if guest_data is None:
                         continue
                     guest_seq = sub.next_restricted_seq()
                     guest_frame = _encode(
-                        event_type, home.home_id, proj.stream_id, guest_seq, at, data
+                        event_type, home.home_id, proj.stream_id, guest_seq, at, guest_data
                     )
                     if not sub.offer(guest_seq, guest_frame):
                         sub.close(CloseReason.RESYNC_REQUIRED)
@@ -561,3 +577,21 @@ class EventHub:
                     # Never drop one event and continue: remove from routing at once.
                     sub.close(CloseReason.RESYNC_REQUIRED)
                     del home.routing[sub.id]
+
+    def _guest_event_data(self, home: _Home, data: PublicEventData) -> PublicEventData | None:
+        """The payload a guest may receive for this event, or None when guests get nothing.
+
+        Called for every published event, guest subscribers or not, so ``home.guest_devices``
+        stays the guest view of the projection. A device event is sent to guests only when that
+        guest view changed; a full-view change that only touches a private reading is silent.
+        Command updates are never sent to guests."""
+        if isinstance(data, AlertData):
+            assert home.projection is not None
+            private = private_device_ids(home.projection.devices.values())
+            return data if guest_visible_alert(data.alert, private) else None
+        if isinstance(data, DeviceData):
+            guest_device = guest_device_view(data.device)
+            changed = home.guest_devices.get(guest_device.id) != guest_device
+            home.guest_devices[guest_device.id] = guest_device
+            return DeviceData(device=guest_device) if changed else None
+        return None

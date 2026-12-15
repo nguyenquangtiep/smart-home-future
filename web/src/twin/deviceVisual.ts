@@ -13,7 +13,11 @@ export interface DeviceVisual {
   tvOn: boolean;
   acOn: boolean;
   heaterOn: boolean;
-  lock: "locked" | "unlocked" | "unknown";
+  /**
+   * "hidden": the device has no lock reading at all (a guest never receives one). It is drawn neutral, not as
+   * "unknown", so the 3D model does not suggest that the lock state is missing or unverified.
+   */
+  lock: "locked" | "unlocked" | "unknown" | "hidden";
   /** A command for this device is waiting for verification: draw the pending mark, not a result. */
   pending: boolean;
   offline: boolean;
@@ -45,7 +49,7 @@ export function deviceVisual(device: DeviceView): DeviceVisual {
     tvOn: onState(device),
     acOn: onState(device),
     heaterOn: onState(device),
-    lock: lockValue === "locked" || lockValue === "unlocked" ? lockValue : "unknown",
+    lock: lock === undefined ? "hidden" : lockValue === "locked" || lockValue === "unlocked" ? lockValue : "unknown",
     pending: device.capabilities.some((c) => c.status === "pending"),
     offline: device.connectivity === "offline",
   };

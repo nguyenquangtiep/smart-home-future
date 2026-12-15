@@ -28,7 +28,7 @@ from smarthome.control.history import (
 from smarthome.control.policy import Actor, CommandRequest
 from smarthome.domain.capabilities import Role, role_at_least
 from smarthome.domain.models import Home
-from smarthome.domain.state import DeviceView
+from smarthome.domain.state import DeviceView, view_for_role
 
 router = APIRouter(prefix="/api/v1/homes/{home_id}", tags=["homes"])
 
@@ -78,7 +78,10 @@ def _not_found(exc: NotFoundError) -> HTTPException:
 @router.get("", response_model=HomeResponse)
 def get_home(home_id: str, actor: ActorDep, control: ControlDep) -> HomeResponse:
     home = control.home(actor.home_id)
-    return HomeResponse(home=home, devices=[control.view(d) for d in control.home_devices(home.id)])
+    return HomeResponse(
+        home=home,
+        devices=[view_for_role(actor.role, control.view(d)) for d in control.home_devices(home.id)],
+    )
 
 
 @router.get("/commands", response_model=list[CommandRecord])
@@ -143,13 +146,14 @@ async def command_history(
 
 @router.get("/devices", response_model=list[DeviceView])
 def list_devices(home_id: str, actor: ActorDep, control: ControlDep) -> list[DeviceView]:
-    return [control.view(d) for d in control.home_devices(actor.home_id)]
+    return [view_for_role(actor.role, control.view(d)) for d in control.home_devices(actor.home_id)]
 
 
 @router.get("/devices/{device_id}", response_model=DeviceView)
 def get_device(home_id: str, device_id: str, actor: ActorDep, control: ControlDep) -> DeviceView:
     try:
-        return control.view(control.device_in_home(actor.home_id, device_id))
+        device = control.device_in_home(actor.home_id, device_id)
+        return view_for_role(actor.role, control.view(device))
     except NotFoundError as exc:
         raise _not_found(exc) from None
 
