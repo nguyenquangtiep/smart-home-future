@@ -5,7 +5,6 @@ import { useFavorites } from "../home/useFavorites";
 import { primaryCapability } from "../home/deviceView";
 import { DISPLAY_STATUS_LABEL } from "../home/labels";
 import { DeviceCard } from "../components/DeviceCard";
-import { shortDeviceName } from "../home/deviceNames";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { StatusStrip } from "../components/StatusStrip";
 import { ActivityFeed } from "../components/ActivityFeed";
@@ -126,7 +125,6 @@ export function DashboardPage() {
                     key={device.id}
                     device={device}
                     roomName={group.name}
-                    displayName={shortDeviceName(device.name, group.name)}
                     showRoom={false}
                     selected={device.id === selectedId}
                     favorite={false}

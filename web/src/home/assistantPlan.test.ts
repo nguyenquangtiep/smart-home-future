@@ -242,6 +242,22 @@ describe("honest outcome wording", () => {
     expect(planOutcome(plan({ status: "expired" })).text).toContain("Chưa chạy lệnh nào");
     expect(planOutcome(plan({ status: "rejected" })).text).toContain("Chưa chạy lệnh nào");
   });
+
+  // L-04: a stored "rejected" plan does not record who stopped it (the creator's own withdrawal, a replacement, or
+  // another person), so the text states only that the plan stopped and nothing ran. No "Bạn đã hủy" claim.
+  it("states only that a stopped plan did not run, whoever it was created by", () => {
+    for (const createdBy of ["user-member", "user-owner"]) {
+      const stopped = plan({ status: "rejected", created_by: createdBy, approved_by: null });
+      expect(planOutcome(stopped).text).toBe("Kế hoạch đã dừng. Chưa chạy lệnh nào.");
+      expect(planOutcome(stopped).text).not.toContain("Bạn");
+      expect(planHeadline(stopped, planProgress(stopped, {})).label).toBe("Đã dừng");
+    }
+  });
+
+  it("states the same neutral outcome after an approval, without naming a cause", () => {
+    const stopped = plan({ status: "rejected", created_by: "user-member", approved_by: "user-owner" });
+    expect(planOutcome(stopped).text).toBe("Kế hoạch đã dừng. Chưa chạy lệnh nào.");
+  });
 });
 
 describe("suggestions", () => {

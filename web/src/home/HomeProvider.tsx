@@ -15,6 +15,7 @@ import {
   fromSummary,
   isRetryableTrackError,
   isTerminal,
+  pollDelayMs,
   sortedHistory,
   trackRetryDelayMs,
   upsert,
@@ -28,8 +29,10 @@ export const STREAM_SUBPROTOCOL = "smarthome.realtime.v1";
 const AUTH_REVOKED_CLOSE = 4401;
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
-const POLL_INTERVAL_MS = 2000;
-const POLL_MAX_ATTEMPTS = 60;
+/** How often the poller checks which pending commands are due. Each command waits its own backoff (pollDelayMs). */
+const POLL_TICK_MS = 2000;
+/** Polls per pending command before the page stops asking; about 5 minutes with the backoff above. */
+const POLL_MAX_ATTEMPTS = 24;
 
 export interface HomeContextValue {
   home: HomeSummary;
@@ -230,14 +233,18 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
     [loadTrackedCommand],
   );
 
-  const pollAttempts = useRef<Record<string, number>>({});
+  // Pending commands are polled with a bounded backoff (2 s, 4 s, 8 s, then 16 s). The realtime stream carries the
+  // same updates and is merged above; polling stays as the fallback for a stream that is down or late, and it stops
+  // after POLL_MAX_ATTEMPTS, so a lost command never polls forever and its last known status stays visible.
+  const pollState = useRef<Record<string, { polls: number; nextAt: number }>>({});
   useEffect(() => {
     const timer = setInterval(() => {
+      const now = Date.now();
       for (const command of Object.values(mergedCommands)) {
         if (isTerminal(command)) continue;
-        const attempts = pollAttempts.current[command.id] ?? 0;
-        if (attempts >= POLL_MAX_ATTEMPTS) continue;
-        pollAttempts.current[command.id] = attempts + 1;
+        const state = pollState.current[command.id] ?? { polls: 0, nextAt: 0 };
+        if (state.polls >= POLL_MAX_ATTEMPTS || now < state.nextAt) continue;
+        pollState.current[command.id] = { polls: state.polls + 1, nextAt: now + pollDelayMs(state.polls) };
         apiRequest<CommandRecord>(`/api/v1/homes/${homeId}/commands/${command.id}`)
           .then((record) => {
             if (!belongsToHome(record, homeId)) return;
@@ -246,7 +253,7 @@ export function HomeProvider({ homeId, role, csrfToken, onSessionLost, children 
           })
           .catch(handleError);
       }
-    }, POLL_INTERVAL_MS);
+    }, POLL_TICK_MS);
     return () => clearInterval(timer);
   }, [mergedCommands, homeId, handleError, loadHome]);
 

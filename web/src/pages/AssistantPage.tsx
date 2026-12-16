@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, 
 import { ArrowDown, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { PlanCard } from "../components/PlanCard";
 import { PreferencesPanel } from "../components/PreferencesPanel";
+import { QuotaDetail } from "../components/QuotaDetail";
 import { useHome } from "../home/HomeProvider";
 import { quotaDetailLines, quotaLine, quotaView, quotaWaitNote, suggestCommands } from "../home/assistantPlan";
 import { outstandingPlans, useAssistant } from "../home/useAssistant";
@@ -254,17 +255,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
             <Send size={16} aria-hidden="true" /> <span className="assistant__send-text">Gửi</span>
           </button>
         </form>
-        {detailLines.length > 0 && (
-          <details className="assistant__quota-detail">
-            <summary>Chi tiết hạn mức</summary>
-            <ul>
-              {detailLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <p className="assistant__meta">
+        <div className="assistant__meta">
           {allowance !== null && (
             <span
               className={quotaEmpty ? "assistant__quota assistant__quota--empty" : "assistant__quota"}
@@ -273,6 +264,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
               {allowance}
             </span>
           )}
+          {detailLines.length > 0 && <QuotaDetail lines={detailLines} />}
           {waitNote !== null && <span className="assistant__quota assistant__quota--empty">{waitNote}</span>}
           {blocked && (
             <span className="assistant__quota assistant__quota--empty" role="status">
@@ -280,7 +272,7 @@ export function AssistantPage({ active, onOpenHistory }: Props) {
             </span>
           )}
           <span className="assistant__privacy">Cuộc trò chuyện chỉ có trong phiên này và mất khi tải lại trang.</span>
-        </p>
+        </div>
       </div>
     </div>
   );

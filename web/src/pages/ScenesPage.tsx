@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { CapabilityKind, CommandValue, DeviceView, Scene, SceneRun, SceneStep } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useHome } from "../home/HomeProvider";
-import { CAPABILITY_LABEL, formatValue } from "../home/labels";
+import { CAPABILITY_LABEL, commandText } from "../home/labels";
 import {
   MAX_SCENE_STEPS,
   RUN_STATUS_LABEL,
@@ -87,9 +87,8 @@ export function ScenesPage() {
               Không tải được cảnh. <button type="button" className="link-button" onClick={scenes.reload}>Thử lại</button>
             </p>
           )}
-          {scenes.status === "ready" && scenes.scenes.length === 0 && (
-            <p className="page-note">Chưa có cảnh nào.{canEdit ? " Bấm “Tạo cảnh” để bắt đầu." : ""}</p>
-          )}
+          {/* L-08: the header's "Tạo cảnh" button is the one create control; the empty note only states the situation. */}
+          {scenes.status === "ready" && scenes.scenes.length === 0 && <p className="page-note">Chưa có cảnh nào.</p>}
           <ul className="scene-cards">
             {scenes.scenes.map((scene) => (
               <li key={scene.id} className={scene.id === selectedId ? "scene-row scene-row--active" : "scene-row"}>
@@ -196,7 +195,7 @@ function SceneDetail({
             <span className="scene-step__index">{index + 1}</span>
             <span className="scene-step__device">{deviceName(devices, step.device_id)}</span>
             <span className="scene-step__action">
-              {CAPABILITY_LABEL[step.capability]}: {formatValue(step.capability, step.value)}
+              {commandText(step.capability, step.value, ": ")}
             </span>
           </li>
         ))}

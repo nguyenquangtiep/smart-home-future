@@ -21,7 +21,7 @@ import {
 import type { ReplyEntry, RunOptions } from "../home/useAssistant";
 import { useHome } from "../home/HomeProvider";
 import type { TrackedCommand } from "../home/commandTracking";
-import { CAPABILITY_LABEL, VERIFICATION_LABEL, formatValue, reasonText } from "../home/labels";
+import { CAPABILITY_LABEL, VERIFICATION_LABEL, commandText, formatValue, reasonText } from "../home/labels";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const TONE_CLASS: Record<Tone, string> = {
@@ -330,7 +330,7 @@ export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onRej
         <ConfirmDialog
           title="Xác nhận thao tác nhạy cảm?"
           body={`Bạn sắp thực hiện: ${sensitiveSteps
-            .map((step) => `${step.device_name ?? step.device_id} — ${CAPABILITY_LABEL[step.capability]}: ${formatValue(step.capability, step.value)}`)
+            .map((step) => `${step.device_name ?? step.device_id} — ${commandText(step.capability, step.value, ": ")}`)
             .join("; ")}. Hệ thống kiểm tra lại quyền và trạng thái thiết bị trước khi gửi lệnh.`}
           confirmLabel="Xác nhận và thực hiện"
           onCancel={() => setConfirming(false)}
@@ -348,7 +348,7 @@ export function PlanCard({ entry, role, now, outstanding, isLatest, onRun, onRej
 function actionLine(steps: { device_id: string; device_name?: string | null; capability: CheckedStep["capability"]; value: CheckedStep["value"] }[]): string {
   if (steps.length === 0) return "không có thao tác";
   return steps
-    .map((step) => `${step.device_name ?? step.device_id} — ${CAPABILITY_LABEL[step.capability]}: ${formatValue(step.capability, step.value)}`)
+    .map((step) => `${step.device_name ?? step.device_id} — ${commandText(step.capability, step.value, ": ")}`)
     .join("; ");
 }
 

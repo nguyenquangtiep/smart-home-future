@@ -130,37 +130,40 @@ class PostgresCommandStore:
         def tx(conn: psycopg.Connection[dict[str, Any]]) -> IdempotencyHit | None:
             key = record.idempotency_key
             if key is not None:
-                scope = (record.home_id, record.actor_id, key)
-                inserted = conn.execute(
-                    "INSERT INTO idempotency_keys"
-                    " (home_id, actor_id, key, fingerprint, command_id, expires_at)"
-                    " VALUES (%s, %s, %s, %s, %s, %s)"
-                    " ON CONFLICT DO NOTHING RETURNING 1",
-                    (*scope, fingerprint, record.id, key_expires_at),
-                ).fetchone()
-                if inserted is None:
-                    # Key exists. Concurrent creators block on the unique index above until
-                    # the first commits, so this row is the committed reservation.
-                    row = conn.execute(
-                        "SELECT fingerprint, command_id, expires_at FROM idempotency_keys"
-                        " WHERE home_id = %s AND actor_id = %s AND key = %s FOR UPDATE",
-                        scope,
-                    ).fetchone()
-                    assert row is not None
-                    if row["expires_at"] > now:
-                        existing = _get(conn, row["command_id"])
-                        assert existing is not None
-                        return IdempotencyHit(record=existing, fingerprint=row["fingerprint"])
-                    conn.execute(
-                        "UPDATE idempotency_keys SET fingerprint = %s, command_id = %s,"
-                        " expires_at = %s WHERE home_id = %s AND actor_id = %s AND key = %s",
-                        (fingerprint, record.id, key_expires_at, *scope),
-                    )
+                hit = _reserve_key(
+                    conn,
+                    record.home_id,
+                    record.actor_id,
+                    key,
+                    fingerprint,
+                    record.id,
+                    key_expires_at,
+                    now,
+                )
+                if hit is not None:
+                    return hit
             conn.execute(
                 f"INSERT INTO commands ({_COLUMNS}) VALUES ({', '.join(['%s'] * 20)})",
                 _params(record),
             )
             return None
+
+        return await self._run(tx)
+
+    async def bind_key(
+        self,
+        home_id: str,
+        actor_id: str,
+        key: str,
+        fingerprint: str,
+        command_id: str,
+        key_expires_at: datetime,
+        now: datetime,
+    ) -> IdempotencyHit | None:
+        def tx(conn: psycopg.Connection[dict[str, Any]]) -> IdempotencyHit | None:
+            return _reserve_key(
+                conn, home_id, actor_id, key, fingerprint, command_id, key_expires_at, now
+            )
 
         return await self._run(tx)
 
@@ -366,6 +369,48 @@ def _try_instance_lock(conn: psycopg.Connection[dict[str, Any]]) -> bool:
 def _get(conn: psycopg.Connection[dict[str, Any]], command_id: str) -> CommandRecord | None:
     row = conn.execute(f"SELECT {_COLUMNS} FROM commands WHERE id = %s", (command_id,)).fetchone()
     return _record(row) if row else None
+
+
+def _reserve_key(
+    conn: psycopg.Connection[dict[str, Any]],
+    home_id: str,
+    actor_id: str,
+    key: str,
+    fingerprint: str,
+    command_id: str,
+    key_expires_at: datetime | None,
+    now: datetime,
+) -> IdempotencyHit | None:
+    """Bind ``key`` in its scope to ``command_id``. Returns None when bound. When an unexpired
+    binding already exists, returns it instead and changes nothing; an expired one is rebound."""
+    scope = (home_id, actor_id, key)
+    inserted = conn.execute(
+        "INSERT INTO idempotency_keys"
+        " (home_id, actor_id, key, fingerprint, command_id, expires_at)"
+        " VALUES (%s, %s, %s, %s, %s, %s)"
+        " ON CONFLICT DO NOTHING RETURNING 1",
+        (*scope, fingerprint, command_id, key_expires_at),
+    ).fetchone()
+    if inserted is not None:
+        return None
+    # Key exists. Concurrent creators block on the unique index above until the first commits,
+    # so this row is the committed reservation.
+    row = conn.execute(
+        "SELECT fingerprint, command_id, expires_at FROM idempotency_keys"
+        " WHERE home_id = %s AND actor_id = %s AND key = %s FOR UPDATE",
+        scope,
+    ).fetchone()
+    assert row is not None
+    if row["expires_at"] > now:
+        existing = _get(conn, row["command_id"])
+        assert existing is not None
+        return IdempotencyHit(record=existing, fingerprint=row["fingerprint"])
+    conn.execute(
+        "UPDATE idempotency_keys SET fingerprint = %s, command_id = %s,"
+        " expires_at = %s WHERE home_id = %s AND actor_id = %s AND key = %s",
+        (fingerprint, command_id, key_expires_at, *scope),
+    )
+    return None
 
 
 def _history_filter(home_id: str, query: CommandHistoryQuery) -> tuple[str, list[object]]:

@@ -39,6 +39,24 @@ class MemoryCommandStore:
         self._commands[record.id] = record.model_copy(deep=True)
         return None
 
+    async def bind_key(
+        self,
+        home_id: str,
+        actor_id: str,
+        key: str,
+        fingerprint: str,
+        command_id: str,
+        key_expires_at: datetime,
+        now: datetime,
+    ) -> IdempotencyHit | None:
+        scope = (home_id, actor_id, key)
+        entry = self._keys.get(scope)
+        if entry is not None and entry[2] > now:
+            fp, bound_id, _ = entry
+            return IdempotencyHit(record=self._copy(bound_id), fingerprint=fp)
+        self._keys[scope] = (fingerprint, command_id, key_expires_at)
+        return None
+
     async def save(self, record: CommandRecord, expected: CommandStatus | None = None) -> None:
         stored = self._commands.get(record.id)
         if stored is not None:

@@ -1,16 +1,7 @@
-import type { CapabilityKind } from "../api/types";
 import { useHome } from "../home/HomeProvider";
 import { isTerminal } from "../home/commandTracking";
-import { formatValue } from "../home/labels";
+import { homeReading } from "../home/deviceView";
 
-/** First reported value of a sensor kind across all devices, or null when nothing has reported. */
-function reading(devices: ReturnType<typeof useHome>["devices"], kind: CapabilityKind): string | null {
-  for (const device of devices) {
-    const c = device.capabilities.find((x) => x.kind === kind && x.value !== null);
-    if (c !== undefined) return formatValue(kind, c.value);
-  }
-  return null;
-}
 
 interface Tile {
   key: string;
@@ -26,9 +17,10 @@ export function StatusStrip() {
   const { devices, commands, alerts } = useHome();
   const online = devices.filter((d) => d.connectivity === "online").length;
   const active = commands.filter((c) => !isTerminal(c)).length;
-  const temperature = reading(devices, "temperature");
-  const humidity = reading(devices, "humidity");
-  const occupancy = reading(devices, "occupancy");
+  // A stale reading is shown as its last known value ("Lần cuối …"), never as the current one (M-01).
+  const temperature = homeReading(devices, "temperature");
+  const humidity = homeReading(devices, "humidity");
+  const occupancy = homeReading(devices, "occupancy");
   const tiles: Tile[] = [
     ...(temperature !== null ? [{ key: "temperature", label: "Nhiệt độ", value: temperature }] : []),
     ...(humidity !== null ? [{ key: "humidity", label: "Độ ẩm", value: humidity }] : []),

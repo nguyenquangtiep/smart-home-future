@@ -12,6 +12,7 @@ Simulator devices and a scripted provider only.
 """
 
 import json
+import uuid
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -210,6 +211,96 @@ def test_approval_centre_is_owner_only_and_household_scoped(client: TestClient) 
     # A guest cannot decide.
     pending = client.get(APPROVALS, headers=OWNER).json()["items"][0]["command"]["id"]
     assert _confirm(client, pending, True, GUEST).status_code == 403
+
+
+# ---- duplicate requests (M-02) ------------------------------------------------------------------
+
+HEATER_ON = {"device_id": "dev-water-heater", "capability": "on_off", "value": True}
+
+
+def _submit_keyed(client: TestClient, body: dict[str, Any], user: dict[str, str], key: str) -> Any:
+    return client.post(f"{BASE}/commands", json=body, headers={**user, "Idempotency-Key": key})
+
+
+def test_repeated_click_by_the_same_member_shows_one_pending_approval(client: TestClient) -> None:
+    # The web client sends a new Idempotency-Key on every click: two clicks, two keys.
+    first = _submit_keyed(client, UNLOCK, MEMBER, str(uuid.uuid4()))
+    second = _submit_keyed(client, UNLOCK, MEMBER, str(uuid.uuid4()))
+    assert first.status_code == 202 and second.status_code == 202
+    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["status"] == "awaiting_confirmation"
+    assert "idempotent-replayed" not in second.headers
+
+    listed = client.get(APPROVALS, headers=OWNER).json()
+    assert listed["count"] == 1
+    # The original request keeps its own expiry; a duplicate never extends it.
+    assert listed["items"][0]["expires_at"] == first.json()["confirmation_expires_at"]
+    assert listed["items"][0]["requester_name"] == "Thành viên"
+    audit = client.get(f"{BASE}/audit", headers=OWNER).json()
+    reused = [e for e in audit if e["action"] == "command.duplicate_reused"]
+    assert [e["command_id"] for e in reused] == [first.json()["id"]]
+    assert reused[0]["origin"] == "ui"
+
+    # One approval dispatches the single command once.
+    assert _confirm(client, first.json()["id"], True, OWNER).status_code == 200
+    assert _wait(client, first.json()["id"])["status"] == "succeeded"
+    assert client.get(APPROVALS, headers=OWNER).json()["count"] == 0
+    # Once decided, the same request is a new request with its own approval.
+    later = _submit(client, UNLOCK, MEMBER)
+    assert later["id"] != first.json()["id"]
+    assert client.get(APPROVALS, headers=OWNER).json()["count"] == 1
+
+
+def test_retry_with_the_same_key_replays_the_pending_request(client: TestClient) -> None:
+    first = _submit_keyed(client, UNLOCK, MEMBER, "retry-key-1")
+    retry = _submit_keyed(client, UNLOCK, MEMBER, "retry-key-1")
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["id"] == first.json()["id"]
+    assert retry.headers["idempotent-replayed"] == "true"
+    # The same key for a different request is still refused, not silently reused.
+    other = _submit_keyed(client, HEATER_ON, MEMBER, "retry-key-1")
+    assert other.status_code == 409
+    assert other.json()["detail"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert client.get(APPROVALS, headers=OWNER).json()["count"] == 1
+
+
+def test_distinct_actions_and_distinct_actors_keep_their_own_approvals(client: TestClient) -> None:
+    unlock = _submit(client, UNLOCK, MEMBER)
+    heater = _submit(client, HEATER_ON, MEMBER)  # another device, another action
+    owner_unlock = _submit(
+        client, UNLOCK, OWNER
+    )  # the owner's request is never merged with a member's
+    assert len({unlock["id"], heater["id"], owner_unlock["id"]}) == 3
+    assert all(r["status"] == "awaiting_confirmation" for r in (unlock, heater, owner_unlock))
+    assert client.get(APPROVALS, headers=OWNER).json()["count"] == 3
+    audit = client.get(f"{BASE}/audit", headers=OWNER).json()
+    assert not any(e["action"] == "command.duplicate_reused" for e in audit)
+
+
+def test_expired_request_is_not_reused_for_a_new_click(client: TestClient) -> None:
+    client.app.state.control.confirmation_ttl = timedelta(milliseconds=1)
+    old = _submit(client, UNLOCK, MEMBER)
+    client.portal.call(_sleep, 0.05)
+    client.app.state.control.confirmation_ttl = timedelta(seconds=120)
+    new = _submit(client, UNLOCK, MEMBER)
+    assert new["id"] != old["id"]
+    assert new["status"] == "awaiting_confirmation"
+    stored_old = client.get(f"{BASE}/commands/{old['id']}", headers=OWNER).json()
+    assert stored_old["status"] == "expired"
+    listed = client.get(APPROVALS, headers=OWNER).json()
+    assert [i["command"]["id"] for i in listed["items"]] == [new["id"]]
+
+
+def test_plan_step_keeps_its_own_approval_not_merged_with_a_manual_click(
+    client: TestClient,
+) -> None:
+    manual = _submit(client, UNLOCK, OWNER)  # owner self-confirm waits, as before
+    plan = _plan(client, [UNLOCK], OWNER)
+    assert _approve(client, plan, OWNER).status_code == 200
+    run = _execute(client, plan["plan_id"], OWNER).json()
+    assert run["status"] == "stopped"
+    step_command = run["results"][0]["command_id"]
+    assert step_command != manual["id"]
 
 
 # ---- AI plans -----------------------------------------------------------------------------------

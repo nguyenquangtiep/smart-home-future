@@ -225,7 +225,8 @@ export const PLAN_STATUS_LABEL: Record<StoredPlanStatus, string> = {
   succeeded: "Đã chạy xong",
   stopped: "Đã dừng",
   blocked: "Không chạy",
-  rejected: "Đã từ chối",
+  // The stored status does not say who stopped the plan, so the label stays neutral (L-04).
+  rejected: "Đã dừng",
   expired: "Đã hết hạn",
   interrupted: "Chưa xác minh",
 };
@@ -464,7 +465,8 @@ export function planOutcome(plan: StoredPlan): { tone: Tone; text: string } {
     case "expired":
       return { tone: "neutral", text: "Đã hết hạn trước khi chạy. Chưa chạy lệnh nào." };
     case "rejected":
-      return { tone: "neutral", text: "Đã từ chối. Chưa chạy lệnh nào." };
+      // The stored record does not name the actor, so this text states only what is known (L-04).
+      return { tone: "neutral", text: "Kế hoạch đã dừng. Chưa chạy lệnh nào." };
   }
 }
 

@@ -24,11 +24,21 @@ const SENSOR_ICON: Partial<Record<string, LucideIcon>> = {
   power: Zap,
 };
 
-/** Icon from the device type; sensors use the kind of their main reading. */
+/**
+ * Name words that say a sensor detects presence. Used only for identity: a guest's device has no reading, so its
+ * approved name is the only metadata that tells the kind. The icon never reveals whether anyone is present.
+ */
+const PRESENCE_NAME = /hiện diện|chuyển động|occupancy|presence|motion/i;
+
+/**
+ * Icon from the device type; sensors use the kind of their main reading. A sensor without a visible reading (a
+ * guest's view) falls back to its approved name, so a presence sensor keeps the presence icon.
+ */
 export function deviceIcon(device: DeviceView): LucideIcon {
   if (device.type !== "sensor") return TYPE_ICON[device.type] ?? Zap;
-  const kind = primaryCapability(device)?.kind ?? "";
-  return SENSOR_ICON[kind] ?? Thermometer;
+  const capability = primaryCapability(device);
+  if (capability !== undefined) return SENSOR_ICON[capability.kind] ?? Thermometer;
+  return PRESENCE_NAME.test(device.name) ? Users : Thermometer;
 }
 
 interface Props {
@@ -39,8 +49,6 @@ interface Props {
   favorite?: boolean;
   /** False under a room heading, where the room name would only repeat. */
   showRoom?: boolean;
-  /** Shorter name for a card under a room heading; the full name stays on the accessible label. */
-  displayName?: string;
   onOpen: (deviceId: string) => void;
   onToggleFavorite?: (deviceId: string) => void;
 }
@@ -52,7 +60,6 @@ export function DeviceCard({
   selected = false,
   favorite,
   showRoom = true,
-  displayName,
   onOpen,
   onToggleFavorite,
 }: Props) {
@@ -97,7 +104,7 @@ export function DeviceCard({
           <Icon size={20} />
         </span>
         <span className="device-card__text">
-          <span className="device-card__name">{displayName ?? device.name}</span>
+          <span className="device-card__name">{device.name}</span>
           <span className="device-card__value">{readingText(device)}</span>
           {showRoom && <span className="device-card__room">{roomName}</span>}
         </span>

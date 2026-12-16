@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -35,6 +36,7 @@ from smarthome.api.routes.stream import StreamRegistry
 from smarthome.api.security import authenticate_connection
 from smarthome.api.security_headers import SecurityHeaders
 from smarthome.api.standby import StartupGate
+from smarthome.api.validation_errors import validation_body
 from smarthome.api.ws_security import AUTHENTICATED_WS_ROUTES, WsAuthLimits, WsAuthService
 from smarthome.auth import passwords
 from smarthome.auth.demo_login import DemoLoginLimiter
@@ -387,6 +389,14 @@ def create_app(
             status_code=503,
             content={"detail": {"code": "AUTH_BUSY", "message": "Hệ thống đang bận, thử lại sau."}},
             headers={"Retry-After": "1"},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError) -> Response:
+        # M-07: same 422 status and list-shaped detail, with localized messages and no echoed input.
+        return UTF8JSONResponse(
+            status_code=422,
+            content=validation_body(exc.errors()),
         )
 
     app.state.auth = None  # set at startup when a database is configured

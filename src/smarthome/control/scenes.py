@@ -424,7 +424,10 @@ class SceneService:
                 step.reason = "ALREADY_SATISFIED"
                 return step.status
             result = await self._control.submit_command(
-                actor, request, idempotency_key=f"scene:{run.id}:{step.position}"
+                actor,
+                request,
+                idempotency_key=f"scene:{run.id}:{step.position}",
+                reuse_pending=False,  # a scene step is its own scheduled action (M-02)
             )
         except NotFoundError:
             return self._stop(step, "DEVICE_NOT_FOUND")

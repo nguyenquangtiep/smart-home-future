@@ -140,7 +140,8 @@ export const STEP_STATUS_LABEL: Record<SceneStepStatus, string> = {
 const REASON_TEXT: Record<string, string> = {
   NOT_VERIFIED: "Thiết bị không báo trạng thái mới trong thời gian chờ",
   NOT_VERIFIED_IN_TIME: "Chưa xác minh kịp; lệnh có thể vẫn hoàn tất sau",
-  CONFIRMATION_REQUIRED: "Thao tác này cần một người xác nhận trong Lịch sử",
+  // L-05: confirmation happens in Phê duyệt (owner). Lịch sử is a read-only record and has no confirm action.
+  CONFIRMATION_REQUIRED: "Thao tác này cần chủ nhà phê duyệt trong mục Phê duyệt",
   DEVICE_NOT_FOUND: "Thiết bị không còn trong nhà",
   GATEWAY_ERROR: "Thiết bị từ chối lệnh",
   DEVICE_OFFLINE: "Thiết bị đang ngoại tuyến",

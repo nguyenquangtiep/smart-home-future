@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type { CapabilityKind, CapabilityView, CommandRecord, CommandValue, DeviceView } from "../api/types";
 import { ApiError } from "../api/client";
 import { useHome } from "../home/HomeProvider";
-import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, formatValue, reasonText } from "../home/labels";
+import { COMMAND_STATUS_LABEL, CAPABILITY_LABEL, commandText, lockTargetPhrase, reasonText } from "../home/labels";
 import { HVAC_OPTIONS, TARGET_TEMPERATURE_RANGE, capabilityText, isControllable } from "../home/deviceView";
 import { latestCommandFor } from "../home/commandTracking";
 import { StatusBadge } from "./StatusBadge";
@@ -152,7 +152,7 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
         {pendingLock !== null && (
           <ConfirmDialog
             title="Gửi yêu cầu mở khóa?"
-            body={`Yêu cầu mở khóa ${device.name} sẽ được gửi tới chủ nhà. Cửa chỉ mở sau khi chủ nhà phê duyệt.`}
+            body={`Yêu cầu mở khóa ${lockTargetPhrase(device.name)} sẽ được gửi tới chủ nhà. Cửa chỉ mở sau khi chủ nhà phê duyệt.`}
             confirmLabel="Gửi yêu cầu"
             onCancel={() => setPendingLock(null)}
             onConfirm={() => {
@@ -165,7 +165,7 @@ export function DeviceDrawer({ device, roomName, onClose }: Props) {
         {selfConfirm !== null && (
           <ConfirmDialog
             title="Xác nhận thao tác nhạy cảm?"
-            body={`${device.name}: ${CAPABILITY_LABEL[selfConfirm.capability]} → ${formatValue(selfConfirm.capability, selfConfirm.value)}. ${
+            body={`${device.name}: ${commandText(selfConfirm.capability, selfConfirm.value)}. ${
               selfConfirm.reasons[0] ? reasonText(selfConfirm.reasons[0].code, selfConfirm.reasons[0].message) : ""
             } Bạn là chủ nhà nên có thể tự xác nhận; chỉ xác nhận khi bạn chắc chắn.`}
             confirmLabel="Xác nhận và thực hiện"

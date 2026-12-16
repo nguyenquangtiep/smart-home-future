@@ -3,7 +3,7 @@ import { CheckCircle2, Clock, RefreshCw, ShieldAlert } from "lucide-react";
 import type { PendingApproval } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { ApprovalsValue } from "../home/useApprovals";
-import { CAPABILITY_LABEL, ROLE_LABEL, SAFETY_LABEL, formatValue, reasonText } from "../home/labels";
+import { ROLE_LABEL, SAFETY_LABEL, commandText, reasonText } from "../home/labels";
 
 interface Props {
   approvals: ApprovalsValue;
@@ -106,7 +106,7 @@ export function ApprovalsPage({ approvals, onOpenHistory }: Props) {
                   </dd>
                   <dt>Yêu cầu</dt>
                   <dd>
-                    {CAPABILITY_LABEL[command.capability]} → <strong>{formatValue(command.capability, command.value)}</strong>
+                    <strong>{commandText(command.capability, command.value)}</strong>
                   </dd>
                   <dt>Lý do cần xác nhận</dt>
                   <dd>{reason ? reasonText(reason.code, reason.message) : "Thao tác nhạy cảm"}</dd>
@@ -145,7 +145,7 @@ export function ApprovalsPage({ approvals, onOpenHistory }: Props) {
       {pending !== null && (
         <ConfirmDialog
           title={pending.approve ? "Phê duyệt yêu cầu?" : "Từ chối yêu cầu?"}
-          body={`${pending.item.requester_name} yêu cầu ${pending.item.device_name}: ${CAPABILITY_LABEL[pending.item.command.capability]} → ${formatValue(
+          body={`${pending.item.requester_name} yêu cầu ${pending.item.device_name}: ${commandText(
             pending.item.command.capability,
             pending.item.command.value,
           )}.${pending.approve ? " Lệnh sẽ được gửi ngay sau khi kiểm tra lại." : " Lệnh sẽ không được gửi."}`}

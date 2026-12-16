@@ -103,3 +103,8 @@ export function isRetryableTrackError(status: number | null): boolean {
 export function trackRetryDelayMs(attempt: number): number {
   return Math.min(1000 * 2 ** (attempt - 1), 8000);
 }
+
+/** Wait between two status polls of a pending command, after `polls` polls already made: 2 s, 4 s, 8 s, then 16 s. */
+export function pollDelayMs(polls: number): number {
+  return Math.min(2000 * 2 ** polls, 16000);
+}

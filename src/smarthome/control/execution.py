@@ -196,6 +196,8 @@ class IdempotencyConflictError(Exception):
 class SubmitResult(BaseModel):
     record: CommandRecord
     replayed: bool = False  # True when an earlier command was returned for the same key
+    # True when a live awaiting request of the same action was returned instead of a new one (M-02).
+    reused: bool = False
 
 
 @dataclass(frozen=True)
@@ -524,7 +526,15 @@ class ControlService:
         request: CommandRequest,
         idempotency_key: str | None = None,
         precondition: Callable[[], str | None] | None = None,
+        reuse_pending: bool = True,
     ) -> SubmitResult:
+        """Create a command, or answer with an existing one (see ``SubmitResult``).
+
+        ``reuse_pending`` (M-02): a request that needs confirmation is answered with the live
+        awaiting request of the same actor, home, visitor, device, capability, value and origin,
+        instead of a second approval card. Plan and scene steps pass False: each step is a
+        separately scheduled action with its own record.
+        """
         self._check_accepting()
         device = self.device_in_home(actor.home_id, request.device_id)
         fingerprint = request_fingerprint(actor, request) if idempotency_key else None
@@ -538,7 +548,20 @@ class ControlService:
                 failed = precondition()
                 if failed is not None:
                     raise CommandPreconditionError(failed)
+            # Pure and synchronous: deciding before the record exists lets a duplicate request
+            # be answered without writing a second command.
+            decision = policy.evaluate(actor, device, request, self.view(device))
+            if reuse_pending and decision.outcome is Outcome.REQUIRE_CONFIRMATION:
+                twin = await self._pending_twin(actor, request)
+                if twin is not None:
+                    return await self._reuse_pending(
+                        actor, device, twin, idempotency_key, fingerprint
+                    )
             now = self._command_time()
+            # An awaiting request is written and published in its final state inside this critical
+            # section. A concurrent duplicate can then always see it (M-02): there is no window in
+            # which the record exists only as REQUESTED.
+            awaiting = decision.outcome is Outcome.REQUIRE_CONFIRMATION
             record = CommandRecord(
                 id=str(uuid.uuid4()),
                 home_id=actor.home_id,
@@ -547,10 +570,12 @@ class ControlService:
                 value=request.value,
                 actor_id=actor.user_id,
                 origin=actor.origin,
-                status=CommandStatus.REQUESTED,
+                status=CommandStatus.AWAITING_CONFIRMATION if awaiting else CommandStatus.REQUESTED,
+                reasons=list(decision.reasons) if awaiting else [],
                 idempotency_key=idempotency_key,
                 created_at=now,
                 updated_at=now,
+                confirmation_expires_at=now + self.confirmation_ttl if awaiting else None,
                 session_binding=binding_of(actor),
             )
             hit = await self.store.create(
@@ -574,20 +599,85 @@ class ControlService:
             self._capture_command(record)
 
         await self._audit(record, "command.requested", value=request.value)
-        decision = policy.evaluate(actor, device, request, self.view(device))
         if decision.outcome is Outcome.DENY:
             await self._finish(record, CommandStatus.REJECTED, reasons=decision.reasons)
-        elif decision.outcome is Outcome.REQUIRE_CONFIRMATION:
-            record.status = CommandStatus.AWAITING_CONFIRMATION
-            record.reasons = decision.reasons
-            record.confirmation_expires_at = now + self.confirmation_ttl
-            record.updated_at = now
-            self._capture_command(record)
-            await self.store.save(record)
+        elif awaiting:
+            # Already written and published as awaiting inside the critical section above.
             await self._audit(record, "command.awaiting_confirmation")
         else:
             await self._dispatch(record, device)
         return SubmitResult(record=record)
+
+    async def _pending_twin(self, actor: Actor, request: CommandRequest) -> CommandRecord | None:
+        """The oldest live awaiting request that is the same action for the same actor (M-02).
+
+        Same home, actor, visitor binding, origin, device, capability and value (type included, so
+        ``true`` and ``1`` never match). Due requests are expired first, and one being decided right
+        now is skipped. Other actors, other values and other devices never match.
+        """
+        twins = sorted(
+            (
+                r
+                for r in self._active.values()
+                if r.status is CommandStatus.AWAITING_CONFIRMATION
+                and r.home_id == actor.home_id
+                and r.actor_id == actor.user_id
+                and r.session_binding == binding_of(actor)
+                and r.origin == actor.origin
+                and r.device_id == request.device_id
+                and r.capability == request.capability
+                and type(r.value) is type(request.value)
+                and r.value == request.value
+            ),
+            key=lambda r: (r.created_at, r.id),
+        )
+        for record in twins:
+            await self._expire_if_due(record)
+            if (
+                record.status is CommandStatus.AWAITING_CONFIRMATION
+                and record.id not in self._deciding
+            ):
+                return record
+        return None
+
+    async def _reuse_pending(
+        self,
+        actor: Actor,
+        device: Device,
+        twin: CommandRecord,
+        idempotency_key: str | None,
+        fingerprint: str | None,
+    ) -> SubmitResult:
+        """Answer a duplicate request with ``twin``. The twin keeps its own actor, creation time,
+        expiry and audit trail; the duplicate is recorded as an audit event linked to it. An
+        idempotency key is bound to the twin, so a retry replays it like any other command."""
+        if idempotency_key is not None:
+            now = self._clock()
+            hit = await self.store.bind_key(
+                actor.home_id,
+                actor.user_id,
+                idempotency_key,
+                fingerprint or "",
+                twin.id,
+                now + self.idempotency_ttl,
+                now,
+            )
+            if hit is not None:
+                # The key was already used. Same request: replay it. Another request: refuse.
+                if hit.fingerprint != fingerprint:
+                    await self._audit_raw(
+                        actor, "idempotency.conflict", device.id, hit.record.id, {}
+                    )
+                    raise IdempotencyConflictError(
+                        "Idempotency-Key đã được dùng cho một yêu cầu khác."
+                    )
+                existing = self._active.get(hit.record.id, hit.record)
+                await self._expire_if_due(existing)
+                return SubmitResult(record=existing, replayed=True)
+        await self._audit_raw(
+            actor, "command.duplicate_reused", device.id, twin.id, {"origin": actor.origin.value}
+        )
+        return SubmitResult(record=twin, reused=True)
 
     async def confirm(self, approver: Actor, command_id: str, approve: bool) -> CommandRecord:
         self._check_accepting()

@@ -708,6 +708,7 @@ class PlanService:
                 request,
                 idempotency_key=f"plan:{plan.id}:{result.position}",
                 precondition=_base_precondition(self._control, device, step),
+                reuse_pending=False,  # a plan step is its own scheduled action (M-02)
             )
         except NotFoundError:
             return self._stop(result, "DEVICE_NOT_FOUND")

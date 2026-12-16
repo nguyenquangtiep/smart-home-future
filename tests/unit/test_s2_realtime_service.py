@@ -365,7 +365,11 @@ def test_storage_degraded_alert_is_deduplicated_and_resolved():
     async def body():
         control, hub, service, store, clock = await setup()
         heater_on = CommandRequest(device_id=HEATER, capability=K.ON_OFF, value=True)
-        pending = [await control.submit(MEMBER, heater_on) for _ in range(2)]
+        # Two distinct requesters: identical requests from one actor share one approval (M-02).
+        pending = [
+            await control.submit(MEMBER.model_copy(update={"user_id": f"member-{i}"}), heater_on)
+            for i in range(2)
+        ]
         sub = hub.attach(HOME_ID, "s").subscription
         store.fail_saves = True
         for record in pending:  # outcome kept in memory, best-effort save fails twice

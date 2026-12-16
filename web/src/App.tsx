@@ -17,6 +17,7 @@ import { useApprovals } from "./home/useApprovals";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
+import { RoleSwitchPending } from "./components/RoleSwitchPending";
 import { AppNav, tabLabel, type Tab } from "./components/AppNav";
 import type { StreamState } from "./realtime/streamCache";
 
@@ -60,13 +61,15 @@ interface ShellNavigation {
 }
 
 function Root() {
-  const { state, expire } = useSession();
+  const { state, expire, switchingTo, switchError } = useSession();
   // The page the person is on lives outside the home-keyed provider: a house switch changes the data, not the page.
   const [tab, setTab] = useState<Tab>("home");
   const [modelOpened, setModelOpened] = useState(false);
   const [assistantOpened, setAssistantOpened] = useState(false);
   const navigation: ShellNavigation = { tab, setTab, modelOpened, setModelOpened, assistantOpened, setAssistantOpened };
   if (state.status === "loading") return <p className="page-note" role="status">Đang kiểm tra phiên…</p>;
+  // A pending switch hides the previous role's shell at once; the page returns only when the session has settled.
+  if (switchingTo !== null) return <RoleSwitchPending role={switchingTo} />;
   if (state.status === "anonymous") return <LoginPage />;
 
   const { session } = state;
@@ -85,6 +88,11 @@ function Root() {
       csrfToken={session.csrf_token}
       onSessionLost={expire}
     >
+      {switchError !== null && (
+        <p className="page-note page-note--error" role="alert">
+          {switchError}
+        </p>
+      )}
       <Shell
         userName={session.user.display_name}
         roleName={ROLE_LABEL[home.role]}
@@ -165,7 +173,8 @@ function Shell({
         </header>
         {logoutError !== null && <p className="page-note page-note--error" role="alert">{logoutError}</p>}
 
-        <main className="content">
+        {/* On the assistant tab the page fills the rows below the banner, so the composer stays put when the banner changes. */}
+        <main className={tab === "assistant" ? "content content--assistant" : "content"}>
           <SafetyBanner
             onOpenCommands={() => setTab(role === "owner" ? "approvals" : "commands")}
             ownerView={role === "owner"}
@@ -188,7 +197,7 @@ function Shell({
           )}
           {tab === "governance" && role === "owner" && <GovernancePage onOpenCommands={() => setTab("commands")} />}
           {assistantOpened && role !== "guest" && (
-            <div hidden={tab !== "assistant"}>
+            <div className="content__fill" hidden={tab !== "assistant"}>
               <AssistantPage active={tab === "assistant"} onOpenHistory={() => setTab("commands")} />
             </div>
           )}

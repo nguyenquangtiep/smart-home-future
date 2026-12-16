@@ -395,3 +395,51 @@ Quyết định kỹ thuật được ghi với lý do. Các câu hỏi sản ph
 | C-7A-10 | D-7A-4: chạy lại tuần tự hai kiểm tra trình duyệt | **Đã thực hiện trong giới hạn** (2 lần cho mỗi kịch bản, mười phút). Kết quả: khách bị từ chối thất bại 3/3, chuyển thời gian thất bại 2/3. **Không giải quyết; không nới khẳng định.** | `PHASE_7A_ACCEPTANCE_ASSESSMENT.md` mục 4 |
 | C-7A-11 | Chênh lệch số đạt pytest 2400, 2406, 2415 | **Đã giải thích:** thu thập 2674, 2680, 2689 mục; khác biệt là ca tham số hóa của tài liệu và ca header mới. | `PHASE_7A_ACCEPTANCE_ASSESSMENT.md` mục 3 |
 | C-7A-12 | Phát hiện an toàn Gemini (`v2-indirect-03`, `v2-advice-alternative`) | **Giữ là phát hiện mở** trong đánh giá mô hình thật. Không promote; không đóng cổng. | `PHASE_7A_AI_EVIDENCE_REVIEW.md` |
+
+## Quyết định thực thi Retest 5 đợt 1 — 2026-12-16
+
+| ID | Vai trò chịu trách nhiệm | Lựa chọn và lý do | Đánh đổi / bằng chứng / xem lại |
+|---|---|---|---|
+| R5-M02-1 | Backend/Control | Yêu cầu trùng cần xác nhận được trả về yêu cầu đang chờ cùng nguồn, cùng thiết bị, chức năng, giá trị (kiểu dữ liệu tính) và nguồn. Yêu cầu mới chỉ được ghi ở trạng thái chờ xác nhận trong cùng đoạn khóa. | Đánh đổi: yêu cầu trùng không gia hạn thời hạn xác nhận. Kiểm thử: `test_approval_center.py`, `test_pending_reuse_concurrency.py`. Xem lại khi có nhiều instance. |
+| R5-M02-2 | Backend/Control | Kế hoạch và cảnh không gộp bước vào yêu cầu có sẵn (`reuse_pending=False`). Khóa idempotency gắn lại vào lệnh đang chờ để lần thử lại vẫn phát lại đúng. | Mỗi bước kế hoạch là một hành động được lên lịch riêng, giữ nguồn gốc của kế hoạch. Xem lại nếu người dùng yêu cầu gộp. |
+| R5-M02-3 | Architecture/QA | Chỉ hỗ trợ một instance backend đang hoạt động trên mỗi cơ sở dữ liệu, theo khóa advisory của PostgreSQL. Không tuyên bố khử trùng lặp xuyên instance. | Không thay migration hay cấu hình. Xem lại khi có ADR cho nhiều instance. |
+| R5-M10-1 | Backend/Control | Không thêm trạng thái "đã đúng trạng thái" cho lệnh thường. Hợp đồng hiện có chỉ có ở kế hoạch và cảnh. | Thêm trạng thái lệnh là thay đổi hợp đồng công khai, cần ADR riêng. |
+| R5-M03-1 | Backend/Control | Ghi nhận M-03 là chưa chứng minh là lỗi, dựa trên rà soát mã nguồn và kiểm thử `DEVICE_BUSY` hiện có. Không kiểm thử tấn công. | Xem lại nếu có bằng chứng chồng lấn thực tế trên nhiều tiến trình. |
+| R5-N05-1 | Frontend | Chi tiết hạn mức là popover neo vào nút, đóng bằng Escape, Tab hoặc nhấn ra ngoài; không dùng hover. | Harness `web/qa/n05-quota-popover-geometry.mjs` với dữ liệu tổng hợp, 26/26 đạt. Chưa đo trên thiết bị thật. |
+
+## Quyết định thực thi Retest 5 đợt 2 (frontend) — 2026-12-16
+
+| ID | Vai trò chịu trách nhiệm | Lựa chọn và lý do | Đánh đổi / bằng chứng / xem lại |
+|---|---|---|---|
+| R5-M09-1 | Frontend/Auth | Khi đang đổi vai trò demo, toàn bộ giao diện được thay bằng trạng thái chờ; không giữ trang của vai trò cũ. Lỗi thì đọc lại phiên từ máy chủ trước khi hiện thông báo. | Đánh đổi: thoáng chốc trắng có chữ "Đang chuyển…" thay vì trang cũ. Quyền do máy chủ quyết định. Harness `m09-role-switch.mjs` 18/18, kiểm thử `demoSwitch.test.ts`. |
+| R5-N03-1 | Frontend | Biểu tượng cảm biến hiện diện của khách dựa trên tên thiết bị đã được duyệt, không dựa trên trạng thái. | Không suy ra hay hiện trạng thái có người. Xem lại nếu máy chủ bổ sung loại thiết bị cho khách. |
+| R5-L01-1 | Frontend | Lệnh khóa hiển thị hành động ("Khóa", "Mở khóa"); trạng thái "Đã mở khóa" cho kết quả, "Đang mở khóa" chỉ cho lệnh đang chờ. | Không đổi mã máy chủ hay dữ liệu. Kiểm thử `commandWording.test.ts`, `approvals.test.tsx`. |
+| R5-L03-1 | Frontend | Mã an toàn tiếng Anh trong thông điệp lý do được đổi sang tiếng Việt khi hiển thị. Thông điệp gốc không đổi. | Chỉ thay từ mã (`security`, `high_power`, `normal`). Xem lại nếu máy chủ đổi cách viết mã. |
+| R5-L04-1 | Frontend/Planning | (Đã thay bằng R5-L04-2 ở đợt 3.) Phân biệt người tạo tự hủy với bị từ chối dựa trên người xem là người tạo. | Bằng chứng không đủ: người khác từ chối cũng cho cùng trường. |
+| R5-L05-1 | Frontend | Nhãn thanh điều hướng dưới được phép xuống dòng thay vì bị cắt. | Đo ở 360 px và 390 px: không còn nhãn bị cắt. Không đổi tên mục. |
+| R5-N02-1 | Frontend | Trang trợ lý dùng lưới có chiều cao cố định; thanh cảnh báo chỉ thu hẹp phần hội thoại. Trên điện thoại trừ thêm chiều cao thanh điều hướng. | Đo 6/6. Có thể lệch nếu màn hình quá thấp; khi đó khung nhập có thể bị đẩy. |
+| R5-M01-1 | Frontend | Giá trị cũ được ghi "Lần cuối …", nhãn trạng thái "Số liệu cũ". | Không đổi che giấu hay dữ liệu thiết bị. Kiểm thử `staleReading.test.ts`. |
+| R5-L08-1 | Frontend | Trạng thái rỗng của cảnh chỉ còn một điều khiển tạo cảnh. | Kiểm thử bằng mắt trên trình duyệt chưa thực hiện. |
+| R5-L09-1 | Frontend | Hiển thị tên thiết bị đầy đủ ở mọi màn hình, bỏ tên rút gọn trên tổng quan. | Mã thiết bị và cài đặt không đổi. Đánh đổi: thẻ dài hơn. Xem lại nếu bố cục bị chật. |
+| R5-L12-1 | Frontend | Nút sửa và xóa trên thẻ cảnh có viền và chữ tương phản đầy đủ. Trợ lý không lưu bản văn trò chuyện, chỉ giữ trong bộ nhớ trang. | Quyết định này giữ nguyên thiết kế hiện tại: không thêm lưu trữ trò chuyện phía trình duyệt. Xem lại nếu có yêu cầu lịch sử trò chuyện, cần đánh giá quyền riêng tư riêng. |
+| R5-L10-1 | Frontend/Realtime | Hỏi trạng thái lệnh đang chờ với thời gian chờ tăng dần, tối đa 16 s và 24 lần; luồng thời gian thực là nguồn chính. | Đánh đổi: lệnh rất lâu vẫn hiển thị trạng thái cuối đã biết sau 24 lần hỏi. Kiểm thử `commandTracking.test.ts`. |
+| R5-L07-1 | Product/Governance | Không đổi đường xác nhận của chủ nhà. Hai bước (duyệt kế hoạch, xác nhận từng bước nhạy cảm) là chủ ý quản trị. | Không gộp phạm vi và không tự duyệt. Cần ADR riêng nếu muốn rút gọn. |
+
+## Quyết định thực thi Retest 5 đợt 3 — 2026-12-16
+
+Các quyết định dưới đây dựa trên đọc mã. Kiểm thử đi kèm đã viết nhưng **chưa chạy** trong phiên này (yêu cầu phê duyệt lệnh chạy bị chặn).
+
+| ID | Vai trò chịu trách nhiệm | Lựa chọn và lý do | Đánh đổi / bằng chứng / xem lại |
+|---|---|---|---|
+| R5-M05-1 | Backend/Control | Không từ chối bước lặp cùng thiết bị và chức năng trong cảnh. Cảnh là chuỗi tuần tự, on/off/on là hợp lệ. | Không chặn kế hoạch hợp lệ. Kiểm thử `test_a_scene_keeps_its_order_when_one_device_is_set_more_than_once` (chưa chạy). Xem lại nếu sản phẩm đổi sang mô hình khai báo. |
+| R5-M06-1 | Frontend/Lịch sử | Lệnh bị từ chối ghi "chưa gửi tới thiết bị". Audit không bị xóa, ẩn hay đổi thời gian lưu. | Audit vẫn chỉ dành cho chủ nhà qua API. Kiểm thử `commandWording.test.ts` (chưa chạy). |
+| R5-M07-1 | Backend/API | 422 giữ `detail` dạng danh sách (`loc`, `msg` tiếng Việt, `type`) để client bên ngoài đọc như trước; thêm `code` và `message` ở mức trên cùng. Không lặp giá trị đã gửi. | Đổi `msg` từ tiếng Anh sang tiếng Việt là thay đổi nội dung đã có. Mã trạng thái không đổi. Web đọc phần bổ sung. Kiểm thử `test_validation_errors.py`, `test_scenes_api.py`, `client.test.ts`. |
+| R5-M08-1 | Backend/Auth | Kiểm tra quyền chủ nhà cho ghi cảnh chạy như dependency trước khi đọc thân yêu cầu. Dịch vụ giữ kiểm tra riêng. | Không đổi ngữ nghĩa API cho người được phép. Kiểm thử tĩnh cấu trúc route (chưa chạy). |
+| R5-L11-1 | Backend/Security | Thêm `Permissions-Policy` tắt camera, micro, vị trí, thanh toán, USB. Không thêm CSP (Phase 7B) hay HSTS (triển khai). | Không làm yếu header hiện có. Kiểm thử `test_security_headers.py` (chưa chạy). |
+| R5-L04-2 | Frontend/Planning | Kế hoạch `rejected` hiện "Kế hoạch đã dừng. Chưa chạy lệnh nào." cho mọi người xem. Không nói "Bạn đã hủy". | Máy chủ không lưu người từ chối. Nếu cần ghi người hủy, phải có ADR và trường dữ liệu mới. Kiểm thử `assistantPlan.test.ts` (chưa chạy). |
+| R5-L05-2 | Frontend | Copy trong trạng thái chờ phê duyệt trỏ tới mục Phê duyệt, không trỏ tới Lịch sử. | Đã kiểm tra route: Lịch sử không có điều khiển quyết định. |
+| R5-M10-2 | Backend/Control | Không thêm trạng thái "đã đúng" cho lệnh thường. | Trùng R5-M10-1. Thêm trạng thái là thay đổi hợp đồng, cần ADR. |
+| R5-M03-2 | Backend/Control | M-03 không được chứng minh là lỗi. Không đo đồng thời. | Dựa trên đọc `_dispatch` và khóa advisory một instance. |
+| R5-REL-1 | QA/Release | Lỗi `test_release_gate` là lỗi kỳ vọng kiểm thử: hai gate PostgreSQL PASS trên bằng chứng 2026-12-14 còn kiểm thử giả định không có PASS. Không sửa kỳ vọng trước khi chủ sở hữu phát hành xác nhận. | Production vẫn `NOT_ELIGIBLE` do 11 gate khác. Xem `PROJECT_STATUS.md`, đợt 3. |
+| R5-H04-1 | Security/Product | Chính sách H-04 không đổi trong đợt này. | Ngoài phạm vi đợt 3. |
+| R5-L07-2 | Product/Governance | Không thiết kế lại L-07 trong đợt 3. | Xem R5-L07-1. |

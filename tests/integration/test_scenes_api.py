@@ -325,3 +325,57 @@ def test_scene_changes_and_runs_are_audited(client: TestClient) -> None:
     assert len(finished) == 1
     assert finished[0]["detail"]["status"] == "succeeded"
     assert finished[0]["detail"]["verified"] == 3
+
+
+def test_an_invalid_body_gets_a_localized_answer_without_echoing_the_input(
+    client: TestClient,
+) -> None:
+    # M-07: an ordinary form mistake (empty name) gets the list shape with localized messages and a
+    # stable top-level code, not the framework's English text or the submitted value.
+    resp = client.post(
+        f"{BASE}/scenes",
+        json={"name": "", "steps": [{"device_id": LIGHT, "capability": "on_off", "value": True}]},
+        headers=OWNER,
+    )
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert body["message"].startswith("Dữ liệu gửi lên")
+    assert [item["loc"][-1] for item in body["detail"]] == ["name"]
+    assert body["detail"][0]["msg"] == "Quá ngắn."
+    assert body["detail"][0]["type"] == "string_too_short"
+    assert "input" not in resp.text
+    assert "Field required" not in resp.text
+    assert "String should" not in resp.text
+
+
+def test_a_scene_keeps_its_order_when_one_device_is_set_more_than_once(client: TestClient) -> None:
+    # M-05: steps run in order (SCENES.md section 2), so a later step on the same device and
+    # capability is a valid sequence, not a contradiction. The scene is saved as written and the
+    # order is kept.
+    scene = _create(client, _light_on_off_scene())
+    assert [step["value"] for step in scene["steps"]] == [True, False, True]
+    assert {step["device_id"] for step in scene["steps"]} == {LIGHT}
+
+
+def test_every_scene_write_route_declares_the_owner_check() -> None:
+    # M-08 static guard: create, update and delete declare the owner dependency, which FastAPI runs
+    # before the request body is validated. Removing it would silently move the 403 behind body
+    # validation. Routes are read from the scenes router itself: this FastAPI version does not
+    # flatten included routers into ``app.routes``, so a search there finds nothing.
+    from fastapi.routing import APIRoute
+
+    from smarthome.api.routes import scenes as scenes_routes
+    from smarthome.api.routes.scenes import require_scene_owner
+
+    owner_only = {"create_scene", "update_scene", "delete_scene"}
+    routes = {
+        route.name: route for route in scenes_routes.router.routes if isinstance(route, APIRoute)
+    }
+    assert owner_only <= routes.keys()
+    for name in owner_only:
+        guards = [dep.call for dep in routes[name].dependant.dependencies]
+        assert require_scene_owner in guards, name
+    # Running a scene stays open to members (the service checks each step), so it is not owner-only.
+    run_guards = [dep.call for dep in routes["run_scene"].dependant.dependencies]
+    assert require_scene_owner not in run_guards

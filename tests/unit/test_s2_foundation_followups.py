@@ -44,6 +44,12 @@ HEATER_ON = CommandRequest(device_id=HEATER, capability=K.ON_OFF, value=True)
 LIGHT_ON = CommandRequest(device_id=LIGHT, capability=K.ON_OFF, value=True)
 
 
+def _member(index: int) -> Actor:
+    """A distinct member per request. Identical requests from one actor now share one approval
+    (M-02), so tests that need N separate pending approvals must use N different requesters."""
+    return Actor(home_id=HOME_ID, user_id=f"member-{index}", role=Role.MEMBER)
+
+
 class Clock:
     def __init__(self) -> None:
         self.t = 0.0
@@ -376,8 +382,8 @@ def test_f5_active_command_capacity_is_enforced_at_mutation_and_recovers():
         control, _, store, clock = await setup(MemoryCommandStore(), hub)
         service = RealtimeService(hub, control, store, monotonic=clock.mono)
         assert await service.hydrate(HOME_ID)
-        for _ in range(PROJECTION_MAX_ACTIVE_COMMANDS):
-            await control.submit(MEMBER, HEATER_ON)  # each waits for confirmation
+        for index in range(PROJECTION_MAX_ACTIVE_COMMANDS):
+            await control.submit(_member(index), HEATER_ON)  # each waits for confirmation
         attachment = hub.attach(HOME_ID, "s")
         assert len(attachment.snapshot.data.active_commands) == 500
         extra = await control.submit(MEMBER, HEATER_ON)  # 501st
@@ -441,7 +447,7 @@ def test_f6_success_of_b_does_not_resolve_unsaved_a():
 def test_f6_multiple_unresolved_outcomes_resolve_only_when_all_are_reconciled():
     async def body():
         control, hub, service, store, clock = await _hydrated(GatedStore())
-        pending = [await control.submit(MEMBER, HEATER_ON) for _ in range(3)]
+        pending = [await control.submit(_member(index), HEATER_ON) for index in range(3)]
         store.fail_saves = True
         for record in pending:
             await control.confirm(OWNER, record.id, approve=False)
@@ -487,7 +493,7 @@ def test_f6_tracking_overflow_keeps_the_alert_until_restart(monkeypatch):
 
         monkeypatch.setattr(execution, "UNSAVED_LIMIT", 1)
         control, _, _, store, _ = await _hydrated(GatedStore())
-        pending = [await control.submit(MEMBER, HEATER_ON) for _ in range(2)]
+        pending = [await control.submit(_member(index), HEATER_ON) for index in range(2)]
         store.fail_saves = True
         for record in pending:
             await control.confirm(OWNER, record.id, approve=False)

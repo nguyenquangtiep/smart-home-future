@@ -9,10 +9,11 @@ household activity, so guests do not see it.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from smarthome.api.identity import ActorDep, refuse_demo_physical
+from smarthome.control.policy import Actor
 from smarthome.control.scenes import (
     MAX_NAME_LENGTH,
     MAX_STEPS,
@@ -22,7 +23,9 @@ from smarthome.control.scenes import (
     SceneRunResult,
     SceneService,
     SceneStep,
+    require_role,
 )
+from smarthome.domain.capabilities import Role
 
 router = APIRouter(prefix="/api/v1/homes/{home_id}", tags=["scenes"])
 
@@ -36,6 +39,20 @@ def _scene_error(exc: SceneError) -> HTTPException:
     return HTTPException(exc.http_status, detail={"code": exc.code, "message": str(exc)})
 
 
+def require_scene_owner(actor: ActorDep) -> Actor:
+    """Owner check for create, edit and delete (M-08).
+
+    It runs as a dependency, so FastAPI calls it before it validates the request body. A person
+    who may not change scenes gets the same 403 the service gives, and the body is never parsed
+    for them. The service keeps its own check as well.
+    """
+    try:
+        require_role(actor, Role.OWNER)
+    except SceneError as exc:
+        raise _scene_error(exc) from None
+    return actor
+
+
 def _service(request: Request) -> SceneService:
     service: SceneService = request.app.state.scenes
     return service
@@ -46,7 +63,12 @@ async def list_scenes(request: Request, actor: ActorDep) -> list[Scene]:
     return await _service(request).list_scenes(actor)
 
 
-@router.post("/scenes", response_model=Scene, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/scenes",
+    response_model=Scene,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_scene_owner)],
+)
 async def create_scene(request: Request, body: SceneBody, actor: ActorDep) -> Scene:
     try:
         return await _service(request).create_scene(actor, body.name, body.steps)
@@ -62,7 +84,11 @@ async def get_scene(request: Request, scene_id: str, actor: ActorDep) -> Scene:
         raise _scene_error(exc) from None
 
 
-@router.put("/scenes/{scene_id}", response_model=Scene)
+@router.put(
+    "/scenes/{scene_id}",
+    response_model=Scene,
+    dependencies=[Depends(require_scene_owner)],
+)
 async def update_scene(request: Request, scene_id: str, body: SceneBody, actor: ActorDep) -> Scene:
     try:
         return await _service(request).update_scene(actor, scene_id, body.name, body.steps)
@@ -70,7 +96,11 @@ async def update_scene(request: Request, scene_id: str, body: SceneBody, actor: 
         raise _scene_error(exc) from None
 
 
-@router.delete("/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/scenes/{scene_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_scene_owner)],
+)
 async def delete_scene(request: Request, scene_id: str, actor: ActorDep) -> Response:
     try:
         await _service(request).delete_scene(actor, scene_id)

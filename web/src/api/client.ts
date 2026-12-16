@@ -28,9 +28,43 @@ export interface RawResponse {
   payload: unknown;
 }
 
-export function readErrorDetail(payload: unknown): { code: string; message: string } | null {
+export interface ErrorDetail {
+  code: string;
+  message: string;
+}
+
+/** Where a validation location starts: the request part, which people do not need to see. */
+const LOCATION_SOURCES = new Set(["body", "query", "path", "header", "cookie"]);
+
+function isLocationPart(part: unknown): part is string | number {
+  return typeof part === "string" || typeof part === "number";
+}
+
+/**
+ * The validation answer (422) is the backend envelope with a list in `detail`: each item has
+ * `loc`, a Vietnamese `msg` and `type`. The stable `code` and `message` sit at the top level.
+ * The field names are added to the message, so every screen that shows `message` also names them.
+ */
+function readValidationDetail(payload: object, items: unknown[]): ErrorDetail | null {
+  const code = "code" in payload && typeof payload.code === "string" ? payload.code : null;
+  const message = "message" in payload && typeof payload.message === "string" ? payload.message : null;
+  if (!code || !message) return null;
+  const fields: string[] = [];
+  for (const item of items) {
+    if (typeof item !== "object" || item === null || !("loc" in item) || !Array.isArray(item.loc)) continue;
+    const parts = item.loc.filter(isLocationPart).map(String);
+    const source = parts[0];
+    if (parts.length > 1 && source !== undefined && LOCATION_SOURCES.has(source)) parts.shift();
+    if (parts.length > 0) fields.push(parts.join("."));
+  }
+  const named = fields.length > 0 ? `${message} Trường cần sửa: ${fields.join(", ")}.` : message;
+  return { code, message: named };
+}
+
+export function readErrorDetail(payload: unknown): ErrorDetail | null {
   if (typeof payload !== "object" || payload === null || !("detail" in payload)) return null;
   const detail = payload.detail;
+  if (Array.isArray(detail)) return readValidationDetail(payload, detail);
   if (typeof detail !== "object" || detail === null) return null;
   const code = "code" in detail && typeof detail.code === "string" ? detail.code : null;
   const message = "message" in detail && typeof detail.message === "string" ? detail.message : null;

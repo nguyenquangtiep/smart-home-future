@@ -17,13 +17,7 @@ import {
 } from "../home/commandHistory";
 import { fromRecord, isTerminal } from "../home/commandTracking";
 import { useCommandHistory, useDebouncedValue, type CommandHistoryState } from "../home/useCommandHistory";
-import {
-  CAPABILITY_LABEL,
-  COMMAND_STATUS_LABEL,
-  VERIFICATION_LABEL,
-  formatValue,
-  reasonText,
-} from "../home/labels";
+import { COMMAND_STATUS_LABEL, VERIFICATION_LABEL, commandSentNote, commandText, reasonText } from "../home/labels";
 import type { CommandHistoryPage } from "../api/types";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -216,9 +210,15 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
                     <td data-label="Thời điểm">{formatTime(command.created_at, timezone)}</td>
                     <td data-label="Thiết bị">{deviceName(command.device_id)}</td>
                     <td data-label="Yêu cầu">
-                      {CAPABILITY_LABEL[command.capability]} → {formatValue(command.capability, command.value)}
+                      {commandText(command.capability, command.value)}
                     </td>
-                    <td data-label="Trạng thái">{COMMAND_STATUS_LABEL[command.status]}</td>
+                    <td data-label="Trạng thái">
+                      {COMMAND_STATUS_LABEL[command.status]}
+                      {/* M-06: a refused command is kept as a record, but it was never sent to the device. */}
+                      {commandSentNote(command.status) !== null && (
+                        <span className="small muted"> · {commandSentNote(command.status)}</span>
+                      )}
+                    </td>
                     <td data-label="Ghi chú" className="small">
                       {command.reasons.length > 0
                         ? command.reasons.map((reason) => reasonText(reason.code, reason.message)).join(" ")

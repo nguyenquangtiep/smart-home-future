@@ -1,7 +1,7 @@
 // Presentation helpers for DeviceView. They read backend data and add no outcomes of their own.
 
 import type { CapabilityKind, CapabilityView, DeviceView, DisplayStatus } from "../api/types";
-import { formatValue } from "./labels";
+import { formatPendingValue, formatValue } from "./labels";
 
 /**
  * Shown when a device has no reading to display. A guest's device has no door-lock or occupancy reading
@@ -27,11 +27,29 @@ export function isControllable(device: DeviceView, capability: CapabilityView): 
   return device.connectivity !== "offline" && CONTROLLABLE_KINDS.has(capability.kind);
 }
 
+/**
+ * A stale reading is the last value the device reported, not a current one. It is written as "Lần cuối …" so the
+ * number never reads as the present state (M-01). Redaction and the stored value are unchanged.
+ */
+export function readingValueText(kind: CapabilityKind, value: CapabilityView["value"], status: DisplayStatus): string {
+  const text = formatValue(kind, value);
+  return status === "stale" ? `Lần cuối ${text}` : text;
+}
+
 export function capabilityText(capability: CapabilityView): string {
   if (capability.status === "pending" && capability.pending_value !== null) {
-    return `${formatValue(capability.kind, capability.value)} → ${formatValue(capability.kind, capability.pending_value)}`;
+    return `${formatValue(capability.kind, capability.value)} → ${formatPendingValue(capability.kind, capability.pending_value)}`;
   }
-  return formatValue(capability.kind, capability.value);
+  return readingValueText(capability.kind, capability.value, capability.status);
+}
+
+/** The first reported value of a kind across the devices, or null when none has reported (the home summary tile). */
+export function homeReading(devices: DeviceView[], kind: CapabilityKind): string | null {
+  for (const device of devices) {
+    const capability = device.capabilities.find((x) => x.kind === kind && x.value !== null);
+    if (capability !== undefined) return readingValueText(kind, capability.value, capability.status);
+  }
+  return null;
 }
 
 /** The first readable capability is the value shown on a card. */

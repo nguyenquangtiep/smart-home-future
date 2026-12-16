@@ -68,10 +68,18 @@ describe("only actionable requests are offered", () => {
 describe("approval centre page", () => {
   it("shows requester, device, room, action, reason, risk, times and both decisions", () => {
     const html = renderToStaticMarkup(<ApprovalsPage approvals={value([item()])} onOpenHistory={noop} />);
-    for (const text of ["Thành viên", "Khóa cửa chính", "Phòng khách", "Đang mở khóa", "cần chủ nhà xác nhận", "An ninh", "Hết hạn", "Phê duyệt", "Từ chối"]) {
+    for (const text of ["Thành viên", "Khóa cửa chính", "Phòng khách", "<strong>Mở khóa</strong>", "cần chủ nhà xác nhận", "An ninh", "Hết hạn", "Phê duyệt", "Từ chối"]) {
       expect(html).toContain(text);
     }
     expect(html).toContain("1 yêu cầu đang chờ phê duyệt");
+  });
+
+  it("keeps a lock request's action as the action and translates the safety class in the reason (L-01, L-03)", () => {
+    const html = renderToStaticMarkup(<ApprovalsPage approvals={value([item()])} onOpenHistory={noop} />);
+    expect(html).not.toContain("Đang mở khóa");
+    expect(html).not.toContain("Khóa → ");
+    expect(html).toContain("(an ninh)");
+    expect(html).not.toContain("(security)");
   });
 
   it("has clear empty, loading and error states", () => {

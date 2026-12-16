@@ -7,7 +7,7 @@
 
 import type { ConversationTurn, PlanResult, StoredPlan } from "../api/types";
 import { PLAN_STATUS_LABEL } from "./assistantPlan";
-import { CAPABILITY_LABEL, formatValue } from "./labels";
+import { commandText } from "./labels";
 
 // Mirrors src/smarthome/agent/conversation.py. The server refuses anything larger (422).
 export const MAX_TURNS = 10;
@@ -45,7 +45,7 @@ export function assistantTurnText(entry: ConversationReplyEntry): string | null 
   if (result.steps.length > 0) {
     const steps = result.steps.map(
       (step) =>
-        `${step.device_name ?? step.device_id}: ${CAPABILITY_LABEL[step.capability]} ${formatValue(step.capability, step.value)}`,
+        `${step.device_name ?? step.device_id}: ${commandText(step.capability, step.value, " ")}`,
     );
     parts.push(`Kế hoạch: ${steps.join("; ")}.`);
   }

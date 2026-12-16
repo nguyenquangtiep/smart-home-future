@@ -71,6 +71,24 @@ class CommandStore(Protocol):
         """
         ...
 
+    async def bind_key(
+        self,
+        home_id: str,
+        actor_id: str,
+        key: str,
+        fingerprint: str,
+        command_id: str,
+        key_expires_at: datetime,
+        now: datetime,
+    ) -> IdempotencyHit | None:
+        """Bind an idempotency key to an existing command without inserting a new one.
+
+        Used when a new request is answered by a pending command that already exists (M-02), so
+        a retry with the same key keeps replaying that command. Same rules as ``create``: an
+        unexpired key is returned instead, an expired key is rebound. Returns None when bound.
+        """
+        ...
+
     async def save(self, record: CommandRecord, expected: CommandStatus | None = None) -> None:
         """Persist all mutable fields. Raises StoreConflictError on the in-flight rule.
 

@@ -218,12 +218,18 @@ def test_a_base_that_changes_between_steps_stops_the_later_step_and_keeps_the_ea
     changed: list[bool] = []
 
     async def change_base_before_the_ac_step(
-        actor, request, idempotency_key=None, precondition=None
+        actor, request, idempotency_key=None, precondition=None, reuse_pending=True
     ):  # noqa: ANN001, ANN202
         if request.device_id == AC and not changed:
             changed.append(True)
             await simulator.report(AC, {CapabilityKind.TARGET_TEMPERATURE: 26.0})
-        return await original(actor, request, idempotency_key, precondition)
+        return await original(
+            actor,
+            request,
+            idempotency_key,
+            precondition,
+            reuse_pending=reuse_pending,
+        )
 
     before = _commands(client)
     control.submit_command = change_base_before_the_ac_step

@@ -5,6 +5,7 @@ import {
   isRetryableTrackError,
   isTerminal,
   sortedHistory,
+  pollDelayMs,
   trackRetryDelayMs,
   upsert,
   type TrackedCommand,
@@ -90,6 +91,11 @@ describe("command tracking retries", () => {
   it("backs off exponentially, capped, and is bounded", () => {
     expect([1, 2, 3, 4].map(trackRetryDelayMs)).toEqual([1000, 2000, 4000, 8000]);
     expect(trackRetryDelayMs(10)).toBe(8000);
+  });
+
+  // L-10: a pending command is polled with a bounded backoff: 2 s, 4 s, 8 s, then 16 s at most.
+  it("backs off the status polls of a pending command and caps the wait at 16 s", () => {
+    expect([0, 1, 2, 3, 4, 5].map(pollDelayMs)).toEqual([2000, 4000, 8000, 16000, 16000, 16000]);
     expect(TRACK_ATTEMPT_LIMIT).toBeGreaterThan(1);
   });
 });

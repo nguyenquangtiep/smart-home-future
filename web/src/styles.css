@@ -62,6 +62,14 @@ button, input, select { font: inherit; color: inherit; }
 .topbar__mobile-brand { display: none; }
 .topbar__user { white-space: nowrap; }
 .content { padding: var(--space-6); max-width: 1320px; width: 100%; display: grid; gap: var(--space-5); align-content: start; }
+/* N-02: on the assistant tab the page fills the rows below the safety banner (row 1). The banner then only shrinks
+   the thread, so the composer keeps its place when the banner appears or goes away. */
+/* A definite height is needed so that 1fr fills the rest of the viewport; min-height alone would size the row to its content. */
+.content--assistant { box-sizing: border-box; height: calc(100dvh - 56px); grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
+.content--assistant > .safety { grid-row: 1; padding-bottom: var(--space-4); }
+.content--assistant > .content__fill { grid-row: 2; display: flex; flex-direction: column; min-height: 280px; }
+.content--assistant > .content__fill[hidden] { display: none; }
+.content--assistant > .content__fill > .assistant-page { flex: 1 1 auto; min-height: 0; }
 .page { display: grid; gap: var(--space-4); }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -328,12 +336,18 @@ button, input, select { font: inherit; color: inherit; }
   .topbar__user { display: none; }
   .topbar__logout-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .content { padding: var(--space-3); gap: var(--space-4); }
+  /* Retest 5 mobile overflow: each implicit grid track grew to the widest unbreakable child (two device cards side by
+     side, about 410 px), which pushed the page past a 360 px phone. Capped tracks keep each block inside its parent. */
+  .content, .dashboard, .device-section, .room-group, .alert-bar, .attention { grid-template-columns: minmax(0, 1fr); }
+  /* N-02 on phones: the topbar is 52 px and the fixed bottom navigation sits in the 72 px of .app padding. */
+  .content--assistant { height: calc(100dvh - 52px - 72px); }
   .nav--bottom {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--border); padding: 4px var(--space-2) calc(4px + env(safe-area-inset-bottom));
   }
-  .nav--bottom .nav__item { flex-direction: column; justify-content: center; gap: 2px; font-size: 10.5px; letter-spacing: -0.03em; min-height: 52px; padding: 0; text-align: center; white-space: nowrap; max-width: 100%; }
-.nav--bottom .nav__item > span:last-child { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* L-05: a long label such as "Mô hình 3D" wraps to a second line instead of being cut to "Mô hình 3…" on 360px. */
+  .nav--bottom .nav__item { flex-direction: column; justify-content: center; gap: 2px; font-size: 10.5px; letter-spacing: -0.03em; min-height: 52px; padding: 0; text-align: center; white-space: normal; line-height: 1.15; max-width: 100%; }
+.nav--bottom .nav__item > span:last-child { overflow: hidden; max-width: 100%; overflow-wrap: anywhere; }
   .nav--bottom .nav__item[aria-current="page"] { background: transparent; }
   .status-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .status-tile { padding: var(--space-2) var(--space-3); }
@@ -478,6 +492,9 @@ button, input, select { font: inherit; color: inherit; }
 .scene-row--active .scene-card { background: transparent; }
 .scene-card__actions { display: flex; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); flex-wrap: wrap; }
 .scene-card__actions .button { min-height: 32px; padding: 0 var(--space-3); font-size: 13px; }
+/* L-12: "Sửa" and "Xóa" on a scene card keep a visible border and full-contrast text, so they read as actions. */
+.scene-card__actions .button--quiet { border-color: var(--border-strong); background: var(--surface); color: var(--text); }
+.scene-card__actions .button--quiet:hover { background: var(--surface-2); }
 .scene-field { min-height: 36px; min-width: 0; padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); }
 .scene-step__number input.scene-field { width: 84px; }
 .scenes-page .scene-cards > li.scene-row { padding: 0; }
@@ -524,9 +541,16 @@ button, input, select { font: inherit; color: inherit; }
 /* Remaining AI allowance above the composer (V5.0.2). Wraps on narrow screens. */
 /* Quota lines wrap on narrow screens instead of being cut off with an ellipsis (N-04). */
 .assistant__quota { display: inline-block; max-width: 100%; padding: 2px var(--space-2); border-radius: var(--radius-chip); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; line-height: 1.4; color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
-.assistant__quota-detail { font-size: 12px; color: var(--text-muted); max-width: 100%; }
-.assistant__quota-detail summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
-.assistant__quota-detail ul { margin: 0; padding-left: var(--space-4); display: grid; gap: 4px; overflow-wrap: anywhere; }
+/* Quota details (N-05): a popover anchored to its button. It floats over the composer and never
+   changes the layout. Its width is capped to the viewport, so a narrow screen cannot overflow. */
+.quota-detail { position: relative; display: inline-flex; max-width: 100%; }
+.quota-detail__toggle { min-height: 44px; padding: 0 var(--space-2); border: 0; background: none; color: var(--primary); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.quota-detail__panel { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; box-sizing: border-box; width: min(22rem, calc(100vw - 2 * var(--space-4))); max-width: calc(100vw - 2 * var(--space-4)); display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 8px 24px rgb(28 31 27 / 0.16); font-size: 13px; color: var(--text); }
+.quota-detail__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.quota-detail__title { font-weight: 600; }
+.quota-detail__close { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.quota-detail__lines { margin: 0; padding-left: var(--space-4); display: grid; gap: 4px; overflow-wrap: anywhere; }
+.quota-detail__toggle:focus-visible, .quota-detail__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .assistant__quota--empty { color: var(--warning); border-color: #fde68a; background: #fffbeb; }
 
 .plan-card { display: grid; gap: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-4); box-shadow: var(--shadow-card); max-width: 100%; }

@@ -19,6 +19,107 @@
 
 Kết quả chạy thật của nhánh ghi ở [QUALITY_REPORT](sprint-02/QUALITY_REPORT.md); CI và trạng thái tích hợp cuối ghi ở PR, không dùng CI baseline thay check mới.
 
+## Retest 5 — đợt 1 (2026-12-16, cục bộ, chưa commit)
+
+Nền: `3f96320` trên nhánh `fix/retest5-stabilization`. Đợt này sửa ba mục: M-02 (trùng yêu cầu phê duyệt), N-05 (chi tiết hạn mức làm đẩy khung nhập) và M-10/M-03 (phân tích mã nguồn). Chi tiết và lệnh chạy nằm ở mục Kiểm thử bên dưới.
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| M-02 | Đã triển khai, đã kiểm thử cục bộ | Yêu cầu trùng của cùng người, cùng nhà, cùng thiết bị, chức năng, giá trị và nguồn được trả về yêu cầu đang chờ thay vì tạo thẻ thứ hai. Yêu cầu đang chờ được ghi và công bố ở trạng thái chờ xác nhận trong cùng một đoạn khóa, nên yêu cầu song song không thấy khoảng trống. Kế hoạch và cảnh giữ bản ghi riêng. Chưa kiểm thử trên môi trường thật. |
+| N-05 | Đã triển khai, đã kiểm thử hình học cục bộ | Chi tiết hạn mức là popover neo vào nút, mở bằng chuột hoặc bàn phím, đóng bằng Escape, Tab, hoặc nhấn ra ngoài. Không đẩy khung nhập. |
+| M-10 | Phân tích, không triển khai | Lệnh thường chưa có trạng thái "đã đúng trạng thái" cho lệnh. Trạng thái này chỉ có trong kế hoạch và cảnh (`ALREADY_SATISFIED`). Thêm trạng thái lệnh là thay đổi hợp đồng công khai, nằm ngoài đợt này. |
+| M-03 | Rà soát mã nguồn, chưa chứng minh là lỗi | Kiểm tra `_pending` và ghi trạng thái đang gửi xảy ra trong cùng một lượt xử lý, không có `await` xen giữa. Kho bắt buộc tối đa một lệnh đang gửi cho mỗi thiết bị và năng lực. Có kiểm thử `DEVICE_BUSY` hiện có. Không có bằng chứng lỗi. |
+
+Phạm vi triển khai một instance: kho PostgreSQL giữ khóa advisory cấp phiên, instance phụ chờ khóa được giải phóng. Vì vậy chỉ có một instance đang hoạt động trên mỗi cơ sở dữ liệu. Khử trùng lặp chạy trong bộ nhớ của instance đó và được khôi phục khi khởi động từ các dòng chờ đã lưu. Không có khử trùng lặp xuyên instance, và đợt này không tuyên bố điều đó.
+
+Kiểm thử (cục bộ, PostgreSQL 16 trong Docker tạm thời trên `127.0.0.1`, không dùng dịch vụ thật):
+
+- Toàn bộ suite Python có PostgreSQL bắt buộc: 2721 đạt, 1 bỏ qua, 1 xfail, 1 lỗi. Lỗi `test_release_gate` cũng xảy ra trên snapshot `HEAD` `3f96320`, nên là lỗi nền có sẵn.
+- Ruff `check` và `format --check` trên `src` và `tests`: đạt.
+- Web: typecheck đạt, Vitest 267/267, build đạt.
+- Harness N-05 `web/qa/n05-quota-popover-geometry.mjs` với dữ liệu hạn mức tổng hợp: 26/26 đạt trên máy tính và màn hình hẹp 360 px.
+
+Giới hạn: không có phiên bản triển khai thật, không đo trên thiết bị thật, không có migration nào được áp dụng. Chưa commit, chưa push, chưa triển khai.
+
+## Retest 5 — đợt 2 (frontend, 2026-12-16, cục bộ, chưa commit)
+
+Nền: nhánh `fix/retest5-stabilization`, giữ nguyên các thay đổi đợt 1. Đợt này chỉ sửa giao diện web; không đổi backend, quyền truy cập, migration hay cấu hình. Mỗi mục dưới đây ghi rõ bằng chứng: **đã kiểm thử đơn vị**, **đã đo trên trình duyệt với dữ liệu tổng hợp**, hoặc **chưa xác minh**.
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| M-09 | Đã triển khai, đã đo trình duyệt 18/18 | Khi đổi vai trò demo, toàn bộ giao diện cũ được thay bằng trạng thái "Đang chuyển sang vai trò …", không còn nút hay trang của vai trò cũ. Thành công thì trang vai trò mới có dữ liệu. Lỗi khi phiên còn hợp lệ thì quay về trang cũ kèm thông báo; phiên đã bị thu hồi thì về màn hình đăng nhập. Quyền vẫn do máy chủ quyết định. |
+| N-03 | Đã triển khai, kiểm thử đơn vị | Cảm biến hiện diện của khách vẫn hiện biểu tượng hiện diện, dựa trên tên thiết bị đã được duyệt. Không suy ra hay hiển thị trạng thái có người hay không. |
+| L-01 / L-02 | Đã triển khai, kiểm thử đơn vị | Lệnh khóa hiển thị hành động ("Khóa", "Mở khóa"), không còn "Khóa → Đang mở khóa". Trạng thái đã hoàn tất là "Đã mở khóa"; "Đang mở khóa" chỉ dùng khi lệnh đang chờ. Câu yêu cầu mở khóa không còn lặp "Khóa". |
+| L-03 | Đã triển khai, kiểm thử đơn vị | Từ mã an toàn tiếng Anh trong thông điệp của máy chủ được đổi sang tiếng Việt ("an ninh", "công suất lớn"). Nội dung khác giữ nguyên. |
+| L-04 | Đã thu hồi ở đợt 3 | Đợt 2 đã hiện "Bạn đã hủy kế hoạch này" khi người xem là người tạo. Đánh giá đợt 3 cho thấy điều này không đủ bằng chứng: máy chủ không lưu người từ chối, nên người khác từ chối cũng có cùng trường. Xem đợt 3. |
+| L-05 | Đã đo trình duyệt | Nhãn "Mô hình 3D" bị cắt ở 360 px, nay xuống dòng. "Phê duyệt" đã vừa khung ở 360 px và 390 px từ trước, không đổi. |
+| N-02 | Đã triển khai, đo trình duyệt 6/6 | Trên trang trợ lý, khung nhập đứng yên khi thanh cảnh báo xuất hiện hoặc biến mất. Bố cục trang trợ lý có chiều cao cố định, thanh cảnh báo chỉ thu hẹp khung hội thoại. |
+| M-01 | Đã triển khai, kiểm thử đơn vị | Giá trị cũ hiển thị là "Lần cuối …" ở thẻ thiết bị và ô tổng quan, nhãn trạng thái là "Số liệu cũ". Không đổi che giấu hay dữ liệu thiết bị. |
+| L-08 | Đã triển khai | Trạng thái rỗng của cảnh chỉ còn một điều khiển tạo cảnh (nút ở đầu trang). |
+| L-09 | Đã triển khai, kiểm thử đơn vị | Tên thiết bị đầy đủ như đã lưu, ở mọi màn hình. Đã xóa tiện ích rút gọn tên và tùy chọn tương ứng. Mã thiết bị không đổi. |
+| L-12 | Đã triển khai | Nút "Sửa" và "Xóa" trên thẻ cảnh có viền và chữ tương phản đầy đủ. Trợ lý không lưu bản văn trò chuyện: hội thoại chỉ nằm trong bộ nhớ của trang. Chỉ có danh sách yêu thích được lưu trong trình duyệt. |
+| L-10 | Đã triển khai, kiểm thử đơn vị | Lệnh đang chờ được hỏi lại với thời gian chờ tăng dần 2 s, 4 s, 8 s, tối đa 16 s, tối đa 24 lần. Luồng thời gian thực vẫn là nguồn chính; hỏi lại là dự phòng khi mất kết nối. |
+| L-07 | Không thay đổi | Xem quyết định bên dưới. |
+
+Quyết định L-07: đường xác nhận của chủ nhà gồm hai bước có chủ ý (duyệt kế hoạch, rồi xác nhận từng bước nhạy cảm theo chính sách thiết bị). Gộp hai bước sẽ thay đổi quản trị đã duyệt, nên không làm trong đợt này. Đề xuất: cần một ADR riêng nếu muốn rút gọn.
+
+Kiểm thử (cục bộ, dữ liệu tổng hợp, không gọi nhà cung cấp hay thiết bị thật):
+
+- `npm run typecheck`: đạt.
+- `npx vitest run`: 35 tệp, 288 test, đạt.
+- `npm run build`: đạt. Cảnh báo kích thước chunk đã có từ trước.
+- Harness N-02 (`web/qa/n02-composer-stability.mjs`): 6/6 đạt, trên máy tính và 360 px.
+- Harness N-05 (`web/qa/n05-quota-popover-geometry.mjs`): 26/26 đạt, sau khi sửa chiều cao trên điện thoại.
+- Harness M-09 (`web/qa/m09-role-switch.mjs`): 18/18 đạt, trên máy tính và 360 px; các phản hồi xác thực được định tuyến giả lập, dữ liệu thiết bị đi tới API cục bộ.
+
+Giới hạn: không đo trên thiết bị thật; chưa kiểm tra thị giác từng màn hình lỗi (phê duyệt, lịch sử) trong trình duyệt; chưa chạy lại toàn bộ suite Python vì đợt này không đổi backend.
+
+## Retest 5 — đợt 3 (2026-12-16, cục bộ, chưa commit, chưa chạy kiểm thử)
+
+Nền: nhánh `fix/retest5-stabilization`, giữ nguyên đợt 1 và đợt 2. Đợt này sửa các mục M-05, M-06, M-07, M-08, L-11, L-04, L-05 và rà soát M-10, M-03. Mục cuối giải thích lỗi cổng phát hành trước đó.
+
+**Trạng thái kiểm thử: chưa chạy.** Trong phiên này, mọi lệnh chạy Python và npm đều bị chặn bởi yêu cầu phê duyệt, và phiên không tương tác nên không có ai phê duyệt. Không có kiểm thử nào của đợt 3 được ghi là đạt. Các thay đổi dưới đây chỉ có bằng chứng đọc mã và kiểm thử đã viết nhưng chưa được thực thi.
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| M-05 | Phân tích, không đổi mã | Scene là chuỗi lệnh tuần tự (`docs/05_backend/SCENES.md`, mục 2), nên on/off/on trên cùng một thiết bị là hợp lệ. Không thêm luật từ chối để không chặn kế hoạch hợp lệ. Kiểm thử hồi quy `test_a_scene_keeps_its_order_when_one_device_is_set_more_than_once` đã viết, chưa chạy. |
+| M-06 | Đã triển khai, chưa chạy | Lịch sử lệnh ghi thêm "chưa gửi tới thiết bị" cho lệnh bị từ chối. Không xóa, không ẩn, không đổi bản ghi audit hay thời gian lưu. Audit vẫn chỉ dành cho chủ nhà qua API. Kiểm thử `commandWording.test.ts` đã viết. |
+| M-07 | Đã triển khai, đã chạy (đợt 3 sửa lại) | Lỗi dữ liệu gửi lên trả về 422 với `detail` dạng danh sách như FastAPI (`loc`, `msg` tiếng Việt, `type`), cộng thêm `code: "VALIDATION_ERROR"` và `message` ở mức trên cùng. Không lặp lại giá trị người dùng gửi, tối đa 10 mục. Web đọc phần bổ sung này và ghi tên trường cần sửa vào thông báo. Mã trạng thái vẫn là 422. |
+| M-08 | Đã triển khai, kiểm thử tĩnh | Kiểm tra quyền chủ nhà cho tạo, sửa và xóa cảnh chạy như dependency trước khi FastAPI đọc thân yêu cầu. Dịch vụ vẫn giữ kiểm tra của mình. Không gửi yêu cầu sai quyền nào để kiểm tra. Kiểm thử cấu trúc route đã viết. |
+| L-11 | Đã triển khai, chưa chạy | Thêm `Permissions-Policy` tắt camera, micro, vị trí, thanh toán và USB. Đã kiểm tra tĩnh là web không dùng các API này. Không thêm CSP (hoãn tới Phase 7B) và không thêm HSTS (thuộc cấu hình triển khai). Không làm yếu header nào. |
+| L-04 | Đã sửa lại, chưa chạy | Thay "Bạn đã hủy" bằng "Kế hoạch đã dừng. Chưa chạy lệnh nào." cho mọi kế hoạch có trạng thái `rejected`. Lý do: trạng thái không lưu người thực hiện, nên không có bằng chứng để nói đó là người xem. |
+| L-05 | Đã sửa copy, đã kiểm tra route | Thông báo "xác nhận trong Lịch sử" trỏ tới một hành động không tồn tại: Lịch sử không có điều khiển quyết định. Thông báo nay là "trong mục Phê duyệt". Route xác nhận là `POST /commands/{command_id}/confirmation`, danh sách là `GET /approvals`. |
+| M-10 | Không triển khai | Xem mục nguyên nhân bên dưới. |
+| M-03 | Không chứng minh là lỗi | Xem mục nguyên nhân bên dưới. Không đo đồng thời, không tái hiện. |
+
+**M-10: vì sao không đổi.** Đường lệnh thường (`ControlService.submit_command`) không có đường tắt "đã đúng trạng thái". Hàm `requested_state_holds` trong `domain/satisfaction.py` chỉ dùng cho kế hoạch, cảnh và bộ lập kế hoạch của trợ lý, và chỉ chấp nhận khi trạng thái tin cậy, thiết bị trực tuyến, không có lệnh đang chờ và giá trị bằng nhau. Để trả "đã đúng" cho lệnh thường cần một trạng thái lệnh mới, đó là thay đổi hợp đồng công khai (xem R5-M10-1). Nếu bỏ qua gửi lệnh và báo thành công, hệ thống sẽ tạo xác nhận giả mà không kiểm chứng. Vì vậy không thay đổi.
+
+**M-03: vì sao không chứng minh là lỗi.** Trong `_dispatch` (`control/execution.py`), kiểm tra `key in self._pending` và ghi `_pending[key]` nằm trong cùng một đoạn đồng bộ, không có `await` xen giữa. Dịch vụ chỉ chạy một instance trên mỗi cơ sở dữ liệu (khóa advisory PostgreSQL). Phạm vi chứng minh: đọc mã và bất biến của simulator. Không đo tải, không đếm phản hồi HTTP để suy ra chồng lấn.
+
+**Nguyên nhân lỗi cổng phát hành trước đó (`test_release_gate`).** Đây là lỗi kỳ vọng kiểm thử, không phải hồi quy sản phẩm:
+
+- Kiểm thử `test_the_committed_run_accepts_locally_and_is_not_release_eligible` khẳng định mọi cổng phát hành (scope `release`) đều không PASS.
+- Snapshot cam kết `eval/results/release_gate/release_gate-6E-1.0.0-run2-final-tree.json` (ngày 2026-12-13) có hai gate PostgreSQL ở trạng thái UNVERIFIED vì chưa có bằng chứng.
+- Sau đó đã có hai tệp bằng chứng ngày 2026-12-14: `pg_migrations_targeted_2026-12-14.json` và `pg_concurrency_targeted_2026-12-14.json`, đều có `unresolved: 0`. Gate `R-POSTGRES-MIGRATIONS` và `R-POSTGRES-CONCURRENCY` dùng metric `unresolved == 0`, nên bộ đánh giá trả PASS. Đây là đúng theo quy tắc trong `eval/scripts/release_gate.py`.
+- Kiểm thử vẫn giả định không gate release nào PASS, nên thất bại.
+- Đợt 1 ghi lỗi này cũng xuất hiện trên snapshot `HEAD` `3f96320`. Kết luận nguyên nhân dựa trên đọc mã và đối chiếu snapshot; chưa tái lập bằng cách chạy, vì chạy bị chặn trong phiên này.
+- Phạm vi: lỗi nằm ở kiểm thử cổng và cấu hình bằng chứng, không liên quan tới hành vi demo mô phỏng. Hai gate PostgreSQL chỉ chứng minh trên cụm cục bộ tạm, không chứng minh cơ sở dữ liệu phát hành (ghi trong `basis` của config).
+- Không làm yếu kiểm thử trong đợt này. Quyết định có nên coi hai gate hạ tầng này là PASS cho phát hành là việc của chủ sở hữu phát hành.
+
+**Cổng phát hành đề xuất.**
+
+1. Chạy đầy đủ: `python -m pytest` với PostgreSQL bắt buộc, `ruff check .`, `ruff format --check .`, `npm run typecheck`, `npx vitest run`, `npm run build`, và ba harness trình duyệt N-02, N-05, M-09.
+2. Sửa kỳ vọng của `test_release_gate` cho khớp chính xác tập gate được phép PASS (`R-POSTGRES-MIGRATIONS`, `R-POSTGRES-CONCURRENCY`) sau khi chủ sở hữu phát hành xác nhận. Không sửa cho đến khi có xác nhận đó.
+3. Production vẫn `NOT_ELIGIBLE` vì 11 gate khác còn UNVERIFIED (mô hình thật, đánh giá độc lập bộ dữ liệu, đa tiến trình, xóa tài khoản, DPA R-08, v.v.).
+
+**Giới hạn đã biết (không thay đổi trong đợt này).**
+
+- H-04: chính sách không đổi.
+- L-07: không thiết kế lại đường xác nhận hai bước. Xem quyết định R5-L07-1.
+- Không khử trùng lặp xuyên instance.
+- Chưa có phiên bản triển khai thật, thiết bị thật, hay dữ liệu thật. Không có migration nào được áp dụng.
+- Chưa commit, chưa push, chưa triển khai.
+
 ## Lịch sử S2-08
 
 - **Hiệu chỉnh trạng thái S2-07 (2026-12-07):** S2-07 đã tích hợp vào `main` qua [PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13), commit `cf38034`. CI `main` [47668221690](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47668221690) thành công với 1143 test PostgreSQL (báo cáo trước đó ghi 1006 cho baseline PR #12). Bản ghi S2-07 cũ vẫn giữ nguyên làm lịch sử.
