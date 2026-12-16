@@ -18,7 +18,8 @@ import { SafetyBanner } from "./components/SafetyBanner";
 import { Brand } from "./components/Brand";
 import { DemoRoleSwitcher } from "./components/DemoRoleSwitcher";
 import { RoleSwitchPending } from "./components/RoleSwitchPending";
-import { AppNav, tabLabel, type Tab } from "./components/AppNav";
+import { AppNav, tabLabel } from "./components/AppNav";
+import { canOpenTab, effectiveTab, type Tab } from "./components/tabPolicy";
 import type { StreamState } from "./realtime/streamCache";
 
 
@@ -50,7 +51,10 @@ export function App() {
   );
 }
 
-/** Current page and which lazily loaded pages were opened. Kept in Root so a house switch keeps the page. */
+/**
+ * Current page and which lazily loaded pages were opened. Kept in Root so a house switch keeps the page. ``tab`` is
+ * always a page the settled role may open (see Root).
+ */
 interface ShellNavigation {
   tab: Tab;
   setTab: (next: Tab) => void;
@@ -66,7 +70,6 @@ function Root() {
   const [tab, setTab] = useState<Tab>("home");
   const [modelOpened, setModelOpened] = useState(false);
   const [assistantOpened, setAssistantOpened] = useState(false);
-  const navigation: ShellNavigation = { tab, setTab, modelOpened, setModelOpened, assistantOpened, setAssistantOpened };
   if (state.status === "loading") return <p className="page-note" role="status">Đang kiểm tra phiên…</p>;
   // A pending switch hides the previous role's shell at once; the page returns only when the session has settled.
   if (switchingTo !== null) return <RoleSwitchPending role={switchingTo} />;
@@ -77,6 +80,19 @@ function Root() {
   if (home === undefined) {
     return <p className="page-note page-note--error" role="alert">Tài khoản chưa thuộc nhà nào.</p>;
   }
+  // The page follows the settled role of the active home. A page this role may not open (for example Phê duyệt after a
+  // switch to a member) becomes the dashboard in this same render, so the main area is never empty, and the fallback is
+  // stored, so a later switch to a stronger role starts from the dashboard instead of bringing the old page back.
+  const shownTab = effectiveTab(home.role, tab);
+  if (shownTab !== tab) setTab(shownTab);
+  const navigation: ShellNavigation = {
+    tab: shownTab,
+    setTab,
+    modelOpened,
+    setModelOpened,
+    assistantOpened,
+    setAssistantOpened,
+  };
   return (
     // Keyed by the session's CSRF token, the active home and the role: a new session, a home switch or a role change
     // (for example a member demoted to guest) gets a fresh data layer. The old realtime socket closes and no state
@@ -114,8 +130,11 @@ function Shell({
   const { home, role, connection, connectionReason } = useHome();
   const { logout } = useSession();
   const { tab, setTab, modelOpened, setModelOpened, assistantOpened, setAssistantOpened } = navigation;
+  // Every way of changing the page goes through here: the navigation, the safety banner and the links inside pages.
+  // A page the role may not open is ignored, so no link can show an empty or forbidden page.
   // The assistant stays mounted once opened, so a conversation survives switching tabs.
   const openTab = (next: Tab) => {
+    if (!canOpenTab(role, next)) return;
     if (next === "model") setModelOpened(true);
     if (next === "assistant") setAssistantOpened(true);
     setTab(next);
@@ -124,13 +143,15 @@ function Shell({
   // Owner-only; loaded here so the navigation badge and the page share one list.
   const approvals = useApprovals(role);
   const pendingCount = approvals.actionable.length;
+  // The banner's link leads to the approval centre for an owner and to the history for a member; a guest has neither.
+  const bannerTarget: Tab = role === "owner" ? "approvals" : "commands";
   const navProps = {
     tab,
     onChange: openTab,
-    showHistory: role !== "guest",
-    showAssistant: role !== "guest",
-    showGovernance: role === "owner",
-    showApprovals: role === "owner",
+    showHistory: canOpenTab(role, "commands"),
+    showAssistant: canOpenTab(role, "assistant"),
+    showGovernance: canOpenTab(role, "governance"),
+    showApprovals: canOpenTab(role, "approvals"),
     pendingApprovals: pendingCount,
   };
 
@@ -176,7 +197,7 @@ function Shell({
         {/* On the assistant tab the page fills the rows below the banner, so the composer stays put when the banner changes. */}
         <main className={tab === "assistant" ? "content content--assistant" : "content"}>
           <SafetyBanner
-            onOpenCommands={() => setTab(role === "owner" ? "approvals" : "commands")}
+            onOpenCommands={canOpenTab(role, bannerTarget) ? () => openTab(bannerTarget) : undefined}
             ownerView={role === "owner"}
             hideAwaiting={tab === "approvals"}
           />
@@ -191,14 +212,16 @@ function Shell({
           )}
           {tab === "rooms" && <RoomsPage />}
           {tab === "scenes" && <ScenesPage />}
-          {tab === "commands" && role !== "guest" && <CommandsPage onOpenApprovals={() => setTab("approvals")} />}
-          {tab === "approvals" && role === "owner" && (
-            <ApprovalsPage approvals={approvals} onOpenHistory={() => setTab("commands")} />
+          {tab === "commands" && canOpenTab(role, "commands") && <CommandsPage onOpenApprovals={() => openTab("approvals")} />}
+          {tab === "approvals" && canOpenTab(role, "approvals") && (
+            <ApprovalsPage approvals={approvals} onOpenHistory={() => openTab("commands")} />
           )}
-          {tab === "governance" && role === "owner" && <GovernancePage onOpenCommands={() => setTab("commands")} />}
-          {assistantOpened && role !== "guest" && (
+          {tab === "governance" && canOpenTab(role, "governance") && (
+            <GovernancePage onOpenCommands={() => openTab("commands")} />
+          )}
+          {assistantOpened && canOpenTab(role, "assistant") && (
             <div className="content__fill" hidden={tab !== "assistant"}>
-              <AssistantPage active={tab === "assistant"} onOpenHistory={() => setTab("commands")} />
+              <AssistantPage active={tab === "assistant"} onOpenHistory={() => openTab("commands")} />
             </div>
           )}
         </main>

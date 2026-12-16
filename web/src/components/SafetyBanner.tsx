@@ -18,7 +18,8 @@ export function SafetyBanner({
   ownerView = false,
   hideAwaiting = false,
 }: {
-  onOpenCommands: () => void;
+  /** Opens the page that lists the pending requests; absent when the role may not open one (a guest). */
+  onOpenCommands?: () => void;
   ownerView?: boolean;
   /** True on the approval centre itself, which already lists the pending requests. */
   hideAwaiting?: boolean;
@@ -44,9 +45,11 @@ export function SafetyBanner({
               ? `${awaiting.length} yêu cầu đang chờ bạn phê duyệt.`
               : `${awaiting.length} lệnh ${COMMAND_STATUS_LABEL.awaiting_confirmation.toLowerCase()}.`}
           </span>
-          <button type="button" className="link-button" onClick={onOpenCommands}>
-            {ownerView ? "Mở Phê duyệt" : "Xem lệnh"}
-          </button>
+          {onOpenCommands !== undefined && (
+            <button type="button" className="link-button" onClick={onOpenCommands}>
+              {ownerView ? "Mở Phê duyệt" : "Xem lệnh"}
+            </button>
+          )}
         </p>
       )}
     </section>

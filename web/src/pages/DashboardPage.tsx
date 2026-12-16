@@ -2,20 +2,13 @@ import { useState } from "react";
 import { useSession } from "../auth/SessionContext";
 import { useHome } from "../home/HomeProvider";
 import { useFavorites } from "../home/useFavorites";
-import { primaryCapability } from "../home/deviceView";
-import { DISPLAY_STATUS_LABEL } from "../home/labels";
+import { attentionItems } from "../home/attention";
+import { AttentionList } from "../components/AttentionList";
 import { DeviceCard } from "../components/DeviceCard";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { StatusStrip } from "../components/StatusStrip";
 import { ActivityFeed } from "../components/ActivityFeed";
 import type { DeviceView } from "../api/types";
-
-/** Devices that need a look: offline, or whose main reading is pending, stale or unknown. */
-function needsAttention(device: DeviceView): boolean {
-  if (device.connectivity === "offline") return true;
-  const status = primaryCapability(device)?.status;
-  return status === "pending" || status === "stale" || status === "unknown";
-}
 
 /** Daily-use screen: one summary line, warnings only when present, favourites, the other devices and recent activity. No 3D here. */
 export function DashboardPage() {
@@ -34,7 +27,9 @@ export function DashboardPage() {
     .filter((d) => roomId === "all" || d.room_id === roomId);
   const inRoom = (device: DeviceView) => roomId === "all" || device.room_id === roomId;
   const visible = devices.filter(inRoom);
-  const attention = devices.filter(needsAttention);
+  // Devices that need a look: a lock that reports unlocked (roles that may see lock state), then offline devices and
+  // pending, stale or unknown readings.
+  const attention = attentionItems(devices, role);
 
   const others = visible.filter((device) => !favorites.includes(device.id));
   // The other devices are grouped under their room, so the room name is written once, not on every card.
@@ -63,25 +58,7 @@ export function DashboardPage() {
     <div className={`dashboard${selected !== null ? " dashboard--drawer" : ""}`}>
       <StatusStrip />
 
-      {attention.length > 0 && (
-        <section className="alert-bar" aria-labelledby="attention-title">
-          <h2 id="attention-title">Cần chú ý ({attention.length})</h2>
-          <ul className="attention">
-            {attention.map((device) => {
-              const status = device.connectivity === "offline" ? "offline" : (primaryCapability(device)?.status ?? "unknown");
-              return (
-                <li key={device.id}>
-                  <button type="button" className="attention__item" onClick={() => setSelectedId(device.id)}>
-                    <span>{device.name}</span>
-                    <span className="muted small">{roomName(device.room_id)}</span>
-                    <span className={`badge badge--${status}`}>{DISPLAY_STATUS_LABEL[status]}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      <AttentionList items={attention} roomName={roomName} onOpen={setSelectedId} />
 
       {roomChips}
 

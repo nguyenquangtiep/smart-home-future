@@ -120,6 +120,24 @@ Nền: nhánh `fix/retest5-stabilization`, giữ nguyên đợt 1 và đợt 2. 
 - Chưa có phiên bản triển khai thật, thiết bị thật, hay dữ liệu thật. Không có migration nào được áp dụng.
 - Chưa commit, chưa push, chưa triển khai.
 
+## Retest 5 — bổ sung sau `25007e6` (2026-12-16, cục bộ, chưa commit, chưa triển khai)
+
+Nền: `25007e6` trên nhánh `fix/retest5-stabilization` (bản demo công khai đã phát hành trước đợt này). Đợt này chỉ sửa giao diện web cho hai lỗi của lần kiểm thử lại; không đổi backend, hạn mức AI, API, phụ thuộc, 3D hay chính sách phê duyệt.
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Trang trống sau khi đổi vai trò | Đã triển khai, đã đo trình duyệt cục bộ | Nguyên nhân: `Root` giữ nguyên trang đang mở khi đổi vai trò, còn `Shell` ẩn trang theo vai trò, nên vùng nội dung trống. Nay một bảng quyền chung (`web/src/components/tabPolicy.ts`) quyết định trang nào được mở cho điều hướng, hiển thị và mọi liên kết trong trang. Trang không được phép chuyển ngay về Tổng quan theo vai trò đã ổn định của nhà, và Tổng quan được lưu lại, nên đổi lại vai trò mạnh hơn không mở lại trang cũ. Thành viên vẫn ở Lịch sử hoặc Trợ lý. Nút "Xem lệnh" trên thanh cảnh báo không còn hiện cho khách. |
+| Khóa đang mở không có trong "Cần chú ý" | Đã triển khai, đã đo trình duyệt cục bộ | Nguyên nhân: danh sách chỉ xét thiết bị mất kết nối hoặc số liệu đầu tiên đang chờ, cũ hay chưa rõ. Nay chủ nhà và thành viên thấy cảnh báo "Đã mở khóa" (ghi thêm "Giả lập" khi số liệu đến từ bộ mô phỏng) khi chức năng khóa báo mở khóa với trạng thái mới (`confirmed` hoặc `simulated`). Không suy ra từ giá trị lệnh đang chờ, số liệu cũ, mất kết nối, chưa rõ, bản đã ẩn hay vai trò khách. Bấm cảnh báo mở ngăn chi tiết sẵn có; khóa lại bằng nút "Khóa" chuẩn, không có đường lệnh thứ hai. |
+| Harness QA | Đã bổ sung | `web/qa/r6-role-tab-fallback.mjs` và `web/qa/r6-lock-attention.mjs` chỉ chấp nhận URL `http://` trên địa chỉ loopback dạng số (127.x.x.x hoặc `[::1]`), không có thông tin đăng nhập, và từ chối trước khi mở trình duyệt hay gửi yêu cầu. Script khóa từ chối chuyển hướng ở API và chỉ gửi lệnh khi nhà được đánh dấu mô phỏng, khóa thuộc cổng `simulator` và số liệu có nguồn `simulated`. Mọi chờ đợi đều có giới hạn thời gian. |
+
+Kiểm thử (cục bộ: API trong bộ nhớ với bộ mô phỏng và identity phát triển, Vite trên `127.0.0.1`; không dùng thiết bị hay dịch vụ thật):
+
+- Trước khi sửa: script trình duyệt đổi vai trò 72/124 (cả sáu chuyển đổi bị cấm cho trang trống ở màn hình hẹp; đầu ra máy tính của lần chạy này bị cắt bớt khi lưu); script khóa 12/26 (chủ nhà và thành viên không thấy cảnh báo).
+- Sau khi sửa: kiểm thử đơn vị mới 29/29; Vitest toàn bộ 37 tệp, 321 kiểm thử đạt; typecheck và build đạt; image `deploy/render/Dockerfile` build được trên máy cục bộ; trình duyệt: đổi vai trò 134/134, khóa 32/32, M-09 cũ 18/18 (máy tính và màn hình hẹp 360 px).
+- Sau khi thêm bảo vệ cho harness: chạy lại hai script, 134/134 và 32/32. URL `http://example.invalid/`, URL có thông tin đăng nhập, `localhost`, `https://` và địa chỉ mạng nội bộ đều bị từ chối với mã thoát 2, không có kết nối, tra cứu DNS hay tiến trình trình duyệt nào. API giả trên loopback trả chuyển hướng, nguồn `reported` hoặc cổng không phải `simulator` đều bị từ chối, và API giả chỉ nhận một yêu cầu đọc, không có lệnh.
+
+Giới hạn: lúc khóa lại, trạng thái đang chờ chỉ được kiểm thử đơn vị (bộ mô phỏng phản hồi trong 0,3 giây); số liệu khóa `confirmed` từ thiết bị thật chỉ được kiểm thử đơn vị. Nếu dữ liệu giả lập cố ý không ẩn được đưa cho khách, thẻ thiết bị vẫn hiện giá trị đó; đợt này chỉ sửa danh sách "Cần chú ý", máy chủ không gửi giá trị này cho khách. Chưa commit, chưa push, chưa triển khai.
+
 ## Lịch sử S2-08
 
 - **Hiệu chỉnh trạng thái S2-07 (2026-12-07):** S2-07 đã tích hợp vào `main` qua [PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13), commit `cf38034`. CI `main` [47668221690](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47668221690) thành công với 1143 test PostgreSQL (báo cáo trước đó ghi 1006 cho baseline PR #12). Bản ghi S2-07 cũ vẫn giữ nguyên làm lịch sử.

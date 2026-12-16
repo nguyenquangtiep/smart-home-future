@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Box, ClipboardCheck, History, House, LayoutDashboard, ListChecks, MoreHorizontal, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import type { Tab } from "./tabPolicy";
 
-export type Tab = "home" | "model" | "rooms" | "scenes" | "commands" | "approvals" | "assistant" | "governance";
+export type { Tab } from "./tabPolicy";
 
 interface NavItem {
   id: Tab;

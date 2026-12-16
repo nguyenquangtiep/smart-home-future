@@ -159,6 +159,8 @@ button, input, select { font: inherit; color: inherit; }
 .badge--pending { color: var(--warning); }
 .badge--stale, .badge--unknown { color: var(--stale); }
 .badge--offline { color: var(--danger); }
+.badge--unlocked { color: var(--danger); }
+.attention__item--unlocked { border-color: var(--danger); }
 
 /* ---- Device cards ---- */
 .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
