@@ -297,6 +297,7 @@ def create_app(
             logger.warning("recovered %d interrupted command(s)", len(recovered))
         scene_store = await open_scene_store(settings)
         stack.push_async_callback(scene_store.close)
+        app.state.scene_store = scene_store  # read-only provenance lookup for command history
         app.state.scenes = SceneService(control, scene_store)
         interrupted_runs = await app.state.scenes.recover()  # closed, never resumed
         if interrupted_runs:

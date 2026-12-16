@@ -382,3 +382,50 @@ def test_failed_approval_never_executes(client: TestClient) -> None:
     assert run.status_code == 409
     assert run.json()["detail"]["code"] == "PLAN_NOT_APPROVED"
     assert client.get(f"{BASE}/commands", headers=OWNER).json() == []
+
+
+# ---- history trace contract (retest issues #6 and #7) -------------------------------------------
+
+
+def _history_rows(client: TestClient, user: dict[str, str]) -> dict[str, dict[str, Any]]:
+    resp = client.get(f"{BASE}/command-history", params={"page_size": 50}, headers=user)
+    assert resp.status_code == 200, resp.text
+    return {row["id"]: row for row in resp.json()["items"]}
+
+
+def test_history_carries_the_trace_fields_the_history_page_reads(client: TestClient) -> None:
+    """The History page derives source, requester and approval only from these fields
+    (web/src/home/commandTrace.ts). Approve and refuse both record the decider in confirmed_by;
+    CONFIRMATION_REQUIRED stays on an approved, completed command; a plan step keeps origin "ui"
+    with a verified History source. No approval time is part of the record."""
+    approved = _submit(client, UNLOCK, MEMBER)
+    assert _confirm(client, approved["id"], True, OWNER).status_code == 200
+    assert _wait(client, approved["id"])["status"] == "succeeded"
+    refused = _submit(client, UNLOCK, MEMBER)
+    assert _confirm(client, refused["id"], False, OWNER).status_code == 200
+    plan = _plan(client, [LIGHT_ON], MEMBER)
+    assert _approve(client, plan, MEMBER).status_code == 200
+    step = _execute(client, plan["plan_id"], MEMBER).json()["results"][0]["command_id"]
+
+    rows = _history_rows(client, MEMBER)
+
+    done = rows[approved["id"]]
+    assert done["status"] == "succeeded"
+    assert done["actor_id"] == "user-member"
+    assert done["origin"] == "ui"
+    assert done["source"] == "manual"
+    assert done["confirmed_by"] == "user-owner"
+    assert [r["code"] for r in done["reasons"]] == ["CONFIRMATION_REQUIRED"]
+    assert not any("confirmed_at" in key or "approved_at" in key for key in done)
+
+    no = rows[refused["id"]]
+    assert no["status"] == "cancelled"
+    assert no["confirmed_by"] == "user-owner"
+    assert [r["code"] for r in no["reasons"]] == ["REJECTED_BY_OWNER"]
+
+    plan_step = rows[step]
+    assert plan_step["origin"] == "ui"
+    assert plan_step["source"] == "assistant_plan"
+    assert plan_step["confirmed_by"] is None
+    # The session binding stays internal.
+    assert "session_binding" not in plan_step

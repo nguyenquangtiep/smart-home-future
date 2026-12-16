@@ -138,6 +138,23 @@ Kiểm thử (cục bộ: API trong bộ nhớ với bộ mô phỏng và identi
 
 Giới hạn: lúc khóa lại, trạng thái đang chờ chỉ được kiểm thử đơn vị (bộ mô phỏng phản hồi trong 0,3 giây); số liệu khóa `confirmed` từ thiết bị thật chỉ được kiểm thử đơn vị. Nếu dữ liệu giả lập cố ý không ẩn được đưa cho khách, thẻ thiết bị vẫn hiện giá trị đó; đợt này chỉ sửa danh sách "Cần chú ý", máy chủ không gửi giá trị này cho khách. Chưa commit, chưa push, chưa triển khai.
 
+## Retest 5 — mục #6 và #7, trang Lịch sử (2026-12-16, kiểm thử cục bộ)
+
+Nền: `117169c` trên nhánh `fix/retest5-stabilization`. Chỉ sửa trang Lịch sử. API lịch sử thêm nhãn nguồn có bằng chứng; không đổi lược đồ cơ sở dữ liệu, quyền truy cập, chính sách phê duyệt hay bản ghi kiểm toán. Mục #13 và các mục khác nằm ngoài đợt này.
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| #6 Ai gửi, ai duyệt, nguồn lệnh | Đã sửa cục bộ | Cột “Nguồn & duyệt” tách khỏi kết quả thực thi. Máy chủ chỉ gắn nhãn Trợ lý/Cảnh khi bước đã lưu tham chiếu đúng mã lệnh, đúng nhà và đúng người gửi; nếu thiếu bằng chứng thì ghi “Không rõ nguồn”. Không dùng khóa yêu cầu để tự suy ra nhãn. Tài khoản cố định chỉ hiện nhãn demo trong nhà mẫu giả lập; người xem thấy “Bạn” với chính mình, người khác chỉ có mã che. |
+| #7 Lệnh mở khóa đã xong vẫn ghi "cần chủ nhà xác nhận" | Đã triển khai, đã kiểm thử đơn vị và trình duyệt cục bộ | Nguyên nhân: máy chủ giữ lý do `CONFIRMATION_REQUIRED` sau khi lệnh được duyệt, và trang hiện mọi lý do bất kể trạng thái. Nay lý do này chỉ hiện khi lệnh còn `awaiting_confirmation`. Dòng đã kết thúc hiện người duyệt khi có bằng chứng (`confirmed_by`). Chi tiết xác minh, lý do từ chối, hết hạn, quá thời gian và lỗi giữ nguyên. Lịch sử không có thời điểm duyệt nên không hiển thị; không dùng `updated_at`, `completed_at` hay nhật ký kiểm toán thay thế. "Đã đóng" được thay bằng "Không có thao tác"; lệnh đang chạy ghi "Đang xử lý"; "Mở Phê duyệt" chỉ cho chủ nhà ở dòng đang chờ. Dữ liệu lưu trữ không bị sửa. |
+
+Kiểm thử (cục bộ: API trong bộ nhớ với bộ mô phỏng và identity phát triển trên `127.0.0.1:8766`, Vite trên `127.0.0.1:5199`; không dùng thiết bị, nhà cung cấp AI hay dịch vụ thật; dữ liệu lịch sử trên trình duyệt là dữ liệu tổng hợp):
+
+- Mã web đã qua 353 bài Vitest (39 tệp), kiểm tra kiểu và build. Các ca mới bao phủ nguồn có bằng chứng hoặc dữ liệu cũ, phê duyệt và từ chối, quyết định đang xử lý, ghi chú và quyền hiển thị.
+- Kiểm thử cục bộ 66 ca liên quan đến nguồn lệnh, Lịch sử, Phê duyệt và Cảnh đã đạt. Thêm 4 ca PostgreSQL 18 trên cơ sở dữ liệu cô lập, gồm xác nhận nhãn lệnh Trợ lý và Cảnh vẫn đúng sau khi khởi động lại. Bản trước của thay đổi giao diện cũng xác nhận lỗi nền ở cổng phát hành không phải lỗi của luồng Lịch sử. Không sửa dữ liệu lưu trữ hay cách quyết định phê duyệt.
+- Trình duyệt: `web/qa/history-trace-check.mjs` đạt 59/59 trên lối vào Lịch sử thật (thành viên và chủ nhà ở 1440 px, thành viên ở 360 px, khách). Không có lỗi console, không có yêu cầu ghi, không tràn ngang.
+
+Giới hạn: nhãn kế hoạch Trợ lý không khẳng định có gọi mô hình AI. Không suy diễn giờ duyệt từ giờ hoàn thành. Tài khoản demo dùng chung nên không phân biệt từng khách. Đây là bản kiểm thử cục bộ; chưa triển khai lên Render.
+
 ## Lịch sử S2-08
 
 - **Hiệu chỉnh trạng thái S2-07 (2026-12-07):** S2-07 đã tích hợp vào `main` qua [PR #13](https://github.com/nguyenquangtiep/smart-home-future/pull/13), commit `cf38034`. CI `main` [47668221690](https://github.com/nguyenquangtiep/smart-home-future/actions/runs/47668221690) thành công với 1143 test PostgreSQL (báo cáo trước đó ghi 1006 cho baseline PR #12). Bản ghi S2-07 cũ vẫn giữ nguyên làm lịch sử.

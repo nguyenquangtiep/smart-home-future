@@ -110,6 +110,7 @@ function Root() {
         </p>
       )}
       <Shell
+        userId={session.user.id}
         userName={session.user.display_name}
         roleName={ROLE_LABEL[home.role]}
         navigation={navigation}
@@ -119,10 +120,12 @@ function Root() {
 }
 
 function Shell({
+  userId,
   userName,
   roleName,
   navigation,
 }: {
+  userId: string;
   userName: string;
   roleName: string;
   navigation: ShellNavigation;
@@ -212,7 +215,7 @@ function Shell({
           )}
           {tab === "rooms" && <RoomsPage />}
           {tab === "scenes" && <ScenesPage />}
-          {tab === "commands" && canOpenTab(role, "commands") && <CommandsPage onOpenApprovals={() => openTab("approvals")} />}
+          {tab === "commands" && canOpenTab(role, "commands") && <CommandsPage onOpenApprovals={() => openTab("approvals")} viewerId={userId} />}
           {tab === "approvals" && canOpenTab(role, "approvals") && (
             <ApprovalsPage approvals={approvals} onOpenHistory={() => openTab("commands")} />
           )}

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 
+from smarthome.api.history_trace import HistoryResponse, project_history
 from smarthome.api.identity import ActorDep, ControlDep, refuse_demo_physical
 from smarthome.control.audit import AuditEvent
 from smarthome.control.execution import (
@@ -19,7 +20,6 @@ from smarthome.control.execution import (
 )
 from smarthome.control.history import (
     DEFAULT_PAGE_SIZE,
-    CommandHistoryPage,
     HistoryQueryError,
     HistoryRange,
     HistorySort,
@@ -97,7 +97,7 @@ async def list_commands(
     return await control.list_commands(actor.home_id, limit)
 
 
-@router.get("/command-history", response_model=CommandHistoryPage)
+@router.get("/command-history", response_model=HistoryResponse)
 async def command_history(
     request: Request,
     home_id: str,
@@ -113,7 +113,7 @@ async def command_history(
     range_: Annotated[HistoryRange, Query(alias="range")] = HistoryRange.ALL,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
-) -> CommandHistoryPage:
+) -> HistoryResponse:
     """Paginated, filtered command history of the home (owners and members). Filtering, sorting
     and counting run in the database. Timestamps are UTC; calendar ranges use the display timezone
     configured for the service."""
@@ -141,7 +141,10 @@ async def command_history(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "INVALID_HISTORY_QUERY", "message": str(exc)},
         ) from None
-    return await control.command_history(actor.home_id, query, settings.display_timezone)
+    page = await control.command_history(actor.home_id, query, settings.display_timezone)
+    return await project_history(
+        page, actor.home_id, request.app.state.plan_store, request.app.state.scene_store
+    )
 
 
 @router.get("/devices", response_model=list[DeviceView])

@@ -140,3 +140,57 @@ def test_paginated_history_filters_run_in_postgres(history_stack: Stack) -> None
         assert history(range="today")["total"] == 3
     finally:
         restarted.stop()
+
+
+def test_history_corroborates_plan_and_scene_after_restart(history_stack: Stack) -> None:
+    """The saved step links remain usable after the in-process services are recreated."""
+    world = World(history_stack).start()
+    try:
+        owner, member = world.api("owner"), world.api("member")
+        planned = member.post(f"{H}/plans", json={"message": "bật đèn phòng khách"})
+        assert planned.status_code == 200, planned.text
+        plan = planned.json()
+        assert plan["route"] == "deterministic" and plan["status"] == "ready"
+        plan_url = f"{H}/plans/{plan['plan_id']}"
+        approved = member.post(f"{plan_url}/approve", json={"digest": plan["digest"]})
+        assert approved.status_code == 200, approved.text
+        executed = member.post(f"{plan_url}/execute")
+        assert executed.status_code == 200, executed.text
+        plan_command = executed.json()["results"][0]["command_id"]
+        assert plan_command is not None
+
+        scene = owner.post(
+            f"{H}/scenes",
+            json={
+                "name": "History verification",
+                "steps": [{**LIGHT_ON, "value": False}],
+            },
+        )
+        assert scene.status_code == 201, scene.text
+        started = member.post(f"{H}/scenes/{scene.json()['id']}/runs")
+        assert started.status_code == 202, started.text
+        run_id = started.json()["id"]
+        for _ in range(300):
+            run = member.get(f"{H}/scene-runs/{run_id}").json()
+            if run["status"] != "running":
+                break
+            time.sleep(0.02)
+        assert run["status"] == "succeeded", run
+        scene_command = run["steps"][0]["command_id"]
+        assert scene_command is not None
+    finally:
+        world.stop()
+
+    restarted = World(history_stack).start()
+    try:
+        for role in ("owner", "member"):
+            response = restarted.api(role).get(f"{H}/command-history")
+            assert response.status_code == 200, response.text
+            items = {row["id"]: row for row in response.json()["items"]}
+            assert items[plan_command]["source"] == "assistant_plan"
+            assert items[scene_command]["source"] == "scene"
+            for cmd in (plan_command, scene_command):
+                assert {"session_binding", "plan_id", "scene_name"}.isdisjoint(items[cmd])
+        assert restarted.api("guest").get(f"{H}/command-history").status_code == 403
+    finally:
+        restarted.stop()

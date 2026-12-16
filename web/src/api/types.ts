@@ -106,6 +106,7 @@ export interface CommandRecord {
   verification: "correlated" | "state_match" | null;
   verified_value: CommandValue | null;
   actor_id?: string;
+  /** Who decided the approval (approve or refuse); null when nobody did. Absent in older payloads. */
   confirmed_by?: string | null;
   dispatched_at?: string | null;
 }
@@ -128,8 +129,15 @@ export interface PendingApprovals {
 }
 
 /** One page of GET /api/v1/homes/{id}/command-history. */
+export type CommandSource = "manual" | "assistant_plan" | "scene" | "agent" | "automation" | "unknown";
+
+export interface HistoryCommandRecord extends CommandRecord {
+  /** Server-projected source, absent on older responses. */
+  source?: CommandSource;
+}
+
 export interface CommandHistoryPage {
-  items: CommandRecord[];
+  items: HistoryCommandRecord[];
   total: number;
   page: number;
   page_size: number;

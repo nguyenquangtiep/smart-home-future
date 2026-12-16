@@ -15,17 +15,23 @@ import {
   type HistoryRangeKey,
   type HistorySortKey,
 } from "../home/commandHistory";
-import { fromRecord, isTerminal } from "../home/commandTracking";
 import { useCommandHistory, useDebouncedValue, type CommandHistoryState } from "../home/useCommandHistory";
-import { COMMAND_STATUS_LABEL, VERIFICATION_LABEL, commandSentNote, commandText, reasonText } from "../home/labels";
+import { COMMAND_STATUS_LABEL } from "../home/labels";
 import type { CommandHistoryPage } from "../api/types";
+import { CommandHistoryRow } from "./CommandHistoryRow";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const FALLBACK_TIMEZONE = "Asia/Ho_Chi_Minh";
 const STATUS_OPTIONS = Object.keys(COMMAND_STATUS_LABEL) as (keyof typeof COMMAND_STATUS_LABEL)[];
 
+interface CommandsPageProps {
+  onOpenApprovals: () => void;
+  /** The signed-in user's ID; only used to label the viewer's own commands. */
+  viewerId?: string | null;
+}
+
 /** Command history. Approval is not decided here (V5.0.3): owners use the Phê duyệt page. */
-export function CommandsPage({ onOpenApprovals }: { onOpenApprovals: () => void }) {
+export function CommandsPage({ onOpenApprovals, viewerId = null }: CommandsPageProps) {
   const { role } = useHome();
   if (role === "guest") {
     return (
@@ -39,10 +45,10 @@ export function CommandsPage({ onOpenApprovals }: { onOpenApprovals: () => void 
       </div>
     );
   }
-  return <HistoryPanel onOpenApprovals={onOpenApprovals} />;
+  return <HistoryPanel onOpenApprovals={onOpenApprovals} viewerId={viewerId} />;
 }
 
-function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
+function HistoryPanel({ onOpenApprovals, viewerId }: { onOpenApprovals: () => void; viewerId: string | null }) {
   const { home, devices, commands, role } = useHome();
   const [filters, setFilters] = useState<HistoryFilters>(DEFAULT_HISTORY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
@@ -89,7 +95,8 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
           ) : null}
         </div>
         <p className="muted small">
-          "Chưa xác minh" nghĩa là chưa đủ bằng chứng thiết bị đã đổi trạng thái, không phải lệnh thất bại.
+          "Chưa xác minh" nghĩa là chưa đủ bằng chứng thiết bị đã đổi trạng thái, không phải lệnh thất bại. "Nguồn &amp;
+          duyệt" cho biết lệnh từ đâu, ai gửi, ai duyệt; lịch sử chưa lưu thời điểm duyệt.
         </p>
 
         <form className="history-filters" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -198,6 +205,7 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
                   <th scope="col">Thời điểm</th>
                   <th scope="col">Thiết bị</th>
                   <th scope="col">Yêu cầu</th>
+                  <th scope="col">Nguồn &amp; duyệt</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Ghi chú</th>
                   <th scope="col">Mã lệnh</th>
@@ -206,45 +214,16 @@ function HistoryPanel({ onOpenApprovals }: { onOpenApprovals: () => void }) {
               </thead>
               <tbody>
                 {shown.items.map((command) => (
-                  <tr key={command.id}>
-                    <td data-label="Thời điểm">{formatTime(command.created_at, timezone)}</td>
-                    <td data-label="Thiết bị">{deviceName(command.device_id)}</td>
-                    <td data-label="Yêu cầu">
-                      {commandText(command.capability, command.value)}
-                    </td>
-                    <td data-label="Trạng thái">
-                      {COMMAND_STATUS_LABEL[command.status]}
-                      {/* M-06: a refused command is kept as a record, but it was never sent to the device. */}
-                      {commandSentNote(command.status) !== null && (
-                        <span className="small muted"> · {commandSentNote(command.status)}</span>
-                      )}
-                    </td>
-                    <td data-label="Ghi chú" className="small">
-                      {command.reasons.length > 0
-                        ? command.reasons.map((reason) => reasonText(reason.code, reason.message)).join(" ")
-                        : "—"}
-                      {command.verification !== null && (
-                        <details className="activity__details">
-                          <summary>Chi tiết</summary>
-                          <span>{VERIFICATION_LABEL[command.verification]}</span>
-                        </details>
-                      )}
-                    </td>
-                    <td data-label="Mã lệnh">
-                      <code title={command.id}>{command.id.slice(0, 8)}</code>
-                    </td>
-                    <td data-label="Thao tác">
-                      {command.status === "awaiting_confirmation" && role === "owner" && (
-                        <button type="button" className="link-button" onClick={onOpenApprovals}>
-                          Mở Phê duyệt
-                        </button>
-                      )}
-                      {command.status === "awaiting_confirmation" && role !== "owner" && (
-                        <span className="muted small">Chờ chủ nhà</span>
-                      )}
-                      {isTerminal(fromRecord(command)) && <span className="muted small">Đã đóng</span>}
-                    </td>
-                  </tr>
+                  <CommandHistoryRow
+                    key={command.id}
+                    command={command}
+                    deviceName={deviceName(command.device_id)}
+                    time={formatTime(command.created_at, timezone)}
+                    role={role}
+                    viewerId={viewerId}
+                    demoHome={home.simulated && home.id === "home-demo"}
+                    onOpenApprovals={onOpenApprovals}
+                  />
                 ))}
               </tbody>
             </table>

@@ -379,3 +379,22 @@ def test_every_scene_write_route_declares_the_owner_check() -> None:
     # Running a scene stays open to members (the service checks each step), so it is not owner-only.
     run_guards = [dep.call for dep in routes["run_scene"].dependant.dependencies]
     assert require_scene_owner not in run_guards
+
+
+def test_history_projects_scene_source_from_its_stored_step(client: TestClient) -> None:
+    """History includes only the corroborated label, not additional scene data."""
+    scene = _create(client, _light_on_off_scene())
+    started = client.post(
+        f"{BASE}/scenes/{scene['id']}/runs", headers={**MEMBER, "Idempotency-Key": "run-trace"}
+    )
+    assert started.status_code == 202, started.text
+    run = _wait_run(client, started.json()["id"])
+    first = run["steps"][0]["command_id"]
+    assert first is not None
+
+    history = client.get(f"{BASE}/command-history", params={"page_size": 50}, headers=MEMBER).json()
+    row = next(item for item in history["items"] if item["id"] == first)
+    assert row["origin"] == "ui"
+    assert row["actor_id"] == "user-member"
+    assert row["source"] == "scene"
+    assert "scene_name" not in row and "session_binding" not in row
